@@ -1,0 +1,55 @@
+<main class="pagina-inicial">
+  <section class="apresentacao" aria-labelledby="titulo-principal">
+    <div class="conteudo-principal">
+      <p class="rotulo">Análise preliminar de elementos construtivos</p>
+      <h1 id="titulo-principal">Structify</h1>
+      <p class="descricao">
+        Apoio inicial para informar dimensões de uma parede residencial e consultar cálculos
+        geométricos retornados pela API.
+      </p>
+
+      <div class="acoes">
+        <button mat-flat-button type="button" disabled>Análise de parede em breve</button>
+        <button mat-stroked-button type="button" (click)="verificarApi()" [disabled]="carregando()">
+          Verificar API
+        </button>
+      </div>
+    </div>
+
+    <aside class="painel-status" aria-labelledby="titulo-status">
+      <div>
+        <p class="rotulo">Backend</p>
+        <h2 id="titulo-status">Status da API</h2>
+      </div>
+
+      @if (carregando()) {
+        <div class="estado-api">
+          <mat-progress-spinner mode="indeterminate" diameter="28" />
+          <span>Verificando disponibilidade...</span>
+        </div>
+      } @else if (apiDisponivel()) {
+        <div class="estado-api sucesso">
+          <span class="indicador-status" aria-hidden="true"></span>
+          <span>API disponível</span>
+        </div>
+        <dl>
+          <div>
+            <dt>Aplicação</dt>
+            <dd>{{ respostaHealth()?.aplicacao }}</dd>
+          </div>
+          <div>
+            <dt>Status</dt>
+            <dd>{{ respostaHealth()?.status }}</dd>
+          </div>
+        </dl>
+      } @else {
+        <div class="estado-api alerta">
+          <span class="indicador-status" aria-hidden="true"></span>
+          <span>{{ mensagemErro() }}</span>
+        </div>
+      }
+    </aside>
+  </section>
+</main>
+
+<router-outlet />

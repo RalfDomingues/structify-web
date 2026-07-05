@@ -1,0 +1,143 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+}
+
+.pagina-inicial {
+  min-height: 100dvh;
+  background:
+    linear-gradient(135deg, rgba(227, 242, 253, 0.95), rgba(255, 255, 255, 0.92)),
+    radial-gradient(circle at 84% 18%, rgba(0, 131, 143, 0.18), transparent 30rem);
+  color: #102027;
+}
+
+.apresentacao {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 0.65fr);
+  gap: 2rem;
+  min-height: 100dvh;
+  padding: clamp(1.5rem, 5vw, 5rem);
+  align-items: center;
+}
+
+.conteudo-principal {
+  max-width: 48rem;
+}
+
+.rotulo {
+  margin: 0 0 0.75rem;
+  color: #006064;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  color: #0d47a1;
+  font-size: clamp(3rem, 9vw, 6.5rem);
+  font-weight: 800;
+  line-height: 0.95;
+}
+
+h2 {
+  color: #12313a;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.descricao {
+  max-width: 42rem;
+  margin-top: 1.25rem;
+  color: #37474f;
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  line-height: 1.55;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.painel-status {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+  min-height: 18rem;
+  padding: 1.5rem;
+  border: 1px solid rgba(13, 71, 161, 0.14);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.74);
+  box-shadow: 0 1.25rem 3rem rgba(16, 32, 39, 0.08);
+}
+
+.estado-api {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #455a64;
+  font-weight: 600;
+}
+
+.estado-api.sucesso {
+  color: #00796b;
+}
+
+.estado-api.alerta {
+  color: #b3261e;
+}
+
+.indicador-status {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 0.25rem color-mix(in srgb, currentColor 14%, transparent);
+}
+
+dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(69, 90, 100, 0.16);
+}
+
+dt {
+  color: #607d8b;
+  font-weight: 600;
+}
+
+dd {
+  margin: 0;
+  color: #12313a;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .apresentacao {
+    grid-template-columns: 1fr;
+    align-content: center;
+  }
+
+  .painel-status {
+    align-self: auto;
+  }
+}
