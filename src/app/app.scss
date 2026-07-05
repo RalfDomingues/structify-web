@@ -14,7 +14,7 @@
 .apresentacao {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 0.65fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(18rem, 0.8fr);
   gap: 2rem;
   min-height: 100dvh;
   padding: clamp(1.5rem, 5vw, 5rem);
@@ -65,21 +65,40 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.formulario-dimensoes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(8rem, 1fr));
+  gap: 1rem;
+  max-width: 46rem;
   margin-top: 2rem;
 }
 
+.formulario-dimensoes .acoes {
+  grid-column: 1 / -1;
+}
+
+.paineis {
+  display: grid;
+  gap: 1rem;
+}
+
 .painel-status {
-  align-self: stretch;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 1.5rem;
-  min-height: 18rem;
+  min-height: 14rem;
   padding: 1.5rem;
   border: 1px solid rgba(13, 71, 161, 0.14);
   border-radius: 0.5rem;
   background: rgba(255, 255, 255, 0.74);
   box-shadow: 0 1.25rem 3rem rgba(16, 32, 39, 0.08);
+}
+
+.painel-backend {
+  min-height: 11rem;
 }
 
 .estado-api {
@@ -131,13 +150,18 @@ dd {
   font-weight: 700;
 }
 
+.texto-apoio {
+  color: #455a64;
+  line-height: 1.5;
+}
+
 @media (max-width: 760px) {
   .apresentacao {
     grid-template-columns: 1fr;
     align-content: center;
   }
 
-  .painel-status {
-    align-self: auto;
+  .formulario-dimensoes {
+    grid-template-columns: 1fr;
   }
 }

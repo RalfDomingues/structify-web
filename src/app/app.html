@@ -8,47 +8,112 @@
         geométricos retornados pela API.
       </p>
 
-      <div class="acoes">
-        <button mat-flat-button type="button" disabled>Análise de parede em breve</button>
-        <button mat-stroked-button type="button" (click)="verificarApi()" [disabled]="carregando()">
-          Verificar API
-        </button>
-      </div>
+      <form class="formulario-dimensoes" [formGroup]="formularioDimensoes" (ngSubmit)="analisarParede()">
+        <mat-form-field appearance="outline">
+          <mat-label>Comprimento</mat-label>
+          <input matInput type="number" min="0.01" step="0.01" formControlName="comprimento" />
+          <span matTextSuffix>m</span>
+          @if (formularioDimensoes.controls.comprimento.touched && formularioDimensoes.controls.comprimento.invalid) {
+            <mat-error>{{ mensagemCampo('comprimento') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Altura</mat-label>
+          <input matInput type="number" min="0.01" step="0.01" formControlName="altura" />
+          <span matTextSuffix>m</span>
+          @if (formularioDimensoes.controls.altura.touched && formularioDimensoes.controls.altura.invalid) {
+            <mat-error>{{ mensagemCampo('altura') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Espessura</mat-label>
+          <input matInput type="number" min="0.01" step="0.01" formControlName="espessura" />
+          <span matTextSuffix>m</span>
+          @if (formularioDimensoes.controls.espessura.touched && formularioDimensoes.controls.espessura.invalid) {
+            <mat-error>{{ mensagemCampo('espessura') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="acoes">
+          <button mat-flat-button type="submit" [disabled]="enviandoAnalise()">
+            Calcular análise
+          </button>
+          <button mat-stroked-button type="button" (click)="verificarApi()" [disabled]="carregando()">
+            Verificar API
+          </button>
+        </div>
+      </form>
     </div>
 
-    <aside class="painel-status" aria-labelledby="titulo-status">
-      <div>
-        <p class="rotulo">Backend</p>
-        <h2 id="titulo-status">Status da API</h2>
-      </div>
+    <div class="paineis">
+      <aside class="painel-status" aria-labelledby="titulo-resultado">
+        <div>
+          <p class="rotulo">Resultado</p>
+          <h2 id="titulo-resultado">Análise geométrica</h2>
+        </div>
 
-      @if (carregando()) {
-        <div class="estado-api">
-          <mat-progress-spinner mode="indeterminate" diameter="28" />
-          <span>Verificando disponibilidade...</span>
-        </div>
-      } @else if (apiDisponivel()) {
-        <div class="estado-api sucesso">
-          <span class="indicador-status" aria-hidden="true"></span>
-          <span>API disponível</span>
-        </div>
-        <dl>
-          <div>
-            <dt>Aplicação</dt>
-            <dd>{{ respostaHealth()?.aplicacao }}</dd>
+        @if (enviandoAnalise()) {
+          <div class="estado-api">
+            <mat-progress-spinner mode="indeterminate" diameter="28" />
+            <span>Calculando análise...</span>
           </div>
-          <div>
-            <dt>Status</dt>
-            <dd>{{ respostaHealth()?.status }}</dd>
+        } @else if (resultadoAnalise()) {
+          <dl>
+            <div>
+              <dt>Área</dt>
+              <dd>{{ resultadoAnalise()?.area }} m²</dd>
+            </div>
+            <div>
+              <dt>Volume</dt>
+              <dd>{{ resultadoAnalise()?.volume }} m³</dd>
+            </div>
+          </dl>
+        } @else if (mensagemAnalise()) {
+          <div class="estado-api alerta">
+            <span class="indicador-status" aria-hidden="true"></span>
+            <span>{{ mensagemAnalise() }}</span>
           </div>
-        </dl>
-      } @else {
-        <div class="estado-api alerta">
-          <span class="indicador-status" aria-hidden="true"></span>
-          <span>{{ mensagemErro() }}</span>
+        } @else {
+          <p class="texto-apoio">Informe as dimensões da parede para visualizar área e volume.</p>
+        }
+      </aside>
+
+      <aside class="painel-status painel-backend" aria-labelledby="titulo-status">
+        <div>
+          <p class="rotulo">Backend</p>
+          <h2 id="titulo-status">Status da API</h2>
         </div>
-      }
-    </aside>
+
+        @if (carregando()) {
+          <div class="estado-api">
+            <mat-progress-spinner mode="indeterminate" diameter="28" />
+            <span>Verificando disponibilidade...</span>
+          </div>
+        } @else if (apiDisponivel()) {
+          <div class="estado-api sucesso">
+            <span class="indicador-status" aria-hidden="true"></span>
+            <span>API disponível</span>
+          </div>
+          <dl>
+            <div>
+              <dt>Aplicação</dt>
+              <dd>{{ respostaHealth()?.aplicacao }}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{{ respostaHealth()?.status }}</dd>
+            </div>
+          </dl>
+        } @else {
+          <div class="estado-api alerta">
+            <span class="indicador-status" aria-hidden="true"></span>
+            <span>{{ mensagemErro() }}</span>
+          </div>
+        }
+      </aside>
+    </div>
   </section>
 </main>
 
