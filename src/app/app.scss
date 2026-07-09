@@ -61,6 +61,15 @@ h2 {
   line-height: 1.55;
 }
 
+.aviso-limitacao {
+  max-width: 42rem;
+  margin-top: 1rem;
+  color: #455a64;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
 .acoes {
   display: flex;
   flex-wrap: wrap;
@@ -69,7 +78,7 @@ h2 {
 
 .formulario-dimensoes {
   display: grid;
-  grid-template-columns: repeat(3, minmax(8rem, 1fr));
+  grid-template-columns: repeat(4, minmax(8rem, 1fr));
   gap: 1rem;
   max-width: 46rem;
   margin-top: 2rem;
@@ -77,6 +86,40 @@ h2 {
 
 .formulario-dimensoes .acoes {
   grid-column: 1 / -1;
+}
+
+.secao-aberturas {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 0.85rem;
+  padding: 1rem;
+  border: 1px solid rgba(13, 71, 161, 0.14);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.cabecalho-aberturas,
+.acoes-aberturas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.cabecalho-aberturas {
+  justify-content: space-between;
+}
+
+.lista-aberturas {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.linha-abertura {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) repeat(3, minmax(6rem, 0.9fr)) auto;
+  gap: 0.75rem;
+  align-items: start;
 }
 
 .paineis {
@@ -155,6 +198,12 @@ dd {
   line-height: 1.5;
 }
 
+.texto-alerta {
+  color: #b3261e;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
 @media (max-width: 760px) {
   .apresentacao {
     grid-template-columns: 1fr;
@@ -162,6 +211,10 @@ dd {
   }
 
   .formulario-dimensoes {
+    grid-template-columns: 1fr;
+  }
+
+  .linha-abertura {
     grid-template-columns: 1fr;
   }
 }

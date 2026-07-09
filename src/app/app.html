@@ -8,6 +8,11 @@
         geométricos retornados pela API.
       </p>
 
+      <p class="aviso-limitacao">
+        Resultado preliminar para estudo inicial. Não substitui projeto executivo, análise profissional
+        ou verificação normativa completa.
+      </p>
+
       <form class="formulario-dimensoes" [formGroup]="formularioDimensoes" (ngSubmit)="analisarParede()">
         <mat-form-field appearance="outline">
           <mat-label>Comprimento</mat-label>
@@ -35,6 +40,73 @@
             <mat-error>{{ mensagemCampo('espessura') }}</mat-error>
           }
         </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Material</mat-label>
+          <mat-select formControlName="codigoMaterial">
+            @for (material of materiais(); track material.codigo) {
+              <mat-option [value]="material.codigo">{{ material.nome }}</mat-option>
+            }
+          </mat-select>
+          @if (formularioDimensoes.controls.codigoMaterial.touched && formularioDimensoes.controls.codigoMaterial.invalid) {
+            <mat-error>{{ mensagemCampo('codigoMaterial') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <section class="secao-aberturas" aria-labelledby="titulo-aberturas">
+          <div class="cabecalho-aberturas">
+            <h2 id="titulo-aberturas">Aberturas</h2>
+            <div class="acoes-aberturas">
+              <button mat-stroked-button type="button" (click)="adicionarAbertura('PORTA')">Adicionar porta</button>
+              <button mat-stroked-button type="button" (click)="adicionarAbertura('JANELA')">Adicionar janela</button>
+            </div>
+          </div>
+
+          <div formArrayName="aberturas" class="lista-aberturas">
+            @for (abertura of aberturas.controls; track $index; let indice = $index) {
+              <div class="linha-abertura" [formGroupName]="indice">
+                <mat-form-field appearance="outline">
+                  <mat-label>Tipo</mat-label>
+                  <mat-select formControlName="tipo">
+                    <mat-option value="PORTA">Porta</mat-option>
+                    <mat-option value="JANELA">Janela</mat-option>
+                  </mat-select>
+                  @if (abertura.get('tipo')?.touched && abertura.get('tipo')?.invalid) {
+                    <mat-error>{{ mensagemCampoAbertura(indice, 'tipo') }}</mat-error>
+                  }
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Largura</mat-label>
+                  <input matInput type="number" min="0.01" step="0.01" formControlName="largura" />
+                  <span matTextSuffix>m</span>
+                  @if (abertura.get('largura')?.touched && abertura.get('largura')?.invalid) {
+                    <mat-error>{{ mensagemCampoAbertura(indice, 'largura') }}</mat-error>
+                  }
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Altura</mat-label>
+                  <input matInput type="number" min="0.01" step="0.01" formControlName="altura" />
+                  <span matTextSuffix>m</span>
+                  @if (abertura.get('altura')?.touched && abertura.get('altura')?.invalid) {
+                    <mat-error>{{ mensagemCampoAbertura(indice, 'altura') }}</mat-error>
+                  }
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Qtd.</mat-label>
+                  <input matInput type="number" min="1" step="1" formControlName="quantidade" />
+                  @if (abertura.get('quantidade')?.touched && abertura.get('quantidade')?.invalid) {
+                    <mat-error>{{ mensagemCampoAbertura(indice, 'quantidade') }}</mat-error>
+                  }
+                </mat-form-field>
+
+                <button mat-stroked-button type="button" (click)="removerAbertura(indice)">Remover</button>
+              </div>
+            }
+          </div>
+        </section>
 
         <div class="acoes">
           <button mat-flat-button type="submit" [disabled]="enviandoAnalise()">
@@ -69,7 +141,39 @@
               <dt>Volume</dt>
               <dd>{{ resultadoAnalise()?.volume }} m³</dd>
             </div>
+            <div>
+              <dt>Portas</dt>
+              <dd>{{ resultadoAnalise()?.areaPortas }} m²</dd>
+            </div>
+            <div>
+              <dt>Janelas</dt>
+              <dd>{{ resultadoAnalise()?.areaJanelas }} m²</dd>
+            </div>
+            <div>
+              <dt>Aberturas</dt>
+              <dd>{{ resultadoAnalise()?.areaAberturas }} m²</dd>
+            </div>
+            <div>
+              <dt>Área líquida</dt>
+              <dd>{{ resultadoAnalise()?.areaLiquida }} m²</dd>
+            </div>
+            <div>
+              <dt>Material</dt>
+              <dd>{{ resultadoAnalise()?.estimativaMaterial?.nomeMaterial }}</dd>
+            </div>
+            <div>
+              <dt>Estimativa</dt>
+              <dd>
+                {{ resultadoAnalise()?.estimativaMaterial?.quantidade }}
+                {{ resultadoAnalise()?.estimativaMaterial?.unidade }}
+              </dd>
+            </div>
+            <div>
+              <dt>Perda configurada</dt>
+              <dd>{{ resultadoAnalise()?.estimativaMaterial?.percentualPerda }}%</dd>
+            </div>
           </dl>
+          <p class="texto-apoio">{{ resultadoAnalise()?.memoriaCalculoAberturas }}</p>
         } @else if (mensagemAnalise()) {
           <div class="estado-api alerta">
             <span class="indicador-status" aria-hidden="true"></span>
@@ -77,6 +181,10 @@
           </div>
         } @else {
           <p class="texto-apoio">Informe as dimensões da parede para visualizar área e volume.</p>
+        }
+
+        @if (mensagemMateriais()) {
+          <p class="texto-alerta">{{ mensagemMateriais() }}</p>
         }
       </aside>
 

@@ -8,6 +8,7 @@ import { StatusApiService } from './status-api.service';
 describe('App', () => {
   const analiseGeometricaServiceMock = {
     analisar: vi.fn(),
+    listarMateriais: vi.fn(),
   };
 
   const statusApiServiceMock = {
@@ -19,7 +20,32 @@ describe('App', () => {
       of({
         area: 12,
         volume: 1.8,
+        areaBruta: 12,
+        areaPortas: 0,
+        areaJanelas: 0,
+        areaAberturas: 0,
+        areaLiquida: 12,
+        memoriaCalculoAberturas:
+          'área total de aberturas = largura x altura x quantidade; área líquida = área bruta - área total de aberturas',
+        estimativaMaterial: {
+          codigoMaterial: 'BLOCO_CERAMICO',
+          nomeMaterial: 'Bloco cerâmico',
+          quantidade: 1.98,
+          unidade: 'm³',
+          percentualPerda: 10,
+          memoriaCalculo: 'volume da parede x (1 + percentual de perda)',
+        },
       }),
+    );
+    analiseGeometricaServiceMock.listarMateriais.mockReturnValue(
+      of([
+        {
+          codigo: 'BLOCO_CERAMICO',
+          nome: 'Bloco cerâmico',
+          unidadeEstimativa: 'm³',
+          percentualPerda: 10,
+        },
+      ]),
     );
 
     statusApiServiceMock.verificar.mockReturnValue(
@@ -55,6 +81,7 @@ describe('App', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('Structify');
+    expect(compiled.textContent).toContain('Resultado preliminar para estudo inicial');
     expect(compiled.textContent).toContain('Análise preliminar de elementos construtivos');
   });
 
@@ -102,8 +129,88 @@ describe('App', () => {
       comprimento: 4,
       altura: 3,
       espessura: 0.15,
+      codigoMaterial: 'BLOCO_CERAMICO',
+      aberturas: [],
     });
     expect(compiled.textContent).toContain('12 m²');
     expect(compiled.textContent).toContain('1.8 m³');
+    expect(compiled.textContent).toContain('Bloco cerâmico');
+    expect(compiled.textContent).toContain('1.98');
+  });
+
+  it('deve enviar aberturas informadas na análise', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const botaoAdicionarPorta = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button')).find((botao) =>
+      botao.textContent?.includes('Adicionar porta'),
+    );
+    botaoAdicionarPorta?.click();
+    fixture.detectChanges();
+
+    const inputs = compiled.querySelectorAll<HTMLInputElement>('input');
+    inputs[0].value = '4';
+    inputs[0].dispatchEvent(new Event('input'));
+    inputs[1].value = '3';
+    inputs[1].dispatchEvent(new Event('input'));
+    inputs[2].value = '0.15';
+    inputs[2].dispatchEvent(new Event('input'));
+    inputs[3].value = '0.8';
+    inputs[3].dispatchEvent(new Event('input'));
+    inputs[4].value = '2.1';
+    inputs[4].dispatchEvent(new Event('input'));
+    inputs[5].value = '1';
+    inputs[5].dispatchEvent(new Event('input'));
+
+    compiled.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith({
+      comprimento: 4,
+      altura: 3,
+      espessura: 0.15,
+      codigoMaterial: 'BLOCO_CERAMICO',
+      aberturas: [
+        {
+          tipo: 'PORTA',
+          largura: 0.8,
+          altura: 2.1,
+          quantidade: 1,
+        },
+      ],
+    });
+  });
+
+  it('deve exibir mensagem de erro de negocio retornada pela API', async () => {
+    analiseGeometricaServiceMock.analisar.mockReturnValue(
+      throwError(() => ({
+        error: {
+          mensagem: 'A área total de aberturas não pode ser maior que a área da parede',
+          campos: [],
+        },
+      })),
+    );
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const inputs = compiled.querySelectorAll<HTMLInputElement>('input');
+    inputs[0].value = '2';
+    inputs[0].dispatchEvent(new Event('input'));
+    inputs[1].value = '2';
+    inputs[1].dispatchEvent(new Event('input'));
+    inputs[2].value = '0.15';
+    inputs[2].dispatchEvent(new Event('input'));
+
+    compiled.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(compiled.textContent).toContain('A área total de aberturas não pode ser maior que a área da parede');
   });
 });
