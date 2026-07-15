@@ -29,7 +29,23 @@ export interface AnaliseGeometricaResponse {
   areaLiquida: number;
   memoriaCalculoAberturas: string;
   estimativaMaterial: EstimativaMaterial;
+  resultadosRegrasTecnicas: ResultadoRegraTecnica[];
 }
+
+export interface ResultadoRegraTecnica {
+  codigoRegra: string;
+  nome: string;
+  nivel: NivelResultadoRegra;
+  aplicavel: boolean;
+  mensagem: string;
+  valor: number | null;
+  unidade: string;
+  memoriaCalculo: string | null;
+  fonte: string;
+  limitacoes: string;
+}
+
+export type NivelResultadoRegra = 'INFORMACAO' | 'ATENCAO' | 'ALERTA' | 'ENTRADA_INVALIDA';
 
 export interface EstimativaMaterial {
   codigoMaterial: string;

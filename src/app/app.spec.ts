@@ -35,6 +35,20 @@ describe('App', () => {
           percentualPerda: 10,
           memoriaCalculo: 'volume da parede x (1 + percentual de perda)',
         },
+        resultadosRegrasTecnicas: [
+          {
+            codigoRegra: 'CARGA_LINEAR_PAREDE_001',
+            nome: 'Carga linear preliminar da parede sobre viga',
+            nivel: 'ALERTA',
+            aplicavel: false,
+            mensagem: 'A configuração informada não é coberta pela fonte.',
+            valor: null,
+            unidade: 'kgf/m',
+            memoriaCalculo: null,
+            fonte: 'Melo (2013), cap. 3, p. 31, Equação 13 e Tabela 8',
+            limitacoes: 'Não dimensiona ou verifica a viga.',
+          },
+        ],
       }),
     );
     analiseGeometricaServiceMock.listarMateriais.mockReturnValue(
@@ -136,6 +150,10 @@ describe('App', () => {
     expect(compiled.textContent).toContain('1.8 m³');
     expect(compiled.textContent).toContain('Bloco cerâmico');
     expect(compiled.textContent).toContain('1.98');
+    expect(compiled.textContent).toContain('Pré-dimensionamento preliminar');
+    expect(compiled.textContent).toContain('Carga linear preliminar da parede sobre viga');
+    expect(compiled.textContent).toContain('Melo (2013)');
+    expect(compiled.textContent).toContain('Não dimensiona ou verifica a viga.');
   });
 
   it('deve enviar aberturas informadas na análise', async () => {

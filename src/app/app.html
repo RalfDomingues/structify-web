@@ -174,6 +174,27 @@
             </div>
           </dl>
           <p class="texto-apoio">{{ resultadoAnalise()?.memoriaCalculoAberturas }}</p>
+
+          <section class="resultados-tecnicos" aria-labelledby="titulo-resultados-tecnicos">
+            <h3 id="titulo-resultados-tecnicos">Pré-dimensionamento preliminar</h3>
+            @for (regra of resultadoAnalise()?.resultadosRegrasTecnicas ?? []; track regra.codigoRegra) {
+              <article class="resultado-tecnico" [class.resultado-alerta]="regra.nivel === 'ALERTA' || regra.nivel === 'ENTRADA_INVALIDA'">
+                <div class="cabecalho-resultado-tecnico">
+                  <strong>{{ regra.nome }}</strong>
+                  <span class="nivel-regra">{{ regra.nivel }}</span>
+                </div>
+                <p>{{ regra.mensagem }}</p>
+                @if (regra.aplicavel && regra.valor !== null) {
+                  <p class="valor-regra">{{ regra.valor }} {{ regra.unidade }}</p>
+                }
+                @if (regra.memoriaCalculo) {
+                  <p class="texto-apoio">{{ regra.memoriaCalculo }}</p>
+                }
+                <p class="fonte-regra">Fonte: {{ regra.fonte }}</p>
+                <p class="texto-apoio">Limitações: {{ regra.limitacoes }}</p>
+              </article>
+            }
+          </section>
         } @else if (mensagemAnalise()) {
           <div class="estado-api alerta">
             <span class="indicador-status" aria-hidden="true"></span>
