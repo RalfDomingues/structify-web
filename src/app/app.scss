@@ -204,6 +204,50 @@ dd {
   line-height: 1.5;
 }
 
+.resultados-tecnicos {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.resultados-tecnicos h3 {
+  margin: 0;
+  color: #12313a;
+  font-size: 1rem;
+}
+
+.resultado-tecnico {
+  display: grid;
+  gap: 0.55rem;
+  padding: 1rem;
+  border-left: 0.25rem solid #00796b;
+  border-radius: 0.35rem;
+  background: rgba(0, 121, 107, 0.07);
+}
+
+.resultado-tecnico.resultado-alerta {
+  border-left-color: #b3261e;
+  background: rgba(179, 38, 30, 0.07);
+}
+
+.cabecalho-resultado-tecnico {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.nivel-regra,
+.fonte-regra {
+  color: #546e7a;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.valor-regra {
+  color: #0d47a1;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
 @media (max-width: 760px) {
   .apresentacao {
     grid-template-columns: 1fr;
