@@ -37,8 +37,11 @@ export class App implements OnInit {
 
   protected readonly formularioDimensoes = this.formBuilder.group({
     comprimento: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    unidadeComprimento: ['m' as UnidadeComprimento],
     altura: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    espessura: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    unidadeAltura: ['m' as UnidadeComprimento],
+    espessura: [null as number | null, [Validators.required, Validators.min(0.1)]],
+    unidadeEspessura: ['cm' as UnidadeComprimento],
     codigoMaterial: ['', [Validators.required]],
     aberturas: this.formBuilder.array([]),
   });
@@ -76,6 +79,14 @@ export class App implements OnInit {
   }
 
   protected analisarParede(): void {
+    const conflitoAberturas = this.mensagemConflitoAberturas();
+    if (conflitoAberturas) {
+      this.mensagemAnalise.set(conflitoAberturas);
+      this.resultadoAnalise.set(null);
+      this.formularioDimensoes.markAllAsTouched();
+      return;
+    }
+
     if (this.formularioDimensoes.invalid) {
       this.formularioDimensoes.markAllAsTouched();
       return;
@@ -89,9 +100,9 @@ export class App implements OnInit {
 
     this.analiseGeometricaService
       .analisar({
-        comprimento: dimensoes.comprimento ?? 0,
-        altura: dimensoes.altura ?? 0,
-        espessura: dimensoes.espessura ?? 0,
+        comprimento: this.converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm'),
+        altura: this.converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
+        espessura: this.converterParaMetros(dimensoes.espessura ?? 0, dimensoes.unidadeEspessura ?? 'cm'),
         codigoMaterial: dimensoes.codigoMaterial ?? '',
         aberturas: this.obterAberturasRequest(),
       })
@@ -144,14 +155,135 @@ export class App implements OnInit {
       return 'Informe um valor maior que zero';
     }
 
+    if (campo?.hasError('max')) {
+      return nomeCampo === 'largura'
+        ? 'A largura não pode superar a parede'
+        : 'A altura não pode superar a parede';
+    }
+
     return '';
+  }
+
+  protected visualizacaoParedeValida(): boolean {
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    return (dimensoes.comprimento ?? 0) > 0 && (dimensoes.altura ?? 0) > 0;
+  }
+
+  protected mensagemConflitoAberturas(): string {
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const comprimentoParede = this.converterParaMetros(
+      dimensoes.comprimento ?? 0,
+      dimensoes.unidadeComprimento ?? 'm',
+    );
+
+    if (comprimentoParede <= 0) {
+      return '';
+    }
+
+    const larguraOcupada = this.obterAberturasRequest().reduce(
+      (total, abertura) => total + abertura.largura * Math.max(0, abertura.quantidade),
+      0,
+    );
+
+    if (larguraOcupada > comprimentoParede + 0.000001) {
+      return 'Conflito de espaço: portas e janelas se atravessam porque a soma das larguras é maior que o comprimento da parede.';
+    }
+
+    return '';
+  }
+
+  protected maximoAbertura(indice: number, dimensao: 'largura' | 'altura'): number | null {
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const valorParede = dimensao === 'largura' ? dimensoes.comprimento : dimensoes.altura;
+    const unidadeParede = dimensao === 'largura' ? dimensoes.unidadeComprimento : dimensoes.unidadeAltura;
+    const unidadeAbertura = this.aberturas.at(indice).get(dimensao === 'largura' ? 'unidadeLargura' : 'unidadeAltura')
+      ?.value as UnidadeComprimento | null;
+
+    if (!valorParede || valorParede <= 0 || !unidadeAbertura) {
+      return null;
+    }
+
+    const metros = this.converterParaMetros(valorParede, unidadeParede ?? 'm');
+    return this.converterDeMetros(metros, unidadeAbertura);
+  }
+
+  protected limitarAbertura(indice: number, dimensao: 'largura' | 'altura'): void {
+    const nomeCampo = dimensao;
+    const campo = this.aberturas.at(indice).get(nomeCampo);
+    const maximo = this.maximoAbertura(indice, dimensao);
+    const valor = campo?.value;
+
+    if (maximo !== null && typeof valor === 'number' && valor > maximo) {
+      campo?.setValue(maximo);
+      campo?.markAsTouched();
+    }
+  }
+
+  protected proporcaoVisualParede(): string {
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const comprimento = this.converterParaMetros(dimensoes.comprimento ?? 1, dimensoes.unidadeComprimento ?? 'm');
+    const altura = this.converterParaMetros(dimensoes.altura ?? 1, dimensoes.unidadeAltura ?? 'm');
+    return `${Math.max(comprimento, 0.1)} / ${Math.max(altura, 0.1)}`;
+  }
+
+  protected paredeDeMadeiraSelecionada(): boolean {
+    return this.formularioDimensoes.controls.codigoMaterial.value === 'TABUA_E_MATA_JUNTA';
+  }
+
+  protected paredeDeConcretoSelecionada(): boolean {
+    return this.formularioDimensoes.controls.codigoMaterial.value === 'BLOCO_CONCRETO';
+  }
+
+  protected nomeMaterialSelecionado(): string {
+    const codigo = this.formularioDimensoes.controls.codigoMaterial.value;
+    return this.materiais().find((material) => material.codigo === codigo)?.nome ?? 'Material não selecionado';
+  }
+
+  protected espessuraInformada(): string {
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    return `${dimensoes.espessura ?? '—'} ${dimensoes.unidadeEspessura ?? 'cm'}`;
+  }
+
+  protected aberturasParaVisualizacao(): AberturaVisual[] {
+    if (!this.visualizacaoParedeValida() || this.mensagemConflitoAberturas()) {
+      return [];
+    }
+
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const comprimentoParede = this.converterParaMetros(dimensoes.comprimento ?? 1, dimensoes.unidadeComprimento ?? 'm');
+    const alturaParede = this.converterParaMetros(dimensoes.altura ?? 1, dimensoes.unidadeAltura ?? 'm');
+    const aberturas = this.obterAberturasRequest().flatMap((abertura) =>
+      Array.from({ length: Math.max(0, abertura.quantidade) }, () => abertura),
+    );
+
+    let esquerdaAcumulada = 0;
+
+    return aberturas.map((abertura) => {
+      const larguraPercentual = Math.min(100, Math.max(0, (abertura.largura / comprimentoParede) * 100));
+      const alturaPercentual = Math.min(100, Math.max(0, (abertura.altura / alturaParede) * 100));
+      const esquerda = esquerdaAcumulada;
+      esquerdaAcumulada += larguraPercentual;
+      const base = abertura.tipo === 'PORTA' ? 0 : Math.max(0, (100 - alturaPercentual) / 2);
+
+      return {
+        tipo: abertura.tipo,
+        estilo: {
+          width: `${larguraPercentual}%`,
+          height: `${alturaPercentual}%`,
+          left: `${esquerda}%`,
+          bottom: `${base}%`,
+        },
+      };
+    });
   }
 
   private criarAbertura(tipo: TipoAbertura) {
     return this.formBuilder.group({
       tipo: [tipo, [Validators.required]],
       largura: [null as number | null, [Validators.required, Validators.min(0.01)]],
+      unidadeLargura: ['m' as UnidadeComprimento],
       altura: [null as number | null, [Validators.required, Validators.min(0.01)]],
+      unidadeAltura: ['m' as UnidadeComprimento],
       quantidade: [1, [Validators.required, Validators.min(1)]],
     });
   }
@@ -159,10 +291,36 @@ export class App implements OnInit {
   private obterAberturasRequest(): AberturaRequest[] {
     return this.aberturas.controls.map((controle) => ({
       tipo: controle.get('tipo')?.value ?? 'PORTA',
-      largura: controle.get('largura')?.value ?? 0,
-      altura: controle.get('altura')?.value ?? 0,
+      largura: this.converterParaMetros(
+        controle.get('largura')?.value ?? 0,
+        controle.get('unidadeLargura')?.value ?? 'm',
+      ),
+      altura: this.converterParaMetros(
+        controle.get('altura')?.value ?? 0,
+        controle.get('unidadeAltura')?.value ?? 'm',
+      ),
       quantidade: controle.get('quantidade')?.value ?? 0,
     }));
+  }
+
+  private converterParaMetros(valor: number, unidade: UnidadeComprimento): number {
+    const fatoresPorUnidade: Record<UnidadeComprimento, number> = {
+      m: 1,
+      cm: 100,
+      mm: 1000,
+    };
+
+    return valor / fatoresPorUnidade[unidade];
+  }
+
+  private converterDeMetros(valor: number, unidade: UnidadeComprimento): number {
+    const fatoresPorUnidade: Record<UnidadeComprimento, number> = {
+      m: 1,
+      cm: 100,
+      mm: 1000,
+    };
+
+    return valor * fatoresPorUnidade[unidade];
   }
 
   private carregarMateriais(): void {
@@ -221,4 +379,11 @@ export class App implements OnInit {
       erro.error.campos.length > 0
     );
   }
+}
+
+type UnidadeComprimento = 'm' | 'cm' | 'mm';
+
+interface AberturaVisual {
+  tipo: TipoAbertura;
+  estilo: Record<string, string>;
 }

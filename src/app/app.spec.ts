@@ -56,7 +56,22 @@ describe('App', () => {
         {
           codigo: 'BLOCO_CERAMICO',
           nome: 'Bloco cerâmico',
+          sistemaConstrutivo: 'ALVENARIA',
           unidadeEstimativa: 'm³',
+          percentualPerda: 10,
+        },
+        {
+          codigo: 'BLOCO_CONCRETO',
+          nome: 'Bloco de concreto',
+          sistemaConstrutivo: 'ALVENARIA',
+          unidadeEstimativa: 'm³',
+          percentualPerda: 8,
+        },
+        {
+          codigo: 'TABUA_E_MATA_JUNTA',
+          nome: 'Parede de tábuas e mata-juntas',
+          sistemaConstrutivo: 'TABUA_E_MATA_JUNTA',
+          unidadeEstimativa: 'm²',
           percentualPerda: 10,
         },
       ]),
@@ -132,7 +147,7 @@ describe('App', () => {
     inputs[0].dispatchEvent(new Event('input'));
     inputs[1].value = '3';
     inputs[1].dispatchEvent(new Event('input'));
-    inputs[2].value = '0.15';
+    inputs[2].value = '15';
     inputs[2].dispatchEvent(new Event('input'));
 
     compiled.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
@@ -154,6 +169,33 @@ describe('App', () => {
     expect(compiled.textContent).toContain('Carga linear preliminar da parede sobre viga');
     expect(compiled.textContent).toContain('Melo (2013)');
     expect(compiled.textContent).toContain('Não dimensiona ou verifica a viga.');
+    expect(compiled.querySelector<HTMLElement>('.parede-visual')?.style.aspectRatio).toBe('4 / 3');
+  });
+
+  it('deve converter unidades selecionadas para metros antes do envio', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+
+    app.formularioDimensoes.patchValue({
+      comprimento: 400,
+      unidadeComprimento: 'cm',
+      altura: 3000,
+      unidadeAltura: 'mm',
+      espessura: 0.13,
+      unidadeEspessura: 'm',
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
+    app.analisarParede();
+
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith({
+      comprimento: 4,
+      altura: 3,
+      espessura: 0.13,
+      codigoMaterial: 'BLOCO_CERAMICO',
+      aberturas: [],
+    });
   });
 
   it('deve enviar aberturas informadas na análise', async () => {
@@ -167,17 +209,19 @@ describe('App', () => {
     );
     botaoAdicionarPorta?.click();
     fixture.detectChanges();
+    const app = fixture.componentInstance as any;
+    app.aberturas.at(0).patchValue({ unidadeLargura: 'cm', unidadeAltura: 'mm' });
 
     const inputs = compiled.querySelectorAll<HTMLInputElement>('input');
     inputs[0].value = '4';
     inputs[0].dispatchEvent(new Event('input'));
     inputs[1].value = '3';
     inputs[1].dispatchEvent(new Event('input'));
-    inputs[2].value = '0.15';
+    inputs[2].value = '15';
     inputs[2].dispatchEvent(new Event('input'));
-    inputs[3].value = '0.8';
+    inputs[3].value = '80';
     inputs[3].dispatchEvent(new Event('input'));
-    inputs[4].value = '2.1';
+    inputs[4].value = '2100';
     inputs[4].dispatchEvent(new Event('input'));
     inputs[5].value = '1';
     inputs[5].dispatchEvent(new Event('input'));
@@ -200,6 +244,149 @@ describe('App', () => {
         },
       ],
     });
+    expect(compiled.querySelectorAll('.porta-visual')).toHaveLength(1);
+  });
+
+  it.each([
+    {
+      nome: 'uma porta', material: 'BLOCO_CERAMICO',
+      entradas: [{ tipo: 'PORTA', largura: 80, unidadeLargura: 'cm', altura: 2100, unidadeAltura: 'mm', quantidade: 1 }],
+      esperado: [{ tipo: 'PORTA', largura: 0.8, altura: 2.1, quantidade: 1 }],
+    },
+    {
+      nome: 'uma janela', material: 'BLOCO_CONCRETO',
+      entradas: [{ tipo: 'JANELA', largura: 1.2, unidadeLargura: 'm', altura: 100, unidadeAltura: 'cm', quantidade: 1 }],
+      esperado: [{ tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1 }],
+    },
+    {
+      nome: 'uma porta e uma janela', material: 'TABUA_E_MATA_JUNTA',
+      entradas: [
+        { tipo: 'PORTA', largura: 800, unidadeLargura: 'mm', altura: 2.1, unidadeAltura: 'm', quantidade: 1 },
+        { tipo: 'JANELA', largura: 120, unidadeLargura: 'cm', altura: 1000, unidadeAltura: 'mm', quantidade: 1 },
+      ],
+      esperado: [
+        { tipo: 'PORTA', largura: 0.8, altura: 2.1, quantidade: 1 },
+        { tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1 },
+      ],
+    },
+    {
+      nome: 'várias portas e janelas', material: 'BLOCO_CERAMICO',
+      entradas: [
+        { tipo: 'PORTA', largura: 0.8, unidadeLargura: 'm', altura: 2.1, unidadeAltura: 'm', quantidade: 2 },
+        { tipo: 'JANELA', largura: 1.2, unidadeLargura: 'm', altura: 1, unidadeAltura: 'm', quantidade: 2 },
+      ],
+      esperado: [
+        { tipo: 'PORTA', largura: 0.8, altura: 2.1, quantidade: 2 },
+        { tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 2 },
+      ],
+    },
+    {
+      nome: 'portas com tamanhos diferentes', material: 'BLOCO_CONCRETO',
+      entradas: [
+        { tipo: 'PORTA', largura: 80, unidadeLargura: 'cm', altura: 210, unidadeAltura: 'cm', quantidade: 1 },
+        { tipo: 'PORTA', largura: 1200, unidadeLargura: 'mm', altura: 2400, unidadeAltura: 'mm', quantidade: 1 },
+      ],
+      esperado: [
+        { tipo: 'PORTA', largura: 0.8, altura: 2.1, quantidade: 1 },
+        { tipo: 'PORTA', largura: 1.2, altura: 2.4, quantidade: 1 },
+      ],
+    },
+  ])('deve montar corretamente o cenário $nome', async ({ material, entradas, esperado }) => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({
+      comprimento: 8, unidadeComprimento: 'm', altura: 3, unidadeAltura: 'm',
+      espessura: 13, unidadeEspessura: 'cm', codigoMaterial: material,
+    });
+    for (const entrada of entradas) {
+      app.adicionarAbertura(entrada.tipo);
+      app.aberturas.at(app.aberturas.length - 1).patchValue(entrada);
+    }
+
+    app.analisarParede();
+
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith({
+      comprimento: 8, altura: 3, espessura: 0.13, codigoMaterial: material, aberturas: esperado,
+    });
+    expect(app.aberturasParaVisualizacao()).toHaveLength(
+      esperado.reduce((total, abertura) => total + abertura.quantidade, 0),
+    );
+  });
+
+  it('deve diferenciar bloco de concreto na visualização', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({
+      comprimento: 4,
+      altura: 3,
+      espessura: 13,
+      codigoMaterial: 'BLOCO_CONCRETO',
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.parede-visual.parede-concreto')).toBeTruthy();
+    expect(compiled.textContent).toContain('Bloco de concreto');
+  });
+
+  it('deve limitar as dimensões da abertura pela parede atual e pela unidade escolhida', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 2, altura: 2 });
+    app.adicionarAbertura('PORTA');
+    app.aberturas.at(0).patchValue({ largura: 400, unidadeLargura: 'cm', altura: 4000, unidadeAltura: 'mm' });
+
+    app.limitarAbertura(0, 'largura');
+    app.limitarAbertura(0, 'altura');
+
+    expect(app.aberturas.at(0).get('largura').value).toBe(200);
+    expect(app.aberturas.at(0).get('altura').value).toBe(2000);
+  });
+
+  it('deve posicionar aberturas lado a lado sem sobreposição na prévia', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
+    app.adicionarAbertura('PORTA');
+    app.adicionarAbertura('JANELA');
+    app.aberturas.at(0).patchValue({ largura: 1, altura: 3 });
+    app.aberturas.at(1).patchValue({ largura: 1, altura: 3 });
+
+    const aberturas = app.aberturasParaVisualizacao();
+
+    expect(aberturas[0].estilo).toEqual(expect.objectContaining({ left: '0%', width: '25%', bottom: '0%' }));
+    expect(aberturas[1].estilo).toEqual(expect.objectContaining({ left: '25%', width: '25%', bottom: '0%' }));
+  });
+
+  it('deve bloquear a análise e a prévia quando as aberturas atravessarem o limite da parede', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 24, altura: 24, espessura: 13 });
+    app.adicionarAbertura('PORTA');
+    app.adicionarAbertura('JANELA');
+    app.aberturas.at(0).patchValue({ largura: 1, altura: 24, quantidade: 1 });
+    app.aberturas.at(1).patchValue({ largura: 24, altura: 1, quantidade: 1 });
+    fixture.detectChanges();
+
+    app.analisarParede();
+    fixture.detectChanges();
+
+    expect(app.mensagemConflitoAberturas()).toContain('soma das larguras');
+    expect(app.aberturasParaVisualizacao()).toEqual([]);
+    expect(analiseGeometricaServiceMock.analisar).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain(
+      'Conflito de espaço',
+    );
   });
 
   it('deve exibir mensagem de erro de negocio retornada pela API', async () => {
@@ -222,7 +409,7 @@ describe('App', () => {
     inputs[0].dispatchEvent(new Event('input'));
     inputs[1].value = '2';
     inputs[1].dispatchEvent(new Event('input'));
-    inputs[2].value = '0.15';
+    inputs[2].value = '15';
     inputs[2].dispatchEvent(new Event('input'));
 
     compiled.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();

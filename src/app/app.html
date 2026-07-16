@@ -14,38 +14,61 @@
       </p>
 
       <form class="formulario-dimensoes" [formGroup]="formularioDimensoes" (ngSubmit)="analisarParede()">
-        <mat-form-field appearance="outline">
-          <mat-label>Comprimento</mat-label>
-          <input matInput type="number" min="0.01" step="0.01" formControlName="comprimento" />
-          <span matTextSuffix>m</span>
-          @if (formularioDimensoes.controls.comprimento.touched && formularioDimensoes.controls.comprimento.invalid) {
-            <mat-error>{{ mensagemCampo('comprimento') }}</mat-error>
-          }
-        </mat-form-field>
+        <div class="campo-medida">
+          <mat-form-field appearance="outline">
+            <mat-label>Comprimento</mat-label>
+            <input matInput type="number" min="0.01" step="0.01" formControlName="comprimento" />
+            @if (formularioDimensoes.controls.comprimento.touched && formularioDimensoes.controls.comprimento.invalid) {
+              <mat-error>{{ mensagemCampo('comprimento') }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="seletor-unidade">
+            <mat-label>Unidade</mat-label>
+            <mat-select formControlName="unidadeComprimento" aria-label="Unidade do comprimento">
+              <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Altura</mat-label>
-          <input matInput type="number" min="0.01" step="0.01" formControlName="altura" />
-          <span matTextSuffix>m</span>
-          @if (formularioDimensoes.controls.altura.touched && formularioDimensoes.controls.altura.invalid) {
-            <mat-error>{{ mensagemCampo('altura') }}</mat-error>
-          }
-        </mat-form-field>
+        <div class="campo-medida">
+          <mat-form-field appearance="outline">
+            <mat-label>Altura</mat-label>
+            <input matInput type="number" min="0.01" step="0.01" formControlName="altura" />
+            @if (formularioDimensoes.controls.altura.touched && formularioDimensoes.controls.altura.invalid) {
+              <mat-error>{{ mensagemCampo('altura') }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="seletor-unidade">
+            <mat-label>Unidade</mat-label>
+            <mat-select formControlName="unidadeAltura" aria-label="Unidade da altura">
+              <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Espessura</mat-label>
-          <input matInput type="number" min="0.01" step="0.01" formControlName="espessura" />
-          <span matTextSuffix>m</span>
-          @if (formularioDimensoes.controls.espessura.touched && formularioDimensoes.controls.espessura.invalid) {
-            <mat-error>{{ mensagemCampo('espessura') }}</mat-error>
-          }
-        </mat-form-field>
+        <div class="campo-medida">
+          <mat-form-field appearance="outline">
+            <mat-label>Espessura</mat-label>
+            <input matInput type="number" min="0.1" step="0.1" formControlName="espessura" />
+            @if (formularioDimensoes.controls.espessura.touched && formularioDimensoes.controls.espessura.invalid) {
+              <mat-error>{{ mensagemCampo('espessura') }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="seletor-unidade">
+            <mat-label>Unidade</mat-label>
+            <mat-select formControlName="unidadeEspessura" aria-label="Unidade da espessura">
+              <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Material</mat-label>
+        <mat-form-field appearance="outline" class="campo-material">
+          <mat-label>Sistema construtivo e material</mat-label>
           <mat-select formControlName="codigoMaterial">
             @for (material of materiais(); track material.codigo) {
-              <mat-option [value]="material.codigo">{{ material.nome }}</mat-option>
+              <mat-option [value]="material.codigo">
+                {{ material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA' ? 'Madeira — ' : 'Alvenaria — ' }}{{ material.nome }}
+              </mat-option>
             }
           </mat-select>
           @if (formularioDimensoes.controls.codigoMaterial.touched && formularioDimensoes.controls.codigoMaterial.invalid) {
@@ -76,23 +99,61 @@
                   }
                 </mat-form-field>
 
-                <mat-form-field appearance="outline">
-                  <mat-label>Largura</mat-label>
-                  <input matInput type="number" min="0.01" step="0.01" formControlName="largura" />
-                  <span matTextSuffix>m</span>
-                  @if (abertura.get('largura')?.touched && abertura.get('largura')?.invalid) {
-                    <mat-error>{{ mensagemCampoAbertura(indice, 'largura') }}</mat-error>
-                  }
-                </mat-form-field>
+                <div class="campo-medida-abertura">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Largura</mat-label>
+                    <input
+                      matInput
+                      type="number"
+                      min="0.01"
+                      [max]="maximoAbertura(indice, 'largura')"
+                      step="0.01"
+                      formControlName="largura"
+                      (input)="limitarAbertura(indice, 'largura')"
+                    />
+                    @if (abertura.get('largura')?.touched && abertura.get('largura')?.invalid) {
+                      <mat-error>{{ mensagemCampoAbertura(indice, 'largura') }}</mat-error>
+                    }
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="seletor-unidade-abertura">
+                    <mat-label>Unidade</mat-label>
+                    <mat-select
+                      formControlName="unidadeLargura"
+                      aria-label="Unidade da largura da abertura"
+                      (selectionChange)="limitarAbertura(indice, 'largura')"
+                    >
+                      <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                </div>
 
-                <mat-form-field appearance="outline">
-                  <mat-label>Altura</mat-label>
-                  <input matInput type="number" min="0.01" step="0.01" formControlName="altura" />
-                  <span matTextSuffix>m</span>
-                  @if (abertura.get('altura')?.touched && abertura.get('altura')?.invalid) {
-                    <mat-error>{{ mensagemCampoAbertura(indice, 'altura') }}</mat-error>
-                  }
-                </mat-form-field>
+                <div class="campo-medida-abertura">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Altura</mat-label>
+                    <input
+                      matInput
+                      type="number"
+                      min="0.01"
+                      [max]="maximoAbertura(indice, 'altura')"
+                      step="0.01"
+                      formControlName="altura"
+                      (input)="limitarAbertura(indice, 'altura')"
+                    />
+                    @if (abertura.get('altura')?.touched && abertura.get('altura')?.invalid) {
+                      <mat-error>{{ mensagemCampoAbertura(indice, 'altura') }}</mat-error>
+                    }
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="seletor-unidade-abertura">
+                    <mat-label>Unidade</mat-label>
+                    <mat-select
+                      formControlName="unidadeAltura"
+                      aria-label="Unidade da altura da abertura"
+                      (selectionChange)="limitarAbertura(indice, 'altura')"
+                    >
+                      <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                </div>
 
                 <mat-form-field appearance="outline">
                   <mat-label>Qtd.</mat-label>
@@ -106,6 +167,9 @@
               </div>
             }
           </div>
+          @if (mensagemConflitoAberturas()) {
+            <p class="erro-conflito-aberturas" role="alert">{{ mensagemConflitoAberturas() }}</p>
+          }
         </section>
 
         <div class="acoes">
@@ -120,6 +184,45 @@
     </div>
 
     <div class="paineis">
+      <aside class="painel-status painel-visualizacao" aria-labelledby="titulo-visualizacao">
+        <div>
+          <p class="rotulo">Prévia 2D</p>
+          <h2 id="titulo-visualizacao">Parede configurada</h2>
+        </div>
+
+        @if (visualizacaoParedeValida()) {
+          <div class="area-visualizacao">
+            <div
+              class="parede-visual"
+              [class.parede-madeira]="paredeDeMadeiraSelecionada()"
+              [class.parede-concreto]="paredeDeConcretoSelecionada()"
+              [style.aspect-ratio]="proporcaoVisualParede()"
+              role="img"
+              aria-label="Representação proporcional da parede e de suas aberturas"
+            >
+              @for (abertura of aberturasParaVisualizacao(); track $index) {
+                <span
+                  class="abertura-visual"
+                  [class.porta-visual]="abertura.tipo === 'PORTA'"
+                  [class.janela-visual]="abertura.tipo === 'JANELA'"
+                  [style.width]="abertura.estilo['width']"
+                  [style.height]="abertura.estilo['height']"
+                  [style.left]="abertura.estilo['left']"
+                  [style.bottom]="abertura.estilo['bottom']"
+                  [attr.aria-label]="abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'"
+                ></span>
+              }
+            </div>
+          </div>
+          <div class="legenda-visualizacao">
+            <span>{{ nomeMaterialSelecionado() }}</span>
+            <span>Espessura: {{ espessuraInformada() }}</span>
+          </div>
+        } @else {
+          <p class="texto-apoio">Informe comprimento e altura válidos para gerar a prévia proporcional.</p>
+        }
+      </aside>
+
       <aside class="painel-status" aria-labelledby="titulo-resultado">
         <div>
           <p class="rotulo">Resultado</p>
@@ -173,6 +276,18 @@
               <dd>{{ resultadoAnalise()?.estimativaMaterial?.percentualPerda }}%</dd>
             </div>
           </dl>
+          @if ((resultadoAnalise()?.estimativaMaterial?.componentes?.length ?? 0) > 0) {
+            <section class="resultados-tecnicos" aria-labelledby="titulo-componentes-madeira">
+              <h3 id="titulo-componentes-madeira">Componentes da parede de madeira</h3>
+              @for (componente of resultadoAnalise()?.estimativaMaterial?.componentes ?? []; track componente.componente) {
+                <article class="resultado-tecnico">
+                  <strong>{{ componente.componente }}</strong>
+                  <p class="valor-regra">{{ componente.quantidade }} {{ componente.unidade }}</p>
+                  <p class="texto-apoio">{{ componente.memoriaCalculo }}</p>
+                </article>
+              }
+            </section>
+          }
           <p class="texto-apoio">{{ resultadoAnalise()?.memoriaCalculoAberturas }}</p>
 
           <section class="resultados-tecnicos" aria-labelledby="titulo-resultados-tecnicos">

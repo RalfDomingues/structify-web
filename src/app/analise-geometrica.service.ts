@@ -54,11 +54,20 @@ export interface EstimativaMaterial {
   unidade: string;
   percentualPerda: number;
   memoriaCalculo: string;
+  componentes?: EstimativaComponente[];
+}
+
+export interface EstimativaComponente {
+  componente: string;
+  quantidade: number;
+  unidade: string;
+  memoriaCalculo: string;
 }
 
 export interface MaterialDisponivel {
   codigo: string;
   nome: string;
+  sistemaConstrutivo?: 'ALVENARIA' | 'TABUA_E_MATA_JUNTA';
   unidadeEstimativa: string;
   percentualPerda: number;
 }
