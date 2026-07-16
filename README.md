@@ -2,7 +2,9 @@
 
 Frontend Angular do Structify, aplicação web de apoio preliminar à concepção de paredes residenciais em alvenaria e madeira.
 
-O MVP do TCC deve permitir que o usuário configure uma parede, selecione materiais suportados, informe aberturas simplificadas, visualize estimativas de materiais e compreenda alertas/recomendações técnicas preliminares.
+O MVP do TCC permite que o usuário configure uma parede, selecione materiais suportados, informe aberturas simplificadas, visualize estimativas de materiais e compreenda alertas/recomendações técnicas preliminares.
+
+O fluxo permite escolher `m`, `cm` ou `mm` separadamente para cada dimensão da parede, porta ou janela e apresenta uma prévia 2D proporcional. Blocos cerâmicos e de concreto usam acabamentos visuais distintos.
 
 ## Requisitos
 
@@ -32,6 +34,22 @@ apiUrl: 'http://localhost:8080'
 ```
 
 O health check consumido pelo frontend é `GET /api/health`.
+
+## Cenário de demonstração
+
+1. Informe comprimento `4 m`, altura `3 m` e espessura `13 cm`.
+2. Selecione bloco cerâmico ou parede de madeira em tábua e mata-junta.
+3. Adicione uma porta de `0,80 m x 2,10 m`.
+4. Calcule a análise e confira áreas, estimativas, recomendações e a prévia 2D.
+
+## Limitações conhecidas
+
+- Aberturas são posicionadas automaticamente na prévia; não existe edição livre.
+- Nesse posicionamento automático lado a lado, a soma das larguras das aberturas deve caber no comprimento da parede.
+- A espessura é indicada textualmente na visualização 2D.
+- O sistema de madeira atual é tábua e mata-junta; light wood frame fica para avaliação futura.
+- Não há autenticação, persistência de análises, BIM, IFC ou editor CAD/3D.
+- A URL da API é definida no arquivo de ambiente durante o build do frontend.
 
 ## Diretrizes do produto
 
