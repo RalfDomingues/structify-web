@@ -51,6 +51,10 @@ describe('App', () => {
             memoriaCalculo: null,
             fonte: 'Melo (2013), cap. 3, p. 31, Equação 13 e Tabela 8',
             limitacoes: 'Não dimensiona ou verifica a viga.',
+            versao: '1.0.0',
+            interpretacao: 'O valor é uma ação permanente preliminar.',
+            motivoAplicabilidade: 'A espessura informada não consta na tabela.',
+            referenciaAtualRelacionada: 'ABNT NBR 6120:2019 e ABNT NBR 6118:2023.',
           },
         ],
       }),
@@ -172,7 +176,13 @@ describe('App', () => {
     expect(compiled.textContent).toContain('Argamassa de assentamento');
     expect(compiled.textContent).toContain('Incluídas no coeficiente publicado');
     expect(compiled.textContent).toContain('Resultados técnicos preliminares');
+    expect(compiled.textContent).toContain('Como interpretar este resultado');
     expect(compiled.textContent).toContain('Carga linear preliminar da parede sobre viga');
+    expect(compiled.textContent).toContain('CARGA_LINEAR_PAREDE_001 v1.0.0');
+    expect(compiled.textContent).toContain('Aplicabilidade:');
+    expect(compiled.textContent).toContain('A espessura informada não consta na tabela.');
+    expect(compiled.textContent).toContain('Interpretação:');
+    expect(compiled.textContent).toContain('Referências atuais relacionadas:');
     expect(compiled.textContent).toContain('Melo (2013)');
     expect(compiled.textContent).toContain('Não dimensiona ou verifica a viga.');
     expect(compiled.querySelector<HTMLElement>('.parede-visual')?.style.aspectRatio).toBe('4 / 3');

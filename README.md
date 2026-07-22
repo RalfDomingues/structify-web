@@ -25,7 +25,7 @@ A aplicação local abre em `http://localhost:4200/`.
 
 ## Configuração da API
 
-A URL base da API pode ser definida pela variavel de ambiente `STRUCTIFY_API_URL`. Os comandos `npm run start` e `npm run build` geram o arquivo publico de configuracao antes de iniciar o Angular.
+A URL base da API pode ser definida pela variável de ambiente `STRUCTIFY_API_URL`. Os comandos `npm run start` e `npm run build` geram o arquivo público de configuração antes de iniciar o Angular.
 
 PowerShell:
 
@@ -34,7 +34,7 @@ $env:STRUCTIFY_API_URL = 'https://api.exemplo.com'
 npm run build
 ```
 
-Sem a variavel, o valor padrao e `http://localhost:8080`. Como `config.js` e carregado em tempo de execucao, uma implantacao tambem pode substitui-lo sem recompilar a aplicacao.
+Sem a variável, o valor padrão é `http://localhost:8080`. Como `config.js` é carregado em tempo de execução, uma implantação também pode substituí-lo sem recompilar a aplicação.
 
 O health check consumido pelo frontend é `GET /api/health`.
 
@@ -48,14 +48,14 @@ O health check consumido pelo frontend é `GET /api/health`.
 ## Limitações conhecidas
 
 - Aberturas são posicionadas automaticamente na prévia; não existe edição livre.
-- As composicoes de alvenaria atuais usam blocos de 9 cm e coeficientes SINAPI para blocos e argamassa.
-- A perda de blocos ja esta incorporada ao coeficiente publicado pelo SINAPI e nao recebe percentual adicional.
+- As composições de alvenaria atuais usam blocos de 9 cm e coeficientes SINAPI para blocos e argamassa.
+- A perda de blocos já está incorporada ao coeficiente publicado pelo SINAPI e não recebe percentual adicional.
 - Nesse posicionamento automático lado a lado, a soma das larguras das aberturas deve caber no comprimento da parede.
 - A espessura é indicada textualmente na visualização 2D.
 - O sistema de madeira representa a variante controlada de tábua e mata-junta do norte do Paraná, com tábuas de 22 cm e mata-juntas de 6 cm; light wood frame fica para avaliação futura.
 - Os quantitativos de madeira mostram separadamente fechamento, tábuas equivalentes, esteios, quadros, mata-juntas e enquadramento dos vãos. Espaçamento e perda continuam hipóteses preliminares sujeitas a validação técnica.
 - Não há autenticação, persistência de análises, BIM, IFC ou editor CAD/3D.
-- A URL da API é definida no arquivo de ambiente durante o build do frontend.
+- A URL da API é definida por `STRUCTIFY_API_URL` ou pelo arquivo público `config.js`.
 
 ## Diretrizes do produto
 
@@ -63,8 +63,9 @@ O health check consumido pelo frontend é `GET /api/health`.
 - O MVP analisa uma parede por vez.
 - A interface deve deixar claro que os resultados são preliminares.
 - A visualização deve apoiar a compreensão, sem tentar ser um CAD/BIM completo.
+- Resultados técnicos devem separar valor, aplicabilidade, interpretação, fonte histórica, referências atuais e limitações.
 - Edição 3D livre é visão futura, não compromisso imediato do MVP.
-- A dependencia `three` esta reservada para a visualizacao 3D manipulavel planejada e nao deve ser removida como dependencia ociosa antes da Etapa 19.
+- A dependência `three` está reservada para a visualização 3D manipulável planejada e não deve ser removida como dependência ociosa antes da Etapa 19.
 
 ## Diretrizes visuais iniciais
 
