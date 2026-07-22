@@ -53,6 +53,9 @@
             @if (formularioDimensoes.controls.espessura.touched && formularioDimensoes.controls.espessura.invalid) {
               <mat-error>{{ mensagemCampo('espessura') }}</mat-error>
             }
+            @if (!paredeDeMadeiraSelecionada()) {
+              <mat-hint>Composição SINAPI controlada: 9 cm</mat-hint>
+            }
           </mat-form-field>
           <mat-form-field appearance="outline" class="seletor-unidade">
             <mat-label>Unidade</mat-label>
@@ -272,13 +275,19 @@
               </dd>
             </div>
             <div>
-              <dt>Perda configurada</dt>
-              <dd>{{ resultadoAnalise()?.estimativaMaterial?.percentualPerda }}%</dd>
+              <dt>Tratamento de perdas</dt>
+              <dd>
+                @if ((resultadoAnalise()?.estimativaMaterial?.percentualPerda ?? 0) > 0) {
+                  {{ resultadoAnalise()?.estimativaMaterial?.percentualPerda }}% adicionais
+                } @else {
+                  Incluídas no coeficiente publicado
+                }
+              </dd>
             </div>
           </dl>
           @if ((resultadoAnalise()?.estimativaMaterial?.componentes?.length ?? 0) > 0) {
-            <section class="resultados-tecnicos" aria-labelledby="titulo-componentes-madeira">
-              <h3 id="titulo-componentes-madeira">Componentes da parede de madeira</h3>
+            <section class="resultados-tecnicos" aria-labelledby="titulo-composicao-material">
+              <h3 id="titulo-composicao-material">Composição estimada</h3>
               @for (componente of resultadoAnalise()?.estimativaMaterial?.componentes ?? []; track componente.componente) {
                 <article class="resultado-tecnico">
                   <strong>{{ componente.componente }}</strong>
@@ -291,7 +300,7 @@
           <p class="texto-apoio">{{ resultadoAnalise()?.memoriaCalculoAberturas }}</p>
 
           <section class="resultados-tecnicos" aria-labelledby="titulo-resultados-tecnicos">
-            <h3 id="titulo-resultados-tecnicos">Pré-dimensionamento preliminar</h3>
+            <h3 id="titulo-resultados-tecnicos">Resultados técnicos preliminares</h3>
             @for (regra of resultadoAnalise()?.resultadosRegrasTecnicas ?? []; track regra.codigoRegra) {
               <article class="resultado-tecnico" [class.resultado-alerta]="regra.nivel === 'ALERTA' || regra.nivel === 'ENTRADA_INVALIDA'">
                 <div class="cabecalho-resultado-tecnico">

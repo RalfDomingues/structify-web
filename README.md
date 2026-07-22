@@ -25,19 +25,22 @@ A aplicação local abre em `http://localhost:4200/`.
 
 ## Configuração da API
 
-A URL base da API fica em `src/environments/environment.ts`.
+A URL base da API pode ser definida pela variavel de ambiente `STRUCTIFY_API_URL`. Os comandos `npm run start` e `npm run build` geram o arquivo publico de configuracao antes de iniciar o Angular.
 
-Valor inicial:
+PowerShell:
 
-```ts
-apiUrl: 'http://localhost:8080'
+```powershell
+$env:STRUCTIFY_API_URL = 'https://api.exemplo.com'
+npm run build
 ```
+
+Sem a variavel, o valor padrao e `http://localhost:8080`. Como `config.js` e carregado em tempo de execucao, uma implantacao tambem pode substitui-lo sem recompilar a aplicacao.
 
 O health check consumido pelo frontend é `GET /api/health`.
 
 ## Cenário de demonstração
 
-1. Informe comprimento `4 m`, altura `3 m` e espessura `13 cm`.
+1. Informe comprimento `4 m`, altura `3 m` e espessura `9 cm` para os materiais de alvenaria controlados.
 2. Selecione bloco cerâmico ou parede de madeira em tábua e mata-junta.
 3. Adicione uma porta de `0,80 m x 2,10 m`.
 4. Calcule a análise e confira áreas, estimativas, recomendações e a prévia 2D.
@@ -45,6 +48,8 @@ O health check consumido pelo frontend é `GET /api/health`.
 ## Limitações conhecidas
 
 - Aberturas são posicionadas automaticamente na prévia; não existe edição livre.
+- As composicoes de alvenaria atuais usam blocos de 9 cm e coeficientes SINAPI para blocos e argamassa.
+- A perda de blocos ja esta incorporada ao coeficiente publicado pelo SINAPI e nao recebe percentual adicional.
 - Nesse posicionamento automático lado a lado, a soma das larguras das aberturas deve caber no comprimento da parede.
 - A espessura é indicada textualmente na visualização 2D.
 - O sistema de madeira atual é tábua e mata-junta; light wood frame fica para avaliação futura.
@@ -58,6 +63,7 @@ O health check consumido pelo frontend é `GET /api/health`.
 - A interface deve deixar claro que os resultados são preliminares.
 - A visualização deve apoiar a compreensão, sem tentar ser um CAD/BIM completo.
 - Edição 3D livre é visão futura, não compromisso imediato do MVP.
+- A dependencia `three` esta reservada para a visualizacao 3D manipulavel planejada e nao deve ser removida como dependencia ociosa antes da Etapa 19.
 
 ## Diretrizes visuais iniciais
 
