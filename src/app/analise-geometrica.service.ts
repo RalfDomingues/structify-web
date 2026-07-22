@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { environment } from '../environments/environment';
+import { obterConfiguracaoStructify } from './configuracao-api';
 
 export interface AnaliseGeometricaRequest {
   comprimento: number;
@@ -79,7 +79,7 @@ export type TipoAbertura = 'PORTA' | 'JANELA';
 })
 export class AnaliseGeometricaService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = environment.apiUrl;
+  private readonly apiUrl = obterConfiguracaoStructify().apiUrl;
 
   analisar(request: AnaliseGeometricaRequest): Observable<AnaliseGeometricaResponse> {
     return this.http.post<AnaliseGeometricaResponse>(`${this.apiUrl}/api/analises-geometricas`, request);

@@ -29,11 +29,15 @@ describe('App', () => {
           'área total de aberturas = largura x altura x quantidade; área líquida = área bruta - área total de aberturas',
         estimativaMaterial: {
           codigoMaterial: 'BLOCO_CERAMICO',
-          nomeMaterial: 'Bloco cerâmico',
-          quantidade: 1.98,
-          unidade: 'm³',
-          percentualPerda: 10,
-          memoriaCalculo: 'volume da parede x (1 + percentual de perda)',
+          nomeMaterial: 'Bloco cerâmico 9 x 19 x 19 cm',
+          quantidade: 336,
+          unidade: 'un',
+          percentualPerda: 0,
+          memoriaCalculo: 'Composição controlada SINAPI 87503',
+          componentes: [
+            { componente: 'Blocos cerâmicos 9 x 19 x 19 cm', quantidade: 336, unidade: 'un', memoriaCalculo: 'coeficiente SINAPI já considera perdas' },
+            { componente: 'Argamassa de assentamento 1:2:8', quantidade: 0.1176, unidade: 'm³', memoriaCalculo: 'área líquida x coeficiente SINAPI' },
+          ],
         },
         resultadosRegrasTecnicas: [
           {
@@ -55,17 +59,17 @@ describe('App', () => {
       of([
         {
           codigo: 'BLOCO_CERAMICO',
-          nome: 'Bloco cerâmico',
+          nome: 'Bloco cerâmico 9 x 19 x 19 cm',
           sistemaConstrutivo: 'ALVENARIA',
-          unidadeEstimativa: 'm³',
-          percentualPerda: 10,
+          unidadeEstimativa: 'un',
+          percentualPerda: 0,
         },
         {
           codigo: 'BLOCO_CONCRETO',
-          nome: 'Bloco de concreto',
+          nome: 'Bloco de concreto 9 x 19 x 39 cm',
           sistemaConstrutivo: 'ALVENARIA',
-          unidadeEstimativa: 'm³',
-          percentualPerda: 8,
+          unidadeEstimativa: 'un',
+          percentualPerda: 0,
         },
         {
           codigo: 'TABUA_E_MATA_JUNTA',
@@ -147,7 +151,7 @@ describe('App', () => {
     inputs[0].dispatchEvent(new Event('input'));
     inputs[1].value = '3';
     inputs[1].dispatchEvent(new Event('input'));
-    inputs[2].value = '15';
+    inputs[2].value = '9';
     inputs[2].dispatchEvent(new Event('input'));
 
     compiled.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
@@ -157,15 +161,17 @@ describe('App', () => {
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith({
       comprimento: 4,
       altura: 3,
-      espessura: 0.15,
+      espessura: 0.09,
       codigoMaterial: 'BLOCO_CERAMICO',
       aberturas: [],
     });
     expect(compiled.textContent).toContain('12 m²');
     expect(compiled.textContent).toContain('1.8 m³');
-    expect(compiled.textContent).toContain('Bloco cerâmico');
-    expect(compiled.textContent).toContain('1.98');
-    expect(compiled.textContent).toContain('Pré-dimensionamento preliminar');
+    expect(compiled.textContent).toContain('Bloco cerâmico 9 x 19 x 19 cm');
+    expect(compiled.textContent).toContain('336');
+    expect(compiled.textContent).toContain('Argamassa de assentamento');
+    expect(compiled.textContent).toContain('Incluídas no coeficiente publicado');
+    expect(compiled.textContent).toContain('Resultados técnicos preliminares');
     expect(compiled.textContent).toContain('Carga linear preliminar da parede sobre viga');
     expect(compiled.textContent).toContain('Melo (2013)');
     expect(compiled.textContent).toContain('Não dimensiona ou verifica a viga.');
@@ -217,7 +223,7 @@ describe('App', () => {
     inputs[0].dispatchEvent(new Event('input'));
     inputs[1].value = '3';
     inputs[1].dispatchEvent(new Event('input'));
-    inputs[2].value = '15';
+    inputs[2].value = '9';
     inputs[2].dispatchEvent(new Event('input'));
     inputs[3].value = '80';
     inputs[3].dispatchEvent(new Event('input'));
@@ -233,7 +239,7 @@ describe('App', () => {
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith({
       comprimento: 4,
       altura: 3,
-      espessura: 0.15,
+      espessura: 0.09,
       codigoMaterial: 'BLOCO_CERAMICO',
       aberturas: [
         {
@@ -298,7 +304,7 @@ describe('App', () => {
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 8, unidadeComprimento: 'm', altura: 3, unidadeAltura: 'm',
-      espessura: 13, unidadeEspessura: 'cm', codigoMaterial: material,
+      espessura: 9, unidadeEspessura: 'cm', codigoMaterial: material,
     });
     for (const entrada of entradas) {
       app.adicionarAbertura(entrada.tipo);
@@ -308,7 +314,7 @@ describe('App', () => {
     app.analisarParede();
 
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith({
-      comprimento: 8, altura: 3, espessura: 0.13, codigoMaterial: material, aberturas: esperado,
+      comprimento: 8, altura: 3, espessura: 0.09, codigoMaterial: material, aberturas: esperado,
     });
     expect(app.aberturasParaVisualizacao()).toHaveLength(
       esperado.reduce((total, abertura) => total + abertura.quantidade, 0),
