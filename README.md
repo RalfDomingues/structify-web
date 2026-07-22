@@ -52,7 +52,8 @@ O health check consumido pelo frontend é `GET /api/health`.
 - A perda de blocos ja esta incorporada ao coeficiente publicado pelo SINAPI e nao recebe percentual adicional.
 - Nesse posicionamento automático lado a lado, a soma das larguras das aberturas deve caber no comprimento da parede.
 - A espessura é indicada textualmente na visualização 2D.
-- O sistema de madeira atual é tábua e mata-junta; light wood frame fica para avaliação futura.
+- O sistema de madeira representa a variante controlada de tábua e mata-junta do norte do Paraná, com tábuas de 22 cm e mata-juntas de 6 cm; light wood frame fica para avaliação futura.
+- Os quantitativos de madeira mostram separadamente fechamento, tábuas equivalentes, esteios, quadros, mata-juntas e enquadramento dos vãos. Espaçamento e perda continuam hipóteses preliminares sujeitas a validação técnica.
 - Não há autenticação, persistência de análises, BIM, IFC ou editor CAD/3D.
 - A URL da API é definida no arquivo de ambiente durante o build do frontend.
 
