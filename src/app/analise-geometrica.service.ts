@@ -43,6 +43,10 @@ export interface ResultadoRegraTecnica {
   memoriaCalculo: string | null;
   fonte: string;
   limitacoes: string;
+  versao: string;
+  interpretacao: string;
+  motivoAplicabilidade: string;
+  referenciaAtualRelacionada: string;
 }
 
 export type NivelResultadoRegra = 'INFORMACAO' | 'ATENCAO' | 'ALERTA' | 'ENTRADA_INVALIDA';

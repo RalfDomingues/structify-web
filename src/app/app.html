@@ -301,21 +301,32 @@
 
           <section class="resultados-tecnicos" aria-labelledby="titulo-resultados-tecnicos">
             <h3 id="titulo-resultados-tecnicos">Resultados técnicos preliminares</h3>
+            <details class="resultado-tecnico">
+              <summary>Como interpretar este resultado</summary>
+              <p><strong>Informação:</strong> cálculo ou orientação dentro do recorte disponível.</p>
+              <p><strong>Atenção:</strong> hipótese ou limitação que precisa de avaliação técnica.</p>
+              <p><strong>Alerta:</strong> configuração fora da aplicabilidade; nenhum valor deve ser inferido.</p>
+              <p><strong>Entrada inválida:</strong> a análise só continua depois da correção dos dados.</p>
+              <p class="texto-apoio">Nenhum nível representa aprovação normativa, segurança estrutural ou autorização para executar a obra.</p>
+            </details>
             @for (regra of resultadoAnalise()?.resultadosRegrasTecnicas ?? []; track regra.codigoRegra) {
               <article class="resultado-tecnico" [class.resultado-alerta]="regra.nivel === 'ALERTA' || regra.nivel === 'ENTRADA_INVALIDA'">
                 <div class="cabecalho-resultado-tecnico">
-                  <strong>{{ regra.nome }}</strong>
-                  <span class="nivel-regra">{{ regra.nivel }}</span>
+                  <strong>{{ regra.nome }} · {{ regra.codigoRegra }} v{{ regra.versao }}</strong>
+                  <span class="nivel-regra">{{ textoNivel(regra.nivel) }}</span>
                 </div>
                 <p>{{ regra.mensagem }}</p>
                 @if (regra.aplicavel && regra.valor !== null) {
                   <p class="valor-regra">{{ regra.valor }} {{ regra.unidade }}</p>
                 }
+                <p><strong>Aplicabilidade:</strong> {{ regra.motivoAplicabilidade }}</p>
+                <p><strong>Interpretação:</strong> {{ regra.interpretacao }}</p>
                 @if (regra.memoriaCalculo) {
-                  <p class="texto-apoio">{{ regra.memoriaCalculo }}</p>
+                  <p class="texto-apoio"><strong>Memória de cálculo:</strong> {{ regra.memoriaCalculo }}</p>
                 }
-                <p class="fonte-regra">Fonte: {{ regra.fonte }}</p>
-                <p class="texto-apoio">Limitações: {{ regra.limitacoes }}</p>
+                <p class="fonte-regra"><strong>Fonte histórica aplicada:</strong> {{ regra.fonte }}</p>
+                <p class="texto-apoio"><strong>Referências atuais relacionadas:</strong> {{ regra.referenciaAtualRelacionada }}</p>
+                <p class="texto-apoio"><strong>Limitações:</strong> {{ regra.limitacoes }}</p>
               </article>
             }
           </section>

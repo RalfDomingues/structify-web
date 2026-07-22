@@ -244,6 +244,17 @@ export class App implements OnInit {
     return `${dimensoes.espessura ?? '—'} ${dimensoes.unidadeEspessura ?? 'cm'}`;
   }
 
+  protected textoNivel(nivel: 'INFORMACAO' | 'ATENCAO' | 'ALERTA' | 'ENTRADA_INVALIDA'): string {
+    const textos = {
+      INFORMACAO: 'Informação',
+      ATENCAO: 'Atenção',
+      ALERTA: 'Alerta',
+      ENTRADA_INVALIDA: 'Entrada inválida',
+    } as const;
+
+    return textos[nivel];
+  }
+
   protected aberturasParaVisualizacao(): AberturaVisual[] {
     if (!this.visualizacaoParedeValida() || this.mensagemConflitoAberturas()) {
       return [];
