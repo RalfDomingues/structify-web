@@ -1,19 +1,60 @@
-<main class="pagina-inicial">
-  <section class="apresentacao" aria-labelledby="titulo-principal">
-    <div class="conteudo-principal">
-      <p class="rotulo">Análise preliminar de elementos construtivos</p>
-      <h1 id="titulo-principal">Structify</h1>
+<header class="barra-superior">
+  <a class="marca" href="#conteudo-principal" aria-label="Structify, ir para o conteúdo principal">
+    <span class="marca-simbolo" aria-hidden="true">S</span>
+    <span>Structify</span>
+  </a>
+  <div class="acoes-status">
+    <div class="status-resumido" [class.status-online]="apiDisponivel()">
+      <span class="indicador-status" aria-hidden="true"></span>
+      <span>{{ carregando() ? 'Verificando serviço' : apiDisponivel() ? 'Serviço disponível' : 'Serviço indisponível' }}</span>
+    </div>
+    <button class="botao-recarregar" type="button" (click)="verificarApi()" [disabled]="carregando()" aria-label="Atualizar status do serviço" title="Atualizar status">
+      ↻
+    </button>
+  </div>
+</header>
+
+<main id="conteudo-principal" class="pagina-inicial">
+  <section class="cabecalho-pagina" aria-labelledby="titulo-principal">
+    <div>
+      <p class="rotulo">Análise preliminar de paredes</p>
+      <h1 id="titulo-principal">Configure. Visualize. Compreenda.</h1>
       <p class="descricao">
-        Apoio inicial para informar dimensões de uma parede residencial e consultar cálculos
-        geométricos retornados pela API.
+        Modele uma parede residencial, estime materiais e consulte resultados técnicos preliminares em um fluxo guiado.
       </p>
+    </div>
+    <p class="aviso-limitacao">
+      <strong>Uso educacional e preliminar.</strong>
+      Não substitui projeto executivo, análise profissional ou verificação normativa completa.
+    </p>
+  </section>
 
-      <p class="aviso-limitacao">
-        Resultado preliminar para estudo inicial. Não substitui projeto executivo, análise profissional
-        ou verificação normativa completa.
-      </p>
+  <form class="fluxo-analise" [formGroup]="formularioDimensoes" (ngSubmit)="analisarParede()">
+    <section class="cartao etapa-configuracao" aria-labelledby="titulo-configuracao">
+      <header class="cabecalho-cartao">
+        <span class="numero-etapa" aria-hidden="true">01</span>
+        <div>
+          <p class="rotulo">Configuração</p>
+          <h2 id="titulo-configuracao">Defina a parede</h2>
+          <p class="texto-apoio">Informe o sistema construtivo e as dimensões principais.</p>
+        </div>
+      </header>
 
-      <form class="formulario-dimensoes" [formGroup]="formularioDimensoes" (ngSubmit)="analisarParede()">
+      <mat-form-field appearance="outline" class="campo-material">
+        <mat-label>Sistema construtivo e material</mat-label>
+        <mat-select formControlName="codigoMaterial" aria-label="Sistema construtivo e material">
+          @for (material of materiais(); track material.codigo) {
+            <mat-option [value]="material.codigo">
+              {{ material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA' ? 'Madeira — ' : 'Alvenaria — ' }}{{ material.nome }}
+            </mat-option>
+          }
+        </mat-select>
+        @if (formularioDimensoes.controls.codigoMaterial.touched && formularioDimensoes.controls.codigoMaterial.invalid) {
+          <mat-error>{{ mensagemCampo('codigoMaterial') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="grade-dimensoes">
         <div class="campo-medida">
           <mat-form-field appearance="outline">
             <mat-label>Comprimento</mat-label>
@@ -53,9 +94,6 @@
             @if (formularioDimensoes.controls.espessura.touched && formularioDimensoes.controls.espessura.invalid) {
               <mat-error>{{ mensagemCampo('espessura') }}</mat-error>
             }
-            @if (!paredeDeMadeiraSelecionada()) {
-              <mat-hint>Composição SINAPI controlada: 9 cm</mat-hint>
-            }
           </mat-form-field>
           <mat-form-field appearance="outline" class="seletor-unidade">
             <mat-label>Unidade</mat-label>
@@ -64,321 +102,233 @@
             </mat-select>
           </mat-form-field>
         </div>
+      </div>
 
-        <mat-form-field appearance="outline" class="campo-material">
-          <mat-label>Sistema construtivo e material</mat-label>
-          <mat-select formControlName="codigoMaterial">
-            @for (material of materiais(); track material.codigo) {
-              <mat-option [value]="material.codigo">
-                {{ material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA' ? 'Madeira — ' : 'Alvenaria — ' }}{{ material.nome }}
-              </mat-option>
-            }
-          </mat-select>
-          @if (formularioDimensoes.controls.codigoMaterial.touched && formularioDimensoes.controls.codigoMaterial.invalid) {
-            <mat-error>{{ mensagemCampo('codigoMaterial') }}</mat-error>
-          }
-        </mat-form-field>
-
-        <section class="secao-aberturas" aria-labelledby="titulo-aberturas">
-          <div class="cabecalho-aberturas">
-            <h2 id="titulo-aberturas">Aberturas</h2>
-            <div class="acoes-aberturas">
-              <button mat-stroked-button type="button" (click)="adicionarAbertura('PORTA')">Adicionar porta</button>
-              <button mat-stroked-button type="button" (click)="adicionarAbertura('JANELA')">Adicionar janela</button>
-            </div>
+      <section class="secao-aberturas" aria-labelledby="titulo-aberturas">
+        <div class="cabecalho-aberturas">
+          <div>
+            <h3 id="titulo-aberturas">Portas e janelas</h3>
+            <p class="texto-apoio">Opcional. As aberturas são posicionadas lado a lado na prévia.</p>
           </div>
-
-          <div formArrayName="aberturas" class="lista-aberturas">
-            @for (abertura of aberturas.controls; track $index; let indice = $index) {
-              <div class="linha-abertura" [formGroupName]="indice">
-                <mat-form-field appearance="outline">
-                  <mat-label>Tipo</mat-label>
-                  <mat-select formControlName="tipo">
-                    <mat-option value="PORTA">Porta</mat-option>
-                    <mat-option value="JANELA">Janela</mat-option>
-                  </mat-select>
-                  @if (abertura.get('tipo')?.touched && abertura.get('tipo')?.invalid) {
-                    <mat-error>{{ mensagemCampoAbertura(indice, 'tipo') }}</mat-error>
-                  }
-                </mat-form-field>
-
-                <div class="campo-medida-abertura">
-                  <mat-form-field appearance="outline">
-                    <mat-label>Largura</mat-label>
-                    <input
-                      matInput
-                      type="number"
-                      min="0.01"
-                      [max]="maximoAbertura(indice, 'largura')"
-                      step="0.01"
-                      formControlName="largura"
-                      (input)="limitarAbertura(indice, 'largura')"
-                    />
-                    @if (abertura.get('largura')?.touched && abertura.get('largura')?.invalid) {
-                      <mat-error>{{ mensagemCampoAbertura(indice, 'largura') }}</mat-error>
-                    }
-                  </mat-form-field>
-                  <mat-form-field appearance="outline" class="seletor-unidade-abertura">
-                    <mat-label>Unidade</mat-label>
-                    <mat-select
-                      formControlName="unidadeLargura"
-                      aria-label="Unidade da largura da abertura"
-                      (selectionChange)="limitarAbertura(indice, 'largura')"
-                    >
-                      <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
-                    </mat-select>
-                  </mat-form-field>
-                </div>
-
-                <div class="campo-medida-abertura">
-                  <mat-form-field appearance="outline">
-                    <mat-label>Altura</mat-label>
-                    <input
-                      matInput
-                      type="number"
-                      min="0.01"
-                      [max]="maximoAbertura(indice, 'altura')"
-                      step="0.01"
-                      formControlName="altura"
-                      (input)="limitarAbertura(indice, 'altura')"
-                    />
-                    @if (abertura.get('altura')?.touched && abertura.get('altura')?.invalid) {
-                      <mat-error>{{ mensagemCampoAbertura(indice, 'altura') }}</mat-error>
-                    }
-                  </mat-form-field>
-                  <mat-form-field appearance="outline" class="seletor-unidade-abertura">
-                    <mat-label>Unidade</mat-label>
-                    <mat-select
-                      formControlName="unidadeAltura"
-                      aria-label="Unidade da altura da abertura"
-                      (selectionChange)="limitarAbertura(indice, 'altura')"
-                    >
-                      <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
-                    </mat-select>
-                  </mat-form-field>
-                </div>
-
-                <mat-form-field appearance="outline">
-                  <mat-label>Qtd.</mat-label>
-                  <input matInput type="number" min="1" step="1" formControlName="quantidade" />
-                  @if (abertura.get('quantidade')?.touched && abertura.get('quantidade')?.invalid) {
-                    <mat-error>{{ mensagemCampoAbertura(indice, 'quantidade') }}</mat-error>
-                  }
-                </mat-form-field>
-
-                <button mat-stroked-button type="button" (click)="removerAbertura(indice)">Remover</button>
-              </div>
-            }
+          <div class="acoes-aberturas">
+            <button mat-stroked-button type="button" (click)="adicionarAbertura('PORTA')">Adicionar porta</button>
+            <button mat-stroked-button type="button" (click)="adicionarAbertura('JANELA')">Adicionar janela</button>
           </div>
-          @if (mensagemConflitoAberturas()) {
-            <p class="erro-conflito-aberturas" role="alert">{{ mensagemConflitoAberturas() }}</p>
-          }
-        </section>
-
-        <div class="acoes">
-          <button mat-flat-button type="submit" [disabled]="enviandoAnalise()">
-            Calcular análise
-          </button>
-          <button mat-stroked-button type="button" (click)="verificarApi()" [disabled]="carregando()">
-            Verificar API
-          </button>
         </div>
-      </form>
-    </div>
 
-    <div class="paineis">
-      <aside class="painel-status painel-visualizacao" aria-labelledby="titulo-visualizacao">
+        @if (aberturas.length === 0) {
+          <p class="estado-vazio-compacto">Nenhuma abertura adicionada.</p>
+        }
+
+        <div formArrayName="aberturas" class="lista-aberturas">
+          @for (abertura of aberturas.controls; track $index; let indice = $index) {
+            <fieldset class="linha-abertura" [formGroupName]="indice">
+              <legend>Abertura {{ indice + 1 }}</legend>
+              <mat-form-field appearance="outline">
+                <mat-label>Tipo</mat-label>
+                <mat-select formControlName="tipo">
+                  <mat-option value="PORTA">Porta</mat-option>
+                  <mat-option value="JANELA">Janela</mat-option>
+                </mat-select>
+              </mat-form-field>
+              <div class="campo-medida-abertura">
+                <mat-form-field appearance="outline">
+                  <mat-label>Largura</mat-label>
+                  <input matInput type="number" min="0.01" [max]="maximoAbertura(indice, 'largura')" step="0.01" formControlName="largura" (input)="limitarAbertura(indice, 'largura')" />
+                  @if (abertura.get('largura')?.touched && abertura.get('largura')?.invalid) {
+                    <mat-error>{{ mensagemCampoAbertura(indice, 'largura') }}</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field appearance="outline" class="seletor-unidade-abertura">
+                  <mat-label>Unidade</mat-label>
+                  <mat-select formControlName="unidadeLargura" aria-label="Unidade da largura da abertura" (selectionChange)="limitarAbertura(indice, 'largura')">
+                    <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              </div>
+              <div class="campo-medida-abertura">
+                <mat-form-field appearance="outline">
+                  <mat-label>Altura</mat-label>
+                  <input matInput type="number" min="0.01" [max]="maximoAbertura(indice, 'altura')" step="0.01" formControlName="altura" (input)="limitarAbertura(indice, 'altura')" />
+                  @if (abertura.get('altura')?.touched && abertura.get('altura')?.invalid) {
+                    <mat-error>{{ mensagemCampoAbertura(indice, 'altura') }}</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field appearance="outline" class="seletor-unidade-abertura">
+                  <mat-label>Unidade</mat-label>
+                  <mat-select formControlName="unidadeAltura" aria-label="Unidade da altura da abertura" (selectionChange)="limitarAbertura(indice, 'altura')">
+                    <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              </div>
+              <mat-form-field appearance="outline" class="campo-quantidade">
+                <mat-label>Quantidade</mat-label>
+                <input matInput type="number" min="1" step="1" formControlName="quantidade" />
+              </mat-form-field>
+              <button mat-button type="button" class="acao-remover" (click)="removerAbertura(indice)" [attr.aria-label]="'Remover abertura ' + (indice + 1)">Remover</button>
+            </fieldset>
+          }
+        </div>
+        @if (mensagemConflitoAberturas()) {
+          <p class="mensagem mensagem-erro" role="alert">{{ mensagemConflitoAberturas() }}</p>
+        }
+      </section>
+
+      <div class="acoes-formulario">
+        <button mat-flat-button type="submit" [disabled]="enviandoAnalise()">
+          {{ enviandoAnalise() ? 'Analisando…' : 'Analisar parede' }}
+        </button>
+        <button mat-stroked-button type="button" (click)="carregarCenarioDemonstracao()">Carregar exemplo</button>
+        <button mat-button type="button" (click)="limparFormulario()">Limpar</button>
+      </div>
+      @if (mensagemAnalise() && !resultadoAnalise()) {
+        <p class="mensagem" [class.mensagem-erro]="!mensagemAnalise().startsWith('Cenário')" role="status">{{ mensagemAnalise() }}</p>
+      }
+      @if (mensagemMateriais()) {
+        <p class="mensagem mensagem-erro" role="alert">{{ mensagemMateriais() }}</p>
+      }
+    </section>
+
+    <section class="cartao etapa-visualizacao" aria-labelledby="titulo-visualizacao">
+      <header class="cabecalho-cartao">
+        <span class="numero-etapa" aria-hidden="true">02</span>
         <div>
-          <p class="rotulo">Prévia 2D</p>
+          <p class="rotulo">Visualização</p>
           <h2 id="titulo-visualizacao">Parede configurada</h2>
         </div>
-
-        @if (visualizacaoParedeValida()) {
-          <div class="area-visualizacao">
-            <div
-              class="parede-visual"
-              [class.parede-madeira]="paredeDeMadeiraSelecionada()"
-              [class.parede-concreto]="paredeDeConcretoSelecionada()"
-              [style.aspect-ratio]="proporcaoVisualParede()"
-              role="img"
-              aria-label="Representação proporcional da parede e de suas aberturas"
-            >
-              @for (abertura of aberturasParaVisualizacao(); track $index) {
-                <span
-                  class="abertura-visual"
-                  [class.porta-visual]="abertura.tipo === 'PORTA'"
-                  [class.janela-visual]="abertura.tipo === 'JANELA'"
-                  [style.width]="abertura.estilo['width']"
-                  [style.height]="abertura.estilo['height']"
-                  [style.left]="abertura.estilo['left']"
-                  [style.bottom]="abertura.estilo['bottom']"
-                  [attr.aria-label]="abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'"
-                ></span>
-              }
-            </div>
+      </header>
+      @if (visualizacaoParedeValida()) {
+        <div class="area-visualizacao">
+          <div class="parede-visual" [class.parede-madeira]="paredeDeMadeiraSelecionada()" [class.parede-concreto]="paredeDeConcretoSelecionada()" [style.aspect-ratio]="proporcaoVisualParede()" role="img" aria-label="Representação proporcional da parede e de suas aberturas">
+            @for (abertura of aberturasParaVisualizacao(); track $index) {
+              <span class="abertura-visual" [class.porta-visual]="abertura.tipo === 'PORTA'" [class.janela-visual]="abertura.tipo === 'JANELA'" [style.width]="abertura.estilo['width']" [style.height]="abertura.estilo['height']" [style.left]="abertura.estilo['left']" [style.bottom]="abertura.estilo['bottom']" [attr.aria-label]="abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'"></span>
+            }
           </div>
-          <div class="legenda-visualizacao">
-            <span>{{ nomeMaterialSelecionado() }}</span>
-            <span>Espessura: {{ espessuraInformada() }}</span>
-          </div>
-        } @else {
-          <p class="texto-apoio">Informe comprimento e altura válidos para gerar a prévia proporcional.</p>
-        }
-      </aside>
-
-      <aside class="painel-status" aria-labelledby="titulo-resultado">
-        <div>
-          <p class="rotulo">Resultado</p>
-          <h2 id="titulo-resultado">Análise geométrica</h2>
         </div>
+        <div class="legenda-visualizacao">
+          <span>{{ nomeMaterialSelecionado() }}</span>
+          <span>Espessura: {{ espessuraInformada() }}</span>
+        </div>
+      } @else {
+        <div class="estado-vazio">
+          <span aria-hidden="true">▱</span>
+          <p>Informe comprimento e altura para gerar a prévia proporcional.</p>
+        </div>
+      }
+      <p class="nota-visualizacao">Representação esquemática para compreensão. Não é desenho executivo.</p>
+    </section>
+  </form>
 
-        @if (enviandoAnalise()) {
-          <div class="estado-api">
-            <mat-progress-spinner mode="indeterminate" diameter="28" />
-            <span>Calculando análise...</span>
+  <section class="cartao secao-resultados" aria-labelledby="titulo-resultados">
+    <header class="cabecalho-cartao cabecalho-resultados">
+      <span class="numero-etapa" aria-hidden="true">03</span>
+      <div>
+        <p class="rotulo">Resultados</p>
+        <h2 id="titulo-resultados">Quantitativos e recomendações</h2>
+        <p class="texto-apoio">Os valores essenciais aparecem primeiro. Memórias e referências podem ser abertas quando necessário.</p>
+      </div>
+    </header>
+
+    @if (enviandoAnalise()) {
+      <div class="estado-central" role="status" aria-live="polite">
+        <mat-progress-spinner mode="indeterminate" diameter="32" />
+        <p>Calculando áreas, materiais e resultados técnicos…</p>
+      </div>
+    } @else if (resultadoAnalise(); as resultado) {
+      @if (configuracaoAnalisada(); as configuracao) {
+        <section class="resumo-configuracao" aria-labelledby="titulo-resumo">
+          <div>
+            <p class="rotulo">Configuração analisada</p>
+            <h3 id="titulo-resumo">{{ configuracao.material }}</h3>
           </div>
-        } @else if (resultadoAnalise()) {
-          <dl>
-            <div>
-              <dt>Área</dt>
-              <dd>{{ resultadoAnalise()?.area }} m²</dd>
-            </div>
-            <div>
-              <dt>Volume</dt>
-              <dd>{{ resultadoAnalise()?.volume }} m³</dd>
-            </div>
-            <div>
-              <dt>Portas</dt>
-              <dd>{{ resultadoAnalise()?.areaPortas }} m²</dd>
-            </div>
-            <div>
-              <dt>Janelas</dt>
-              <dd>{{ resultadoAnalise()?.areaJanelas }} m²</dd>
-            </div>
-            <div>
-              <dt>Aberturas</dt>
-              <dd>{{ resultadoAnalise()?.areaAberturas }} m²</dd>
-            </div>
-            <div>
-              <dt>Área líquida</dt>
-              <dd>{{ resultadoAnalise()?.areaLiquida }} m²</dd>
-            </div>
-            <div>
-              <dt>Material</dt>
-              <dd>{{ resultadoAnalise()?.estimativaMaterial?.nomeMaterial }}</dd>
-            </div>
-            <div>
-              <dt>Estimativa</dt>
-              <dd>
-                {{ resultadoAnalise()?.estimativaMaterial?.quantidade }}
-                {{ resultadoAnalise()?.estimativaMaterial?.unidade }}
-              </dd>
-            </div>
-            <div>
-              <dt>Tratamento de perdas</dt>
-              <dd>
-                @if ((resultadoAnalise()?.estimativaMaterial?.percentualPerda ?? 0) > 0) {
-                  {{ resultadoAnalise()?.estimativaMaterial?.percentualPerda }}% adicionais
-                } @else {
-                  Incluídas no coeficiente publicado
-                }
-              </dd>
-            </div>
-          </dl>
-          @if ((resultadoAnalise()?.estimativaMaterial?.componentes?.length ?? 0) > 0) {
-            <section class="resultados-tecnicos" aria-labelledby="titulo-composicao-material">
-              <h3 id="titulo-composicao-material">Composição estimada</h3>
-              @for (componente of resultadoAnalise()?.estimativaMaterial?.componentes ?? []; track componente.componente) {
-                <article class="resultado-tecnico">
-                  <strong>{{ componente.componente }}</strong>
-                  <p class="valor-regra">{{ componente.quantidade }} {{ componente.unidade }}</p>
-                  <p class="texto-apoio">{{ componente.memoriaCalculo }}</p>
+          <ul>
+            <li><strong>{{ configuracao.comprimento }} × {{ configuracao.altura }} m</strong><span>Dimensões</span></li>
+            <li><strong>{{ configuracao.espessura }} m</strong><span>Espessura</span></li>
+            <li><strong>{{ configuracao.portas }}</strong><span>Portas</span></li>
+            <li><strong>{{ configuracao.janelas }}</strong><span>Janelas</span></li>
+          </ul>
+        </section>
+      }
+
+      <div class="grade-indicadores">
+        <article><span>Área bruta</span><strong>{{ resultado.areaBruta }} m²</strong></article>
+        <article class="indicador-destaque"><span>Área líquida</span><strong>{{ resultado.areaLiquida }} m²</strong></article>
+        <article><span>Aberturas</span><strong>{{ resultado.areaAberturas }} m²</strong></article>
+        <article><span>Volume</span><strong>{{ resultado.volume }} m³</strong></article>
+      </div>
+
+      <div class="grade-resultados">
+        <section aria-labelledby="titulo-quantitativos">
+          <h3 id="titulo-quantitativos">Estimativa de materiais</h3>
+          <p class="resultado-principal">{{ resultado.estimativaMaterial.quantidade }} <span>{{ resultado.estimativaMaterial.unidade }}</span></p>
+          <p class="texto-apoio">{{ resultado.estimativaMaterial.nomeMaterial }}</p>
+          <p class="selo-hipotese">
+            {{ resultado.estimativaMaterial.percentualPerda > 0 ? resultado.estimativaMaterial.percentualPerda + '% de perda aplicada' : 'Perdas incluídas no coeficiente publicado' }}
+          </p>
+          @if ((resultado.estimativaMaterial.componentes?.length ?? 0) > 0) {
+            <div class="lista-componentes">
+              @for (componente of resultado.estimativaMaterial.componentes ?? []; track componente.componente) {
+                <article>
+                  <span>{{ componente.componente }}</span>
+                  <strong>{{ componente.quantidade }} {{ componente.unidade }}</strong>
+                  <details><summary>Ver memória</summary><p>{{ textoParaExibicao(componente.memoriaCalculo) }}</p></details>
                 </article>
               }
-            </section>
+            </div>
           }
-          <p class="texto-apoio">{{ resultadoAnalise()?.memoriaCalculoAberturas }}</p>
+          <details class="detalhe-tecnico">
+            <summary>Memória das aberturas</summary>
+            <p>{{ resultado.memoriaCalculoAberturas }}</p>
+          </details>
+        </section>
 
-          <section class="resultados-tecnicos" aria-labelledby="titulo-resultados-tecnicos">
-            <h3 id="titulo-resultados-tecnicos">Resultados técnicos preliminares</h3>
-            <details class="resultado-tecnico">
-              <summary>Como interpretar este resultado</summary>
-              <p><strong>Informação:</strong> cálculo ou orientação dentro do recorte disponível.</p>
-              <p><strong>Atenção:</strong> hipótese ou limitação que precisa de avaliação técnica.</p>
-              <p><strong>Alerta:</strong> configuração fora da aplicabilidade; nenhum valor deve ser inferido.</p>
-              <p><strong>Entrada inválida:</strong> a análise só continua depois da correção dos dados.</p>
-              <p class="texto-apoio">Nenhum nível representa aprovação normativa, segurança estrutural ou autorização para executar a obra.</p>
-            </details>
-            @for (regra of resultadoAnalise()?.resultadosRegrasTecnicas ?? []; track regra.codigoRegra) {
-              <article class="resultado-tecnico" [class.resultado-alerta]="regra.nivel === 'ALERTA' || regra.nivel === 'ENTRADA_INVALIDA'">
-                <div class="cabecalho-resultado-tecnico">
-                  <strong>{{ regra.nome }} · {{ regra.codigoRegra }} v{{ regra.versao }}</strong>
-                  <span class="nivel-regra">{{ textoNivel(regra.nivel) }}</span>
-                </div>
-                <p>{{ regra.mensagem }}</p>
-                @if (regra.aplicavel && regra.valor !== null) {
-                  <p class="valor-regra">{{ regra.valor }} {{ regra.unidade }}</p>
-                }
-                <p><strong>Aplicabilidade:</strong> {{ regra.motivoAplicabilidade }}</p>
-                <p><strong>Interpretação:</strong> {{ regra.interpretacao }}</p>
-                @if (regra.memoriaCalculo) {
-                  <p class="texto-apoio"><strong>Memória de cálculo:</strong> {{ regra.memoriaCalculo }}</p>
-                }
-                <p class="fonte-regra"><strong>Fonte histórica aplicada:</strong> {{ regra.fonte }}</p>
-                <p class="texto-apoio"><strong>Referências atuais relacionadas:</strong> {{ regra.referenciaAtualRelacionada }}</p>
-                <p class="texto-apoio"><strong>Limitações:</strong> {{ regra.limitacoes }}</p>
-              </article>
-            }
-          </section>
-        } @else if (mensagemAnalise()) {
-          <div class="estado-api alerta">
-            <span class="indicador-status" aria-hidden="true"></span>
-            <span>{{ mensagemAnalise() }}</span>
-          </div>
-        } @else {
-          <p class="texto-apoio">Informe as dimensões da parede para visualizar área e volume.</p>
-        }
+        <section aria-labelledby="titulo-recomendacoes">
+          <h3 id="titulo-recomendacoes">Recomendações técnicas</h3>
+          @for (regra of resultado.resultadosRegrasTecnicas; track regra.codigoRegra) {
+            <article class="regra-tecnica" [class.regra-alerta]="regra.nivel === 'ALERTA' || regra.nivel === 'ENTRADA_INVALIDA'" [class.regra-atencao]="regra.nivel === 'ATENCAO'">
+              <header>
+                <span class="nivel-regra">{{ textoNivel(regra.nivel) }}</span>
+                <small>{{ regra.codigoRegra }} · v{{ regra.versao }}</small>
+              </header>
+              <h4>{{ regra.nome }}</h4>
+            <p>{{ textoParaExibicao(regra.mensagem) }}</p>
+              @if (regra.aplicavel && regra.valor !== null) {
+                <p class="resultado-principal">{{ regra.valor }} <span>{{ regra.unidade }}</span></p>
+              }
+              <p><strong>Aplicabilidade:</strong> {{ textoParaExibicao(regra.motivoAplicabilidade) }}</p>
+              <details class="detalhe-tecnico">
+                <summary>Interpretação, memória e fontes</summary>
+                <p><strong>Interpretação:</strong> {{ textoParaExibicao(regra.interpretacao) }}</p>
+                @if (regra.memoriaCalculo) { <p><strong>Memória:</strong> {{ textoParaExibicao(regra.memoriaCalculo) }}</p> }
+                <p><strong>Fonte histórica aplicada:</strong> {{ regra.fonte }}</p>
+                <p><strong>Referências atuais relacionadas:</strong> {{ regra.referenciaAtualRelacionada }}</p>
+                <p><strong>Limitações:</strong> {{ textoParaExibicao(regra.limitacoes) }}</p>
+              </details>
+            </article>
+          } @empty {
+            <p class="estado-vazio-compacto">Nenhuma recomendação técnica foi retornada.</p>
+          }
+        </section>
+      </div>
 
-        @if (mensagemMateriais()) {
-          <p class="texto-alerta">{{ mensagemMateriais() }}</p>
-        }
-      </aside>
-
-      <aside class="painel-status painel-backend" aria-labelledby="titulo-status">
+      <details class="como-interpretar">
+        <summary>Como interpretar estes resultados</summary>
         <div>
-          <p class="rotulo">Backend</p>
-          <h2 id="titulo-status">Status da API</h2>
+          <p><strong>Informação:</strong> cálculo ou orientação dentro do recorte disponível.</p>
+          <p><strong>Atenção:</strong> hipótese ou limitação importante para interpretar o resultado.</p>
+          <p><strong>Alerta:</strong> configuração fora da aplicabilidade; nenhum valor deve ser inferido.</p>
+          <p>Nenhum nível representa aprovação normativa, segurança estrutural ou autorização para executar a obra.</p>
         </div>
-
-        @if (carregando()) {
-          <div class="estado-api">
-            <mat-progress-spinner mode="indeterminate" diameter="28" />
-            <span>Verificando disponibilidade...</span>
-          </div>
-        } @else if (apiDisponivel()) {
-          <div class="estado-api sucesso">
-            <span class="indicador-status" aria-hidden="true"></span>
-            <span>API disponível</span>
-          </div>
-          <dl>
-            <div>
-              <dt>Aplicação</dt>
-              <dd>{{ respostaHealth()?.aplicacao }}</dd>
-            </div>
-            <div>
-              <dt>Status</dt>
-              <dd>{{ respostaHealth()?.status }}</dd>
-            </div>
-          </dl>
-        } @else {
-          <div class="estado-api alerta">
-            <span class="indicador-status" aria-hidden="true"></span>
-            <span>{{ mensagemErro() }}</span>
-          </div>
-        }
-      </aside>
-    </div>
+      </details>
+    } @else {
+      <div class="estado-vazio estado-resultados">
+        <span aria-hidden="true">03</span>
+        <h3>Pronto para analisar</h3>
+        <p>Preencha a configuração e selecione “Analisar parede” para ver os resultados.</p>
+      </div>
+    }
   </section>
+
 </main>
 
 <router-outlet />
