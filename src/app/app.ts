@@ -179,17 +179,21 @@ export class App implements OnInit {
       : (this.materiais()[0]?.codigo ?? '');
 
     this.formularioDimensoes.reset({
-      comprimento: 4,
+      comprimento: 8,
       unidadeComprimento: 'm',
-      altura: 3,
+      altura: 2.8,
       unidadeAltura: 'm',
       espessura: 9,
       unidadeEspessura: 'cm',
       codigoMaterial,
     });
     this.aberturas.clear();
+    this.adicionarAbertura('JANELA');
+    this.aberturas.at(0).patchValue({ largura: 1.2, altura: 1.2, quantidade: 1 });
     this.adicionarAbertura('PORTA');
-    this.aberturas.at(0).patchValue({ largura: 0.8, altura: 2.1, quantidade: 1 });
+    this.aberturas.at(1).patchValue({ largura: 0.9, altura: 2.1, quantidade: 1 });
+    this.adicionarAbertura('JANELA');
+    this.aberturas.at(2).patchValue({ largura: 1.2, altura: 1.2, quantidade: 1 });
     this.resultadoAnalise.set(null);
     this.configuracaoAnalisada.set(null);
     this.mensagemAnalise.set('Cenário carregado. Revise a configuração e selecione “Analisar parede”.');
@@ -326,13 +330,19 @@ export class App implements OnInit {
       Array.from({ length: Math.max(0, abertura.quantidade) }, () => abertura),
     );
 
-    let esquerdaAcumulada = 0;
+    const larguraOcupadaPercentual = aberturas.reduce(
+      (total, abertura) => total + Math.min(100, Math.max(0, (abertura.largura / comprimentoParede) * 100)),
+      0,
+    );
+    const espacoLivrePercentual = Math.max(0, 100 - larguraOcupadaPercentual);
+    const espacamentoPercentual = espacoLivrePercentual / (aberturas.length + 1);
+    let esquerdaAcumulada = espacamentoPercentual;
 
     return aberturas.map((abertura) => {
       const larguraPercentual = Math.min(100, Math.max(0, (abertura.largura / comprimentoParede) * 100));
       const alturaPercentual = Math.min(100, Math.max(0, (abertura.altura / alturaParede) * 100));
       const esquerda = esquerdaAcumulada;
-      esquerdaAcumulada += larguraPercentual;
+      esquerdaAcumulada += larguraPercentual + espacamentoPercentual;
       const base = abertura.tipo === 'PORTA' ? 0 : Math.max(0, (100 - alturaPercentual) / 2);
 
       return {

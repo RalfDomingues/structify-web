@@ -42,7 +42,7 @@ describe('App', () => {
         resultadosRegrasTecnicas: [
           {
             codigoRegra: 'CARGA_LINEAR_PAREDE_001',
-            nome: 'Carga linear preliminar da parede sobre viga',
+            nome: 'Ação linear preliminar da parede sobre eventual viga',
             nivel: 'ALERTA',
             aplicavel: false,
             mensagem: 'A configuração informada não é coberta pela fonte.',
@@ -77,7 +77,7 @@ describe('App', () => {
         },
         {
           codigo: 'TABUA_E_MATA_JUNTA',
-          nome: 'Parede de tábuas e mata-juntas',
+          nome: 'Vedação simplificada de madeira em duas faces',
           sistemaConstrutivo: 'TABUA_E_MATA_JUNTA',
           unidadeEstimativa: 'm²',
           percentualPerda: 10,
@@ -177,7 +177,7 @@ describe('App', () => {
     expect(compiled.textContent).toContain('Perdas incluídas no coeficiente publicado');
     expect(compiled.textContent).toContain('Recomendações técnicas');
     expect(compiled.textContent).toContain('Como interpretar estes resultados');
-    expect(compiled.textContent).toContain('Carga linear preliminar da parede sobre viga');
+    expect(compiled.textContent).toContain('Ação linear preliminar da parede sobre eventual viga');
     expect(compiled.textContent).toContain('CARGA_LINEAR_PAREDE_001 · v1.0.0');
     expect(compiled.textContent).toContain('Aplicabilidade:');
     expect(compiled.textContent).toContain('A espessura informada não consta na tabela.');
@@ -365,7 +365,7 @@ describe('App', () => {
     expect(app.aberturas.at(0).get('altura').value).toBe(2000);
   });
 
-  it('deve posicionar aberturas lado a lado sem sobreposição na prévia', async () => {
+  it('deve distribuir aberturas uniformemente sem sobreposição na prévia', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -378,8 +378,10 @@ describe('App', () => {
 
     const aberturas = app.aberturasParaVisualizacao();
 
-    expect(aberturas[0].estilo).toEqual(expect.objectContaining({ left: '0%', width: '25%', bottom: '0%' }));
-    expect(aberturas[1].estilo).toEqual(expect.objectContaining({ left: '25%', width: '25%', bottom: '0%' }));
+    expect(Number.parseFloat(aberturas[0].estilo.left)).toBeCloseTo(16.67, 2);
+    expect(Number.parseFloat(aberturas[1].estilo.left)).toBeCloseTo(58.33, 2);
+    expect(aberturas[0].estilo).toEqual(expect.objectContaining({ width: '25%', bottom: '0%' }));
+    expect(aberturas[1].estilo).toEqual(expect.objectContaining({ width: '25%', bottom: '0%' }));
   });
 
   it('deve bloquear a análise e a prévia quando as aberturas atravessarem o limite da parede', async () => {
@@ -445,15 +447,21 @@ describe('App', () => {
 
     expect(app.formularioDimensoes.getRawValue()).toEqual(
       expect.objectContaining({
-        comprimento: 4,
-        altura: 3,
+        comprimento: 8,
+        altura: 2.8,
         espessura: 9,
         codigoMaterial: 'BLOCO_CERAMICO',
       }),
     );
-    expect(app.aberturas).toHaveLength(1);
+    expect(app.aberturas).toHaveLength(3);
     expect(app.aberturas.at(0).getRawValue()).toEqual(
-      expect.objectContaining({ tipo: 'PORTA', largura: 0.8, altura: 2.1, quantidade: 1 }),
+      expect.objectContaining({ tipo: 'JANELA', largura: 1.2, altura: 1.2, quantidade: 1 }),
+    );
+    expect(app.aberturas.at(1).getRawValue()).toEqual(
+      expect.objectContaining({ tipo: 'PORTA', largura: 0.9, altura: 2.1, quantidade: 1 }),
+    );
+    expect(app.aberturas.at(2).getRawValue()).toEqual(
+      expect.objectContaining({ tipo: 'JANELA', largura: 1.2, altura: 1.2, quantidade: 1 }),
     );
     expect(app.mensagemAnalise()).toContain('Cenário carregado');
   });
