@@ -104,6 +104,10 @@
         </div>
       </div>
 
+      @if (avisoEspessuraMaterial()) {
+        <p class="mensagem mensagem-alerta" role="status">{{ avisoEspessuraMaterial() }}</p>
+      }
+
       <section class="secao-aberturas" aria-labelledby="titulo-aberturas">
         <div class="cabecalho-aberturas">
           <div>
@@ -121,7 +125,7 @@
         }
 
         <div formArrayName="aberturas" class="lista-aberturas">
-          @for (abertura of aberturas.controls; track $index; let indice = $index) {
+          @for (abertura of aberturas.controls; track abertura; let indice = $index) {
             <fieldset class="linha-abertura" [formGroupName]="indice">
               <legend>Abertura {{ indice + 1 }}</legend>
               <mat-form-field appearance="outline">
@@ -134,14 +138,14 @@
               <div class="campo-medida-abertura">
                 <mat-form-field appearance="outline">
                   <mat-label>Largura</mat-label>
-                  <input matInput type="number" min="0.01" [max]="maximoAbertura(indice, 'largura')" step="0.01" formControlName="largura" (input)="limitarAbertura(indice, 'largura')" />
+                  <input matInput type="number" min="0.01" [max]="maximoAbertura(indice, 'largura')" step="0.01" formControlName="largura" />
                   @if (abertura.get('largura')?.touched && abertura.get('largura')?.invalid) {
                     <mat-error>{{ mensagemCampoAbertura(indice, 'largura') }}</mat-error>
                   }
                 </mat-form-field>
                 <mat-form-field appearance="outline" class="seletor-unidade-abertura">
                   <mat-label>Unidade</mat-label>
-                  <mat-select formControlName="unidadeLargura" aria-label="Unidade da largura da abertura" (selectionChange)="limitarAbertura(indice, 'largura')">
+                  <mat-select formControlName="unidadeLargura" aria-label="Unidade da largura da abertura">
                     <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
                   </mat-select>
                 </mat-form-field>
@@ -149,14 +153,14 @@
               <div class="campo-medida-abertura">
                 <mat-form-field appearance="outline">
                   <mat-label>Altura</mat-label>
-                  <input matInput type="number" min="0.01" [max]="maximoAbertura(indice, 'altura')" step="0.01" formControlName="altura" (input)="limitarAbertura(indice, 'altura')" />
+                  <input matInput type="number" min="0.01" [max]="maximoAbertura(indice, 'altura')" step="0.01" formControlName="altura" />
                   @if (abertura.get('altura')?.touched && abertura.get('altura')?.invalid) {
                     <mat-error>{{ mensagemCampoAbertura(indice, 'altura') }}</mat-error>
                   }
                 </mat-form-field>
                 <mat-form-field appearance="outline" class="seletor-unidade-abertura">
                   <mat-label>Unidade</mat-label>
-                  <mat-select formControlName="unidadeAltura" aria-label="Unidade da altura da abertura" (selectionChange)="limitarAbertura(indice, 'altura')">
+                  <mat-select formControlName="unidadeAltura" aria-label="Unidade da altura da abertura">
                     <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
                   </mat-select>
                 </mat-form-field>
@@ -260,11 +264,21 @@
       <div class="grade-resultados">
         <section aria-labelledby="titulo-quantitativos">
           <h3 id="titulo-quantitativos">Estimativa de materiais</h3>
-          <p class="resultado-principal">{{ resultado.estimativaMaterial.quantidade }} <span>{{ resultado.estimativaMaterial.unidade }}</span></p>
+          @if (resultado.estimativaMaterial.aplicavel) {
+            <p class="resultado-principal">{{ resultado.estimativaMaterial.quantidade }} <span>{{ resultado.estimativaMaterial.unidade }}</span></p>
+          } @else {
+            <p class="selo-hipotese">Quantitativo não aplicável</p>
+            <p class="texto-apoio">{{ resultado.estimativaMaterial.motivoNaoAplicabilidade }}</p>
+          }
           <p class="texto-apoio">{{ resultado.estimativaMaterial.nomeMaterial }}</p>
-          <p class="selo-hipotese">
-            {{ resultado.estimativaMaterial.percentualPerda > 0 ? resultado.estimativaMaterial.percentualPerda + '% de perda aplicada' : 'Perdas incluídas no coeficiente publicado' }}
-          </p>
+		  @if (resultado.estimativaMaterial.aviso) {
+			<p class="aviso-formulario"><strong>Atenção:</strong> {{ resultado.estimativaMaterial.aviso }}</p>
+		  }
+          @if (resultado.estimativaMaterial.aplicavel) {
+            <p class="selo-hipotese">
+              {{ resultado.estimativaMaterial.percentualPerda > 0 ? resultado.estimativaMaterial.percentualPerda + '% de perda aplicada' : 'Perdas incluídas no coeficiente publicado' }}
+            </p>
+          }
           @if ((resultado.estimativaMaterial.componentes?.length ?? 0) > 0) {
             <div class="lista-componentes">
               @for (componente of resultado.estimativaMaterial.componentes ?? []; track componente.componente) {

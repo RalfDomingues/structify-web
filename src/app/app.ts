@@ -145,6 +145,29 @@ export class App implements OnInit {
     return '';
   }
 
+  protected avisoEspessuraMaterial(): string {
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const material = this.materiais().find((item) => item.codigo === dimensoes.codigoMaterial);
+    if (!material || dimensoes.espessura === null) {
+      return '';
+    }
+
+    const espessuraInformada = this.converterParaMetros(
+      dimensoes.espessura,
+      dimensoes.unidadeEspessura ?? 'cm',
+    );
+    if (Math.abs(espessuraInformada - material.espessuraNominalMetros) < 0.000001) {
+      return '';
+    }
+
+    const espessuraNominalCentimetros = material.espessuraNominalMetros * 100;
+    if (material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA') {
+      return `A espessura de referência deste modelo é ${espessuraNominalCentimetros} cm. O valor informado será usado na geometria, mas a composição fixa de madeira não dimensiona nem valida a espessura.`;
+    }
+
+    return `A espessura nominal deste material é ${espessuraNominalCentimetros} cm. A geometria e as regras serão analisadas com o valor informado, mas o quantitativo SINAPI pode não ser aplicável.`;
+  }
+
   protected get aberturas(): FormArray {
     return this.formularioDimensoes.controls.aberturas;
   }
@@ -260,18 +283,6 @@ export class App implements OnInit {
 
     const metros = this.converterParaMetros(valorParede, unidadeParede ?? 'm');
     return this.converterDeMetros(metros, unidadeAbertura);
-  }
-
-  protected limitarAbertura(indice: number, dimensao: 'largura' | 'altura'): void {
-    const nomeCampo = dimensao;
-    const campo = this.aberturas.at(indice).get(nomeCampo);
-    const maximo = this.maximoAbertura(indice, dimensao);
-    const valor = campo?.value;
-
-    if (maximo !== null && typeof valor === 'number' && valor > maximo) {
-      campo?.setValue(maximo);
-      campo?.markAsTouched();
-    }
   }
 
   protected proporcaoVisualParede(): string {
@@ -408,8 +419,8 @@ export class App implements OnInit {
 
     this.analiseGeometricaService.listarMateriais().subscribe({
       next: (materiais) => {
-        this.materiais.set(materiais);
-        this.formularioDimensoes.controls.codigoMaterial.setValue(materiais[0]?.codigo ?? '');
+		this.materiais.set(materiais);
+		this.formularioDimensoes.controls.codigoMaterial.setValue(materiais[0]?.codigo ?? '');
       },
       error: () => {
         this.materiais.set([]);
