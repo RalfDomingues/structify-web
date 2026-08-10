@@ -59,6 +59,9 @@ export interface EstimativaMaterial {
   percentualPerda: number;
   memoriaCalculo: string;
   componentes?: EstimativaComponente[];
+  aplicavel: boolean;
+  motivoNaoAplicabilidade: string;
+	aviso: string;
 }
 
 export interface EstimativaComponente {
@@ -74,6 +77,7 @@ export interface MaterialDisponivel {
   sistemaConstrutivo?: 'ALVENARIA' | 'TABUA_E_MATA_JUNTA';
   unidadeEstimativa: string;
   percentualPerda: number;
+  espessuraNominalMetros: number;
 }
 
 export type TipoAbertura = 'PORTA' | 'JANELA';

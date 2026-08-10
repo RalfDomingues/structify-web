@@ -34,6 +34,9 @@ describe('App', () => {
           unidade: 'un',
           percentualPerda: 0,
           memoriaCalculo: 'Composição controlada SINAPI 87503',
+          aplicavel: true,
+          motivoNaoAplicabilidade: '',
+		  aviso: '',
           componentes: [
             { componente: 'Blocos cerâmicos 9 x 19 x 19 cm', quantidade: 336, unidade: 'un', memoriaCalculo: 'coeficiente SINAPI já considera perdas' },
             { componente: 'Argamassa de assentamento 1:2:8', quantidade: 0.1176, unidade: 'm³', memoriaCalculo: 'área líquida x coeficiente SINAPI' },
@@ -42,19 +45,19 @@ describe('App', () => {
         resultadosRegrasTecnicas: [
           {
             codigoRegra: 'CARGA_LINEAR_PAREDE_001',
-            nome: 'Carga linear preliminar da parede sobre viga',
-            nivel: 'ALERTA',
-            aplicavel: false,
-            mensagem: 'A configuração informada não é coberta pela fonte.',
-            valor: null,
-            unidade: 'kgf/m',
-            memoriaCalculo: null,
-            fonte: 'Melo (2013), cap. 3, p. 31, Equação 13 e Tabela 8',
+            nome: 'Ação linear preliminar da parede sobre eventual viga',
+			nivel: 'INFORMACAO',
+			aplicavel: true,
+			mensagem: 'Ação linear preliminar calculada para a combinação coberta pela NBR 6120.',
+			valor: 2.1,
+			unidade: 'kN/m',
+			memoriaCalculo: 'q_PAR = q_p x H_p = 0.7 kN/m² x 3 m',
+			fonte: 'ABNT NBR 6120:2019, Tabela 2 — Alvenarias, p. 11',
             limitacoes: 'Não dimensiona ou verifica a viga.',
-            versao: '1.0.0',
+			versao: '2.2.0',
             interpretacao: 'O valor é uma ação permanente preliminar.',
-            motivoAplicabilidade: 'A espessura informada não consta na tabela.',
-            referenciaAtualRelacionada: 'ABNT NBR 6120:2019 e ABNT NBR 6118:2023.',
+			motivoAplicabilidade: 'A combinação possui peso por área explícito na NBR 6120.',
+			referenciaAtualRelacionada: 'Melo (2013) apresenta a relação de cálculo.',
           },
         ],
       }),
@@ -67,6 +70,7 @@ describe('App', () => {
           sistemaConstrutivo: 'ALVENARIA',
           unidadeEstimativa: 'un',
           percentualPerda: 0,
+          espessuraNominalMetros: 0.09,
         },
         {
           codigo: 'BLOCO_CONCRETO',
@@ -74,13 +78,15 @@ describe('App', () => {
           sistemaConstrutivo: 'ALVENARIA',
           unidadeEstimativa: 'un',
           percentualPerda: 0,
+          espessuraNominalMetros: 0.09,
         },
         {
           codigo: 'TABUA_E_MATA_JUNTA',
-          nome: 'Parede de tábuas e mata-juntas',
+          nome: 'Vedação simplificada de madeira em duas faces',
           sistemaConstrutivo: 'TABUA_E_MATA_JUNTA',
           unidadeEstimativa: 'm²',
           percentualPerda: 10,
+          espessuraNominalMetros: 0.1,
         },
       ]),
     );
@@ -117,9 +123,32 @@ describe('App', () => {
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Structify');
-    expect(compiled.textContent).toContain('Resultado preliminar para estudo inicial');
-    expect(compiled.textContent).toContain('Análise preliminar de elementos construtivos');
+    expect(compiled.querySelector('h1')?.textContent).toContain('Configure. Visualize. Compreenda.');
+    expect(compiled.textContent).toContain('Uso educacional e preliminar');
+    expect(compiled.textContent).toContain('Análise preliminar de paredes');
+  });
+
+  it('deve permitir espessura livre e alertar quando divergir do material', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const compiled = fixture.nativeElement as HTMLElement;
+    const campoEspessura = compiled.querySelectorAll<HTMLInputElement>('input')[2];
+
+    campoEspessura.value = '13';
+    campoEspessura.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(campoEspessura.readOnly).toBe(false);
+    expect(app.formularioDimensoes.controls.espessura.value).toBe(13);
+    expect(app.formularioDimensoes.controls.unidadeEspessura.value).toBe('cm');
+    expect(compiled.textContent).toContain('A geometria e as regras serão analisadas com o valor informado');
+
+    app.formularioDimensoes.patchValue({ codigoMaterial: 'TABUA_E_MATA_JUNTA', espessura: 15 });
+    fixture.detectChanges();
+
+    expect(compiled.textContent).toContain('a composição fixa de madeira não dimensiona nem valida a espessura');
   });
 
   it('deve exibir o status quando a API estiver disponível', async () => {
@@ -129,8 +158,8 @@ describe('App', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(statusApiServiceMock.verificar).toHaveBeenCalled();
-    expect(compiled.textContent).toContain('API disponível');
-    expect(compiled.textContent).toContain('structify-api');
+    expect(compiled.textContent).toContain('Serviço disponível');
+    expect(compiled.querySelector('[aria-label="Atualizar status do serviço"]')).toBeTruthy();
   });
 
   it('deve exibir erro quando a API estiver indisponível', async () => {
@@ -141,7 +170,7 @@ describe('App', () => {
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('API indisponível no momento.');
+    expect(compiled.textContent).toContain('Serviço indisponível');
   });
 
   it('deve enviar dimensões e exibir área e volume calculados', async () => {
@@ -174,13 +203,13 @@ describe('App', () => {
     expect(compiled.textContent).toContain('Bloco cerâmico 9 x 19 x 19 cm');
     expect(compiled.textContent).toContain('336');
     expect(compiled.textContent).toContain('Argamassa de assentamento');
-    expect(compiled.textContent).toContain('Incluídas no coeficiente publicado');
-    expect(compiled.textContent).toContain('Resultados técnicos preliminares');
-    expect(compiled.textContent).toContain('Como interpretar este resultado');
-    expect(compiled.textContent).toContain('Carga linear preliminar da parede sobre viga');
-    expect(compiled.textContent).toContain('CARGA_LINEAR_PAREDE_001 v1.0.0');
+    expect(compiled.textContent).toContain('Perdas incluídas no coeficiente publicado');
+    expect(compiled.textContent).toContain('Recomendações técnicas');
+    expect(compiled.textContent).toContain('Como interpretar estes resultados');
+    expect(compiled.textContent).toContain('Ação linear preliminar da parede sobre eventual viga');
+	expect(compiled.textContent).toContain('CARGA_LINEAR_PAREDE_001 · v2.2.0');
     expect(compiled.textContent).toContain('Aplicabilidade:');
-    expect(compiled.textContent).toContain('A espessura informada não consta na tabela.');
+	expect(compiled.textContent).toContain('peso por área explícito na NBR 6120');
     expect(compiled.textContent).toContain('Interpretação:');
     expect(compiled.textContent).toContain('Referências atuais relacionadas:');
     expect(compiled.textContent).toContain('Melo (2013)');
@@ -349,23 +378,29 @@ describe('App', () => {
     expect(compiled.textContent).toContain('Bloco de concreto');
   });
 
-  it('deve limitar as dimensões da abertura pela parede atual e pela unidade escolhida', async () => {
+  it('deve preservar o valor digitado e apenas invalidar abertura maior que a parede', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
     const app = fixture.componentInstance as any;
-    app.formularioDimensoes.patchValue({ comprimento: 2, altura: 2 });
+    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8 });
     app.adicionarAbertura('PORTA');
-    app.aberturas.at(0).patchValue({ largura: 400, unidadeLargura: 'cm', altura: 4000, unidadeAltura: 'mm' });
+    fixture.detectChanges();
+    const inputs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('input');
+    const alturaAbertura = inputs[4];
 
-    app.limitarAbertura(0, 'largura');
-    app.limitarAbertura(0, 'altura');
+    alturaAbertura.value = '12';
+    alturaAbertura.dispatchEvent(new Event('input'));
+    alturaAbertura.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
 
-    expect(app.aberturas.at(0).get('largura').value).toBe(200);
-    expect(app.aberturas.at(0).get('altura').value).toBe(2000);
+    expect(app.aberturas.at(0).get('altura').value).toBe(12);
+    expect(app.aberturas.at(0).get('altura').hasError('max')).toBe(true);
+    expect(alturaAbertura.value).toBe('12');
+    expect(fixture.nativeElement.textContent).toContain('A altura não pode superar a parede');
   });
 
-  it('deve posicionar aberturas lado a lado sem sobreposição na prévia', async () => {
+  it('deve distribuir aberturas uniformemente sem sobreposição na prévia', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -378,8 +413,10 @@ describe('App', () => {
 
     const aberturas = app.aberturasParaVisualizacao();
 
-    expect(aberturas[0].estilo).toEqual(expect.objectContaining({ left: '0%', width: '25%', bottom: '0%' }));
-    expect(aberturas[1].estilo).toEqual(expect.objectContaining({ left: '25%', width: '25%', bottom: '0%' }));
+    expect(Number.parseFloat(aberturas[0].estilo.left)).toBeCloseTo(16.67, 2);
+    expect(Number.parseFloat(aberturas[1].estilo.left)).toBeCloseTo(58.33, 2);
+    expect(aberturas[0].estilo).toEqual(expect.objectContaining({ width: '25%', bottom: '0%' }));
+    expect(aberturas[1].estilo).toEqual(expect.objectContaining({ width: '25%', bottom: '0%' }));
   });
 
   it('deve bloquear a análise e a prévia quando as aberturas atravessarem o limite da parede', async () => {
@@ -433,5 +470,83 @@ describe('App', () => {
     await fixture.whenStable();
 
     expect(compiled.textContent).toContain('A área total de aberturas não pode ser maior que a área da parede');
+  });
+
+  it('deve carregar um cenário de demonstração completo', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+
+    app.carregarCenarioDemonstracao();
+
+    expect(app.formularioDimensoes.getRawValue()).toEqual(
+      expect.objectContaining({
+        comprimento: 8,
+        altura: 2.8,
+        espessura: 9,
+        codigoMaterial: 'BLOCO_CERAMICO',
+      }),
+    );
+    expect(app.aberturas).toHaveLength(3);
+    expect(app.aberturas.at(0).getRawValue()).toEqual(
+      expect.objectContaining({ tipo: 'JANELA', largura: 1.2, altura: 1.2, quantidade: 1 }),
+    );
+    expect(app.aberturas.at(1).getRawValue()).toEqual(
+      expect.objectContaining({ tipo: 'PORTA', largura: 0.9, altura: 2.1, quantidade: 1 }),
+    );
+    expect(app.aberturas.at(2).getRawValue()).toEqual(
+      expect.objectContaining({ tipo: 'JANELA', largura: 1.2, altura: 1.2, quantidade: 1 }),
+    );
+    expect(app.mensagemAnalise()).toContain('Cenário carregado');
+  });
+
+  it('deve restaurar todos os valores ao carregar o cenário repetidamente', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
+      .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
+    const valoresEsperados = ['8', '2.8', '9', '1.2', '1.2', '1', '0.9', '2.1', '1', '1.2', '1.2', '1'];
+
+    for (let clique = 0; clique < 3; clique++) {
+      botao?.click();
+      fixture.detectChanges();
+
+      const valoresExibidos = Array.from(compiled.querySelectorAll<HTMLInputElement>('input'))
+        .map((campo) => campo.value);
+      expect(valoresExibidos).toEqual(valoresEsperados);
+    }
+  });
+
+  it('deve limpar formulário, aberturas e resultado anterior', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.carregarCenarioDemonstracao();
+    app.analisarParede();
+
+    app.limparFormulario();
+
+    expect(app.formularioDimensoes.controls.comprimento.value).toBeNull();
+    expect(app.formularioDimensoes.controls.altura.value).toBeNull();
+    expect(app.aberturas).toHaveLength(0);
+    expect(app.resultadoAnalise()).toBeNull();
+    expect(app.configuracaoAnalisada()).toBeNull();
+    expect(app.mensagemAnalise()).toBe('');
+  });
+
+  it('deve ocultar da interface observacoes sobre validacao externa pendente', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance as any;
+
+    expect(
+      app.textoParaExibicao(
+        'O resultado usa o recorte disponível. O espaçamento permanece pendente de validação técnica.',
+      ),
+    ).toBe('O resultado usa o recorte disponível.');
+    expect(app.textoParaExibicao('A hipótese depende de validação técnica.')).not.toContain('validação');
   });
 });

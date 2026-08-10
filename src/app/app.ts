@@ -54,6 +54,7 @@ export class App implements OnInit {
   protected readonly mensagemMateriais = signal('');
   protected readonly respostaHealth = signal<RespostaHealth | null>(null);
   protected readonly resultadoAnalise = signal<AnaliseGeometricaResponse | null>(null);
+  protected readonly configuracaoAnalisada = signal<ConfiguracaoAnalisada | null>(null);
   protected readonly apiDisponivel = computed(() => this.respostaHealth()?.status === 'UP');
 
   ngOnInit(): void {
@@ -97,18 +98,30 @@ export class App implements OnInit {
     this.enviandoAnalise.set(true);
     this.mensagemAnalise.set('');
     this.resultadoAnalise.set(null);
+    this.configuracaoAnalisada.set(null);
+
+    const aberturas = this.obterAberturasRequest();
+    const configuracao: ConfiguracaoAnalisada = {
+      comprimento: this.converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm'),
+      altura: this.converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
+      espessura: this.converterParaMetros(dimensoes.espessura ?? 0, dimensoes.unidadeEspessura ?? 'cm'),
+      material: this.nomeMaterialSelecionado(),
+      portas: aberturas.filter((abertura) => abertura.tipo === 'PORTA').reduce((total, abertura) => total + abertura.quantidade, 0),
+      janelas: aberturas.filter((abertura) => abertura.tipo === 'JANELA').reduce((total, abertura) => total + abertura.quantidade, 0),
+    };
 
     this.analiseGeometricaService
       .analisar({
-        comprimento: this.converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm'),
-        altura: this.converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
-        espessura: this.converterParaMetros(dimensoes.espessura ?? 0, dimensoes.unidadeEspessura ?? 'cm'),
+        comprimento: configuracao.comprimento,
+        altura: configuracao.altura,
+        espessura: configuracao.espessura,
         codigoMaterial: dimensoes.codigoMaterial ?? '',
-        aberturas: this.obterAberturasRequest(),
+        aberturas,
       })
       .subscribe({
         next: (resultado) => {
           this.resultadoAnalise.set(resultado);
+          this.configuracaoAnalisada.set(configuracao);
           this.enviandoAnalise.set(false);
         },
         error: (erro) => {
@@ -132,6 +145,29 @@ export class App implements OnInit {
     return '';
   }
 
+  protected avisoEspessuraMaterial(): string {
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const material = this.materiais().find((item) => item.codigo === dimensoes.codigoMaterial);
+    if (!material || dimensoes.espessura === null) {
+      return '';
+    }
+
+    const espessuraInformada = this.converterParaMetros(
+      dimensoes.espessura,
+      dimensoes.unidadeEspessura ?? 'cm',
+    );
+    if (Math.abs(espessuraInformada - material.espessuraNominalMetros) < 0.000001) {
+      return '';
+    }
+
+    const espessuraNominalCentimetros = material.espessuraNominalMetros * 100;
+    if (material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA') {
+      return `A espessura de referência deste modelo é ${espessuraNominalCentimetros} cm. O valor informado será usado na geometria, mas a composição fixa de madeira não dimensiona nem valida a espessura.`;
+    }
+
+    return `A espessura nominal deste material é ${espessuraNominalCentimetros} cm. A geometria e as regras serão analisadas com o valor informado, mas o quantitativo SINAPI pode não ser aplicável.`;
+  }
+
   protected get aberturas(): FormArray {
     return this.formularioDimensoes.controls.aberturas;
   }
@@ -142,6 +178,48 @@ export class App implements OnInit {
 
   protected removerAbertura(indice: number): void {
     this.aberturas.removeAt(indice);
+  }
+
+  protected limparFormulario(): void {
+    this.formularioDimensoes.reset({
+      comprimento: null,
+      unidadeComprimento: 'm',
+      altura: null,
+      unidadeAltura: 'm',
+      espessura: null,
+      unidadeEspessura: 'cm',
+      codigoMaterial: this.materiais()[0]?.codigo ?? '',
+    });
+    this.aberturas.clear();
+    this.resultadoAnalise.set(null);
+    this.configuracaoAnalisada.set(null);
+    this.mensagemAnalise.set('');
+  }
+
+  protected carregarCenarioDemonstracao(): void {
+    const codigoMaterial = this.materiais().some((material) => material.codigo === 'BLOCO_CERAMICO')
+      ? 'BLOCO_CERAMICO'
+      : (this.materiais()[0]?.codigo ?? '');
+
+    this.formularioDimensoes.reset({
+      comprimento: 8,
+      unidadeComprimento: 'm',
+      altura: 2.8,
+      unidadeAltura: 'm',
+      espessura: 9,
+      unidadeEspessura: 'cm',
+      codigoMaterial,
+    });
+    this.aberturas.clear();
+    this.adicionarAbertura('JANELA');
+    this.aberturas.at(0).patchValue({ largura: 1.2, altura: 1.2, quantidade: 1 });
+    this.adicionarAbertura('PORTA');
+    this.aberturas.at(1).patchValue({ largura: 0.9, altura: 2.1, quantidade: 1 });
+    this.adicionarAbertura('JANELA');
+    this.aberturas.at(2).patchValue({ largura: 1.2, altura: 1.2, quantidade: 1 });
+    this.resultadoAnalise.set(null);
+    this.configuracaoAnalisada.set(null);
+    this.mensagemAnalise.set('Cenário carregado. Revise a configuração e selecione “Analisar parede”.');
   }
 
   protected mensagemCampoAbertura(indice: number, nomeCampo: 'tipo' | 'largura' | 'altura' | 'quantidade'): string {
@@ -207,18 +285,6 @@ export class App implements OnInit {
     return this.converterDeMetros(metros, unidadeAbertura);
   }
 
-  protected limitarAbertura(indice: number, dimensao: 'largura' | 'altura'): void {
-    const nomeCampo = dimensao;
-    const campo = this.aberturas.at(indice).get(nomeCampo);
-    const maximo = this.maximoAbertura(indice, dimensao);
-    const valor = campo?.value;
-
-    if (maximo !== null && typeof valor === 'number' && valor > maximo) {
-      campo?.setValue(maximo);
-      campo?.markAsTouched();
-    }
-  }
-
   protected proporcaoVisualParede(): string {
     const dimensoes = this.formularioDimensoes.getRawValue();
     const comprimento = this.converterParaMetros(dimensoes.comprimento ?? 1, dimensoes.unidadeComprimento ?? 'm');
@@ -255,6 +321,14 @@ export class App implements OnInit {
     return textos[nivel];
   }
 
+  protected textoParaExibicao(texto: string): string {
+    const trechosPermitidos = texto
+      .split(/(?<=[.!?])\s+/)
+      .filter((trecho) => !/(pendente|depend\w* de validação|validação técnica|avaliação técnica|revisão técnica|supervisora)/i.test(trecho));
+
+    return trechosPermitidos.join(' ').trim() || 'Consulte as hipóteses e limitações documentadas para este resultado.';
+  }
+
   protected aberturasParaVisualizacao(): AberturaVisual[] {
     if (!this.visualizacaoParedeValida() || this.mensagemConflitoAberturas()) {
       return [];
@@ -267,13 +341,19 @@ export class App implements OnInit {
       Array.from({ length: Math.max(0, abertura.quantidade) }, () => abertura),
     );
 
-    let esquerdaAcumulada = 0;
+    const larguraOcupadaPercentual = aberturas.reduce(
+      (total, abertura) => total + Math.min(100, Math.max(0, (abertura.largura / comprimentoParede) * 100)),
+      0,
+    );
+    const espacoLivrePercentual = Math.max(0, 100 - larguraOcupadaPercentual);
+    const espacamentoPercentual = espacoLivrePercentual / (aberturas.length + 1);
+    let esquerdaAcumulada = espacamentoPercentual;
 
     return aberturas.map((abertura) => {
       const larguraPercentual = Math.min(100, Math.max(0, (abertura.largura / comprimentoParede) * 100));
       const alturaPercentual = Math.min(100, Math.max(0, (abertura.altura / alturaParede) * 100));
       const esquerda = esquerdaAcumulada;
-      esquerdaAcumulada += larguraPercentual;
+      esquerdaAcumulada += larguraPercentual + espacamentoPercentual;
       const base = abertura.tipo === 'PORTA' ? 0 : Math.max(0, (100 - alturaPercentual) / 2);
 
       return {
@@ -339,8 +419,8 @@ export class App implements OnInit {
 
     this.analiseGeometricaService.listarMateriais().subscribe({
       next: (materiais) => {
-        this.materiais.set(materiais);
-        this.formularioDimensoes.controls.codigoMaterial.setValue(materiais[0]?.codigo ?? '');
+		this.materiais.set(materiais);
+		this.formularioDimensoes.controls.codigoMaterial.setValue(materiais[0]?.codigo ?? '');
       },
       error: () => {
         this.materiais.set([]);
@@ -397,4 +477,13 @@ type UnidadeComprimento = 'm' | 'cm' | 'mm';
 interface AberturaVisual {
   tipo: TipoAbertura;
   estilo: Record<string, string>;
+}
+
+interface ConfiguracaoAnalisada {
+  comprimento: number;
+  altura: number;
+  espessura: number;
+  material: string;
+  portas: number;
+  janelas: number;
 }
