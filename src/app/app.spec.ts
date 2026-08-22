@@ -38,8 +38,8 @@ describe('App', () => {
           motivoNaoAplicabilidade: '',
 		  aviso: '',
           componentes: [
-            { componente: 'Blocos cerâmicos 9 x 19 x 19 cm', quantidade: 336, unidade: 'un', memoriaCalculo: 'coeficiente SINAPI já considera perdas' },
-            { componente: 'Argamassa de assentamento 1:2:8', quantidade: 0.1176, unidade: 'm³', memoriaCalculo: 'área líquida x coeficiente SINAPI' },
+            { componente: 'Blocos cerâmicos 9 x 19 x 19 cm', quantidade: 336, unidade: 'un', memoriaCalculo: 'coeficiente SINAPI já considera perdas', metodoPerda: 'PERDA_INCORPORADA_NO_COEFICIENTE', percentualPerda: null, fontePerda: 'SINAPI', incidenciaPerda: 'Coeficiente dos blocos' },
+            { componente: 'Argamassa de assentamento 1:2:8', quantidade: 0.1176, unidade: 'm³', memoriaCalculo: 'área líquida x coeficiente SINAPI', metodoPerda: 'INFORMACAO_DESCONHECIDA', percentualPerda: null, fontePerda: 'Não confirmada', incidenciaPerda: 'Sem adicional do Structify' },
           ],
         },
         resultadosRegrasTecnicas: [
@@ -58,8 +58,24 @@ describe('App', () => {
             interpretacao: 'O valor é uma ação permanente preliminar.',
 			motivoAplicabilidade: 'A combinação possui peso por área explícito na NBR 6120.',
 			referenciaAtualRelacionada: 'Melo (2013) apresenta a relação de cálculo.',
+            confiabilidadeRegra: 'APLICÁVEL COM REFERÊNCIA EXATA',
+            estadoVerificacaoEstrutural: 'NÃO VERIFICADO',
+            grandeza: 'Ação permanente linear média',
+            elementoAnalisado: 'Parede como carga sobre eventual viga',
+            trechoAtuacao: 'Comprimento total da parede',
+            naturezaResultado: 'SOLICITAÇÃO — PARCELA DO PESO PRÓPRIO DA VEDAÇÃO',
           },
         ],
+        resultadoViga: {
+          codigoRegraGeometrica: 'VIGA-GEO-001', codigoRegraCarga: 'VIGA-CARGA-001',
+          vao: 4, largura: 0.12, alturaEstimadaSemArredondamento: 0.4, alturaAdotada: 0.4, fck: 25,
+          parcelasCarga: [{ codigo: 'PESO_PROPRIO_VIGA', descricao: 'Peso próprio da viga', valor: 1.2, unidade: 'kN/m', memoriaCalculo: 'q_pp = b x h x 25' }],
+          cargaCaracteristicaTotal: 3.3, momentoFletorCaracteristicoMaximo: 6.6,
+          cortanteCaracteristicoMaximo: 6.6, reacaoApoioA: 6.6, reacaoApoioB: 6.6,
+          estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'M_k = qL²/8',
+          fonte: 'Melo (2013); ABNT NBR 6118:2023; ABNT NBR 6120:2019',
+          limitacoes: 'Sem combinação ELU/ELS nem verificação resistente.',
+        },
       }),
     );
     analiseGeometricaServiceMock.listarMateriais.mockReturnValue(
@@ -85,7 +101,7 @@ describe('App', () => {
           nome: 'Vedação simplificada de madeira em duas faces',
           sistemaConstrutivo: 'TABUA_E_MATA_JUNTA',
           unidadeEstimativa: 'm²',
-          percentualPerda: 10,
+          percentualPerda: 0,
           espessuraNominalMetros: 0.1,
         },
       ]),
@@ -126,6 +142,28 @@ describe('App', () => {
     expect(compiled.querySelector('h1')?.textContent).toContain('Configure. Visualize. Compreenda.');
     expect(compiled.textContent).toContain('Uso educacional e preliminar');
     expect(compiled.textContent).toContain('Análise preliminar de paredes');
+  });
+
+  it('deve iniciar seções opcionais fechadas e abri-las ao carregar o cenário', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const secoes = compiled.querySelectorAll<HTMLDetailsElement>('.secao-objeto');
+
+    expect(secoes[0].open).toBe(false);
+    expect(secoes[1].open).toBe(false);
+    expect(secoes[2].open).toBe(false);
+
+    const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
+      .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
+    botao?.click();
+    fixture.detectChanges();
+
+    expect(secoes[0].open).toBe(true);
+    expect(secoes[1].open).toBe(true);
+    expect(secoes[2].open).toBe(true);
+    expect(compiled.querySelector('.viga-visual')).toBeTruthy();
   });
 
   it('deve permitir espessura livre e alertar quando divergir do material', async () => {
@@ -197,13 +235,17 @@ describe('App', () => {
       espessura: 0.09,
       codigoMaterial: 'BLOCO_CERAMICO',
       aberturas: [],
+      viga: null,
     });
     expect(compiled.textContent).toContain('12 m²');
     expect(compiled.textContent).toContain('1.8 m³');
     expect(compiled.textContent).toContain('Bloco cerâmico 9 x 19 x 19 cm');
     expect(compiled.textContent).toContain('336');
     expect(compiled.textContent).toContain('Argamassa de assentamento');
-    expect(compiled.textContent).toContain('Perdas incluídas no coeficiente publicado');
+    expect(compiled.textContent).not.toContain('Perdas de blocos já consideradas pelo SINAPI · acréscimo adicional do Structify: 0%');
+    expect(compiled.textContent).not.toContain('Perda de material não confirmada para este componente');
+    expect(compiled.textContent).not.toContain('Ver política de perda de material');
+    expect(compiled.textContent).toContain('Verificação estrutural: NÃO VERIFICADO');
     expect(compiled.textContent).toContain('Recomendações técnicas');
     expect(compiled.textContent).toContain('Como interpretar estes resultados');
     expect(compiled.textContent).toContain('Ação linear preliminar da parede sobre eventual viga');
@@ -214,6 +256,13 @@ describe('App', () => {
     expect(compiled.textContent).toContain('Referências atuais relacionadas:');
     expect(compiled.textContent).toContain('Melo (2013)');
     expect(compiled.textContent).toContain('Não dimensiona ou verifica a viga.');
+    expect(compiled.textContent).toContain('Viga biapoiada de concreto armado');
+    expect(compiled.textContent).toContain('6.6 kN·m');
+    expect(compiled.textContent).toContain('Carga característica total sobre a viga');
+    expect(compiled.textContent).toContain('Foram somadas somente as parcelas presentes nesta análise: Peso próprio da viga.');
+    expect(compiled.textContent).not.toContain('Peso próprio da viga e Carga distribuída da laje');
+    expect(compiled.textContent).toContain('Refere-se somente ao peso da própria viga de concreto');
+    expect(compiled.textContent).toContain('não representa, isoladamente, a carga total de um pilar');
     expect(compiled.querySelector<HTMLElement>('.parede-visual')?.style.aspectRatio).toBe('4 / 3');
   });
 
@@ -240,7 +289,118 @@ describe('App', () => {
       espessura: 0.13,
       codigoMaterial: 'BLOCO_CERAMICO',
       aberturas: [],
+      viga: null,
     });
+  });
+
+  it('deve converter as dimensões da viga e calcular a área informada da laje', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+
+    app.formularioDimensoes.patchValue({
+      comprimento: 4, altura: 3, espessura: 9, unidadeEspessura: 'cm', codigoMaterial: 'BLOCO_CERAMICO',
+      viga: {
+        vao: 400, unidadeVao: 'cm', largura: 120, unidadeLargura: 'mm', fck: 25,
+        comprimentoLaje: 500, unidadeComprimentoLaje: 'cm',
+        larguraLaje: 3000, unidadeLarguraLaje: 'mm', cargaLajePorArea: 4, cargaAdicionalLinear: null,
+      },
+    });
+    app.analisarParede();
+
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({
+      viga: {
+        vao: 4, largura: 0.12, fck: 25, cargaLajePorArea: 4,
+        areaInfluenciaLaje: 15, cargaAdicionalLinear: null,
+      },
+    }));
+  });
+
+  it('deve orientar o usuário quando as dimensões da laje estiverem incompletas', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({
+      comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
+      viga: { comprimentoLaje: 5, larguraLaje: null, cargaLajePorArea: null },
+    });
+
+    app.analisarParede();
+
+    expect(analiseGeometricaServiceMock.analisar).not.toHaveBeenCalled();
+    expect(app.mensagemAnalise()).toContain('largura da laje também precisa ser informada');
+  });
+
+  it('não deve calcular quando a viga estiver parcialmente preenchida', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({
+      comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
+      viga: { vao: 4, largura: null, fck: null },
+    });
+
+    app.analisarParede();
+
+    expect(analiseGeometricaServiceMock.analisar).not.toHaveBeenCalled();
+    expect(app.mensagemAnalise()).toContain('falta informar largura e concreto');
+  });
+
+  it('não deve calcular carga da laje sem suas duas dimensões', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({
+      comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
+      viga: { cargaLajePorArea: 4, comprimentoLaje: null, larguraLaje: null },
+    });
+
+    app.analisarParede();
+
+    expect(analiseGeometricaServiceMock.analisar).not.toHaveBeenCalled();
+    expect(app.mensagemAnalise()).toContain('informe também seu comprimento e sua largura');
+  });
+
+  it('deve remover somente os dados da viga e aceitar a análise da parede', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({
+      comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
+      viga: { vao: 4, largura: 12, fck: 25 },
+    });
+
+    app.removerDadosViga();
+    app.analisarParede();
+
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({ viga: null }));
+    expect(app.formularioDimensoes.controls.viga.value.vao).toBeNull();
+    expect(app.formularioDimensoes.controls.viga.value.largura).toBeNull();
+    expect(app.formularioDimensoes.controls.viga.value.fck).toBeNull();
+  });
+
+  it('deve remover todos os dados da laje sem alterar a viga', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({
+      viga: { vao: 4, largura: 12, fck: 25, comprimentoLaje: 5, larguraLaje: 3, cargaLajePorArea: 4 },
+    });
+
+    app.removerDadosLaje();
+
+    const dados = app.formularioDimensoes.controls.viga.value;
+    expect(dados.vao).toBe(4);
+    expect(dados.comprimentoLaje).toBeNull();
+    expect(dados.larguraLaje).toBeNull();
+    expect(dados.cargaLajePorArea).toBeNull();
+    expect(app.mensagemConfiguracaoLaje()).toBe('');
   });
 
   it('deve enviar aberturas informadas na análise', async () => {
@@ -288,6 +448,7 @@ describe('App', () => {
           quantidade: 1,
         },
       ],
+      viga: null,
     });
     expect(compiled.querySelectorAll('.porta-visual')).toHaveLength(1);
   });
@@ -354,6 +515,7 @@ describe('App', () => {
 
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith({
       comprimento: 8, altura: 3, espessura: 0.09, codigoMaterial: material, aberturas: esperado,
+      viga: null,
     });
     expect(app.aberturasParaVisualizacao()).toHaveLength(
       esperado.reduce((total, abertura) => total + abertura.quantidade, 0),
@@ -508,7 +670,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
       .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
-    const valoresEsperados = ['8', '2.8', '9', '1.2', '1.2', '1', '0.9', '2.1', '1', '1.2', '1.2', '1'];
+    const valoresEsperados = ['8', '2.8', '9', '1.2', '1.2', '1', '0.9', '2.1', '1', '1.2', '1.2', '1', '8', '12', '', '4', '2', '5'];
 
     for (let clique = 0; clique < 3; clique++) {
       botao?.click();
