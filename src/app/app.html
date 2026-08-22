@@ -54,6 +54,10 @@
         }
       </mat-form-field>
 
+      <div class="titulo-subsecao">
+        <h3>Dimensões da parede</h3>
+      </div>
+
       <div class="grade-dimensoes">
         <div class="campo-medida">
           <mat-form-field appearance="outline">
@@ -108,17 +112,19 @@
         <p class="mensagem mensagem-alerta" role="status">{{ avisoEspessuraMaterial() }}</p>
       }
 
-      <section class="secao-aberturas" aria-labelledby="titulo-aberturas">
-        <div class="cabecalho-aberturas">
+      <details class="secao-objeto secao-aberturas" [open]="secaoAberturasAberta()" (toggle)="alternarSecaoAberturas($event)">
+        <summary class="cabecalho-aberturas">
           <div>
             <h3 id="titulo-aberturas">Portas e janelas</h3>
             <p class="texto-apoio">Opcional. As aberturas são distribuídas uniformemente na prévia.</p>
           </div>
+          <span class="indicador-expansao" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="conteudo-secao-recolhivel">
           <div class="acoes-aberturas">
             <button mat-stroked-button type="button" (click)="adicionarAbertura('PORTA')">Adicionar porta</button>
             <button mat-stroked-button type="button" (click)="adicionarAbertura('JANELA')">Adicionar janela</button>
           </div>
-        </div>
 
         @if (aberturas.length === 0) {
           <p class="estado-vazio-compacto">Nenhuma abertura adicionada.</p>
@@ -176,7 +182,64 @@
         @if (mensagemConflitoAberturas()) {
           <p class="mensagem mensagem-erro" role="alert">{{ mensagemConflitoAberturas() }}</p>
         }
-      </section>
+        </div>
+      </details>
+
+      <details class="secao-objeto secao-viga" formGroupName="viga" [open]="secaoVigaAberta()" (toggle)="alternarSecaoViga($event)">
+        <summary class="cabecalho-secao-recolhivel">
+          <div>
+          <h3 id="titulo-viga">Primeira viga de concreto armado</h3>
+          <p class="texto-apoio">Informe apenas o tamanho inicial da viga. O resultado é uma estimativa preliminar, não uma aprovação estrutural.</p>
+          </div>
+          <span class="indicador-expansao" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="conteudo-secao-recolhivel">
+        <div class="grade-viga">
+          <div class="campo-medida">
+            <mat-form-field appearance="outline"><mat-label>Comprimento livre (vão)</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="vao" /><mat-hint>Distância entre os dois apoios</mat-hint></mat-form-field>
+            <mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeVao"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
+          </div>
+          <div class="campo-medida">
+            <mat-form-field appearance="outline"><mat-label>Largura da viga</mat-label><input matInput type="number" min="0.12" step="0.01" formControlName="largura" /><mat-hint>Referência usual mínima: 12 cm</mat-hint></mat-form-field>
+            <mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeLargura"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
+          </div>
+          <mat-form-field appearance="outline"><mat-label>Concreto</mat-label><mat-select formControlName="fck"><mat-option [value]="20">C20</mat-option><mat-option [value]="25">C25</mat-option><mat-option [value]="30">C30</mat-option><mat-option [value]="35">C35</mat-option><mat-option [value]="40">C40</mat-option></mat-select><mat-hint>C25 é a seleção inicial do protótipo</mat-hint></mat-form-field>
+        </div>
+        @if (mensagemConfiguracaoViga()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoViga() }}</p> }
+
+        <details class="campos-avancados">
+          <summary>Informações técnicas opcionais</summary>
+          <mat-form-field appearance="outline"><mat-label>Outra carga distribuída</mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaAdicionalLinear" /><span matTextSuffix>kN/m</span><mat-hint>Use somente quando conhecer o valor técnico</mat-hint></mat-form-field>
+        </details>
+        <button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosViga()">Remover dados da viga</button>
+        </div>
+      </details>
+
+      <details class="secao-objeto secao-laje" formGroupName="viga" [open]="secaoLajeAberta()" (toggle)="alternarSecaoLaje($event)">
+        <summary class="cabecalho-secao-recolhivel">
+          <div>
+            <h3 id="titulo-laje">Dados da laje</h3>
+            <p class="texto-apoio">Opcional. Informe as dimensões que você conhece; a carga só entra no cálculo quando também for fornecida.</p>
+          </div>
+          <span class="indicador-expansao" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="conteudo-secao-recolhivel">
+          <div class="grade-laje">
+            <div class="campo-medida campo-medida-laje">
+              <mat-form-field appearance="outline"><mat-label>Comprimento</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="comprimentoLaje" /></mat-form-field>
+              <mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeComprimentoLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
+            </div>
+            <div class="campo-medida campo-medida-laje">
+              <mat-form-field appearance="outline"><mat-label>Largura</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="larguraLaje" /></mat-form-field>
+              <mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeLarguraLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
+            </div>
+            <mat-form-field appearance="outline" class="campo-carga-laje"><mat-label>Carga conhecida</mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaLajePorArea" /><span matTextSuffix class="sufixo-unidade">kN/m²</span><mat-hint>Deixe vazio se não souber esse valor técnico</mat-hint></mat-form-field>
+          </div>
+          @if (mensagemConfiguracaoLaje()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoLaje() }}</p> }
+          <p class="nota-visualizacao">O retângulo informado é tratado como a área que descarrega nesta viga. O protótipo ainda não reconhece automaticamente apoios, outras vigas ou a direção de trabalho da laje.</p>
+          <button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosLaje()">Remover dados da laje</button>
+        </div>
+      </details>
 
       <div class="acoes-formulario">
         <button mat-flat-button type="submit" [disabled]="enviandoAnalise()">
@@ -207,11 +270,15 @@
             @for (abertura of aberturasParaVisualizacao(); track $index) {
               <span class="abertura-visual" [class.porta-visual]="abertura.tipo === 'PORTA'" [class.janela-visual]="abertura.tipo === 'JANELA'" [style.width]="abertura.estilo['width']" [style.height]="abertura.estilo['height']" [style.left]="abertura.estilo['left']" [style.bottom]="abertura.estilo['bottom']" [attr.aria-label]="abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'"></span>
             }
+            @if (vigaConfigurada()) {
+              <span class="viga-visual" [style.width]="larguraVisualViga()" aria-label="Representação esquemática da viga informada"></span>
+            }
           </div>
         </div>
         <div class="legenda-visualizacao">
           <span>{{ nomeMaterialSelecionado() }}</span>
           <span>Espessura: {{ espessuraInformada() }}</span>
+          @if (vigaConfigurada()) { <span>Viga informada</span> }
         </div>
       } @else {
         <div class="estado-vazio">
@@ -274,11 +341,6 @@
 		  @if (resultado.estimativaMaterial.aviso) {
 			<p class="aviso-formulario"><strong>Atenção:</strong> {{ resultado.estimativaMaterial.aviso }}</p>
 		  }
-          @if (resultado.estimativaMaterial.aplicavel) {
-            <p class="selo-hipotese">
-              {{ resultado.estimativaMaterial.percentualPerda > 0 ? resultado.estimativaMaterial.percentualPerda + '% de perda aplicada' : 'Perdas incluídas no coeficiente publicado' }}
-            </p>
-          }
           @if ((resultado.estimativaMaterial.componentes?.length ?? 0) > 0) {
             <div class="lista-componentes">
               @for (componente of resultado.estimativaMaterial.componentes ?? []; track componente.componente) {
@@ -305,13 +367,19 @@
                 <small>{{ regra.codigoRegra }} · v{{ regra.versao }}</small>
               </header>
               <h4>{{ regra.nome }}</h4>
+              <p class="selo-hipotese">Verificação estrutural: {{ regra.estadoVerificacaoEstrutural }}</p>
             <p>{{ textoParaExibicao(regra.mensagem) }}</p>
               @if (regra.aplicavel && regra.valor !== null) {
                 <p class="resultado-principal">{{ regra.valor }} <span>{{ regra.unidade }}</span></p>
               }
               <p><strong>Aplicabilidade:</strong> {{ textoParaExibicao(regra.motivoAplicabilidade) }}</p>
+              <p><strong>Confiabilidade da regra:</strong> {{ regra.confiabilidadeRegra }}</p>
               <details class="detalhe-tecnico">
                 <summary>Interpretação, memória e fontes</summary>
+                <p><strong>O que é:</strong> {{ regra.grandeza }}</p>
+                <p><strong>Elemento:</strong> {{ regra.elementoAnalisado }}</p>
+                <p><strong>Trecho de atuação:</strong> {{ regra.trechoAtuacao }}</p>
+                <p><strong>Natureza:</strong> {{ regra.naturezaResultado }}</p>
                 <p><strong>Interpretação:</strong> {{ textoParaExibicao(regra.interpretacao) }}</p>
                 @if (regra.memoriaCalculo) { <p><strong>Memória:</strong> {{ textoParaExibicao(regra.memoriaCalculo) }}</p> }
                 <p><strong>Fonte histórica aplicada:</strong> {{ regra.fonte }}</p>
@@ -324,6 +392,10 @@
           }
         </section>
       </div>
+
+      @if (resultado.resultadoViga; as viga) {
+        <app-resultado-viga [viga]="viga" />
+      }
 
       <details class="como-interpretar">
         <summary>Como interpretar estes resultados</summary>

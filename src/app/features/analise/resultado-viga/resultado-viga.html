@@ -1,0 +1,20 @@
+@if (viga(); as resultado) {
+  <section class="resultado-viga" aria-labelledby="titulo-resultado-viga">
+    <header>
+      <div><p class="rotulo">Pré-dimensionamento estrutural</p><h3 id="titulo-resultado-viga">Viga biapoiada de concreto armado</h3></div>
+      <span class="selo-hipotese">Verificação estrutural: não verificado</span>
+    </header>
+    <div class="grade-indicadores-viga">
+      <article><span>Seção inicial</span><strong>{{ resultado.largura }} × {{ resultado.alturaAdotada }} m</strong></article>
+      <article><span>Carga característica total sobre a viga</span><strong>{{ resultado.cargaCaracteristicaTotal }} kN/m</strong><details><summary>O que compõe este valor?</summary><p>{{ composicaoCargaTotal() }}</p></details></article>
+      <article><span>Momento máximo Mₖ</span><strong>{{ resultado.momentoFletorCaracteristicoMaximo }} kN·m</strong></article>
+      <article><span>Reação em cada apoio desta viga</span><strong>{{ resultado.cortanteCaracteristicoMaximo }} kN</strong><details><summary>O que significa este valor?</summary><p>{{ explicacaoReacaoApoio() }}</p></details></article>
+    </div>
+    <div class="lista-componentes">
+      @for (parcela of resultado.parcelasCarga; track parcela.codigo) {
+        <article><span>{{ parcela.descricao }}</span><strong>{{ parcela.valor }} {{ parcela.unidade }}</strong><details><summary>O que significa e como foi calculado?</summary><p>{{ explicacaoParcelaCarga(parcela) }}</p><p><strong>Cálculo:</strong> {{ parcela.memoriaCalculo }}</p></details></article>
+      }
+    </div>
+    <details class="detalhe-tecnico"><summary>Memória, fontes e limitações</summary><p>{{ resultado.memoriaCalculo }}</p><p><strong>Fontes:</strong> {{ resultado.fonte }}</p><p><strong>Limitações:</strong> {{ resultado.limitacoes }}</p></details>
+  </section>
+}

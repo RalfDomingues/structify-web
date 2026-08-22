@@ -10,10 +10,12 @@ import { RouterOutlet } from '@angular/router';
 import {
   AberturaRequest,
   AnaliseGeometricaResponse,
-  AnaliseGeometricaService,
   MaterialDisponivel,
   TipoAbertura,
-} from './analise-geometrica.service';
+} from './core/api/analise-geometrica.models';
+import { AnaliseGeometricaService } from './analise-geometrica.service';
+import { ResultadoVigaComponent } from './features/analise/resultado-viga/resultado-viga';
+import { converterDeMetros, converterParaMetros, UnidadeComprimento } from './shared/unidades/comprimento';
 import { RespostaHealth, StatusApiService } from './status-api.service';
 
 @Component({
@@ -25,6 +27,7 @@ import { RespostaHealth, StatusApiService } from './status-api.service';
     MatProgressSpinnerModule,
     MatSelectModule,
     ReactiveFormsModule,
+    ResultadoVigaComponent,
     RouterOutlet,
   ],
   templateUrl: './app.html',
@@ -44,6 +47,19 @@ export class App implements OnInit {
     unidadeEspessura: ['cm' as UnidadeComprimento],
     codigoMaterial: ['', [Validators.required]],
     aberturas: this.formBuilder.array([]),
+    viga: this.formBuilder.group({
+      vao: [null as number | null, [Validators.min(0.01)]],
+      unidadeVao: ['m' as UnidadeComprimento],
+      largura: [null as number | null, [Validators.min(0.01)]],
+      unidadeLargura: ['cm' as UnidadeComprimento],
+      fck: [null as number | null, [Validators.min(20)]],
+      cargaLajePorArea: [null as number | null, [Validators.min(0)]],
+      comprimentoLaje: [null as number | null, [Validators.min(0.01)]],
+      unidadeComprimentoLaje: ['m' as UnidadeComprimento],
+      larguraLaje: [null as number | null, [Validators.min(0.01)]],
+      unidadeLarguraLaje: ['m' as UnidadeComprimento],
+      cargaAdicionalLinear: [null as number | null, [Validators.min(0)]],
+    }),
   });
 
   protected readonly carregando = signal(false);
@@ -55,6 +71,9 @@ export class App implements OnInit {
   protected readonly respostaHealth = signal<RespostaHealth | null>(null);
   protected readonly resultadoAnalise = signal<AnaliseGeometricaResponse | null>(null);
   protected readonly configuracaoAnalisada = signal<ConfiguracaoAnalisada | null>(null);
+  protected readonly secaoAberturasAberta = signal(false);
+  protected readonly secaoVigaAberta = signal(false);
+  protected readonly secaoLajeAberta = signal(false);
   protected readonly apiDisponivel = computed(() => this.respostaHealth()?.status === 'UP');
 
   ngOnInit(): void {
@@ -88,6 +107,20 @@ export class App implements OnInit {
       return;
     }
 
+    const problemaLaje = this.mensagemConfiguracaoLaje();
+    if (problemaLaje) {
+      this.mensagemAnalise.set(problemaLaje);
+      this.resultadoAnalise.set(null);
+      return;
+    }
+
+    const problemaViga = this.mensagemConfiguracaoViga();
+    if (problemaViga) {
+      this.mensagemAnalise.set(problemaViga);
+      this.resultadoAnalise.set(null);
+      return;
+    }
+
     if (this.formularioDimensoes.invalid) {
       this.formularioDimensoes.markAllAsTouched();
       return;
@@ -101,6 +134,16 @@ export class App implements OnInit {
     this.configuracaoAnalisada.set(null);
 
     const aberturas = this.obterAberturasRequest();
+    const viga = dimensoes.viga;
+    const comprimentoLaje = viga?.comprimentoLaje == null ? null : this.converterParaMetros(
+      viga.comprimentoLaje,
+      viga.unidadeComprimentoLaje ?? 'm',
+    );
+    const larguraLaje = viga?.larguraLaje == null ? null : this.converterParaMetros(
+      viga.larguraLaje,
+      viga.unidadeLarguraLaje ?? 'm',
+    );
+    const possuiViga = viga?.vao != null || viga?.largura != null || viga?.fck != null;
     const configuracao: ConfiguracaoAnalisada = {
       comprimento: this.converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm'),
       altura: this.converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
@@ -117,6 +160,16 @@ export class App implements OnInit {
         espessura: configuracao.espessura,
         codigoMaterial: dimensoes.codigoMaterial ?? '',
         aberturas,
+        viga: possuiViga ? {
+          vao: this.converterParaMetros(viga?.vao ?? 0, viga?.unidadeVao ?? 'm'),
+          largura: this.converterParaMetros(viga?.largura ?? 0, viga?.unidadeLargura ?? 'cm'),
+          fck: viga?.fck ?? 0,
+          cargaLajePorArea: viga?.cargaLajePorArea ?? null,
+          areaInfluenciaLaje: viga?.cargaLajePorArea != null && comprimentoLaje !== null && larguraLaje !== null
+            ? comprimentoLaje * larguraLaje
+            : null,
+          cargaAdicionalLinear: viga?.cargaAdicionalLinear ?? null,
+        } : null,
       })
       .subscribe({
         next: (resultado) => {
@@ -173,11 +226,37 @@ export class App implements OnInit {
   }
 
   protected adicionarAbertura(tipo: TipoAbertura): void {
+    this.secaoAberturasAberta.set(true);
     this.aberturas.push(this.criarAbertura(tipo));
   }
 
   protected removerAbertura(indice: number): void {
     this.aberturas.removeAt(indice);
+  }
+
+  protected removerDadosViga(): void {
+    this.formularioDimensoes.controls.viga.patchValue({
+      vao: null,
+      unidadeVao: 'm',
+      largura: null,
+      unidadeLargura: 'cm',
+      fck: null,
+      cargaAdicionalLinear: null,
+    });
+    this.secaoVigaAberta.set(false);
+    this.mensagemAnalise.set('Dados da viga removidos. A parede pode ser analisada sem esse elemento.');
+  }
+
+  protected removerDadosLaje(): void {
+    this.formularioDimensoes.controls.viga.patchValue({
+      comprimentoLaje: null,
+      unidadeComprimentoLaje: 'm',
+      larguraLaje: null,
+      unidadeLarguraLaje: 'm',
+      cargaLajePorArea: null,
+    });
+    this.secaoLajeAberta.set(false);
+    this.mensagemAnalise.set('Dados da laje removidos.');
   }
 
   protected limparFormulario(): void {
@@ -189,11 +268,19 @@ export class App implements OnInit {
       espessura: null,
       unidadeEspessura: 'cm',
       codigoMaterial: this.materiais()[0]?.codigo ?? '',
+      viga: {
+        vao: null, unidadeVao: 'm', largura: null, unidadeLargura: 'cm', fck: null,
+        cargaLajePorArea: null, comprimentoLaje: null, unidadeComprimentoLaje: 'm',
+        larguraLaje: null, unidadeLarguraLaje: 'm', cargaAdicionalLinear: null,
+      },
     });
     this.aberturas.clear();
     this.resultadoAnalise.set(null);
     this.configuracaoAnalisada.set(null);
     this.mensagemAnalise.set('');
+    this.secaoAberturasAberta.set(false);
+    this.secaoVigaAberta.set(false);
+    this.secaoLajeAberta.set(false);
   }
 
   protected carregarCenarioDemonstracao(): void {
@@ -209,8 +296,16 @@ export class App implements OnInit {
       espessura: 9,
       unidadeEspessura: 'cm',
       codigoMaterial,
+      viga: {
+        vao: 8, unidadeVao: 'm', largura: 12, unidadeLargura: 'cm', fck: 25,
+        cargaLajePorArea: 5, comprimentoLaje: 4, unidadeComprimentoLaje: 'm',
+        larguraLaje: 2, unidadeLarguraLaje: 'm', cargaAdicionalLinear: null,
+      },
     });
     this.aberturas.clear();
+    this.secaoAberturasAberta.set(true);
+    this.secaoVigaAberta.set(true);
+    this.secaoLajeAberta.set(true);
     this.adicionarAbertura('JANELA');
     this.aberturas.at(0).patchValue({ largura: 1.2, altura: 1.2, quantidade: 1 });
     this.adicionarAbertura('PORTA');
@@ -321,12 +416,84 @@ export class App implements OnInit {
     return textos[nivel];
   }
 
+  protected vigaConfigurada(): boolean {
+    const viga = this.formularioDimensoes.controls.viga.getRawValue();
+    return viga.vao != null && viga.largura != null && viga.fck != null && !this.mensagemConfiguracaoViga();
+  }
+
+  protected larguraVisualViga(): string {
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const comprimentoParede = this.converterParaMetros(
+      dimensoes.comprimento ?? 1,
+      dimensoes.unidadeComprimento ?? 'm',
+    );
+    const vaoViga = this.converterParaMetros(
+      dimensoes.viga?.vao ?? 0,
+      dimensoes.viga?.unidadeVao ?? 'm',
+    );
+    return `${Math.min(100, Math.max(8, (vaoViga / comprimentoParede) * 100))}%`;
+  }
+
   protected textoParaExibicao(texto: string): string {
     const trechosPermitidos = texto
       .split(/(?<=[.!?])\s+/)
       .filter((trecho) => !/(pendente|depend\w* de validação|validação técnica|avaliação técnica|revisão técnica|supervisora)/i.test(trecho));
 
     return trechosPermitidos.join(' ').trim() || 'Consulte as hipóteses e limitações documentadas para este resultado.';
+  }
+
+  protected mensagemConfiguracaoLaje(): string {
+    const laje = this.formularioDimensoes.controls.viga.getRawValue();
+    const possuiComprimento = laje.comprimentoLaje !== null && laje.comprimentoLaje !== undefined;
+    const possuiLargura = laje.larguraLaje !== null && laje.larguraLaje !== undefined;
+    const possuiCarga = laje.cargaLajePorArea !== null && laje.cargaLajePorArea !== undefined;
+    if (possuiComprimento && !possuiLargura) {
+      return 'A largura da laje também precisa ser informada porque o comprimento foi preenchido.';
+    }
+    if (possuiLargura && !possuiComprimento) {
+      return 'O comprimento da laje também precisa ser informado porque a largura foi preenchida.';
+    }
+    if (possuiCarga && (!possuiComprimento || !possuiLargura)) {
+      return 'Para usar a carga da laje no cálculo, informe também seu comprimento e sua largura.';
+    }
+    return '';
+  }
+
+  protected mensagemConfiguracaoViga(): string {
+    const viga = this.formularioDimensoes.controls.viga.getRawValue();
+    const camposPrincipais = [viga.vao, viga.largura, viga.fck];
+    const quantidadeInformada = camposPrincipais.filter((valor) => valor !== null && valor !== undefined).length;
+    if (quantidadeInformada > 0 && quantidadeInformada < camposPrincipais.length) {
+      const camposAusentes = [
+        viga.vao == null ? 'comprimento livre' : '',
+        viga.largura == null ? 'largura' : '',
+        viga.fck == null ? 'concreto' : '',
+      ].filter(Boolean).join(' e ');
+      return `Complete os dados da viga: falta informar ${camposAusentes}. Para analisar somente a parede, deixe todos os campos da viga vazios.`;
+    }
+    if (quantidadeInformada === 0) {
+      if (viga.cargaLajePorArea != null || viga.cargaAdicionalLinear != null) {
+        return 'Para usar cargas da laje ou cargas adicionais, informe primeiro os dados completos da viga.';
+      }
+      return '';
+    }
+    const larguraMetros = this.converterParaMetros(viga.largura ?? 0, viga.unidadeLargura ?? 'cm');
+    if (larguraMetros < 0.12) {
+      return 'A largura inicial da viga deve ser de pelo menos 12 cm.';
+    }
+    return '';
+  }
+
+  protected alternarSecaoAberturas(evento: Event): void {
+    this.secaoAberturasAberta.set((evento.target as HTMLDetailsElement).open);
+  }
+
+  protected alternarSecaoViga(evento: Event): void {
+    this.secaoVigaAberta.set((evento.target as HTMLDetailsElement).open);
+  }
+
+  protected alternarSecaoLaje(evento: Event): void {
+    this.secaoLajeAberta.set((evento.target as HTMLDetailsElement).open);
   }
 
   protected aberturasParaVisualizacao(): AberturaVisual[] {
@@ -395,23 +562,11 @@ export class App implements OnInit {
   }
 
   private converterParaMetros(valor: number, unidade: UnidadeComprimento): number {
-    const fatoresPorUnidade: Record<UnidadeComprimento, number> = {
-      m: 1,
-      cm: 100,
-      mm: 1000,
-    };
-
-    return valor / fatoresPorUnidade[unidade];
+    return converterParaMetros(valor, unidade);
   }
 
   private converterDeMetros(valor: number, unidade: UnidadeComprimento): number {
-    const fatoresPorUnidade: Record<UnidadeComprimento, number> = {
-      m: 1,
-      cm: 100,
-      mm: 1000,
-    };
-
-    return valor * fatoresPorUnidade[unidade];
+    return converterDeMetros(valor, unidade);
   }
 
   private carregarMateriais(): void {
@@ -471,8 +626,6 @@ export class App implements OnInit {
     );
   }
 }
-
-type UnidadeComprimento = 'm' | 'cm' | 'mm';
 
 interface AberturaVisual {
   tipo: TipoAbertura;

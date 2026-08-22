@@ -1,0 +1,126 @@
+export interface AnaliseGeometricaRequest {
+  comprimento: number;
+  altura: number;
+  espessura: number;
+  codigoMaterial: string;
+  aberturas: AberturaRequest[];
+  viga: VigaRequest | null;
+}
+
+export interface VigaRequest {
+  vao: number;
+  largura: number;
+  fck: number;
+  cargaLajePorArea: number | null;
+  areaInfluenciaLaje: number | null;
+  cargaAdicionalLinear: number | null;
+}
+
+export interface AberturaRequest {
+  tipo: TipoAbertura;
+  largura: number;
+  altura: number;
+  quantidade: number;
+}
+
+export interface AnaliseGeometricaResponse {
+  area: number;
+  volume: number;
+  areaBruta: number;
+  areaPortas: number;
+  areaJanelas: number;
+  areaAberturas: number;
+  areaLiquida: number;
+  memoriaCalculoAberturas: string;
+  estimativaMaterial: EstimativaMaterial;
+  resultadosRegrasTecnicas: ResultadoRegraTecnica[];
+  resultadoViga: ResultadoViga | null;
+}
+
+export interface ResultadoViga {
+  codigoRegraGeometrica: string;
+  codigoRegraCarga: string;
+  vao: number;
+  largura: number;
+  alturaEstimadaSemArredondamento: number;
+  alturaAdotada: number;
+  fck: number;
+  parcelasCarga: ParcelaCargaViga[];
+  cargaCaracteristicaTotal: number;
+  momentoFletorCaracteristicoMaximo: number;
+  cortanteCaracteristicoMaximo: number;
+  reacaoApoioA: number;
+  reacaoApoioB: number;
+  estadoVerificacaoEstrutural: string;
+  memoriaCalculo: string;
+  fonte: string;
+  limitacoes: string;
+}
+
+export interface ParcelaCargaViga {
+  codigo: string;
+  descricao: string;
+  valor: number;
+  unidade: string;
+  memoriaCalculo: string;
+}
+
+export interface ResultadoRegraTecnica {
+  codigoRegra: string;
+  nome: string;
+  nivel: NivelResultadoRegra;
+  aplicavel: boolean;
+  mensagem: string;
+  valor: number | null;
+  unidade: string;
+  memoriaCalculo: string | null;
+  fonte: string;
+  limitacoes: string;
+  versao: string;
+  interpretacao: string;
+  motivoAplicabilidade: string;
+  referenciaAtualRelacionada: string;
+  confiabilidadeRegra: string;
+  estadoVerificacaoEstrutural: string;
+  grandeza: string;
+  elementoAnalisado: string;
+  trechoAtuacao: string;
+  naturezaResultado: string;
+}
+
+export type NivelResultadoRegra = 'INFORMACAO' | 'ATENCAO' | 'ALERTA' | 'ENTRADA_INVALIDA';
+
+export interface EstimativaMaterial {
+  codigoMaterial: string;
+  nomeMaterial: string;
+  quantidade: number;
+  unidade: string;
+  percentualPerda: number;
+  memoriaCalculo: string;
+  componentes?: EstimativaComponente[];
+  aplicavel: boolean;
+  motivoNaoAplicabilidade: string;
+  aviso: string;
+}
+
+export interface EstimativaComponente {
+  componente: string;
+  quantidade: number;
+  unidade: string;
+  memoriaCalculo: string;
+  metodoPerda: 'PERCENTUAL_ADICIONADO_PELO_STRUCTIFY' | 'PERDA_INCORPORADA_NO_COEFICIENTE' | 'NENHUMA_PERDA_CONSIDERADA' | 'INFORMACAO_DESCONHECIDA';
+  percentualPerda: number | null;
+  fontePerda: string;
+  incidenciaPerda: string;
+}
+
+export interface MaterialDisponivel {
+  codigo: string;
+  nome: string;
+  sistemaConstrutivo?: 'ALVENARIA' | 'TABUA_E_MATA_JUNTA';
+  unidadeEstimativa: string;
+  percentualPerda: number;
+  espessuraNominalMetros: number;
+}
+
+export type TipoAbertura = 'PORTA' | 'JANELA';
