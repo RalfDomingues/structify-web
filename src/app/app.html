@@ -208,8 +208,11 @@
         @if (mensagemConfiguracaoViga()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoViga() }}</p> }
 
         <details class="campos-avancados">
-          <summary>Informações técnicas opcionais</summary>
-          <mat-form-field appearance="outline"><mat-label>Outra carga distribuída</mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaAdicionalLinear" /><span matTextSuffix>kN/m</span><mat-hint>Use somente quando conhecer o valor técnico</mat-hint></mat-form-field>
+          <summary>Outra carga distribuída sobre a viga (opcional)</summary>
+          <div class="grade-viga">
+            <mat-form-field appearance="outline"><mat-label>Outra carga distribuída</mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaAdicionalLinear" /><span matTextSuffix>kN/m</span><mat-hint>Use somente quando conhecer o valor técnico</mat-hint></mat-form-field>
+            <mat-form-field appearance="outline"><mat-label>Tipo da carga <span class="ajuda-no-rotulo" matTooltip="Carga fixa permanece na construção, como revestimentos ou equipamentos instalados. Carga variável depende do uso, como pessoas, móveis ou objetos temporários." aria-label="Informação sobre carga fixa ou variável">i</span></mat-label><mat-select formControlName="naturezaCargaAdicional"><mat-option value="PERMANENTE">Fixa</mat-option><mat-option value="VARIAVEL">Variável</mat-option></mat-select></mat-form-field>
+          </div>
         </details>
         <button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosViga()">Remover dados da viga</button>
         </div>
@@ -233,10 +236,12 @@
               <mat-form-field appearance="outline"><mat-label>Largura</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="larguraLaje" /></mat-form-field>
               <mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeLarguraLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
             </div>
-            <mat-form-field appearance="outline" class="campo-carga-laje"><mat-label>Carga conhecida</mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaLajePorArea" /><span matTextSuffix class="sufixo-unidade">kN/m²</span><mat-hint>Deixe vazio se não souber esse valor técnico</mat-hint></mat-form-field>
+            <div class="campo-medida campo-medida-laje"><mat-form-field appearance="outline"><mat-label>Espessura</mat-label><input matInput type="number" min="0.01" step="0.5" formControlName="espessuraLaje" /></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeEspessuraLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field></div>
+            <mat-form-field appearance="outline" class="campo-carga-laje"><mat-label>Carga permanente conhecida <span class="ajuda-no-rotulo" matTooltip="Peso fixo por metro quadrado já calculado. Quando informado, prevalece sobre o peso calculado pela espessura." aria-label="Informação sobre a carga permanente conhecida">i</span></mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaLajePorArea" /><span matTextSuffix class="sufixo-unidade">kN/m²</span><mat-hint>Opcional; não inclui pessoas, móveis e objetos</mat-hint></mat-form-field>
+            <mat-form-field appearance="outline"><mat-label>Tipo de uso <span class="ajuda-no-rotulo" matTooltip="Uso previsto da laje para estimar pessoas, móveis e objetos." aria-label="Informação sobre o tipo de uso">i</span></mat-label><mat-select formControlName="tipoUsoLaje"><mat-option [value]="null">Não informar sobrecarga</mat-option><mat-option value="RESIDENCIAL_GERAL">Dormitório, sala, cozinha ou banheiro</mat-option><mat-option value="SERVICO_LAVANDERIA">Despensa, serviço ou lavanderia</mat-option><mat-option value="VARANDA">Varanda residencial</mat-option><mat-option value="COBERTURA_MANUTENCAO">Cobertura apenas para manutenção</mat-option><mat-option value="PERSONALIZADO">Valor personalizado</mat-option></mat-select></mat-form-field>
+            @if (formularioDimensoes.controls.viga.controls.tipoUsoLaje.value === 'PERSONALIZADO') { <div class="campo-com-ajuda"><mat-form-field appearance="outline"><mat-label>Sobrecarga personalizada</mat-label><input matInput type="number" min="0" step="0.1" formControlName="sobrecargaPersonalizadaLaje" /><span matTextSuffix>kN/m²</span></mat-form-field><button type="button" class="botao-ajuda ajuda-sobrecarga" matTooltip="Peso variável previsto por metro quadrado para pessoas, móveis e objetos." aria-label="Informação sobre a sobrecarga personalizada">i</button></div> }
           </div>
           @if (mensagemConfiguracaoLaje()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoLaje() }}</p> }
-          <p class="nota-visualizacao">O retângulo informado é tratado como a área que descarrega nesta viga. O protótipo ainda não reconhece automaticamente apoios, outras vigas ou a direção de trabalho da laje.</p>
           <button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosLaje()">Remover dados da laje</button>
         </div>
       </details>
@@ -342,7 +347,7 @@
 			<p class="aviso-formulario"><strong>Atenção:</strong> {{ resultado.estimativaMaterial.aviso }}</p>
 		  }
           @if ((resultado.estimativaMaterial.componentes?.length ?? 0) > 0) {
-            <div class="lista-componentes">
+    <div class="lista-componentes">
               @for (componente of resultado.estimativaMaterial.componentes ?? []; track componente.componente) {
                 <article>
                   <span>{{ componente.componente }}</span>

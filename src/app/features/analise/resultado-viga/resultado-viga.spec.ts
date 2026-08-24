@@ -34,6 +34,7 @@ function criarResultadoViga(): ResultadoViga {
     cortanteCaracteristicoMaximo: 26.6,
     reacaoApoioA: 26.6,
     reacaoApoioB: 26.6,
+    avisoCargaLaje: null,
     estadoVerificacaoEstrutural: 'NAO_VERIFICADO',
     memoriaCalculo: 'q_total = soma das parcelas',
     fonte: 'Fontes técnicas',

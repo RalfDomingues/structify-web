@@ -13,7 +13,11 @@ export interface VigaRequest {
   fck: number;
   cargaLajePorArea: number | null;
   areaInfluenciaLaje: number | null;
+  espessuraLaje: number | null;
+  tipoUsoLaje: string | null;
+  sobrecargaPersonalizadaLaje: number | null;
   cargaAdicionalLinear: number | null;
+  naturezaCargaAdicional: 'PERMANENTE' | 'VARIAVEL' | null;
 }
 
 export interface AberturaRequest {
@@ -51,6 +55,7 @@ export interface ResultadoViga {
   cortanteCaracteristicoMaximo: number;
   reacaoApoioA: number;
   reacaoApoioB: number;
+  avisoCargaLaje: string | null;
   estadoVerificacaoEstrutural: string;
   memoriaCalculo: string;
   fonte: string;

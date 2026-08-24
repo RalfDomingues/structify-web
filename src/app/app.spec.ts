@@ -72,7 +72,7 @@ describe('App', () => {
           parcelasCarga: [{ codigo: 'PESO_PROPRIO_VIGA', descricao: 'Peso próprio da viga', valor: 1.2, unidade: 'kN/m', memoriaCalculo: 'q_pp = b x h x 25' }],
           cargaCaracteristicaTotal: 3.3, momentoFletorCaracteristicoMaximo: 6.6,
           cortanteCaracteristicoMaximo: 6.6, reacaoApoioA: 6.6, reacaoApoioB: 6.6,
-          estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'M_k = qL²/8',
+          avisoCargaLaje: null, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'M_k = qL²/8',
           fonte: 'Melo (2013); ABNT NBR 6118:2023; ABNT NBR 6120:2019',
           limitacoes: 'Sem combinação ELU/ELS nem verificação resistente.',
         },
@@ -312,7 +312,7 @@ describe('App', () => {
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({
       viga: {
         vao: 4, largura: 0.12, fck: 25, cargaLajePorArea: 4,
-        areaInfluenciaLaje: 15, cargaAdicionalLinear: null,
+        areaInfluenciaLaje: 15, espessuraLaje: null, tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
     }));
   });
@@ -670,7 +670,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
       .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
-    const valoresEsperados = ['8', '2.8', '9', '1.2', '1.2', '1', '0.9', '2.1', '1', '1.2', '1.2', '1', '8', '12', '', '4', '2', '5'];
+    const valoresEsperados = ['8', '2.8', '9', '1.2', '1.2', '1', '0.9', '2.1', '1', '1.2', '1.2', '1', '8', '12', '', '4', '2', '10', '4'];
 
     for (let clique = 0; clique < 3; clique++) {
       botao?.click();
