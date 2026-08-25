@@ -246,6 +246,15 @@
         </div>
       </details>
 
+      <details class="secao-objeto secao-pilar" formGroupName="pilar" [open]="secaoPilarAberta()" (toggle)="alternarSecaoPilar($event)">
+        <summary class="cabecalho-secao-recolhivel"><div><h3>Primeiro pilar de concreto armado</h3><p class="texto-apoio">Opcional. Este primeiro recorte calcula um único pilar, alimentado pela reação de um dos dois apoios da viga, e inclui o peso próprio do trecho informado.</p></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
+        <div class="conteudo-secao-recolhivel"><div class="grade-viga">
+          <div class="campo-medida"><mat-form-field appearance="outline"><mat-label>Altura livre</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="alturaLivre" /></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeAlturaLivre"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option></mat-select></mat-form-field></div>
+          <mat-form-field appearance="outline"><mat-label>Classificação do pilar na estrutura</mat-label><mat-select formControlName="posicao"><mat-option value="INTERMEDIARIO">Intermediário</mat-option><mat-option value="EXTREMIDADE">Extremidade</mat-option><mat-option value="CANTO">Canto</mat-option></mat-select><mat-hint>Seleciona o coeficiente de correção de Melo; não define uma coordenada na parede</mat-hint></mat-form-field>
+          <div class="campo-medida campo-medida-pilar"><mat-form-field appearance="outline"><mat-label>Menor lado da seção</mat-label><input matInput type="number" min="14" step="1" formControlName="menorDimensao" /><mat-hint>Limite usual: 19 cm. De 14 a 18 cm, aplica-se γn.<br>&nbsp;</mat-hint></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeMenorDimensao"><mat-option value="cm">cm</mat-option><mat-option value="m">m</mat-option></mat-select></mat-form-field></div>
+        </div>@if (mensagemConfiguracaoPilar()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoPilar() }}</p> }<p class="texto-apoio texto-apoio-pilar">O sistema calcula o outro lado da seção. A faixa abaixo de 19 cm é excepcional e não representa aprovação estrutural; o resultado permanece não verificado.</p></div>
+      </details>
+
       <div class="acoes-formulario">
         <button mat-flat-button type="submit" [disabled]="enviandoAnalise()">
           {{ enviandoAnalise() ? 'Analisando…' : 'Analisar parede' }}
@@ -272,6 +281,9 @@
       @if (visualizacaoParedeValida()) {
         <div class="area-visualizacao">
           <div class="parede-visual" [class.parede-madeira]="paredeDeMadeiraSelecionada()" [class.parede-concreto]="paredeDeConcretoSelecionada()" [style.aspect-ratio]="proporcaoVisualParede()" role="img" aria-label="Representação proporcional da parede e de suas aberturas">
+            @if (pilarConfigurado()) {
+              <span class="pilar-visual" style="position:absolute;width:.75rem;height:calc(100% + .7rem);left:-.75rem;bottom:-.7rem;background:#596970" aria-label="Representação esquemática do pilar informado"></span>
+            }
             @for (abertura of aberturasParaVisualizacao(); track $index) {
               <span class="abertura-visual" [class.porta-visual]="abertura.tipo === 'PORTA'" [class.janela-visual]="abertura.tipo === 'JANELA'" [style.width]="abertura.estilo['width']" [style.height]="abertura.estilo['height']" [style.left]="abertura.estilo['left']" [style.bottom]="abertura.estilo['bottom']" [attr.aria-label]="abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'"></span>
             }
@@ -284,6 +296,7 @@
           <span>{{ nomeMaterialSelecionado() }}</span>
           <span>Espessura: {{ espessuraInformada() }}</span>
           @if (vigaConfigurada()) { <span>Viga informada</span> }
+          @if (pilarConfigurado()) { <span>1 pilar informado</span> }
         </div>
       } @else {
         <div class="estado-vazio">
@@ -333,6 +346,7 @@
         <article><span>Volume</span><strong>{{ resultado.volume }} m³</strong></article>
       </div>
 
+      <div class="titulo-subsecao"><p class="rotulo">Parede</p><h3>Geometria, materiais e carga de vedação</h3></div>
       <div class="grade-resultados">
         <section aria-labelledby="titulo-quantitativos">
           <h3 id="titulo-quantitativos">Estimativa de materiais</h3>
@@ -380,16 +394,10 @@
               <p><strong>Aplicabilidade:</strong> {{ textoParaExibicao(regra.motivoAplicabilidade) }}</p>
               <p><strong>Confiabilidade da regra:</strong> {{ regra.confiabilidadeRegra }}</p>
               <details class="detalhe-tecnico">
-                <summary>Interpretação, memória e fontes</summary>
-                <p><strong>O que é:</strong> {{ regra.grandeza }}</p>
-                <p><strong>Elemento:</strong> {{ regra.elementoAnalisado }}</p>
-                <p><strong>Trecho de atuação:</strong> {{ regra.trechoAtuacao }}</p>
-                <p><strong>Natureza:</strong> {{ regra.naturezaResultado }}</p>
+                <summary>Ver memória</summary>
                 <p><strong>Interpretação:</strong> {{ textoParaExibicao(regra.interpretacao) }}</p>
                 @if (regra.memoriaCalculo) { <p><strong>Memória:</strong> {{ textoParaExibicao(regra.memoriaCalculo) }}</p> }
-                <p><strong>Fonte histórica aplicada:</strong> {{ regra.fonte }}</p>
-                <p><strong>Referências atuais relacionadas:</strong> {{ regra.referenciaAtualRelacionada }}</p>
-                <p><strong>Limitações:</strong> {{ textoParaExibicao(regra.limitacoes) }}</p>
+                <p><strong>Fonte:</strong> {{ regra.fonte }}</p>
               </details>
             </article>
           } @empty {
@@ -398,8 +406,14 @@
         </section>
       </div>
 
-      @if (resultado.resultadoViga; as viga) {
-        <app-resultado-viga [viga]="viga" />
+      @if (resultado.resultadoViga || resultado.resultadoPilar) {
+        <div class="titulo-subsecao"><p class="rotulo">Estrutura</p><h3>Elementos de concreto armado</h3></div>
+        @if (resultado.resultadoViga; as viga) {
+          <app-resultado-viga [viga]="viga" />
+        }
+        @if (resultado.resultadoPilar; as pilar) {
+          <app-resultado-pilar [pilar]="pilar" />
+        }
       }
 
       <details class="como-interpretar">

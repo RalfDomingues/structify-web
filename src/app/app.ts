@@ -16,6 +16,7 @@ import {
 } from './core/api/analise-geometrica.models';
 import { AnaliseGeometricaService } from './analise-geometrica.service';
 import { ResultadoVigaComponent } from './features/analise/resultado-viga/resultado-viga';
+import { ResultadoPilarComponent } from './features/analise/resultado-pilar/resultado-pilar';
 import { converterDeMetros, converterParaMetros, UnidadeComprimento } from './shared/unidades/comprimento';
 import { RespostaHealth, StatusApiService } from './status-api.service';
 
@@ -29,7 +30,7 @@ import { RespostaHealth, StatusApiService } from './status-api.service';
     MatSelectModule,
     MatTooltipModule,
     ReactiveFormsModule,
-    ResultadoVigaComponent,
+    ResultadoVigaComponent, ResultadoPilarComponent,
     RouterOutlet,
   ],
   templateUrl: './app.html',
@@ -67,6 +68,13 @@ export class App implements OnInit {
       cargaAdicionalLinear: [null as number | null, [Validators.min(0)]],
       naturezaCargaAdicional: [null as 'PERMANENTE' | 'VARIAVEL' | null],
     }),
+    pilar: this.formBuilder.group({
+      alturaLivre: [null as number | null, [Validators.min(0.01)]],
+      unidadeAlturaLivre: ['m' as UnidadeComprimento],
+      posicao: [null as 'INTERMEDIARIO' | 'EXTREMIDADE' | 'CANTO' | null],
+      menorDimensao: [19 as number | null, [Validators.min(14)]],
+      unidadeMenorDimensao: ['cm' as UnidadeComprimento],
+    }),
   });
 
   protected readonly carregando = signal(false);
@@ -81,6 +89,7 @@ export class App implements OnInit {
   protected readonly secaoAberturasAberta = signal(false);
   protected readonly secaoVigaAberta = signal(false);
   protected readonly secaoLajeAberta = signal(false);
+  protected readonly secaoPilarAberta = signal(false);
   protected readonly apiDisponivel = computed(() => this.respostaHealth()?.status === 'UP');
 
   ngOnInit(): void {
@@ -128,6 +137,13 @@ export class App implements OnInit {
       return;
     }
 
+    const problemaPilar = this.mensagemConfiguracaoPilar();
+    if (problemaPilar) {
+      this.mensagemAnalise.set(problemaPilar);
+      this.resultadoAnalise.set(null);
+      return;
+    }
+
     if (this.formularioDimensoes.invalid) {
       this.formularioDimensoes.markAllAsTouched();
       return;
@@ -151,6 +167,8 @@ export class App implements OnInit {
       viga.unidadeLarguraLaje ?? 'm',
     );
     const possuiViga = viga?.vao != null || viga?.largura != null || viga?.fck != null;
+    const pilar = dimensoes.pilar;
+    const possuiPilar = pilar?.alturaLivre != null || pilar?.posicao != null;
     const configuracao: ConfiguracaoAnalisada = {
       comprimento: this.converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm'),
       altura: this.converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
@@ -181,6 +199,11 @@ export class App implements OnInit {
           cargaAdicionalLinear: viga?.cargaAdicionalLinear ?? null,
           naturezaCargaAdicional: viga?.cargaAdicionalLinear == null ? null : viga.naturezaCargaAdicional,
         } : null,
+        ...(possuiPilar ? { pilar: {
+          alturaLivre: this.converterParaMetros(pilar?.alturaLivre ?? 0, pilar?.unidadeAlturaLivre ?? 'm'),
+          posicao: pilar?.posicao ?? 'INTERMEDIARIO',
+          menorDimensao: pilar?.menorDimensao == null ? null : this.converterParaMetros(pilar.menorDimensao, pilar.unidadeMenorDimensao ?? 'cm'),
+        } } : {}),
       })
       .subscribe({
         next: (resultado) => {
@@ -289,6 +312,7 @@ export class App implements OnInit {
         cargaLajePorArea: null, comprimentoLaje: null, unidadeComprimentoLaje: 'm',
         larguraLaje: null, unidadeLarguraLaje: 'm', espessuraLaje: null, unidadeEspessuraLaje: 'cm', tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
+      pilar: { alturaLivre: null, unidadeAlturaLivre: 'm', posicao: null, menorDimensao: null, unidadeMenorDimensao: 'cm' },
     });
     this.aberturas.clear();
     this.resultadoAnalise.set(null);
@@ -297,6 +321,7 @@ export class App implements OnInit {
     this.secaoAberturasAberta.set(false);
     this.secaoVigaAberta.set(false);
     this.secaoLajeAberta.set(false);
+    this.secaoPilarAberta.set(false);
   }
 
   protected carregarCenarioDemonstracao(): void {
@@ -317,11 +342,13 @@ export class App implements OnInit {
         cargaLajePorArea: 4, comprimentoLaje: 4, unidadeComprimentoLaje: 'm',
         larguraLaje: 2, unidadeLarguraLaje: 'm', espessuraLaje: 10, unidadeEspessuraLaje: 'cm', tipoUsoLaje: 'RESIDENCIAL_GERAL', sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
+      pilar: { alturaLivre: 2.8, unidadeAlturaLivre: 'm', posicao: 'EXTREMIDADE', menorDimensao: 19, unidadeMenorDimensao: 'cm' },
     });
     this.aberturas.clear();
     this.secaoAberturasAberta.set(true);
     this.secaoVigaAberta.set(true);
     this.secaoLajeAberta.set(true);
+    this.secaoPilarAberta.set(true);
     this.adicionarAbertura('JANELA');
     this.aberturas.at(0).patchValue({ largura: 1.2, altura: 1.2, quantidade: 1 });
     this.adicionarAbertura('PORTA');
@@ -508,6 +535,16 @@ export class App implements OnInit {
     return '';
   }
 
+  protected mensagemConfiguracaoPilar(): string {
+    const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
+    const possuiAltura = pilar.alturaLivre != null;
+    const possuiPosicao = pilar.posicao != null;
+    if (!possuiAltura && !possuiPosicao) return '';
+    if (!this.vigaConfigurada()) return 'Para calcular o pilar, informe primeiro os dados completos da viga.';
+    if (!possuiAltura || !possuiPosicao) return 'Complete os dados do pilar: altura livre e posição são obrigatórias em conjunto.';
+    return '';
+  }
+
   protected alternarSecaoAberturas(evento: Event): void {
     this.secaoAberturasAberta.set((evento.target as HTMLDetailsElement).open);
   }
@@ -518,6 +555,15 @@ export class App implements OnInit {
 
   protected alternarSecaoLaje(evento: Event): void {
     this.secaoLajeAberta.set((evento.target as HTMLDetailsElement).open);
+  }
+
+  protected alternarSecaoPilar(evento: Event): void {
+    this.secaoPilarAberta.set((evento.target as HTMLDetailsElement).open);
+  }
+
+  protected pilarConfigurado(): boolean {
+    const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
+    return pilar.alturaLivre != null && pilar.posicao != null;
   }
 
   protected aberturasParaVisualizacao(): AberturaVisual[] {

@@ -1,0 +1,13 @@
+@if (pilar(); as resultado) {
+  <section class="resultado-pilar" aria-labelledby="titulo-resultado-pilar">
+    <header><div><p class="rotulo">Pré-dimensionamento estrutural</p><h3 id="titulo-resultado-pilar">Pilar de concreto armado</h3></div><span class="selo-hipotese">Verificação estrutural: não verificado</span></header>
+    <div class="grade-indicadores-pilar">
+      <article><span>Seção inicial</span><strong>{{ resultado.menorDimensao * 100 }} × {{ resultado.maiorDimensao * 100 }} cm</strong></article>
+      <article><span>Solicitação de cálculo N<sub>d</sub></span><strong>{{ resultado.solicitacaoTotalDeCalculo }} kN</strong></article>
+      <article><span>Reação de cálculo recebida da viga</span><strong>{{ resultado.solicitacaoVigaDeCalculo }} kN</strong></article>
+      <article><span>Peso próprio característico do pilar</span><strong>{{ resultado.pesoProprioPilarCaracteristico }} kN</strong></article>
+    </div>
+    <div class="lista-componentes">@for (parcela of resultado.parcelasSolicitacao; track parcela.codigo) { <article><span>{{ parcela.descricao }}</span><strong>{{ parcela.valorDeCalculo }} {{ parcela.unidade }}</strong><details><summary>Ver memória</summary><p>{{ parcela.valorCaracteristico }} {{ parcela.unidade }} × γf {{ parcela.coeficientePonderacao }}</p></details></article> }</div>
+    <details class="detalhe-tecnico"><summary>Ver memória</summary><p>{{ resultado.memoriaCalculo }}</p><p><strong>Coeficientes:</strong> posição {{ resultado.coeficienteCorrecaoPosicao }}; γn {{ resultado.coeficienteAdicionalGammaN }}.</p><p><strong>Fonte:</strong> {{ resultado.fonte }}</p><p><strong>Limitações:</strong> {{ resultado.limitacoes }}</p></details>
+  </section>
+}

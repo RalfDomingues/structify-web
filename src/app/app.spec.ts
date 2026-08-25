@@ -253,9 +253,9 @@ describe('App', () => {
     expect(compiled.textContent).toContain('Aplicabilidade:');
 	expect(compiled.textContent).toContain('peso por área explícito na NBR 6120');
     expect(compiled.textContent).toContain('Interpretação:');
-    expect(compiled.textContent).toContain('Referências atuais relacionadas:');
-    expect(compiled.textContent).toContain('Melo (2013)');
-    expect(compiled.textContent).toContain('Não dimensiona ou verifica a viga.');
+    expect(compiled.textContent).toContain('Memória:');
+    expect(compiled.textContent).toContain('Fonte: ABNT NBR 6120:2019');
+    expect(compiled.textContent).not.toContain('Referências atuais relacionadas:');
     expect(compiled.textContent).toContain('Viga biapoiada de concreto armado');
     expect(compiled.textContent).toContain('6.6 kN·m');
     expect(compiled.textContent).toContain('Carga característica total sobre a viga');
@@ -670,7 +670,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
       .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
-    const valoresEsperados = ['8', '2.8', '9', '1.2', '1.2', '1', '0.9', '2.1', '1', '1.2', '1.2', '1', '8', '12', '', '4', '2', '10', '4'];
+    const valoresEsperados = ['8', '2.8', '9', '1.2', '1.2', '1', '0.9', '2.1', '1', '1.2', '1.2', '1', '8', '12', '', '4', '2', '10', '4', '2.8', '19'];
 
     for (let clique = 0; clique < 3; clique++) {
       botao?.click();
@@ -679,6 +679,8 @@ describe('App', () => {
       const valoresExibidos = Array.from(compiled.querySelectorAll<HTMLInputElement>('input'))
         .map((campo) => campo.value);
       expect(valoresExibidos).toEqual(valoresEsperados);
+      expect(compiled.querySelector<HTMLDetailsElement>('.secao-pilar')?.open).toBe(true);
+      expect(compiled.querySelector('.pilar-visual')).toBeTruthy();
     }
   });
 

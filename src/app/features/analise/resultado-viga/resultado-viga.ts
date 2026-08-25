@@ -14,7 +14,8 @@ export class ResultadoVigaComponent {
     const explicacoes: Record<string, string> = {
       PESO_PROPRIO_VIGA: 'Refere-se somente ao peso da própria viga de concreto, distribuído ao longo do vão.',
       PAREDE: 'Refere-se ao peso próprio da parede de vedação apoiada nesta viga, distribuído ao longo do comprimento analisado.',
-      LAJE: 'Refere-se à parcela da carga da área de laje informada que foi transferida para esta viga.',
+      LAJE_PERMANENTE: 'Refere-se à parcela permanente da laje transferida para esta viga.',
+      LAJE_SOBRECARGA: 'Refere-se à sobrecarga variável de uso da laje transferida para esta viga.',
       ADICIONAL: 'Refere-se à carga linear adicional informada pelo usuário e aplicada sobre esta viga.',
     };
 
