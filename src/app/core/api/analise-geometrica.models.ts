@@ -5,7 +5,10 @@ export interface AnaliseGeometricaRequest {
   codigoMaterial: string;
   aberturas: AberturaRequest[];
   viga: VigaRequest | null;
+  pilar?: PilarRequest | null;
 }
+
+export interface PilarRequest { alturaLivre: number; posicao: 'INTERMEDIARIO' | 'EXTREMIDADE' | 'CANTO'; menorDimensao: number | null; }
 
 export interface VigaRequest {
   vao: number;
@@ -13,7 +16,11 @@ export interface VigaRequest {
   fck: number;
   cargaLajePorArea: number | null;
   areaInfluenciaLaje: number | null;
+  espessuraLaje: number | null;
+  tipoUsoLaje: string | null;
+  sobrecargaPersonalizadaLaje: number | null;
   cargaAdicionalLinear: number | null;
+  naturezaCargaAdicional: 'PERMANENTE' | 'VARIAVEL' | null;
 }
 
 export interface AberturaRequest {
@@ -35,7 +42,17 @@ export interface AnaliseGeometricaResponse {
   estimativaMaterial: EstimativaMaterial;
   resultadosRegrasTecnicas: ResultadoRegraTecnica[];
   resultadoViga: ResultadoViga | null;
+  resultadoPilar: ResultadoPilar | null;
 }
+
+export interface ResultadoPilar {
+  codigoRegra: string; alturaLivre: number; posicao: string; menorDimensao: number; maiorDimensao: number;
+  areaTeorica: number; areaAdotada: number; coeficienteCorrecaoPosicao: number; coeficienteAdicionalGammaN: number;
+  solicitacaoVigaDeCalculo: number; pesoProprioPilarCaracteristico: number; solicitacaoTotalDeCalculo: number;
+  parcelasSolicitacao: ParcelaSolicitacaoPilar[]; estadoVerificacaoEstrutural: string;
+  memoriaCalculo: string; fonte: string; limitacoes: string;
+}
+export interface ParcelaSolicitacaoPilar { codigo: string; descricao: string; valorCaracteristico: number; coeficientePonderacao: number; valorDeCalculo: number; unidade: string; }
 
 export interface ResultadoViga {
   codigoRegraGeometrica: string;
@@ -51,6 +68,7 @@ export interface ResultadoViga {
   cortanteCaracteristicoMaximo: number;
   reacaoApoioA: number;
   reacaoApoioB: number;
+  avisoCargaLaje: string | null;
   estadoVerificacaoEstrutural: string;
   memoriaCalculo: string;
   fonte: string;
@@ -62,6 +80,7 @@ export interface ParcelaCargaViga {
   descricao: string;
   valor: number;
   unidade: string;
+  natureza?: 'PERMANENTE' | 'VARIAVEL';
   memoriaCalculo: string;
 }
 

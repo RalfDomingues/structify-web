@@ -5,6 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterOutlet } from '@angular/router';
 
 import {
@@ -15,6 +16,7 @@ import {
 } from './core/api/analise-geometrica.models';
 import { AnaliseGeometricaService } from './analise-geometrica.service';
 import { ResultadoVigaComponent } from './features/analise/resultado-viga/resultado-viga';
+import { ResultadoPilarComponent } from './features/analise/resultado-pilar/resultado-pilar';
 import { converterDeMetros, converterParaMetros, UnidadeComprimento } from './shared/unidades/comprimento';
 import { RespostaHealth, StatusApiService } from './status-api.service';
 
@@ -26,8 +28,9 @@ import { RespostaHealth, StatusApiService } from './status-api.service';
     MatInputModule,
     MatProgressSpinnerModule,
     MatSelectModule,
+    MatTooltipModule,
     ReactiveFormsModule,
-    ResultadoVigaComponent,
+    ResultadoVigaComponent, ResultadoPilarComponent,
     RouterOutlet,
   ],
   templateUrl: './app.html',
@@ -58,7 +61,19 @@ export class App implements OnInit {
       unidadeComprimentoLaje: ['m' as UnidadeComprimento],
       larguraLaje: [null as number | null, [Validators.min(0.01)]],
       unidadeLarguraLaje: ['m' as UnidadeComprimento],
+      espessuraLaje: [null as number | null, [Validators.min(0.01)]],
+      unidadeEspessuraLaje: ['cm' as UnidadeComprimento],
+      tipoUsoLaje: [null as string | null],
+      sobrecargaPersonalizadaLaje: [null as number | null, [Validators.min(0)]],
       cargaAdicionalLinear: [null as number | null, [Validators.min(0)]],
+      naturezaCargaAdicional: [null as 'PERMANENTE' | 'VARIAVEL' | null],
+    }),
+    pilar: this.formBuilder.group({
+      alturaLivre: [null as number | null, [Validators.min(0.01)]],
+      unidadeAlturaLivre: ['m' as UnidadeComprimento],
+      posicao: [null as 'INTERMEDIARIO' | 'EXTREMIDADE' | 'CANTO' | null],
+      menorDimensao: [19 as number | null, [Validators.min(14)]],
+      unidadeMenorDimensao: ['cm' as UnidadeComprimento],
     }),
   });
 
@@ -74,6 +89,7 @@ export class App implements OnInit {
   protected readonly secaoAberturasAberta = signal(false);
   protected readonly secaoVigaAberta = signal(false);
   protected readonly secaoLajeAberta = signal(false);
+  protected readonly secaoPilarAberta = signal(false);
   protected readonly apiDisponivel = computed(() => this.respostaHealth()?.status === 'UP');
 
   ngOnInit(): void {
@@ -121,6 +137,13 @@ export class App implements OnInit {
       return;
     }
 
+    const problemaPilar = this.mensagemConfiguracaoPilar();
+    if (problemaPilar) {
+      this.mensagemAnalise.set(problemaPilar);
+      this.resultadoAnalise.set(null);
+      return;
+    }
+
     if (this.formularioDimensoes.invalid) {
       this.formularioDimensoes.markAllAsTouched();
       return;
@@ -144,6 +167,8 @@ export class App implements OnInit {
       viga.unidadeLarguraLaje ?? 'm',
     );
     const possuiViga = viga?.vao != null || viga?.largura != null || viga?.fck != null;
+    const pilar = dimensoes.pilar;
+    const possuiPilar = pilar?.alturaLivre != null || pilar?.posicao != null;
     const configuracao: ConfiguracaoAnalisada = {
       comprimento: this.converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm'),
       altura: this.converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
@@ -167,9 +192,18 @@ export class App implements OnInit {
           cargaLajePorArea: viga?.cargaLajePorArea ?? null,
           areaInfluenciaLaje: viga?.cargaLajePorArea != null && comprimentoLaje !== null && larguraLaje !== null
             ? comprimentoLaje * larguraLaje
-            : null,
+            : (comprimentoLaje !== null && larguraLaje !== null ? comprimentoLaje * larguraLaje : null),
+          espessuraLaje: viga?.espessuraLaje == null ? null : this.converterParaMetros(viga.espessuraLaje, viga.unidadeEspessuraLaje ?? 'cm'),
+          tipoUsoLaje: viga?.tipoUsoLaje ?? null,
+          sobrecargaPersonalizadaLaje: viga?.tipoUsoLaje === 'PERSONALIZADO' ? viga.sobrecargaPersonalizadaLaje : null,
           cargaAdicionalLinear: viga?.cargaAdicionalLinear ?? null,
+          naturezaCargaAdicional: viga?.cargaAdicionalLinear == null ? null : viga.naturezaCargaAdicional,
         } : null,
+        ...(possuiPilar ? { pilar: {
+          alturaLivre: this.converterParaMetros(pilar?.alturaLivre ?? 0, pilar?.unidadeAlturaLivre ?? 'm'),
+          posicao: pilar?.posicao ?? 'INTERMEDIARIO',
+          menorDimensao: pilar?.menorDimensao == null ? null : this.converterParaMetros(pilar.menorDimensao, pilar.unidadeMenorDimensao ?? 'cm'),
+        } } : {}),
       })
       .subscribe({
         next: (resultado) => {
@@ -242,6 +276,7 @@ export class App implements OnInit {
       unidadeLargura: 'cm',
       fck: null,
       cargaAdicionalLinear: null,
+      naturezaCargaAdicional: null,
     });
     this.secaoVigaAberta.set(false);
     this.mensagemAnalise.set('Dados da viga removidos. A parede pode ser analisada sem esse elemento.');
@@ -254,6 +289,10 @@ export class App implements OnInit {
       larguraLaje: null,
       unidadeLarguraLaje: 'm',
       cargaLajePorArea: null,
+      espessuraLaje: null,
+      unidadeEspessuraLaje: 'cm',
+      tipoUsoLaje: null,
+      sobrecargaPersonalizadaLaje: null,
     });
     this.secaoLajeAberta.set(false);
     this.mensagemAnalise.set('Dados da laje removidos.');
@@ -271,8 +310,9 @@ export class App implements OnInit {
       viga: {
         vao: null, unidadeVao: 'm', largura: null, unidadeLargura: 'cm', fck: null,
         cargaLajePorArea: null, comprimentoLaje: null, unidadeComprimentoLaje: 'm',
-        larguraLaje: null, unidadeLarguraLaje: 'm', cargaAdicionalLinear: null,
+        larguraLaje: null, unidadeLarguraLaje: 'm', espessuraLaje: null, unidadeEspessuraLaje: 'cm', tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
+      pilar: { alturaLivre: null, unidadeAlturaLivre: 'm', posicao: null, menorDimensao: null, unidadeMenorDimensao: 'cm' },
     });
     this.aberturas.clear();
     this.resultadoAnalise.set(null);
@@ -281,6 +321,7 @@ export class App implements OnInit {
     this.secaoAberturasAberta.set(false);
     this.secaoVigaAberta.set(false);
     this.secaoLajeAberta.set(false);
+    this.secaoPilarAberta.set(false);
   }
 
   protected carregarCenarioDemonstracao(): void {
@@ -298,14 +339,16 @@ export class App implements OnInit {
       codigoMaterial,
       viga: {
         vao: 8, unidadeVao: 'm', largura: 12, unidadeLargura: 'cm', fck: 25,
-        cargaLajePorArea: 5, comprimentoLaje: 4, unidadeComprimentoLaje: 'm',
-        larguraLaje: 2, unidadeLarguraLaje: 'm', cargaAdicionalLinear: null,
+        cargaLajePorArea: 4, comprimentoLaje: 4, unidadeComprimentoLaje: 'm',
+        larguraLaje: 2, unidadeLarguraLaje: 'm', espessuraLaje: 10, unidadeEspessuraLaje: 'cm', tipoUsoLaje: 'RESIDENCIAL_GERAL', sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
+      pilar: { alturaLivre: 2.8, unidadeAlturaLivre: 'm', posicao: 'EXTREMIDADE', menorDimensao: 19, unidadeMenorDimensao: 'cm' },
     });
     this.aberturas.clear();
     this.secaoAberturasAberta.set(true);
     this.secaoVigaAberta.set(true);
     this.secaoLajeAberta.set(true);
+    this.secaoPilarAberta.set(true);
     this.adicionarAbertura('JANELA');
     this.aberturas.at(0).patchValue({ largura: 1.2, altura: 1.2, quantidade: 1 });
     this.adicionarAbertura('PORTA');
@@ -447,6 +490,8 @@ export class App implements OnInit {
     const possuiComprimento = laje.comprimentoLaje !== null && laje.comprimentoLaje !== undefined;
     const possuiLargura = laje.larguraLaje !== null && laje.larguraLaje !== undefined;
     const possuiCarga = laje.cargaLajePorArea !== null && laje.cargaLajePorArea !== undefined;
+    const possuiEspessura = laje.espessuraLaje !== null && laje.espessuraLaje !== undefined;
+    const possuiUso = laje.tipoUsoLaje !== null && laje.tipoUsoLaje !== undefined;
     if (possuiComprimento && !possuiLargura) {
       return 'A largura da laje também precisa ser informada porque o comprimento foi preenchido.';
     }
@@ -456,6 +501,9 @@ export class App implements OnInit {
     if (possuiCarga && (!possuiComprimento || !possuiLargura)) {
       return 'Para usar a carga da laje no cálculo, informe também seu comprimento e sua largura.';
     }
+    if ((possuiEspessura || possuiUso) && (!possuiComprimento || !possuiLargura)) return 'Para calcular a laje, informe também o comprimento e a largura do trecho apoiado na viga.';
+    if ((possuiComprimento || possuiLargura) && !possuiEspessura && !possuiCarga) return 'Informe a espessura da laje ou uma carga conhecida; caso contrário, apague as dimensões da laje.';
+    if (laje.tipoUsoLaje === 'PERSONALIZADO' && (laje.sobrecargaPersonalizadaLaje === null || laje.sobrecargaPersonalizadaLaje === undefined)) return 'Informe a sobrecarga personalizada ou selecione outro tipo de uso.';
     return '';
   }
 
@@ -477,10 +525,23 @@ export class App implements OnInit {
       }
       return '';
     }
+    if (viga.cargaAdicionalLinear != null && viga.naturezaCargaAdicional == null) {
+      return 'Informe se a outra carga distribuída é fixa ou variável.';
+    }
     const larguraMetros = this.converterParaMetros(viga.largura ?? 0, viga.unidadeLargura ?? 'cm');
     if (larguraMetros < 0.12) {
       return 'A largura inicial da viga deve ser de pelo menos 12 cm.';
     }
+    return '';
+  }
+
+  protected mensagemConfiguracaoPilar(): string {
+    const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
+    const possuiAltura = pilar.alturaLivre != null;
+    const possuiPosicao = pilar.posicao != null;
+    if (!possuiAltura && !possuiPosicao) return '';
+    if (!this.vigaConfigurada()) return 'Para calcular o pilar, informe primeiro os dados completos da viga.';
+    if (!possuiAltura || !possuiPosicao) return 'Complete os dados do pilar: altura livre e posição são obrigatórias em conjunto.';
     return '';
   }
 
@@ -494,6 +555,15 @@ export class App implements OnInit {
 
   protected alternarSecaoLaje(evento: Event): void {
     this.secaoLajeAberta.set((evento.target as HTMLDetailsElement).open);
+  }
+
+  protected alternarSecaoPilar(evento: Event): void {
+    this.secaoPilarAberta.set((evento.target as HTMLDetailsElement).open);
+  }
+
+  protected pilarConfigurado(): boolean {
+    const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
+    return pilar.alturaLivre != null && pilar.posicao != null;
   }
 
   protected aberturasParaVisualizacao(): AberturaVisual[] {

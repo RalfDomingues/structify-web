@@ -208,8 +208,11 @@
         @if (mensagemConfiguracaoViga()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoViga() }}</p> }
 
         <details class="campos-avancados">
-          <summary>Informações técnicas opcionais</summary>
-          <mat-form-field appearance="outline"><mat-label>Outra carga distribuída</mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaAdicionalLinear" /><span matTextSuffix>kN/m</span><mat-hint>Use somente quando conhecer o valor técnico</mat-hint></mat-form-field>
+          <summary>Outra carga distribuída sobre a viga (opcional)</summary>
+          <div class="grade-viga">
+            <mat-form-field appearance="outline"><mat-label>Outra carga distribuída</mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaAdicionalLinear" /><span matTextSuffix>kN/m</span><mat-hint>Use somente quando conhecer o valor técnico</mat-hint></mat-form-field>
+            <mat-form-field appearance="outline"><mat-label>Tipo da carga <span class="ajuda-no-rotulo" matTooltip="Carga fixa permanece na construção, como revestimentos ou equipamentos instalados. Carga variável depende do uso, como pessoas, móveis ou objetos temporários." aria-label="Informação sobre carga fixa ou variável">i</span></mat-label><mat-select formControlName="naturezaCargaAdicional"><mat-option value="PERMANENTE">Fixa</mat-option><mat-option value="VARIAVEL">Variável</mat-option></mat-select></mat-form-field>
+          </div>
         </details>
         <button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosViga()">Remover dados da viga</button>
         </div>
@@ -233,12 +236,23 @@
               <mat-form-field appearance="outline"><mat-label>Largura</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="larguraLaje" /></mat-form-field>
               <mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeLarguraLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
             </div>
-            <mat-form-field appearance="outline" class="campo-carga-laje"><mat-label>Carga conhecida</mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaLajePorArea" /><span matTextSuffix class="sufixo-unidade">kN/m²</span><mat-hint>Deixe vazio se não souber esse valor técnico</mat-hint></mat-form-field>
+            <div class="campo-medida campo-medida-laje"><mat-form-field appearance="outline"><mat-label>Espessura</mat-label><input matInput type="number" min="0.01" step="0.5" formControlName="espessuraLaje" /></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeEspessuraLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field></div>
+            <mat-form-field appearance="outline" class="campo-carga-laje"><mat-label>Carga permanente conhecida <span class="ajuda-no-rotulo" matTooltip="Peso fixo por metro quadrado já calculado. Quando informado, prevalece sobre o peso calculado pela espessura." aria-label="Informação sobre a carga permanente conhecida">i</span></mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaLajePorArea" /><span matTextSuffix class="sufixo-unidade">kN/m²</span><mat-hint>Opcional; não inclui pessoas, móveis e objetos</mat-hint></mat-form-field>
+            <mat-form-field appearance="outline"><mat-label>Tipo de uso <span class="ajuda-no-rotulo" matTooltip="Uso previsto da laje para estimar pessoas, móveis e objetos." aria-label="Informação sobre o tipo de uso">i</span></mat-label><mat-select formControlName="tipoUsoLaje"><mat-option [value]="null">Não informar sobrecarga</mat-option><mat-option value="RESIDENCIAL_GERAL">Dormitório, sala, cozinha ou banheiro</mat-option><mat-option value="SERVICO_LAVANDERIA">Despensa, serviço ou lavanderia</mat-option><mat-option value="VARANDA">Varanda residencial</mat-option><mat-option value="COBERTURA_MANUTENCAO">Cobertura apenas para manutenção</mat-option><mat-option value="PERSONALIZADO">Valor personalizado</mat-option></mat-select></mat-form-field>
+            @if (formularioDimensoes.controls.viga.controls.tipoUsoLaje.value === 'PERSONALIZADO') { <div class="campo-com-ajuda"><mat-form-field appearance="outline"><mat-label>Sobrecarga personalizada</mat-label><input matInput type="number" min="0" step="0.1" formControlName="sobrecargaPersonalizadaLaje" /><span matTextSuffix>kN/m²</span></mat-form-field><button type="button" class="botao-ajuda ajuda-sobrecarga" matTooltip="Peso variável previsto por metro quadrado para pessoas, móveis e objetos." aria-label="Informação sobre a sobrecarga personalizada">i</button></div> }
           </div>
           @if (mensagemConfiguracaoLaje()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoLaje() }}</p> }
-          <p class="nota-visualizacao">O retângulo informado é tratado como a área que descarrega nesta viga. O protótipo ainda não reconhece automaticamente apoios, outras vigas ou a direção de trabalho da laje.</p>
           <button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosLaje()">Remover dados da laje</button>
         </div>
+      </details>
+
+      <details class="secao-objeto secao-pilar" formGroupName="pilar" [open]="secaoPilarAberta()" (toggle)="alternarSecaoPilar($event)">
+        <summary class="cabecalho-secao-recolhivel"><div><h3>Primeiro pilar de concreto armado</h3><p class="texto-apoio">Opcional. Este primeiro recorte calcula um único pilar, alimentado pela reação de um dos dois apoios da viga, e inclui o peso próprio do trecho informado.</p></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
+        <div class="conteudo-secao-recolhivel"><div class="grade-viga">
+          <div class="campo-medida"><mat-form-field appearance="outline"><mat-label>Altura livre</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="alturaLivre" /></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeAlturaLivre"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option></mat-select></mat-form-field></div>
+          <mat-form-field appearance="outline"><mat-label>Classificação do pilar na estrutura</mat-label><mat-select formControlName="posicao"><mat-option value="INTERMEDIARIO">Intermediário</mat-option><mat-option value="EXTREMIDADE">Extremidade</mat-option><mat-option value="CANTO">Canto</mat-option></mat-select><mat-hint>Seleciona o coeficiente de correção de Melo; não define uma coordenada na parede</mat-hint></mat-form-field>
+          <div class="campo-medida campo-medida-pilar"><mat-form-field appearance="outline"><mat-label>Menor lado da seção</mat-label><input matInput type="number" min="14" step="1" formControlName="menorDimensao" /><mat-hint>Limite usual: 19 cm. De 14 a 18 cm, aplica-se γn.<br>&nbsp;</mat-hint></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeMenorDimensao"><mat-option value="cm">cm</mat-option><mat-option value="m">m</mat-option></mat-select></mat-form-field></div>
+        </div>@if (mensagemConfiguracaoPilar()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoPilar() }}</p> }<p class="texto-apoio texto-apoio-pilar">O sistema calcula o outro lado da seção. A faixa abaixo de 19 cm é excepcional e não representa aprovação estrutural; o resultado permanece não verificado.</p></div>
       </details>
 
       <div class="acoes-formulario">
@@ -267,6 +281,9 @@
       @if (visualizacaoParedeValida()) {
         <div class="area-visualizacao">
           <div class="parede-visual" [class.parede-madeira]="paredeDeMadeiraSelecionada()" [class.parede-concreto]="paredeDeConcretoSelecionada()" [style.aspect-ratio]="proporcaoVisualParede()" role="img" aria-label="Representação proporcional da parede e de suas aberturas">
+            @if (pilarConfigurado()) {
+              <span class="pilar-visual" style="position:absolute;width:.75rem;height:calc(100% + .7rem);left:-.75rem;bottom:-.7rem;background:#596970" aria-label="Representação esquemática do pilar informado"></span>
+            }
             @for (abertura of aberturasParaVisualizacao(); track $index) {
               <span class="abertura-visual" [class.porta-visual]="abertura.tipo === 'PORTA'" [class.janela-visual]="abertura.tipo === 'JANELA'" [style.width]="abertura.estilo['width']" [style.height]="abertura.estilo['height']" [style.left]="abertura.estilo['left']" [style.bottom]="abertura.estilo['bottom']" [attr.aria-label]="abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'"></span>
             }
@@ -279,6 +296,7 @@
           <span>{{ nomeMaterialSelecionado() }}</span>
           <span>Espessura: {{ espessuraInformada() }}</span>
           @if (vigaConfigurada()) { <span>Viga informada</span> }
+          @if (pilarConfigurado()) { <span>1 pilar informado</span> }
         </div>
       } @else {
         <div class="estado-vazio">
@@ -328,6 +346,7 @@
         <article><span>Volume</span><strong>{{ resultado.volume }} m³</strong></article>
       </div>
 
+      <div class="titulo-subsecao"><p class="rotulo">Parede</p><h3>Geometria, materiais e carga de vedação</h3></div>
       <div class="grade-resultados">
         <section aria-labelledby="titulo-quantitativos">
           <h3 id="titulo-quantitativos">Estimativa de materiais</h3>
@@ -342,7 +361,7 @@
 			<p class="aviso-formulario"><strong>Atenção:</strong> {{ resultado.estimativaMaterial.aviso }}</p>
 		  }
           @if ((resultado.estimativaMaterial.componentes?.length ?? 0) > 0) {
-            <div class="lista-componentes">
+    <div class="lista-componentes">
               @for (componente of resultado.estimativaMaterial.componentes ?? []; track componente.componente) {
                 <article>
                   <span>{{ componente.componente }}</span>
@@ -375,16 +394,10 @@
               <p><strong>Aplicabilidade:</strong> {{ textoParaExibicao(regra.motivoAplicabilidade) }}</p>
               <p><strong>Confiabilidade da regra:</strong> {{ regra.confiabilidadeRegra }}</p>
               <details class="detalhe-tecnico">
-                <summary>Interpretação, memória e fontes</summary>
-                <p><strong>O que é:</strong> {{ regra.grandeza }}</p>
-                <p><strong>Elemento:</strong> {{ regra.elementoAnalisado }}</p>
-                <p><strong>Trecho de atuação:</strong> {{ regra.trechoAtuacao }}</p>
-                <p><strong>Natureza:</strong> {{ regra.naturezaResultado }}</p>
+                <summary>Ver memória</summary>
                 <p><strong>Interpretação:</strong> {{ textoParaExibicao(regra.interpretacao) }}</p>
                 @if (regra.memoriaCalculo) { <p><strong>Memória:</strong> {{ textoParaExibicao(regra.memoriaCalculo) }}</p> }
-                <p><strong>Fonte histórica aplicada:</strong> {{ regra.fonte }}</p>
-                <p><strong>Referências atuais relacionadas:</strong> {{ regra.referenciaAtualRelacionada }}</p>
-                <p><strong>Limitações:</strong> {{ textoParaExibicao(regra.limitacoes) }}</p>
+                <p><strong>Fonte:</strong> {{ regra.fonte }}</p>
               </details>
             </article>
           } @empty {
@@ -393,8 +406,14 @@
         </section>
       </div>
 
-      @if (resultado.resultadoViga; as viga) {
-        <app-resultado-viga [viga]="viga" />
+      @if (resultado.resultadoViga || resultado.resultadoPilar) {
+        <div class="titulo-subsecao"><p class="rotulo">Estrutura</p><h3>Elementos de concreto armado</h3></div>
+        @if (resultado.resultadoViga; as viga) {
+          <app-resultado-viga [viga]="viga" />
+        }
+        @if (resultado.resultadoPilar; as pilar) {
+          <app-resultado-pilar [pilar]="pilar" />
+        }
       }
 
       <details class="como-interpretar">
