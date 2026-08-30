@@ -11,7 +11,6 @@ export interface AnaliseGeometricaRequest {
 export interface PilarRequest { alturaLivre: number; posicao: 'INTERMEDIARIO' | 'EXTREMIDADE' | 'CANTO'; menorDimensao: number | null; }
 
 export interface VigaRequest {
-  vao: number;
   largura: number;
   fck: number;
   cargaLajePorArea: number | null;
@@ -43,6 +42,35 @@ export interface AnaliseGeometricaResponse {
   resultadosRegrasTecnicas: ResultadoRegraTecnica[];
   resultadoViga: ResultadoViga | null;
   resultadoPilar: ResultadoPilar | null;
+  distribuicaoEstrutural?: ResultadoDistribuicaoEstrutural | null;
+  avaliacaoConfiguracao?: AvaliacaoConfiguracao | null;
+}
+
+export type EstadoAvaliacao = 'CONFIGURACAO_INADEQUADA' | 'CONFIGURACAO_COM_RESSALVAS' | 'CONFIGURACAO_COERENTE';
+export interface AvaliacaoConfiguracao {
+  estado: EstadoAvaliacao; titulo: string; resumo: string;
+  impedimentos: string[]; ressalvas: string[]; criteriosAtendidos: string[];
+}
+
+export interface ResultadoDistribuicaoEstrutural {
+  codigoRegra: string;
+  quantidadePaineis: number;
+  quantidadePilares: number;
+  comprimentoAlvo: number;
+  comprimentoMinimoReferencia: number;
+  comprimentoMaximoReferencia: number;
+  paineis: PainelParede[];
+  pilares: PilarDistribuido[];
+  estadoVerificacaoEstrutural: string;
+  memoriaCalculo: string;
+  fonte: string;
+  limitacoes: string;
+}
+
+export interface PainelParede { indice: number; inicio: number; fim: number; comprimento: number; resultadoViga: ResultadoViga | null; }
+export interface PilarDistribuido {
+  indice: number; posicaoLongitudinal: number; classificacao: 'INTERMEDIARIO' | 'EXTREMIDADE';
+  paineisConectados: number[]; resultadoPilar: ResultadoPilar | null;
 }
 
 export interface ResultadoPilar {

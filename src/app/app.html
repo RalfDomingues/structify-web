@@ -116,7 +116,7 @@
         <summary class="cabecalho-aberturas">
           <div>
             <h3 id="titulo-aberturas">Portas e janelas</h3>
-            <p class="texto-apoio">Opcional. As aberturas são distribuídas uniformemente na prévia.</p>
+            <p class="texto-apoio">Opcional. Ajuste cada abertura pelos campos ou pela alça no desenho.</p>
           </div>
           <span class="indicador-expansao" aria-hidden="true">⌄</span>
         </summary>
@@ -194,11 +194,8 @@
           <span class="indicador-expansao" aria-hidden="true">⌄</span>
         </summary>
         <div class="conteudo-secao-recolhivel">
+        <p class="texto-apoio">O vão é calculado automaticamente pelo comprimento de cada painel da parede.</p>
         <div class="grade-viga">
-          <div class="campo-medida">
-            <mat-form-field appearance="outline"><mat-label>Comprimento livre (vão)</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="vao" /><mat-hint>Distância entre os dois apoios</mat-hint></mat-form-field>
-            <mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeVao"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
-          </div>
           <div class="campo-medida">
             <mat-form-field appearance="outline"><mat-label>Largura da viga</mat-label><input matInput type="number" min="0.12" step="0.01" formControlName="largura" /><mat-hint>Referência usual mínima: 12 cm</mat-hint></mat-form-field>
             <mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeLargura"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
@@ -252,7 +249,7 @@
           <div class="campo-medida"><mat-form-field appearance="outline"><mat-label>Altura livre</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="alturaLivre" /></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeAlturaLivre"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option></mat-select></mat-form-field></div>
           <mat-form-field appearance="outline"><mat-label>Classificação do pilar na estrutura</mat-label><mat-select formControlName="posicao"><mat-option value="INTERMEDIARIO">Intermediário</mat-option><mat-option value="EXTREMIDADE">Extremidade</mat-option><mat-option value="CANTO">Canto</mat-option></mat-select><mat-hint>Seleciona o coeficiente de correção de Melo; não define uma coordenada na parede</mat-hint></mat-form-field>
           <div class="campo-medida campo-medida-pilar"><mat-form-field appearance="outline"><mat-label>Menor lado da seção</mat-label><input matInput type="number" min="14" step="1" formControlName="menorDimensao" /><mat-hint>Limite usual: 19 cm. De 14 a 18 cm, aplica-se γn.<br>&nbsp;</mat-hint></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeMenorDimensao"><mat-option value="cm">cm</mat-option><mat-option value="m">m</mat-option></mat-select></mat-form-field></div>
-        </div>@if (mensagemConfiguracaoPilar()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoPilar() }}</p> }<p class="texto-apoio texto-apoio-pilar">O sistema calcula o outro lado da seção. A faixa abaixo de 19 cm é excepcional e não representa aprovação estrutural; o resultado permanece não verificado.</p></div>
+        </div>@if (mensagemConfiguracaoPilar()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoPilar() }}</p> }<p class="texto-apoio texto-apoio-pilar">O sistema calcula o outro lado da seção. A faixa de 14 cm a 18 cm é tratada como excepcional e aparece como ressalva na avaliação.</p></div>
       </details>
 
       <div class="acoes-formulario">
@@ -280,16 +277,20 @@
       </header>
       @if (visualizacaoParedeValida()) {
         <div class="area-visualizacao">
-          <div class="parede-visual" [class.parede-madeira]="paredeDeMadeiraSelecionada()" [class.parede-concreto]="paredeDeConcretoSelecionada()" [style.aspect-ratio]="proporcaoVisualParede()" role="img" aria-label="Representação proporcional da parede e de suas aberturas">
+          <div #paredeVisual class="parede-visual" [class.parede-madeira]="paredeDeMadeiraSelecionada()" [class.parede-concreto]="paredeDeConcretoSelecionada()" [class.redimensionando]="redimensionando() === 'parede'" [style.aspect-ratio]="proporcaoVisualParede()" role="group" aria-label="Representação proporcional editável da parede e de suas aberturas">
             @if (pilarConfigurado()) {
               <span class="pilar-visual" style="position:absolute;width:.75rem;height:calc(100% + .7rem);left:-.75rem;bottom:-.7rem;background:#596970" aria-label="Representação esquemática do pilar informado"></span>
             }
             @for (abertura of aberturasParaVisualizacao(); track $index) {
-              <span class="abertura-visual" [class.porta-visual]="abertura.tipo === 'PORTA'" [class.janela-visual]="abertura.tipo === 'JANELA'" [style.width]="abertura.estilo['width']" [style.height]="abertura.estilo['height']" [style.left]="abertura.estilo['left']" [style.bottom]="abertura.estilo['bottom']" [attr.aria-label]="abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'"></span>
+              <span class="abertura-visual" [class.porta-visual]="abertura.tipo === 'PORTA'" [class.janela-visual]="abertura.tipo === 'JANELA'" [class.redimensionando]="redimensionando() === 'abertura-' + abertura.indiceControle" [class.arrastando]="arrastandoAbertura() === abertura.indiceControle" [style.width]="abertura.estilo['width']" [style.height]="abertura.estilo['height']" [style.left]="abertura.estilo['left']" [style.bottom]="abertura.estilo['bottom']" role="button" tabindex="0" (pointerdown)="iniciarArrasteAbertura(abertura.indiceControle, $event, paredeVisual)" (pointermove)="arrastarAbertura($event)" (pointerup)="finalizarArrasteAbertura()" (pointercancel)="finalizarArrasteAbertura()" (keydown)="moverAberturaPeloTeclado(abertura.indiceControle, $event)" [attr.aria-label]="(abertura.tipo === 'PORTA' ? 'Porta' : 'Janela') + ' ' + (abertura.indiceControle + 1) + ', centro a ' + posicaoAberturaMetros(abertura.indiceControle) + ' da esquerda. Use as setas para mover.'">
+                <span class="cota-abertura" aria-hidden="true">{{ posicaoAberturaMetros(abertura.indiceControle) }}</span>
+                <button type="button" class="alca-redimensionamento alca-abertura" (pointerdown)="iniciarRedimensionamento('ABERTURA', abertura.indiceControle, $event, paredeVisual)" (pointermove)="redimensionarPeloDesenho($event)" (pointerup)="finalizarRedimensionamento()" (pointercancel)="finalizarRedimensionamento()" (keydown)="ajustarDimensaoPeloTeclado('ABERTURA', abertura.indiceControle, $event)" [attr.aria-label]="'Redimensionar ' + (abertura.tipo === 'PORTA' ? 'porta' : 'janela') + ' ' + (abertura.indiceControle + 1)"></button>
+              </span>
             }
             @if (vigaConfigurada()) {
-              <span class="viga-visual" [style.width]="larguraVisualViga()" aria-label="Representação esquemática da viga informada"></span>
+              <span class="viga-visual" aria-label="Representação esquemática da viga calculada para a parede"></span>
             }
+            <button type="button" class="alca-redimensionamento alca-parede" (pointerdown)="iniciarRedimensionamento('PAREDE', null, $event, paredeVisual)" (pointermove)="redimensionarPeloDesenho($event)" (pointerup)="finalizarRedimensionamento()" (pointercancel)="finalizarRedimensionamento()" (keydown)="ajustarDimensaoPeloTeclado('PAREDE', null, $event)" aria-label="Redimensionar parede"></button>
           </div>
         </div>
         <div class="legenda-visualizacao">
@@ -304,7 +305,7 @@
           <p>Informe comprimento e altura para gerar a prévia proporcional.</p>
         </div>
       }
-      <p class="nota-visualizacao">Representação esquemática para compreensão. Não é desenho executivo.</p>
+      <p class="nota-visualizacao">Arraste portas e janelas horizontalmente. Use as alças diagonais para alterar largura e altura. Pelo teclado, use as setas em passos de 1 cm; Shift + seta altera 10 cm. Não é desenho executivo.</p>
     </section>
   </form>
 
@@ -324,6 +325,16 @@
         <p>Calculando áreas, materiais e resultados técnicos…</p>
       </div>
     } @else if (resultadoAnalise(); as resultado) {
+      @if (resultado.avaliacaoConfiguracao; as avaliacao) {
+        <section class="avaliacao-configuracao" [class.avaliacao-inadequada]="avaliacao.estado === 'CONFIGURACAO_INADEQUADA'" [class.avaliacao-ressalvas]="avaliacao.estado === 'CONFIGURACAO_COM_RESSALVAS'" [class.avaliacao-coerente]="avaliacao.estado === 'CONFIGURACAO_COERENTE'" aria-labelledby="titulo-avaliacao">
+          <span class="indicador-avaliacao" aria-hidden="true"></span>
+          <div><p class="rotulo">Leitura da configuração</p><h3 id="titulo-avaliacao">{{ avaliacao.titulo }}</h3><p>{{ avaliacao.resumo }}</p>
+            @if (avaliacao.impedimentos.length > 0) { <div class="motivos-avaliacao"><strong>O que precisa ser corrigido</strong><ul>@for (motivo of avaliacao.impedimentos; track motivo) { <li>{{ motivo }}</li> }</ul></div> }
+            @if (avaliacao.ressalvas.length > 0) { <div class="motivos-avaliacao"><strong>Pontos de atenção</strong><ul>@for (motivo of avaliacao.ressalvas; track motivo) { <li>{{ motivo }}</li> }</ul></div> }
+            <details><summary>Critérios atendidos</summary><ul>@for (criterio of avaliacao.criteriosAtendidos; track criterio) { <li>{{ criterio }}</li> }</ul></details>
+          </div>
+        </section>
+      }
       @if (configuracaoAnalisada(); as configuracao) {
         <section class="resumo-configuracao" aria-labelledby="titulo-resumo">
           <div>
@@ -345,6 +356,24 @@
         <article><span>Aberturas</span><strong>{{ resultado.areaAberturas }} m²</strong></article>
         <article><span>Volume</span><strong>{{ resultado.volume }} m³</strong></article>
       </div>
+
+      @if (resultado.distribuicaoEstrutural; as distribuicao) {
+        @if (distribuicao.quantidadePaineis > 1) {
+          <section class="resumo-distribuicao" aria-labelledby="titulo-distribuicao">
+            <div><p class="rotulo">Organização estrutural preliminar</p><h3 id="titulo-distribuicao">Parede dividida em {{ distribuicao.quantidadePaineis }} painéis</h3></div>
+            <div class="indicadores-distribuicao">
+              <span><strong>{{ distribuicao.quantidadePilares }}</strong> pilares propostos</span>
+              <span><strong>{{ distribuicao.comprimentoAlvo }} m</strong> comprimento de referência</span>
+              <span><strong>{{ distribuicao.comprimentoMinimoReferencia }}–{{ distribuicao.comprimentoMaximoReferencia }} m</strong> faixa adotada</span>
+            </div>
+            <p>{{ distribuicao.memoriaCalculo }}</p>
+          </section>
+        }
+      }
+
+      @if (cenaAnalise(); as cena) {
+        <app-caminho-cargas [cena]="cena" />
+      }
 
       <div class="titulo-subsecao"><p class="rotulo">Parede</p><h3>Geometria, materiais e carga de vedação</h3></div>
       <div class="grade-resultados">
@@ -386,7 +415,6 @@
                 <small>{{ regra.codigoRegra }} · v{{ regra.versao }}</small>
               </header>
               <h4>{{ regra.nome }}</h4>
-              <p class="selo-hipotese">Verificação estrutural: {{ regra.estadoVerificacaoEstrutural }}</p>
             <p>{{ textoParaExibicao(regra.mensagem) }}</p>
               @if (regra.aplicavel && regra.valor !== null) {
                 <p class="resultado-principal">{{ regra.valor }} <span>{{ regra.unidade }}</span></p>
@@ -408,23 +436,25 @@
 
       @if (resultado.resultadoViga || resultado.resultadoPilar) {
         <div class="titulo-subsecao"><p class="rotulo">Estrutura</p><h3>Elementos de concreto armado</h3></div>
-        @if (resultado.resultadoViga; as viga) {
-          <app-resultado-viga [viga]="viga" />
-        }
-        @if (resultado.resultadoPilar; as pilar) {
-          <app-resultado-pilar [pilar]="pilar" />
+        @if (resultado.distribuicaoEstrutural && resultado.distribuicaoEstrutural.quantidadePaineis > 1) {
+          <div class="lista-elementos-distribuidos">
+            @for (painel of resultado.distribuicaoEstrutural?.paineis ?? []; track painel.indice) {
+              @if (painel.resultadoViga; as viga) {
+                <article><span>Viga {{ painel.indice }} · painel de {{ painel.comprimento }} m</span><strong>{{ viga.momentoFletorCaracteristicoMaximo }} kN·m</strong><small>Momento máximo · reação por apoio {{ viga.reacaoApoioA }} kN</small></article>
+              }
+            }
+            @for (pilarDistribuido of resultado.distribuicaoEstrutural?.pilares ?? []; track pilarDistribuido.indice) {
+              @if (pilarDistribuido.resultadoPilar; as pilar) {
+                <article><span>Pilar {{ pilarDistribuido.indice }} · {{ pilarDistribuido.classificacao === 'INTERMEDIARIO' ? 'intermediário' : 'extremidade' }}</span><strong>{{ pilar.solicitacaoTotalDeCalculo }} kN</strong><small>Seção {{ pilar.menorDimensao }} × {{ pilar.maiorDimensao }} m · painéis {{ pilarDistribuido.paineisConectados.join(' e ') }}</small></article>
+              }
+            }
+          </div>
+        } @else {
+          @if (resultado.resultadoViga; as viga) { <app-resultado-viga [viga]="viga" /> }
+          @if (resultado.resultadoPilar; as pilar) { <app-resultado-pilar [pilar]="pilar" /> }
         }
       }
 
-      <details class="como-interpretar">
-        <summary>Como interpretar estes resultados</summary>
-        <div>
-          <p><strong>Informação:</strong> cálculo ou orientação dentro do recorte disponível.</p>
-          <p><strong>Atenção:</strong> hipótese ou limitação importante para interpretar o resultado.</p>
-          <p><strong>Alerta:</strong> configuração fora da aplicabilidade; nenhum valor deve ser inferido.</p>
-          <p>Nenhum nível representa aprovação normativa, segurança estrutural ou autorização para executar a obra.</p>
-        </div>
-      </details>
     } @else {
       <div class="estado-vazio estado-resultados">
         <span aria-hidden="true">03</span>

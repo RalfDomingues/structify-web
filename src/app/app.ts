@@ -17,6 +17,8 @@ import {
 import { AnaliseGeometricaService } from './analise-geometrica.service';
 import { ResultadoVigaComponent } from './features/analise/resultado-viga/resultado-viga';
 import { ResultadoPilarComponent } from './features/analise/resultado-pilar/resultado-pilar';
+import { CaminhoCargasComponent } from './features/exploracao/caminho-cargas/caminho-cargas';
+import { adaptarAnaliseParaCena } from './features/exploracao/modelo-cena/adaptar-analise-para-cena';
 import { converterDeMetros, converterParaMetros, UnidadeComprimento } from './shared/unidades/comprimento';
 import { RespostaHealth, StatusApiService } from './status-api.service';
 
@@ -30,7 +32,7 @@ import { RespostaHealth, StatusApiService } from './status-api.service';
     MatSelectModule,
     MatTooltipModule,
     ReactiveFormsModule,
-    ResultadoVigaComponent, ResultadoPilarComponent,
+    ResultadoVigaComponent, ResultadoPilarComponent, CaminhoCargasComponent,
     RouterOutlet,
   ],
   templateUrl: './app.html',
@@ -51,8 +53,6 @@ export class App implements OnInit {
     codigoMaterial: ['', [Validators.required]],
     aberturas: this.formBuilder.array([]),
     viga: this.formBuilder.group({
-      vao: [null as number | null, [Validators.min(0.01)]],
-      unidadeVao: ['m' as UnidadeComprimento],
       largura: [null as number | null, [Validators.min(0.01)]],
       unidadeLargura: ['cm' as UnidadeComprimento],
       fck: [null as number | null, [Validators.min(20)]],
@@ -90,9 +90,22 @@ export class App implements OnInit {
   protected readonly secaoVigaAberta = signal(false);
   protected readonly secaoLajeAberta = signal(false);
   protected readonly secaoPilarAberta = signal(false);
+  protected readonly redimensionando = signal<string | null>(null);
+  protected readonly arrastandoAbertura = signal<number | null>(null);
   protected readonly apiDisponivel = computed(() => this.respostaHealth()?.status === 'UP');
+  protected readonly cenaAnalise = computed(() => {
+    const configuracao = this.configuracaoAnalisada();
+    const resultado = this.resultadoAnalise();
+    return configuracao && resultado ? adaptarAnaliseParaCena(configuracao, resultado) : null;
+  });
 
   ngOnInit(): void {
+    this.formularioDimensoes.valueChanges.subscribe(() => {
+      if (!this.resultadoAnalise()) return;
+      this.resultadoAnalise.set(null);
+      this.configuracaoAnalisada.set(null);
+      this.mensagemAnalise.set('A configuração foi alterada. Analise novamente para atualizar os resultados.');
+    });
     this.verificarApi();
     this.carregarMateriais();
   }
@@ -166,7 +179,7 @@ export class App implements OnInit {
       viga.larguraLaje,
       viga.unidadeLarguraLaje ?? 'm',
     );
-    const possuiViga = viga?.vao != null || viga?.largura != null || viga?.fck != null;
+    const possuiViga = viga?.largura != null || viga?.fck != null;
     const pilar = dimensoes.pilar;
     const possuiPilar = pilar?.alturaLivre != null || pilar?.posicao != null;
     const configuracao: ConfiguracaoAnalisada = {
@@ -176,6 +189,7 @@ export class App implements OnInit {
       material: this.nomeMaterialSelecionado(),
       portas: aberturas.filter((abertura) => abertura.tipo === 'PORTA').reduce((total, abertura) => total + abertura.quantidade, 0),
       janelas: aberturas.filter((abertura) => abertura.tipo === 'JANELA').reduce((total, abertura) => total + abertura.quantidade, 0),
+      aberturas,
     };
 
     this.analiseGeometricaService
@@ -186,7 +200,6 @@ export class App implements OnInit {
         codigoMaterial: dimensoes.codigoMaterial ?? '',
         aberturas,
         viga: possuiViga ? {
-          vao: this.converterParaMetros(viga?.vao ?? 0, viga?.unidadeVao ?? 'm'),
           largura: this.converterParaMetros(viga?.largura ?? 0, viga?.unidadeLargura ?? 'cm'),
           fck: viga?.fck ?? 0,
           cargaLajePorArea: viga?.cargaLajePorArea ?? null,
@@ -270,8 +283,6 @@ export class App implements OnInit {
 
   protected removerDadosViga(): void {
     this.formularioDimensoes.controls.viga.patchValue({
-      vao: null,
-      unidadeVao: 'm',
       largura: null,
       unidadeLargura: 'cm',
       fck: null,
@@ -308,7 +319,7 @@ export class App implements OnInit {
       unidadeEspessura: 'cm',
       codigoMaterial: this.materiais()[0]?.codigo ?? '',
       viga: {
-        vao: null, unidadeVao: 'm', largura: null, unidadeLargura: 'cm', fck: null,
+        largura: null, unidadeLargura: 'cm', fck: null,
         cargaLajePorArea: null, comprimentoLaje: null, unidadeComprimentoLaje: 'm',
         larguraLaje: null, unidadeLarguraLaje: 'm', espessuraLaje: null, unidadeEspessuraLaje: 'cm', tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
@@ -338,7 +349,7 @@ export class App implements OnInit {
       unidadeEspessura: 'cm',
       codigoMaterial,
       viga: {
-        vao: 8, unidadeVao: 'm', largura: 12, unidadeLargura: 'cm', fck: 25,
+        largura: 12, unidadeLargura: 'cm', fck: 25,
         cargaLajePorArea: 4, comprimentoLaje: 4, unidadeComprimentoLaje: 'm',
         larguraLaje: 2, unidadeLarguraLaje: 'm', espessuraLaje: 10, unidadeEspessuraLaje: 'cm', tipoUsoLaje: 'RESIDENCIAL_GERAL', sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
@@ -461,20 +472,7 @@ export class App implements OnInit {
 
   protected vigaConfigurada(): boolean {
     const viga = this.formularioDimensoes.controls.viga.getRawValue();
-    return viga.vao != null && viga.largura != null && viga.fck != null && !this.mensagemConfiguracaoViga();
-  }
-
-  protected larguraVisualViga(): string {
-    const dimensoes = this.formularioDimensoes.getRawValue();
-    const comprimentoParede = this.converterParaMetros(
-      dimensoes.comprimento ?? 1,
-      dimensoes.unidadeComprimento ?? 'm',
-    );
-    const vaoViga = this.converterParaMetros(
-      dimensoes.viga?.vao ?? 0,
-      dimensoes.viga?.unidadeVao ?? 'm',
-    );
-    return `${Math.min(100, Math.max(8, (vaoViga / comprimentoParede) * 100))}%`;
+    return viga.largura != null && viga.fck != null && !this.mensagemConfiguracaoViga();
   }
 
   protected textoParaExibicao(texto: string): string {
@@ -509,11 +507,10 @@ export class App implements OnInit {
 
   protected mensagemConfiguracaoViga(): string {
     const viga = this.formularioDimensoes.controls.viga.getRawValue();
-    const camposPrincipais = [viga.vao, viga.largura, viga.fck];
+    const camposPrincipais = [viga.largura, viga.fck];
     const quantidadeInformada = camposPrincipais.filter((valor) => valor !== null && valor !== undefined).length;
     if (quantidadeInformada > 0 && quantidadeInformada < camposPrincipais.length) {
       const camposAusentes = [
-        viga.vao == null ? 'comprimento livre' : '',
         viga.largura == null ? 'largura' : '',
         viga.fck == null ? 'concreto' : '',
       ].filter(Boolean).join(' e ');
@@ -574,8 +571,8 @@ export class App implements OnInit {
     const dimensoes = this.formularioDimensoes.getRawValue();
     const comprimentoParede = this.converterParaMetros(dimensoes.comprimento ?? 1, dimensoes.unidadeComprimento ?? 'm');
     const alturaParede = this.converterParaMetros(dimensoes.altura ?? 1, dimensoes.unidadeAltura ?? 'm');
-    const aberturas = this.obterAberturasRequest().flatMap((abertura) =>
-      Array.from({ length: Math.max(0, abertura.quantidade) }, () => abertura),
+    const aberturas = this.obterAberturasRequest().flatMap((abertura, indiceControle) =>
+      Array.from({ length: Math.max(0, abertura.quantidade) }, () => ({ ...abertura, indiceControle })),
     );
 
     const larguraOcupadaPercentual = aberturas.reduce(
@@ -589,12 +586,16 @@ export class App implements OnInit {
     return aberturas.map((abertura) => {
       const larguraPercentual = Math.min(100, Math.max(0, (abertura.largura / comprimentoParede) * 100));
       const alturaPercentual = Math.min(100, Math.max(0, (abertura.altura / alturaParede) * 100));
-      const esquerda = esquerdaAcumulada;
+      const centroInformado = this.aberturas.at(abertura.indiceControle).get('centroHorizontal')?.value as number | null;
+      const esquerda = centroInformado == null
+        ? esquerdaAcumulada
+        : Math.min(100 - larguraPercentual, Math.max(0, (centroInformado - abertura.largura / 2) / comprimentoParede * 100));
       esquerdaAcumulada += larguraPercentual + espacamentoPercentual;
       const base = abertura.tipo === 'PORTA' ? 0 : Math.max(0, (100 - alturaPercentual) / 2);
 
       return {
         tipo: abertura.tipo,
+        indiceControle: abertura.indiceControle,
         estilo: {
           width: `${larguraPercentual}%`,
           height: `${alturaPercentual}%`,
@@ -605,6 +606,187 @@ export class App implements OnInit {
     });
   }
 
+  protected iniciarRedimensionamento(
+    alvo: 'PAREDE' | 'ABERTURA',
+    indice: number | null,
+    evento: PointerEvent,
+    parede: HTMLElement,
+  ): void {
+    evento.preventDefault();
+    evento.stopPropagation();
+    (evento.currentTarget as HTMLElement).setPointerCapture(evento.pointerId);
+
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const larguraInicial = alvo === 'PAREDE'
+      ? this.converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm')
+      : this.obterAberturasRequest()[indice ?? 0]?.largura ?? 0;
+    const alturaInicial = alvo === 'PAREDE'
+      ? this.converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm')
+      : this.obterAberturasRequest()[indice ?? 0]?.altura ?? 0;
+
+    this.estadoRedimensionamento = {
+      alvo, indice, xInicial: evento.clientX, yInicial: evento.clientY, larguraInicial, alturaInicial,
+      larguraParedePixels: parede.clientWidth, alturaParedePixels: parede.clientHeight,
+      comprimentoParede: this.converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm'),
+      alturaParede: this.converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
+    };
+    this.redimensionando.set(alvo === 'PAREDE' ? 'parede' : `abertura-${indice}`);
+  }
+
+  protected iniciarArrasteAbertura(indice: number, evento: PointerEvent, parede: HTMLElement): void {
+    if (evento.button !== 0) return;
+    evento.preventDefault();
+    (evento.currentTarget as HTMLElement).setPointerCapture(evento.pointerId);
+    this.estadoArrasteAbertura = { indice, esquerdaParede: parede.getBoundingClientRect().left, larguraParedePixels: parede.clientWidth };
+    this.arrastandoAbertura.set(indice);
+    this.atualizarPosicaoAbertura(evento.clientX);
+  }
+
+  protected arrastarAbertura(evento: PointerEvent): void {
+    if (!this.estadoArrasteAbertura) return;
+    evento.preventDefault();
+    this.atualizarPosicaoAbertura(evento.clientX);
+  }
+
+  protected finalizarArrasteAbertura(): void {
+    this.estadoArrasteAbertura = null;
+    this.arrastandoAbertura.set(null);
+  }
+
+  protected moverAberturaPeloTeclado(indice: number, evento: KeyboardEvent): void {
+    if (!['ArrowLeft', 'ArrowRight'].includes(evento.key)) return;
+    evento.preventDefault();
+    const abertura = this.obterAberturasRequest()[indice];
+    if (!abertura) return;
+    const controle = this.aberturas.at(indice).get('centroHorizontal');
+    const centroAtual = controle?.value ?? this.centroVisualPadrao(indice);
+    const passo = evento.shiftKey ? 0.1 : 0.01;
+    this.definirCentroAbertura(indice, centroAtual + (evento.key === 'ArrowRight' ? passo : -passo));
+  }
+
+  protected posicaoAberturaMetros(indice: number): string {
+    const centro = this.aberturas.at(indice).get('centroHorizontal')?.value ?? this.centroVisualPadrao(indice);
+    return `${Number(centro.toFixed(2)).toLocaleString('pt-BR')} m`;
+  }
+
+  protected redimensionarPeloDesenho(evento: PointerEvent): void {
+    const estado = this.estadoRedimensionamento;
+    if (!estado) return;
+    evento.preventDefault();
+
+    const deltaLargura = (evento.clientX - estado.xInicial) / Math.max(1, estado.larguraParedePixels) * estado.comprimentoParede;
+    const deltaAltura = (estado.yInicial - evento.clientY) / Math.max(1, estado.alturaParedePixels) * estado.alturaParede;
+    this.aplicarDimensoesDoDesenho(estado.alvo, estado.indice, estado.larguraInicial + deltaLargura, estado.alturaInicial + deltaAltura);
+  }
+
+  protected finalizarRedimensionamento(): void {
+    this.estadoRedimensionamento = null;
+    this.redimensionando.set(null);
+  }
+
+  protected ajustarDimensaoPeloTeclado(
+    alvo: 'PAREDE' | 'ABERTURA', indice: number | null, evento: KeyboardEvent,
+  ): void {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(evento.key)) return;
+    evento.preventDefault();
+    evento.stopPropagation();
+    const passo = evento.shiftKey ? 0.1 : 0.01;
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const abertura = indice == null ? null : this.obterAberturasRequest()[indice];
+    const largura = alvo === 'PAREDE'
+      ? this.converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm')
+      : abertura?.largura ?? 0;
+    const altura = alvo === 'PAREDE'
+      ? this.converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm')
+      : abertura?.altura ?? 0;
+    this.aplicarDimensoesDoDesenho(
+      alvo, indice,
+      largura + (evento.key === 'ArrowRight' ? passo : evento.key === 'ArrowLeft' ? -passo : 0),
+      altura + (evento.key === 'ArrowUp' ? passo : evento.key === 'ArrowDown' ? -passo : 0),
+    );
+  }
+
+  private aplicarDimensoesDoDesenho(alvo: 'PAREDE' | 'ABERTURA', indice: number | null, largura: number, altura: number): void {
+    if (alvo === 'PAREDE') {
+      const unidadeComprimento = this.formularioDimensoes.controls.unidadeComprimento.value ?? 'm';
+      const unidadeAltura = this.formularioDimensoes.controls.unidadeAltura.value ?? 'm';
+      this.formularioDimensoes.patchValue({
+        comprimento: this.arredondarMedida(this.converterDeMetros(Math.max(0.01, largura), unidadeComprimento)),
+        altura: this.arredondarMedida(this.converterDeMetros(Math.max(0.01, altura), unidadeAltura)),
+      });
+      return;
+    }
+
+    const controle = indice == null ? null : this.aberturas.at(indice);
+    if (!controle) return;
+    const unidadeLargura = controle.get('unidadeLargura')?.value ?? 'm';
+    const unidadeAltura = controle.get('unidadeAltura')?.value ?? 'm';
+    controle.patchValue({
+      largura: this.arredondarMedida(this.converterDeMetros(Math.min(Math.max(0.01, largura), this.comprimentoParedeMetros()), unidadeLargura)),
+      altura: this.arredondarMedida(this.converterDeMetros(Math.min(Math.max(0.01, altura), this.alturaParedeMetros()), unidadeAltura)),
+    });
+    controle.get('largura')?.markAsTouched();
+    controle.get('altura')?.markAsTouched();
+  }
+
+  private comprimentoParedeMetros(): number {
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    return this.converterParaMetros(dimensoes.comprimento ?? 0.01, dimensoes.unidadeComprimento ?? 'm');
+  }
+
+  private alturaParedeMetros(): number {
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    return this.converterParaMetros(dimensoes.altura ?? 0.01, dimensoes.unidadeAltura ?? 'm');
+  }
+
+  private arredondarMedida(valor: number): number { return Number(valor.toFixed(3)); }
+
+  private atualizarPosicaoAbertura(clientX: number): void {
+    const estado = this.estadoArrasteAbertura;
+    if (!estado) return;
+    const comprimento = this.comprimentoParedeMetros();
+    const centro = (clientX - estado.esquerdaParede) / Math.max(1, estado.larguraParedePixels) * comprimento;
+    this.definirCentroAbertura(estado.indice, centro);
+  }
+
+  private definirCentroAbertura(indice: number, centroPretendido: number): void {
+    const aberturas = this.obterAberturasRequest();
+    const abertura = aberturas[indice];
+    if (!abertura) return;
+    const metade = abertura.largura / 2;
+    const comprimento = this.comprimentoParedeMetros();
+    let centro = Math.min(comprimento - metade, Math.max(metade, centroPretendido));
+
+    const intervalos = aberturas
+      .map((outra, outroIndice) => ({ outra, outroIndice, centro: this.aberturas.at(outroIndice).get('centroHorizontal')?.value ?? this.centroVisualPadrao(outroIndice) }))
+      .filter(({ outroIndice }) => outroIndice !== indice)
+      .map(({ outra, centro: centroOutra }) => ({ inicio: centroOutra - outra.largura / 2, fim: centroOutra + outra.largura / 2 }));
+    for (const intervalo of intervalos) {
+      if (centro + metade <= intervalo.inicio || centro - metade >= intervalo.fim) continue;
+      const esquerda = intervalo.inicio - metade;
+      const direita = intervalo.fim + metade;
+      centro = Math.abs(centroPretendido - esquerda) <= Math.abs(centroPretendido - direita) ? esquerda : direita;
+      centro = Math.min(comprimento - metade, Math.max(metade, centro));
+    }
+    this.aberturas.at(indice).get('centroHorizontal')?.setValue(this.arredondarMedida(centro));
+  }
+
+  private centroVisualPadrao(indice: number): number {
+    const aberturas = this.obterAberturasRequest();
+    const comprimento = this.comprimentoParedeMetros();
+    const larguraOcupada = aberturas.reduce((total, abertura) => total + abertura.largura * Math.max(1, abertura.quantidade), 0);
+    const espaco = Math.max(0, comprimento - larguraOcupada) / (aberturas.reduce((total, abertura) => total + Math.max(1, abertura.quantidade), 0) + 1);
+    let cursor = espaco;
+    for (let atual = 0; atual < aberturas.length; atual++) {
+      if (atual === indice) return cursor + aberturas[atual].largura / 2;
+      cursor += aberturas[atual].largura * Math.max(1, aberturas[atual].quantidade) + espaco * Math.max(1, aberturas[atual].quantidade);
+    }
+    return comprimento / 2;
+  }
+
+  private estadoRedimensionamento: EstadoRedimensionamento | null = null;
+  private estadoArrasteAbertura: { indice: number; esquerdaParede: number; larguraParedePixels: number } | null = null;
+
   private criarAbertura(tipo: TipoAbertura) {
     return this.formBuilder.group({
       tipo: [tipo, [Validators.required]],
@@ -613,6 +795,7 @@ export class App implements OnInit {
       altura: [null as number | null, [Validators.required, Validators.min(0.01)]],
       unidadeAltura: ['m' as UnidadeComprimento],
       quantidade: [1, [Validators.required, Validators.min(1)]],
+      centroHorizontal: [null as number | null],
     });
   }
 
@@ -699,7 +882,21 @@ export class App implements OnInit {
 
 interface AberturaVisual {
   tipo: TipoAbertura;
+  indiceControle: number;
   estilo: Record<string, string>;
+}
+
+interface EstadoRedimensionamento {
+  alvo: 'PAREDE' | 'ABERTURA';
+  indice: number | null;
+  xInicial: number;
+  yInicial: number;
+  larguraInicial: number;
+  alturaInicial: number;
+  larguraParedePixels: number;
+  alturaParedePixels: number;
+  comprimentoParede: number;
+  alturaParede: number;
 }
 
 interface ConfiguracaoAnalisada {
@@ -709,4 +906,5 @@ interface ConfiguracaoAnalisada {
   material: string;
   portas: number;
   janelas: number;
+  aberturas: AberturaRequest[];
 }

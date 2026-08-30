@@ -327,17 +327,12 @@ details p { margin: 0.6rem 0 0; color: var(--texto-suave); font-size: 0.84rem; l
 .regra-tecnica small { color: var(--texto-suave); }
 .nivel-regra { font-size: 0.72rem; font-weight: 850; letter-spacing: 0.06em; text-transform: uppercase; }
 
-.como-interpretar { margin-top: 1rem; padding: 0.9rem 1rem; border: 1px solid var(--linha); border-radius: 0.55rem; }
-.como-interpretar div { display: grid; gap: 0.4rem; margin-top: 0.7rem; }
-.como-interpretar p { margin-bottom: 0; color: var(--texto-suave); font-size: 0.84rem; line-height: 1.5; }
-
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem solid #1b78b5; outline-offset: 0.18rem; }
 .campo-com-ajuda { position: relative; }
 .campo-com-ajuda > mat-form-field { width: 100%; }
 .botao-ajuda { position: absolute; top: -0.42rem; z-index: 3; width: 1.05rem; height: 1.05rem; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: var(--fundo-cartao); color: var(--azul); font: 750 0.62rem/1 sans-serif; }
 .ajuda-sobrecarga { left: 11.65rem; }
 .ajuda-no-rotulo { display: inline-grid; place-items: center; width: 0.9rem; height: 0.9rem; margin-left: 0.18rem; border: 1px solid currentColor; border-radius: 50%; color: var(--azul); font: 750 0.56rem/1 sans-serif; vertical-align: middle; }
-
 @media (max-width: 1050px) {
   .fluxo-analise { grid-template-columns: 1fr; }
   .etapa-visualizacao { position: static; }

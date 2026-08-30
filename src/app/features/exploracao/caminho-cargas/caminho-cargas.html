@@ -1,0 +1,41 @@
+<section class="explorador" aria-labelledby="titulo-caminho-cargas">
+  <header>
+    <div><p class="rotulo">Transformação técnica</p><h3 id="titulo-caminho-cargas">Caminho de cargas da análise</h3></div>
+    <p>Selecione um elemento para relacionar entradas, resultados e limites.</p>
+  </header>
+  <div class="conteudo-explorador">
+    <div class="projecao" role="group" aria-label="Projeção esquemática do caminho de cargas">
+      @for (elemento of cena().elementos; track elemento.id) {
+        <button type="button" class="elemento" [class.selecionado]="elementoSelecionado()?.id === elemento.id"
+          [attr.data-tipo]="elemento.tipo" [style.left.%]="elemento.posicao.x" [style.top.%]="elemento.posicao.y"
+          [style.width.%]="elemento.posicao.largura" [style.height.%]="elemento.posicao.altura"
+          (click)="selecionar(elemento.id)" [attr.aria-pressed]="elementoSelecionado()?.id === elemento.id">
+          <span>{{ elemento.rotulo }}</span>
+        </button>
+      }
+      @if (cena().elementos.length > 3) {
+        <span class="seta seta-parede">↓ peso da vedação</span>
+        <span class="seta seta-reacao">↓ reação do apoio</span>
+      }
+    </div>
+    @if (elementoSelecionado(); as elemento) {
+      <aside class="painel-rastreabilidade" aria-live="polite">
+        <p class="rotulo">Elemento selecionado</p><h4>{{ elemento.rotulo }}</h4>
+        @for (resultado of elemento.resultados; track resultado.rotulo) {
+          <article>
+            <div class="cabecalho-resultado"><span>{{ nomeNatureza(resultado.natureza) }}</span><strong>{{ resultado.rotulo }}</strong></div>
+            <p class="valor">{{ resultado.valor }}</p>
+            <details><summary>Rastrear resultado</summary>
+              <dl><dt>Entrada</dt><dd>{{ resultado.rastreabilidade.entrada }}</dd><dt>Fórmula ou regra</dt><dd>{{ resultado.rastreabilidade.regra }}</dd>@if (fonteRastreavel(resultado.rastreabilidade.fonte)) { <dt>Fonte</dt><dd>{{ resultado.rastreabilidade.fonte }}</dd> }<dt>Limitação</dt><dd>{{ resultado.rastreabilidade.limitacao }}</dd></dl>
+            </details>
+          </article>
+        } @empty { <p>Este elemento representa o vínculo físico; selecione a viga ou o pilar para ver os valores calculados.</p> }
+      </aside>
+    }
+  </div>
+  @if (cena().parcelasCarga.length > 0) {
+    <div class="parcelas"><strong>Parcelas transferidas para a viga</strong>
+      @for (parcela of cena().parcelasCarga; track parcela.id) { <span>{{ parcela.rotulo }}: {{ parcela.valor }}</span> }
+    </div>
+  }
+</section>

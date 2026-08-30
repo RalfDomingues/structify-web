@@ -1,6 +1,6 @@
 @if (pilar(); as resultado) {
   <section class="resultado-pilar" aria-labelledby="titulo-resultado-pilar">
-    <header><div><p class="rotulo">Pré-dimensionamento estrutural</p><h3 id="titulo-resultado-pilar">Pilar de concreto armado</h3></div><span class="selo-hipotese">Verificação estrutural: não verificado</span></header>
+    <header><div><p class="rotulo">Pré-dimensionamento estrutural</p><h3 id="titulo-resultado-pilar">Pilar de concreto armado</h3></div></header>
     <div class="grade-indicadores-pilar">
       <article><span>Seção inicial</span><strong>{{ resultado.menorDimensao * 100 }} × {{ resultado.maiorDimensao * 100 }} cm</strong></article>
       <article><span>Solicitação de cálculo N<sub>d</sub></span><strong>{{ resultado.solicitacaoTotalDeCalculo }} kN</strong></article>

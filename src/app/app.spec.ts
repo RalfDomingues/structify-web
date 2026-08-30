@@ -76,6 +76,12 @@ describe('App', () => {
           fonte: 'Melo (2013); ABNT NBR 6118:2023; ABNT NBR 6120:2019',
           limitacoes: 'Sem combinação ELU/ELS nem verificação resistente.',
         },
+        avaliacaoConfiguracao: {
+          estado: 'CONFIGURACAO_COM_RESSALVAS', titulo: 'Configuração com ressalvas',
+          resumo: 'A análise foi concluída, mas existem pontos que merecem atenção.',
+          impedimentos: [], ressalvas: ['Os pilares foram posicionados, mas ainda não foram pré-dimensionados.'],
+          criteriosAtendidos: ['Geometria da parede e das aberturas calculada sem conflitos.'],
+        },
       }),
     );
     analiseGeometricaServiceMock.listarMateriais.mockReturnValue(
@@ -245,9 +251,11 @@ describe('App', () => {
     expect(compiled.textContent).not.toContain('Perdas de blocos já consideradas pelo SINAPI · acréscimo adicional do Structify: 0%');
     expect(compiled.textContent).not.toContain('Perda de material não confirmada para este componente');
     expect(compiled.textContent).not.toContain('Ver política de perda de material');
-    expect(compiled.textContent).toContain('Verificação estrutural: NÃO VERIFICADO');
+    expect(compiled.textContent).toContain('Configuração com ressalvas');
+    expect(compiled.textContent).toContain('Os pilares foram posicionados, mas ainda não foram pré-dimensionados.');
+    expect(compiled.textContent).not.toContain('Verificação estrutural: NÃO VERIFICADO');
     expect(compiled.textContent).toContain('Recomendações técnicas');
-    expect(compiled.textContent).toContain('Como interpretar estes resultados');
+    expect(compiled.textContent).not.toContain('Como interpretar estes resultados');
     expect(compiled.textContent).toContain('Ação linear preliminar da parede sobre eventual viga');
 	expect(compiled.textContent).toContain('CARGA_LINEAR_PAREDE_001 · v2.2.0');
     expect(compiled.textContent).toContain('Aplicabilidade:');
@@ -302,7 +310,7 @@ describe('App', () => {
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, unidadeEspessura: 'cm', codigoMaterial: 'BLOCO_CERAMICO',
       viga: {
-        vao: 400, unidadeVao: 'cm', largura: 120, unidadeLargura: 'mm', fck: 25,
+        largura: 120, unidadeLargura: 'mm', fck: 25,
         comprimentoLaje: 500, unidadeComprimentoLaje: 'cm',
         larguraLaje: 3000, unidadeLarguraLaje: 'mm', cargaLajePorArea: 4, cargaAdicionalLinear: null,
       },
@@ -311,7 +319,7 @@ describe('App', () => {
 
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({
       viga: {
-        vao: 4, largura: 0.12, fck: 25, cargaLajePorArea: 4,
+        largura: 0.12, fck: 25, cargaLajePorArea: 4,
         areaInfluenciaLaje: 15, espessuraLaje: null, tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
     }));
@@ -340,13 +348,13 @@ describe('App', () => {
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
-      viga: { vao: 4, largura: null, fck: null },
+      viga: { largura: 12, fck: null },
     });
 
     app.analisarParede();
 
     expect(analiseGeometricaServiceMock.analisar).not.toHaveBeenCalled();
-    expect(app.mensagemAnalise()).toContain('falta informar largura e concreto');
+    expect(app.mensagemAnalise()).toContain('falta informar concreto');
   });
 
   it('não deve calcular carga da laje sem suas duas dimensões', async () => {
@@ -372,14 +380,13 @@ describe('App', () => {
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
-      viga: { vao: 4, largura: 12, fck: 25 },
+      viga: { largura: 12, fck: 25 },
     });
 
     app.removerDadosViga();
     app.analisarParede();
 
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({ viga: null }));
-    expect(app.formularioDimensoes.controls.viga.value.vao).toBeNull();
     expect(app.formularioDimensoes.controls.viga.value.largura).toBeNull();
     expect(app.formularioDimensoes.controls.viga.value.fck).toBeNull();
   });
@@ -390,13 +397,13 @@ describe('App', () => {
     await fixture.whenStable();
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
-      viga: { vao: 4, largura: 12, fck: 25, comprimentoLaje: 5, larguraLaje: 3, cargaLajePorArea: 4 },
+      viga: { largura: 12, fck: 25, comprimentoLaje: 5, larguraLaje: 3, cargaLajePorArea: 4 },
     });
 
     app.removerDadosLaje();
 
     const dados = app.formularioDimensoes.controls.viga.value;
-    expect(dados.vao).toBe(4);
+    expect(dados.largura).toBe(12);
     expect(dados.comprimentoLaje).toBeNull();
     expect(dados.larguraLaje).toBeNull();
     expect(dados.cargaLajePorArea).toBeNull();
@@ -581,6 +588,92 @@ describe('App', () => {
     expect(aberturas[1].estilo).toEqual(expect.objectContaining({ width: '25%', bottom: '0%' }));
   });
 
+  it('deve redimensionar a parede pelo teclado e manter os campos numéricos sincronizados', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
+    fixture.detectChanges();
+    const alca = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.alca-parede')!;
+
+    alca.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    alca.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }));
+    fixture.detectChanges();
+
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(4.01);
+    expect(app.formularioDimensoes.controls.altura.value).toBe(3.1);
+    expect(app.proporcaoVisualParede()).toBe('4.01 / 3.1');
+  });
+
+  it('deve redimensionar uma abertura individual pelo teclado sem alterar as demais', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
+    app.adicionarAbertura('PORTA');
+    app.adicionarAbertura('JANELA');
+    app.aberturas.at(0).patchValue({ largura: 1, altura: 2 });
+    app.aberturas.at(1).patchValue({ largura: 1.2, altura: 1.2 });
+    fixture.detectChanges();
+    const alcas = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.alca-abertura');
+
+    alcas[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true }));
+    alcas[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+
+    expect(app.aberturas.at(0).get('largura').value).toBe(1);
+    expect(app.aberturas.at(1).get('largura').value).toBe(1.1);
+    expect(app.aberturas.at(1).get('altura').value).toBe(1.21);
+  });
+
+  it('deve invalidar a análise anterior ao redimensionar pelo desenho', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.analisarParede();
+    expect(app.resultadoAnalise()).not.toBeNull();
+    fixture.detectChanges();
+
+    const alca = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.alca-parede')!;
+    alca.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+
+    expect(app.resultadoAnalise()).toBeNull();
+    expect(app.configuracaoAnalisada()).toBeNull();
+    expect(app.mensagemAnalise()).toContain('Analise novamente');
+  });
+
+  it('deve mover uma janela da esquerda para a direita pelo desenho', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3 });
+    app.adicionarAbertura('JANELA');
+    app.aberturas.at(0).patchValue({ largura: 1.2, altura: 1.2, centroHorizontal: 1 });
+    fixture.detectChanges();
+    const janela = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.janela-visual')!;
+
+    janela.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }));
+
+    expect(app.aberturas.at(0).get('centroHorizontal').value).toBe(1.1);
+    expect(Number.parseFloat(app.aberturasParaVisualizacao()[0].estilo.left)).toBeCloseTo(6.25, 5);
+  });
+
+  it('deve desenhar a viga quando largura e concreto forem informados', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3, viga: { largura: 12, fck: 25 } });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.viga-visual')).toBeTruthy();
+    expect(app.vigaConfigurada()).toBe(true);
+  });
+
   it('deve bloquear a análise e a prévia quando as aberturas atravessarem o limite da parede', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -670,7 +763,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
       .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
-    const valoresEsperados = ['8', '2.8', '9', '1.2', '1.2', '1', '0.9', '2.1', '1', '1.2', '1.2', '1', '8', '12', '', '4', '2', '10', '4', '2.8', '19'];
+    const valoresEsperados = ['8', '2.8', '9', '1.2', '1.2', '1', '0.9', '2.1', '1', '1.2', '1.2', '1', '12', '', '4', '2', '10', '4', '2.8', '19'];
 
     for (let clique = 0; clique < 3; clique++) {
       botao?.click();

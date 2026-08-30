@@ -1,0 +1,55 @@
+export type TipoElementoCena = 'PAREDE' | 'ABERTURA' | 'LAJE' | 'VIGA' | 'APOIO' | 'PILAR';
+export type NaturezaResultadoCena = 'GEOMETRIA' | 'QUANTITATIVO' | 'SOLICITACAO' | 'VERIFICACAO';
+
+export interface PosicaoLogicaCena {
+  x: number;
+  y: number;
+  largura: number;
+  altura: number;
+}
+
+export interface RastreabilidadeCena {
+  entrada: string;
+  regra: string;
+  fonte: string;
+  hipotese: string;
+  limitacao: string;
+}
+
+export interface ResultadoCena {
+  rotulo: string;
+  valor: string;
+  natureza: NaturezaResultadoCena;
+  estadoVerificacao: string;
+  rastreabilidade: RastreabilidadeCena;
+}
+
+export interface ElementoCena {
+  id: string;
+  tipo: TipoElementoCena;
+  rotulo: string;
+  posicao: PosicaoLogicaCena;
+  resultados: ResultadoCena[];
+}
+
+export interface VinculoCena {
+  origemId: string;
+  destinoId: string;
+  rotulo: string;
+}
+
+export interface ParcelaCargaCena {
+  id: string;
+  origemId: string;
+  destinoId: string;
+  rotulo: string;
+  valor: string;
+  natureza: 'PERMANENTE' | 'VARIAVEL' | 'NAO_INFORMADA';
+}
+
+export interface CenaAnalise {
+  elementos: ElementoCena[];
+  vinculos: VinculoCena[];
+  parcelasCarga: ParcelaCargaCena[];
+  elementoInicialSelecionadoId: string;
+}

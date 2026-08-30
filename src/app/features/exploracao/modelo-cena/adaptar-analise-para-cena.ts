@@ -1,0 +1,157 @@
+import { AberturaRequest, AnaliseGeometricaResponse, ResultadoPilar, ResultadoViga } from '../../../core/api/analise-geometrica.models';
+import { CenaAnalise, ElementoCena, ResultadoCena } from './modelo-cena';
+
+export interface ConfiguracaoCena {
+  comprimento: number; altura: number; espessura: number; material: string;
+  portas: number; janelas: number; aberturas?: AberturaRequest[];
+}
+
+export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse): CenaAnalise {
+  const elementos: ElementoCena[] = [];
+  const vinculos: CenaAnalise['vinculos'] = [];
+  const parcelasCarga: CenaAnalise['parcelasCarga'] = [];
+  const distribuicao = analise.distribuicaoEstrutural;
+  const quantidadePaineis = distribuicao?.quantidadePaineis ?? 1;
+  const larguraPainel = 84 / quantidadePaineis;
+  const resultadosParede = criarResultadosParede(configuracao, analise);
+
+  for (let indice = 0; indice < quantidadePaineis; indice++) {
+    const painel = distribuicao?.paineis[indice];
+    elementos.push({
+      id: quantidadePaineis === 1 ? 'parede' : `painel-${indice + 1}`, tipo: 'PAREDE',
+      rotulo: quantidadePaineis === 1 ? configuracao.material : `Painel ${indice + 1} · ${formatar(painel?.comprimento ?? configuracao.comprimento)} m`,
+      posicao: { x: 8 + indice * larguraPainel, y: 18, largura: larguraPainel - .35, altura: 50 }, resultados: resultadosParede,
+    });
+  }
+
+  adicionarAberturas(elementos, vinculos, configuracao, analise, quantidadePaineis);
+  const vigas = distribuicao?.paineis.map((painel) => painel.resultadoViga).filter((viga): viga is ResultadoViga => viga !== null)
+    ?? (analise.resultadoViga ? [analise.resultadoViga] : []);
+  if (vigas.length > 0) adicionarVigas(elementos, vinculos, parcelasCarga, vigas, quantidadePaineis, larguraPainel);
+
+  const pilares = distribuicao?.pilares ?? [];
+  const pilaresExibidos = pilares.length > 0 ? pilares : analise.resultadoPilar
+    ? [{ indice: 1, posicaoLongitudinal: 0, classificacao: 'EXTREMIDADE' as const, paineisConectados: [1], resultadoPilar: analise.resultadoPilar }]
+    : [];
+  pilaresExibidos.forEach((pilarDistribuido) => {
+    const pilar = pilarDistribuido.resultadoPilar;
+    elementos.push({ id: `pilar-${pilarDistribuido.indice}`, tipo: 'PILAR', rotulo: `Pilar ${pilarDistribuido.indice}`,
+      posicao: { x: 7.2 + (pilarDistribuido.indice - 1) * larguraPainel, y: 80, largura: 1.6, altura: 20 },
+      resultados: pilar ? resultadosPilar(pilar, pilarDistribuido.paineisConectados) : [resultado(
+        'Posição proposta', `${formatar(pilarDistribuido.posicaoLongitudinal)} m`, 'GEOMETRIA', 'NAO_VERIFICADO',
+        `Painéis conectados: ${pilarDistribuido.paineisConectados.join(' e ')}.`, distribuicao?.memoriaCalculo ?? 'Apoio nas extremidades do painel.',
+        distribuicao?.fonte ?? 'Melo (2013).', distribuicao?.limitacoes ?? 'Pilar ainda não calculado.')],
+    });
+    pilarDistribuido.paineisConectados.forEach((painel) => {
+      if (vigas.length > 0) vinculos.push({ origemId: `viga-${painel}`, destinoId: `pilar-${pilarDistribuido.indice}`, rotulo: 'transfere reação' });
+    });
+  });
+  return { elementos, vinculos, parcelasCarga, elementoInicialSelecionadoId: quantidadePaineis === 1 ? 'parede' : 'painel-1' };
+}
+
+function adicionarVigas(elementos: ElementoCena[], vinculos: { origemId: string; destinoId: string; rotulo: string }[],
+  parcelasCarga: CenaAnalise['parcelasCarga'], vigas: ResultadoViga[], quantidadePaineis: number, larguraPainel: number): void {
+  const possuiLaje = vigas[0].parcelasCarga.some((parcela) => parcela.codigo.startsWith('LAJE_'));
+  if (possuiLaje) elementos.push({ id: 'laje', tipo: 'LAJE', rotulo: 'Laje', posicao: { x: 8, y: 2, largura: 84, altura: 12 },
+    resultados: vigas[0].parcelasCarga.filter((parcela) => parcela.codigo.startsWith('LAJE_')).map((parcela) =>
+      resultado(parcela.descricao, `${formatar(parcela.valor)} ${parcela.unidade}`, 'SOLICITACAO', vigas[0].estadoVerificacaoEstrutural,
+        'Dimensões, espessura/carga e uso da laje.', parcela.memoriaCalculo, '', vigas[0].limitacoes)) });
+  vigas.forEach((viga, indice) => {
+    const vigaId = `viga-${indice + 1}`;
+    const painelId = quantidadePaineis === 1 ? 'parede' : `painel-${indice + 1}`;
+    elementos.push({ id: vigaId, tipo: 'VIGA', rotulo: `Viga ${indice + 1}`,
+      posicao: { x: 8 + indice * larguraPainel, y: 70, largura: larguraPainel - .35, altura: 8 }, resultados: resultadosViga(viga) });
+    vinculos.push({ origemId: painelId, destinoId: vigaId, rotulo: 'transfere peso' });
+    if (possuiLaje) vinculos.push({ origemId: 'laje', destinoId: vigaId, rotulo: 'transfere carga' });
+    parcelasCarga.push(...viga.parcelasCarga.map((parcela) => ({
+      id: `carga-${indice + 1}-${parcela.codigo.toLowerCase()}`, origemId: parcela.codigo.startsWith('LAJE_') ? 'laje' : painelId,
+      destinoId: vigaId, rotulo: `Painel ${indice + 1}: ${parcela.descricao}`, valor: `${formatar(parcela.valor)} ${parcela.unidade}`,
+      natureza: parcela.natureza ?? 'NAO_INFORMADA' as const,
+    })));
+  });
+}
+
+function adicionarAberturas(elementos: ElementoCena[], vinculos: { origemId: string; destinoId: string; rotulo: string }[],
+  configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse, quantidadePaineis: number): void {
+  const aberturas = (configuracao.aberturas ?? []).flatMap((abertura) =>
+    Array.from({ length: abertura.quantidade }, () => ({ ...abertura, quantidade: 1 })));
+  if (aberturas.length === 0) return;
+  const larguraOcupada = aberturas.reduce((total, abertura) => total + abertura.largura, 0);
+  const espaco = Math.max(0, configuracao.comprimento - larguraOcupada) / (aberturas.length + 1);
+  let xMetros = espaco;
+  aberturas.forEach((abertura, indice) => {
+    const largura = abertura.largura / configuracao.comprimento * 84;
+    const altura = abertura.altura / configuracao.altura * 50;
+    const id = `${abertura.tipo.toLowerCase()}-${indice + 1}`;
+    elementos.push({ id, tipo: 'ABERTURA', rotulo: `${abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'} ${indice + 1}`,
+      posicao: { x: 8 + xMetros / configuracao.comprimento * 84, y: abertura.tipo === 'PORTA' ? 68 - altura : 18 + (50 - altura) / 2, largura, altura },
+      resultados: [resultado('Área descontada', `${formatar(abertura.largura * abertura.altura)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
+        `${abertura.largura} × ${abertura.altura} m`, analise.memoriaCalculoAberturas, 'Geometria informada pelo usuário.',
+        'Posição distribuída apenas para visualização; não verifica vergas, contravergas ou interferências.')] });
+    vinculos.push({ origemId: id, destinoId: quantidadePaineis === 1 ? 'parede'
+      : `painel-${Math.min(quantidadePaineis, Math.floor(xMetros / (configuracao.comprimento / quantidadePaineis)) + 1)}`, rotulo: 'desconta área' });
+    xMetros += abertura.largura + espaco;
+  });
+}
+
+function criarResultadosParede(configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse): ResultadoCena[] {
+  return [
+    resultado('Área líquida total', `${formatar(analise.areaLiquida)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
+      `${configuracao.comprimento} × ${configuracao.altura} × ${configuracao.espessura} m.`, analise.memoriaCalculoAberturas,
+      'Aberturas são descontadas da área bruta.', 'Geometria simplificada de uma única parede.'),
+    resultado('Material estimado', analise.estimativaMaterial.aplicavel
+      ? `${formatar(analise.estimativaMaterial.quantidade)} ${analise.estimativaMaterial.unidade}` : 'Não aplicável', 'QUANTITATIVO', 'NAO_SE_APLICA',
+      configuracao.material, analise.estimativaMaterial.memoriaCalculo, analise.estimativaMaterial.componentes?.[0]?.fontePerda || 'Composição controlada.',
+      analise.estimativaMaterial.aviso || analise.estimativaMaterial.motivoNaoAplicabilidade || 'Estimativa preliminar.'),
+  ];
+}
+
+function resultadosViga(viga: ResultadoViga): ResultadoCena[] {
+  const resultados: ResultadoCena[] = [
+    resultado('Seção inicial', `${formatar(viga.largura)} × ${formatar(viga.alturaAdotada)} m`, 'GEOMETRIA', viga.estadoVerificacaoEstrutural,
+      `Vão ${formatar(viga.vao)} m e fck ${formatar(viga.fck)} MPa.`, viga.memoriaCalculo, viga.fonte, viga.limitacoes),
+    resultado('Altura estimada antes do arredondamento', `${formatar(viga.alturaEstimadaSemArredondamento)} m`, 'GEOMETRIA', viga.estadoVerificacaoEstrutural,
+      `Vão ${formatar(viga.vao)} m.`, viga.memoriaCalculo, viga.fonte, viga.limitacoes),
+    ...viga.parcelasCarga.map((parcela) => resultado(parcela.descricao, `${formatar(parcela.valor)} ${parcela.unidade}`, 'SOLICITACAO', viga.estadoVerificacaoEstrutural,
+      parcela.natureza ?? 'Natureza não informada.', parcela.memoriaCalculo, viga.fonte, viga.limitacoes)),
+    resultado('Carga total', `${formatar(viga.cargaCaracteristicaTotal)} kN/m`, 'SOLICITACAO', viga.estadoVerificacaoEstrutural,
+      'Parcelas presentes neste painel.', 'Soma das parcelas características.', viga.fonte, viga.limitacoes),
+    resultado('Momento máximo', `${formatar(viga.momentoFletorCaracteristicoMaximo)} kN·m`, 'SOLICITACAO', viga.estadoVerificacaoEstrutural,
+      `Carga distribuída em vão de ${formatar(viga.vao)} m.`, 'Mmax = qL²/8.', viga.fonte, viga.limitacoes),
+    resultado('Cortante máximo', `${formatar(viga.cortanteCaracteristicoMaximo)} kN`, 'SOLICITACAO', viga.estadoVerificacaoEstrutural,
+      `Carga distribuída em vão de ${formatar(viga.vao)} m.`, 'Vmax = qL/2.', viga.fonte, viga.limitacoes),
+    resultado('Reação no apoio A', `${formatar(viga.reacaoApoioA)} kN`, 'SOLICITACAO', viga.estadoVerificacaoEstrutural,
+      'Carga total desta viga.', 'RA = qL/2 no modelo simétrico.', viga.fonte, viga.limitacoes),
+    resultado('Reação no apoio B', `${formatar(viga.reacaoApoioB)} kN`, 'SOLICITACAO', viga.estadoVerificacaoEstrutural,
+      'Carga total desta viga.', 'RB = qL/2 no modelo simétrico.', viga.fonte, viga.limitacoes),
+  ];
+  if (viga.avisoCargaLaje) resultados.push(resultado('Aviso sobre a laje', viga.avisoCargaLaje, 'VERIFICACAO', viga.estadoVerificacaoEstrutural,
+    'Dados informados para a laje.', 'Verificação de completude da entrada.', viga.fonte, viga.limitacoes));
+  return resultados;
+}
+
+function resultadosPilar(pilar: ResultadoPilar, paineis: number[]): ResultadoCena[] {
+  return [
+    resultado('Seção preliminar', `${formatar(pilar.menorDimensao)} × ${formatar(pilar.maiorDimensao)} m`, 'GEOMETRIA', pilar.estadoVerificacaoEstrutural,
+      `Painéis conectados: ${paineis.join(' e ')}.`, pilar.memoriaCalculo, pilar.fonte, pilar.limitacoes),
+    resultado('Área teórica', `${formatar(pilar.areaTeorica)} m²`, 'GEOMETRIA', pilar.estadoVerificacaoEstrutural,
+      `Altura livre ${formatar(pilar.alturaLivre)} m e posição ${pilar.posicao}.`, pilar.memoriaCalculo, pilar.fonte, pilar.limitacoes),
+    resultado('Área adotada', `${formatar(pilar.areaAdotada)} m²`, 'GEOMETRIA', pilar.estadoVerificacaoEstrutural,
+      `Coeficiente de posição ${formatar(pilar.coeficienteCorrecaoPosicao)} e γn ${formatar(pilar.coeficienteAdicionalGammaN)}.`, pilar.memoriaCalculo, pilar.fonte, pilar.limitacoes),
+    ...pilar.parcelasSolicitacao.map((parcela) => resultado(parcela.descricao, `${formatar(parcela.valorDeCalculo)} ${parcela.unidade}`, 'SOLICITACAO', pilar.estadoVerificacaoEstrutural,
+      `${formatar(parcela.valorCaracteristico)} ${parcela.unidade} × ${formatar(parcela.coeficientePonderacao)}.`, pilar.memoriaCalculo, pilar.fonte, pilar.limitacoes)),
+    resultado('Solicitação da viga', `${formatar(pilar.solicitacaoVigaDeCalculo)} kN`, 'SOLICITACAO', pilar.estadoVerificacaoEstrutural,
+      `Reações dos painéis ${paineis.join(' e ')}.`, pilar.memoriaCalculo, pilar.fonte, pilar.limitacoes),
+    resultado('Peso próprio do pilar', `${formatar(pilar.pesoProprioPilarCaracteristico)} kN`, 'SOLICITACAO', pilar.estadoVerificacaoEstrutural,
+      `Altura livre ${formatar(pilar.alturaLivre)} m.`, pilar.memoriaCalculo, pilar.fonte, pilar.limitacoes),
+    resultado('Solicitação total de cálculo', `${formatar(pilar.solicitacaoTotalDeCalculo)} kN`, 'SOLICITACAO', pilar.estadoVerificacaoEstrutural,
+      'Reações das vigas conectadas e peso próprio.', pilar.memoriaCalculo, pilar.fonte, pilar.limitacoes),
+  ];
+}
+
+function resultado(rotulo: string, valor: string, natureza: ResultadoCena['natureza'], estadoVerificacao: string,
+  entrada: string, regra: string, fonte: string, limitacao: string): ResultadoCena {
+  return { rotulo, valor, natureza, estadoVerificacao, rastreabilidade: { entrada, regra, fonte, hipotese: '', limitacao } };
+}
+
+function formatar(valor: number): string { return Number(valor.toFixed(3)).toLocaleString('pt-BR'); }
