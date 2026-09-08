@@ -13,10 +13,6 @@
           <span>{{ elemento.rotulo }}</span>
         </button>
       }
-      @if (cena().elementos.length > 3) {
-        <span class="seta seta-parede">↓ peso da vedação</span>
-        <span class="seta seta-reacao">↓ reação do apoio</span>
-      }
     </div>
     @if (elementoSelecionado(); as elemento) {
       <aside class="painel-rastreabilidade" aria-live="polite">
@@ -33,9 +29,4 @@
       </aside>
     }
   </div>
-  @if (cena().parcelasCarga.length > 0) {
-    <div class="parcelas"><strong>Parcelas transferidas para a viga</strong>
-      @for (parcela of cena().parcelasCarga; track parcela.id) { <span>{{ parcela.rotulo }}: {{ parcela.valor }}</span> }
-    </div>
-  }
 </section>

@@ -40,6 +40,19 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.parcelasCarga).toEqual([]);
   });
 
+  it('deve preservar na cena de resultado a geometria configurada para a abertura', () => {
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 8, altura: 4, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 1,
+        aberturas: [{ tipo: 'JANELA', largura: 2, altura: 1, quantidade: 1, centroHorizontal: 6, distanciaPiso: 2 }] },
+      criarAnaliseCompleta(),
+    );
+
+    const janela = cena.elementos.find((elemento) => elemento.id === 'janela-1')!;
+    expect(janela.posicao).toEqual({ x: 60.5, y: 30.5, largura: 21, altura: 12.5 });
+    expect(janela.resultados[0].rastreabilidade.entrada).toContain('centro em 6 m');
+    expect(janela.resultados[0].rastreabilidade.entrada).toContain('base em 2 m');
+  });
+
   it('deve desenhar cada painel, viga e pilar retornado pela distribuição', () => {
     const analise = criarAnaliseCompleta();
     const viga = analise.resultadoViga!;
@@ -69,6 +82,28 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.find((elemento) => elemento.id === 'pilar-2')?.resultados
       .find((resultado) => resultado.rotulo === 'Solicitação total de cálculo')?.rastreabilidade.entrada)
       .toContain('Reações das vigas conectadas');
+  });
+
+  it('nao deve representar laje ou pilar quando esses elementos nao foram informados', () => {
+    const analise = criarAnaliseCompleta();
+    analise.resultadoPilar = null;
+    analise.resultadoViga!.parcelasCarga = analise.resultadoViga!.parcelasCarga
+      .filter((parcela) => !parcela.codigo.startsWith('LAJE_'));
+    analise.distribuicaoEstrutural = {
+      codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 1, quantidadePilares: 0,
+      comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
+      paineis: [{ indice: 1, inicio: 0, fim: 8, comprimento: 8, resultadoViga: analise.resultadoViga }],
+      pilares: [], estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Sem pilares.',
+      fonte: 'Melo (2013).', limitacoes: 'Preliminar.',
+    };
+
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 8, altura: 2.8, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 0 }, analise,
+    );
+
+    expect(cena.elementos.some((elemento) => elemento.tipo === 'VIGA')).toBe(true);
+    expect(cena.elementos.some((elemento) => elemento.tipo === 'LAJE')).toBe(false);
+    expect(cena.elementos.some((elemento) => elemento.tipo === 'PILAR')).toBe(false);
   });
 });
 

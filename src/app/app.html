@@ -171,10 +171,6 @@
                   </mat-select>
                 </mat-form-field>
               </div>
-              <mat-form-field appearance="outline" class="campo-quantidade">
-                <mat-label>Quantidade</mat-label>
-                <input matInput type="number" min="1" step="1" formControlName="quantidade" />
-              </mat-form-field>
               <button mat-button type="button" class="acao-remover" (click)="removerAbertura(indice)" [attr.aria-label]="'Remover abertura ' + (indice + 1)">Remover</button>
             </fieldset>
           }
@@ -249,7 +245,7 @@
           <div class="campo-medida"><mat-form-field appearance="outline"><mat-label>Altura livre</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="alturaLivre" /></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeAlturaLivre"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option></mat-select></mat-form-field></div>
           <mat-form-field appearance="outline"><mat-label>Classificação do pilar na estrutura</mat-label><mat-select formControlName="posicao"><mat-option value="INTERMEDIARIO">Intermediário</mat-option><mat-option value="EXTREMIDADE">Extremidade</mat-option><mat-option value="CANTO">Canto</mat-option></mat-select><mat-hint>Seleciona o coeficiente de correção de Melo; não define uma coordenada na parede</mat-hint></mat-form-field>
           <div class="campo-medida campo-medida-pilar"><mat-form-field appearance="outline"><mat-label>Menor lado da seção</mat-label><input matInput type="number" min="14" step="1" formControlName="menorDimensao" /><mat-hint>Limite usual: 19 cm. De 14 a 18 cm, aplica-se γn.<br>&nbsp;</mat-hint></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeMenorDimensao"><mat-option value="cm">cm</mat-option><mat-option value="m">m</mat-option></mat-select></mat-form-field></div>
-        </div>@if (mensagemConfiguracaoPilar()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoPilar() }}</p> }<p class="texto-apoio texto-apoio-pilar">O sistema calcula o outro lado da seção. A faixa de 14 cm a 18 cm é tratada como excepcional e aparece como ressalva na avaliação.</p></div>
+        </div>@if (mensagemConfiguracaoPilar()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoPilar() }}</p> }<p class="texto-apoio texto-apoio-pilar">O sistema calcula o outro lado da seção. A faixa de 14 cm a 18 cm é tratada como excepcional e aparece como ressalva na avaliação.</p><button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosPilar()">Remover dados do pilar</button></div>
       </details>
 
       <div class="acoes-formulario">
@@ -281,9 +277,9 @@
             @if (pilarConfigurado()) {
               <span class="pilar-visual" style="position:absolute;width:.75rem;height:calc(100% + .7rem);left:-.75rem;bottom:-.7rem;background:#596970" aria-label="Representação esquemática do pilar informado"></span>
             }
-            @for (abertura of aberturasParaVisualizacao(); track $index) {
-              <span class="abertura-visual" [class.porta-visual]="abertura.tipo === 'PORTA'" [class.janela-visual]="abertura.tipo === 'JANELA'" [class.redimensionando]="redimensionando() === 'abertura-' + abertura.indiceControle" [class.arrastando]="arrastandoAbertura() === abertura.indiceControle" [style.width]="abertura.estilo['width']" [style.height]="abertura.estilo['height']" [style.left]="abertura.estilo['left']" [style.bottom]="abertura.estilo['bottom']" role="button" tabindex="0" (pointerdown)="iniciarArrasteAbertura(abertura.indiceControle, $event, paredeVisual)" (pointermove)="arrastarAbertura($event)" (pointerup)="finalizarArrasteAbertura()" (pointercancel)="finalizarArrasteAbertura()" (keydown)="moverAberturaPeloTeclado(abertura.indiceControle, $event)" [attr.aria-label]="(abertura.tipo === 'PORTA' ? 'Porta' : 'Janela') + ' ' + (abertura.indiceControle + 1) + ', centro a ' + posicaoAberturaMetros(abertura.indiceControle) + ' da esquerda. Use as setas para mover.'">
-                <span class="cota-abertura" aria-hidden="true">{{ posicaoAberturaMetros(abertura.indiceControle) }}</span>
+            @for (abertura of aberturasParaVisualizacao(); track abertura.indiceControle) {
+              <span class="abertura-visual" [class.porta-visual]="abertura.tipo === 'PORTA'" [class.janela-visual]="abertura.tipo === 'JANELA'" [class.redimensionando]="redimensionando() === 'abertura-' + abertura.indiceControle" [class.arrastando]="arrastandoAbertura() === abertura.indiceControle" [style.width]="abertura.estilo['width']" [style.height]="abertura.estilo['height']" [style.left]="abertura.estilo['left']" [style.bottom]="abertura.estilo['bottom']" role="button" tabindex="0" (pointerdown)="iniciarArrasteAbertura(abertura.indiceControle, $event, paredeVisual)" (pointermove)="arrastarAbertura($event)" (pointerup)="finalizarArrasteAbertura()" (pointercancel)="finalizarArrasteAbertura()" (keydown)="moverAberturaPeloTeclado(abertura.indiceControle, $event)" [attr.aria-label]="(abertura.tipo === 'PORTA' ? 'Porta' : 'Janela') + ' ' + (abertura.indiceControle + 1) + ', centro a ' + posicaoAberturaMetros(abertura.indiceControle) + ' da esquerda' + (abertura.tipo === 'JANELA' ? ' e base a ' + distanciaPisoAberturaMetros(abertura.indiceControle) + ' do piso. Use as quatro setas para mover.' : '. Use as setas esquerda e direita para mover.')">
+                <span class="cota-abertura" aria-hidden="true">{{ posicaoAberturaMetros(abertura.indiceControle) }}@if (abertura.tipo === 'JANELA') { · ↑ {{ distanciaPisoAberturaMetros(abertura.indiceControle) }} }</span>
                 <button type="button" class="alca-redimensionamento alca-abertura" (pointerdown)="iniciarRedimensionamento('ABERTURA', abertura.indiceControle, $event, paredeVisual)" (pointermove)="redimensionarPeloDesenho($event)" (pointerup)="finalizarRedimensionamento()" (pointercancel)="finalizarRedimensionamento()" (keydown)="ajustarDimensaoPeloTeclado('ABERTURA', abertura.indiceControle, $event)" [attr.aria-label]="'Redimensionar ' + (abertura.tipo === 'PORTA' ? 'porta' : 'janela') + ' ' + (abertura.indiceControle + 1)"></button>
               </span>
             }
@@ -305,7 +301,7 @@
           <p>Informe comprimento e altura para gerar a prévia proporcional.</p>
         </div>
       }
-      <p class="nota-visualizacao">Arraste portas e janelas horizontalmente. Use as alças diagonais para alterar largura e altura. Pelo teclado, use as setas em passos de 1 cm; Shift + seta altera 10 cm. Não é desenho executivo.</p>
+      <p class="nota-visualizacao">Arraste portas horizontalmente e janelas em qualquer direção. Use as alças diagonais para alterar largura e altura. Pelo teclado, use as setas em passos de 1 cm; Shift + seta altera 10 cm. Não é desenho executivo.</p>
     </section>
   </form>
 
@@ -362,7 +358,7 @@
           <section class="resumo-distribuicao" aria-labelledby="titulo-distribuicao">
             <div><p class="rotulo">Organização estrutural preliminar</p><h3 id="titulo-distribuicao">Parede dividida em {{ distribuicao.quantidadePaineis }} painéis</h3></div>
             <div class="indicadores-distribuicao">
-              <span><strong>{{ distribuicao.quantidadePilares }}</strong> pilares propostos</span>
+              @if (distribuicao.quantidadePilares > 0) { <span><strong>{{ distribuicao.quantidadePilares }}</strong> pilares pré-dimensionados</span> }
               <span><strong>{{ distribuicao.comprimentoAlvo }} m</strong> comprimento de referência</span>
               <span><strong>{{ distribuicao.comprimentoMinimoReferencia }}–{{ distribuicao.comprimentoMaximoReferencia }} m</strong> faixa adotada</span>
             </div>
@@ -434,25 +430,11 @@
         </section>
       </div>
 
-      @if (resultado.resultadoViga || resultado.resultadoPilar) {
+      @if ((resultado.resultadoViga || resultado.resultadoPilar)
+          && (!resultado.distribuicaoEstrutural || resultado.distribuicaoEstrutural.quantidadePaineis <= 1)) {
         <div class="titulo-subsecao"><p class="rotulo">Estrutura</p><h3>Elementos de concreto armado</h3></div>
-        @if (resultado.distribuicaoEstrutural && resultado.distribuicaoEstrutural.quantidadePaineis > 1) {
-          <div class="lista-elementos-distribuidos">
-            @for (painel of resultado.distribuicaoEstrutural?.paineis ?? []; track painel.indice) {
-              @if (painel.resultadoViga; as viga) {
-                <article><span>Viga {{ painel.indice }} · painel de {{ painel.comprimento }} m</span><strong>{{ viga.momentoFletorCaracteristicoMaximo }} kN·m</strong><small>Momento máximo · reação por apoio {{ viga.reacaoApoioA }} kN</small></article>
-              }
-            }
-            @for (pilarDistribuido of resultado.distribuicaoEstrutural?.pilares ?? []; track pilarDistribuido.indice) {
-              @if (pilarDistribuido.resultadoPilar; as pilar) {
-                <article><span>Pilar {{ pilarDistribuido.indice }} · {{ pilarDistribuido.classificacao === 'INTERMEDIARIO' ? 'intermediário' : 'extremidade' }}</span><strong>{{ pilar.solicitacaoTotalDeCalculo }} kN</strong><small>Seção {{ pilar.menorDimensao }} × {{ pilar.maiorDimensao }} m · painéis {{ pilarDistribuido.paineisConectados.join(' e ') }}</small></article>
-              }
-            }
-          </div>
-        } @else {
-          @if (resultado.resultadoViga; as viga) { <app-resultado-viga [viga]="viga" /> }
-          @if (resultado.resultadoPilar; as pilar) { <app-resultado-pilar [pilar]="pilar" /> }
-        }
+        @if (resultado.resultadoViga; as viga) { <app-resultado-viga [viga]="viga" /> }
+        @if (resultado.resultadoPilar; as pilar) { <app-resultado-pilar [pilar]="pilar" /> }
       }
 
     } @else {

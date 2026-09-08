@@ -27,6 +27,8 @@ export interface AberturaRequest {
   largura: number;
   altura: number;
   quantidade: number;
+  centroHorizontal?: number;
+  distanciaPiso?: number;
 }
 
 export interface AnaliseGeometricaResponse {

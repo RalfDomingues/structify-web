@@ -77,20 +77,24 @@ function adicionarAberturas(elementos: ElementoCena[], vinculos: { origemId: str
     Array.from({ length: abertura.quantidade }, () => ({ ...abertura, quantidade: 1 })));
   if (aberturas.length === 0) return;
   const larguraOcupada = aberturas.reduce((total, abertura) => total + abertura.largura, 0);
-  const espaco = Math.max(0, configuracao.comprimento - larguraOcupada) / (aberturas.length + 1);
-  let xMetros = espaco;
+  const espacoLegado = Math.max(0, configuracao.comprimento - larguraOcupada) / (aberturas.length + 1);
+  let inicioLegado = espacoLegado;
   aberturas.forEach((abertura, indice) => {
     const largura = abertura.largura / configuracao.comprimento * 84;
     const altura = abertura.altura / configuracao.altura * 50;
+    const centroHorizontal = abertura.centroHorizontal ?? inicioLegado + abertura.largura / 2;
+    const inicioMetros = centroHorizontal - abertura.largura / 2;
+    const baseMetros = abertura.tipo === 'PORTA' ? 0 : abertura.distanciaPiso ?? (configuracao.altura - abertura.altura) / 2;
     const id = `${abertura.tipo.toLowerCase()}-${indice + 1}`;
     elementos.push({ id, tipo: 'ABERTURA', rotulo: `${abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'} ${indice + 1}`,
-      posicao: { x: 8 + xMetros / configuracao.comprimento * 84, y: abertura.tipo === 'PORTA' ? 68 - altura : 18 + (50 - altura) / 2, largura, altura },
+      posicao: { x: 8 + inicioMetros / configuracao.comprimento * 84, y: 68 - (baseMetros + abertura.altura) / configuracao.altura * 50, largura, altura },
       resultados: [resultado('Área descontada', `${formatar(abertura.largura * abertura.altura)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
-        `${abertura.largura} × ${abertura.altura} m`, analise.memoriaCalculoAberturas, 'Geometria informada pelo usuário.',
-        'Posição distribuída apenas para visualização; não verifica vergas, contravergas ou interferências.')] });
+        `${abertura.largura} × ${abertura.altura} m; centro em ${formatar(centroHorizontal)} m e base em ${formatar(baseMetros)} m.`,
+        analise.memoriaCalculoAberturas, 'Geometria informada pelo usuário.',
+        'Não verifica vergas, contravergas ou capacidade resistente.')] });
     vinculos.push({ origemId: id, destinoId: quantidadePaineis === 1 ? 'parede'
-      : `painel-${Math.min(quantidadePaineis, Math.floor(xMetros / (configuracao.comprimento / quantidadePaineis)) + 1)}`, rotulo: 'desconta área' });
-    xMetros += abertura.largura + espaco;
+      : `painel-${Math.min(quantidadePaineis, Math.floor(centroHorizontal / (configuracao.comprimento / quantidadePaineis)) + 1)}`, rotulo: 'desconta área' });
+    inicioLegado += abertura.largura + espacoLegado;
   });
 }
 
