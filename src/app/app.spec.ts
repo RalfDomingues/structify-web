@@ -473,7 +473,7 @@ describe('App', () => {
           largura: 0.8,
           altura: 2.1,
           quantidade: 1,
-          centroHorizontal: 2,
+          centroHorizontal: expect.any(Number),
           distanciaPiso: 0,
         },
       ],
@@ -597,7 +597,7 @@ describe('App', () => {
     expect(fixture.nativeElement.textContent).toContain('A altura não pode superar a parede');
   });
 
-  it('deve distribuir aberturas uniformemente sem sobreposição na prévia', async () => {
+  it('deve manter aberturas automaticamente posicionadas sem sobreposição na prévia', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -610,10 +610,124 @@ describe('App', () => {
 
     const aberturas = app.aberturasParaVisualizacao();
 
-    expect(Number.parseFloat(aberturas[0].estilo.left)).toBeCloseTo(16.67, 2);
-    expect(Number.parseFloat(aberturas[1].estilo.left)).toBeCloseTo(58.33, 2);
+    const primeiraEsquerda = Number.parseFloat(aberturas[0].estilo.left);
+    const segundaEsquerda = Number.parseFloat(aberturas[1].estilo.left);
+    const primeiraDireita = primeiraEsquerda + Number.parseFloat(aberturas[0].estilo.width);
+    const segundaDireita = segundaEsquerda + Number.parseFloat(aberturas[1].estilo.width);
+    expect(primeiraEsquerda).toBeGreaterThanOrEqual(0);
+    expect(segundaEsquerda).toBeGreaterThanOrEqual(0);
+    expect(primeiraDireita <= segundaEsquerda || segundaDireita <= primeiraEsquerda).toBe(true);
+    expect(Math.max(primeiraDireita, segundaDireita)).toBeLessThanOrEqual(100);
     expect(aberturas[0].estilo).toEqual(expect.objectContaining({ width: '25%', bottom: '0%' }));
     expect(aberturas[1].estilo).toEqual(expect.objectContaining({ width: '25%', bottom: '0%' }));
+  });
+
+  it('deve posicionar automaticamente uma nova abertura em uma região livre', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
+    app.adicionarAbertura('PORTA');
+    app.aberturas.at(0).patchValue({ largura: 1, altura: 2, centroHorizontal: 0.5 });
+    app.adicionarAbertura('PORTA');
+    app.aberturas.at(1).patchValue({ largura: 1, altura: 2 });
+
+    expect(app.aberturas.at(1).get('centroHorizontal').value).toBe(1.5);
+    expect(app.mensagemConflitoAberturas()).toBe('');
+  });
+
+  it('deve criar abertura visível com dimensões mínimas preenchidas', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
+    app.adicionarAbertura('JANELA');
+    fixture.detectChanges();
+
+    const abertura = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.janela-visual');
+    expect(abertura).toBeTruthy();
+    expect(getComputedStyle(abertura!).width).not.toBe('0px');
+    expect(fixture.nativeElement.textContent).not.toContain('Informe largura e altura');
+    expect(app.aberturas.at(0).getRawValue()).toEqual(expect.objectContaining({ largura: 0.6, altura: 0.6 }));
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.linha-abertura .mat-form-field-invalid')).toHaveLength(0);
+  });
+
+  it('deve manter novas aberturas incompletas dentro da parede e sem sobreposição visual', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 2, altura: 2 });
+    app.adicionarAbertura('PORTA');
+    app.adicionarAbertura('PORTA');
+
+    const aberturas = app.aberturasParaVisualizacao();
+    const primeiraEsquerda = Number.parseFloat(aberturas[0].estilo.left);
+    const segundaEsquerda = Number.parseFloat(aberturas[1].estilo.left);
+    const primeiraLargura = Number.parseFloat(aberturas[0].estilo.width);
+    const segundaLargura = Number.parseFloat(aberturas[1].estilo.width);
+
+    expect(primeiraEsquerda).toBeGreaterThanOrEqual(0);
+    expect(segundaEsquerda).toBeGreaterThanOrEqual(0);
+    expect(primeiraEsquerda + primeiraLargura).toBeLessThanOrEqual(100);
+    expect(segundaEsquerda + segundaLargura).toBeLessThanOrEqual(100);
+    expect(
+      primeiraEsquerda + primeiraLargura <= segundaEsquerda
+      || segundaEsquerda + segundaLargura <= primeiraEsquerda,
+    ).toBe(true);
+  });
+
+  it('deve reservar para uma nova porta uma faixa livre das janelas existentes', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
+    app.adicionarAbertura('JANELA');
+    app.aberturas.at(0).patchValue({ largura: 1.2, altura: 1.2, centroHorizontal: 2, distanciaPiso: 0.8 });
+
+    app.adicionarAbertura('PORTA');
+    app.aberturas.at(1).patchValue({ largura: 0.8, altura: 2.1 });
+
+    const janela = app.obterRetangulosAberturas()[0];
+    const porta = app.obterRetangulosAberturas()[1];
+    expect(app.retangulosSeInterceptam(janela, porta)).toBe(false);
+    expect(app.mensagemConflitoAberturas()).toBe('');
+  });
+
+  it('deve aceitar janela encostada ao teto e à parede direita após normalizar a posição', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 3.333, altura: 2.777 });
+    app.adicionarAbertura('JANELA');
+    app.aberturas.at(0).patchValue({ largura: 0.6, altura: 0.6 });
+
+    app.definirPosicaoAbertura(0, 99, 99);
+
+    const retangulo = app.obterRetangulosAberturas()[0];
+    expect(retangulo.direita).toBeLessThanOrEqual(3.333);
+    expect(retangulo.topo).toBeLessThanOrEqual(2.777);
+    expect(app.mensagemConflitoAberturas()).toBe('');
+  });
+
+  it('deve recusar uma nova abertura quando não houver região mínima livre', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 2, altura: 2 });
+    app.adicionarAbertura('PORTA');
+    app.aberturas.at(0).patchValue({ largura: 1.5, altura: 2, centroHorizontal: 0.75 });
+    app.adicionarAbertura('PORTA');
+    fixture.detectChanges();
+
+    expect(app.mensagemAberturas()).toContain('Não há espaço livre');
+    expect(app.aberturas).toHaveLength(1);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.porta-visual')).toHaveLength(1);
   });
 
   it('deve redimensionar a parede pelo teclado e manter os campos numéricos sincronizados', async () => {
@@ -704,10 +818,11 @@ describe('App', () => {
 
     const janela = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.janela-visual')!;
     const porta = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.porta-visual')!;
+    const distanciaInicial = app.aberturas.at(0).get('distanciaPiso').value;
     janela.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }));
     porta.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }));
 
-    expect(app.aberturas.at(0).get('distanciaPiso').value).toBe(1.6);
+    expect(app.aberturas.at(0).get('distanciaPiso').value).toBeCloseTo(distanciaInicial + 0.1, 5);
     expect(app.aberturas.at(1).get('distanciaPiso').value).toBeNull();
     expect(app.aberturasParaVisualizacao()[1].estilo.bottom).toBe('0%');
   });
@@ -887,6 +1002,10 @@ describe('App', () => {
     expect(app.aberturas.at(2).getRawValue()).toEqual(
       expect.objectContaining({ tipo: 'JANELA', largura: 1.2, altura: 1.2 }),
     );
+    expect(app.aberturas.controls.map((abertura: any) => abertura.get('centroHorizontal').value)).toEqual([
+      1.775, 4.025, 6.25,
+    ]);
+    expect(app.mensagemConflitoAberturas()).toBe('');
     expect(app.mensagemAnalise()).toContain('Cenário carregado');
   });
 
