@@ -10,7 +10,8 @@
           [attr.data-tipo]="elemento.tipo" [style.left.%]="elemento.posicao.x" [style.top.%]="elemento.posicao.y"
           [style.width.%]="elemento.posicao.largura" [style.height.%]="elemento.posicao.altura"
           (click)="selecionar(elemento.id)" [attr.aria-pressed]="elementoSelecionado()?.id === elemento.id">
-          <span>{{ elemento.rotulo }}</span>
+          <span class="rotulo-elemento" [class.rotulo-externo]="elemento.posicaoRotulo?.externo"
+            [style.left.%]="elemento.posicaoRotulo?.x" [style.top.%]="elemento.posicaoRotulo?.y">{{ elemento.rotulo }}</span>
         </button>
       }
     </div>

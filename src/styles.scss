@@ -67,3 +67,7 @@ app-root .abertura-visual.arrastando{cursor:grabbing;outline:.2rem solid #147d64
 app-root .cota-abertura{position:absolute;left:50%;bottom:calc(100% + .35rem);transform:translateX(-50%);padding:.12rem .3rem;border-radius:.25rem;background:#173f36;color:#fff;font:700 .65rem/1.2 sans-serif;white-space:nowrap;opacity:0;pointer-events:none}
 app-root .abertura-visual:focus .cota-abertura,app-root .abertura-visual:hover .cota-abertura,app-root .abertura-visual.arrastando .cota-abertura{opacity:1}
 app-root .viga-visual{width:100%}
+app-root .menu-contexto { position:absolute; z-index:20; display:grid; border:1px solid #a7bbc9; background:#fff; box-shadow:0 .4rem 1rem #26323855; }
+app-root .menu-contexto button { padding:.65rem; border:0; background:#fff; color:#173b4d; font-weight:700; text-align:left; }
+app-root .menu-contexto .acao-excluir-menu { color:#92352d; }
+app-root .abertura-visual.selecionada { z-index:8; outline:.2rem solid #1b78b5; }

@@ -5,6 +5,9 @@
 .conteudo-explorador { display: grid; grid-template-columns: minmax(20rem, 1.2fr) minmax(18rem, .8fr); gap: 1rem; align-items: start; margin-top: 1rem; }
 .projecao { position: relative; height: 30rem; min-width: 0; border-radius: .75rem; background: linear-gradient(#e8f1ee 0 18%, #f4efe6 18% 100%); overflow: hidden; }
 .elemento { position: absolute; border: 2px solid #53665f; background: #d8c6a8; color: #26332f; cursor: pointer; font: inherit; font-weight: 700; transition: .15s; }
+.elemento .rotulo-elemento { pointer-events: none; }
+.elemento[data-tipo=PAREDE] .rotulo-elemento { position: absolute; z-index: 9; transform: translate(-50%, -50%); max-width: 90%; padding: .12rem .3rem; border-radius: .25rem; background: #f7f2e9ee; line-height: 1.15; }
+.elemento[data-tipo=PAREDE] .rotulo-elemento.rotulo-externo { font-size: .58rem; white-space: nowrap; }
 .elemento:hover, .elemento.selecionado { outline: 3px solid #147d64; outline-offset: 2px; z-index: 5; }
 .elemento[data-tipo=PAREDE] { font-size: clamp(.48rem, .85vw, .82rem); }
 .elemento[data-tipo=LAJE] { background: #dce8e5; }

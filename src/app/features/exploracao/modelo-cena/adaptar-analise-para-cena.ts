@@ -25,6 +25,7 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
   }
 
   adicionarAberturas(elementos, vinculos, configuracao, analise, quantidadePaineis);
+  posicionarRotulosDosPaineis(elementos);
   const vigas = distribuicao?.paineis.map((painel) => painel.resultadoViga).filter((viga): viga is ResultadoViga => viga !== null)
     ?? (analise.resultadoViga ? [analise.resultadoViga] : []);
   if (vigas.length > 0) adicionarVigas(elementos, vinculos, parcelasCarga, vigas, quantidadePaineis, larguraPainel);
@@ -35,8 +36,9 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
     : [];
   pilaresExibidos.forEach((pilarDistribuido) => {
     const pilar = pilarDistribuido.resultadoPilar;
+    const centroPilar = 8 + pilarDistribuido.posicaoLongitudinal / configuracao.comprimento * 84;
     elementos.push({ id: `pilar-${pilarDistribuido.indice}`, tipo: 'PILAR', rotulo: `Pilar ${pilarDistribuido.indice}`,
-      posicao: { x: 7.2 + (pilarDistribuido.indice - 1) * larguraPainel, y: 80, largura: 1.6, altura: 20 },
+      posicao: { x: centroPilar - .8, y: 18, largura: 1.6, altura: 50 },
       resultados: pilar ? resultadosPilar(pilar, pilarDistribuido.paineisConectados) : [resultado(
         'Posição proposta', `${formatar(pilarDistribuido.posicaoLongitudinal)} m`, 'GEOMETRIA', 'NAO_VERIFICADO',
         `Painéis conectados: ${pilarDistribuido.paineisConectados.join(' e ')}.`, distribuicao?.memoriaCalculo ?? 'Apoio nas extremidades do painel.',
@@ -47,6 +49,34 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
     });
   });
   return { elementos, vinculos, parcelasCarga, elementoInicialSelecionadoId: quantidadePaineis === 1 ? 'parede' : 'painel-1' };
+}
+
+function posicionarRotulosDosPaineis(elementos: ElementoCena[]): void {
+  const aberturas = elementos.filter((elemento) => elemento.tipo === 'ABERTURA');
+  const paineis = elementos.filter((elemento) => elemento.tipo === 'PAREDE');
+  const candidatos = [15, 50, 85].flatMap((y) => [50, 25, 75].map((x) => ({ x, y })));
+  const posicaoComum = candidatos.find((candidato) => paineis.every((painel) => {
+    const larguraRotulo = Math.min(18, painel.posicao.largura * .8);
+    const alturaRotulo = 5;
+    const centroX = painel.posicao.x + painel.posicao.largura * candidato.x / 100;
+    const centroY = painel.posicao.y + painel.posicao.altura * candidato.y / 100;
+    const caixa = {
+      x: centroX - larguraRotulo / 2, y: centroY - alturaRotulo / 2,
+      largura: larguraRotulo, altura: alturaRotulo,
+    };
+    return !aberturas.some((abertura) => retangulosSeInterceptam(caixa, abertura.posicao));
+  }));
+  for (const painel of paineis) {
+    painel.posicaoRotulo = posicaoComum
+      ? { ...posicaoComum, externo: false }
+      : { x: 50, y: -8, externo: true };
+  }
+}
+
+function retangulosSeInterceptam(a: { x: number; y: number; largura: number; altura: number },
+  b: { x: number; y: number; largura: number; altura: number }): boolean {
+  return a.x < b.x + b.largura && a.x + a.largura > b.x
+    && a.y < b.y + b.altura && a.y + a.altura > b.y;
 }
 
 function adicionarVigas(elementos: ElementoCena[], vinculos: { origemId: string; destinoId: string; rotulo: string }[],
@@ -85,8 +115,9 @@ function adicionarAberturas(elementos: ElementoCena[], vinculos: { origemId: str
     const centroHorizontal = abertura.centroHorizontal ?? inicioLegado + abertura.largura / 2;
     const inicioMetros = centroHorizontal - abertura.largura / 2;
     const baseMetros = abertura.tipo === 'PORTA' ? 0 : abertura.distanciaPiso ?? (configuracao.altura - abertura.altura) / 2;
-    const id = `${abertura.tipo.toLowerCase()}-${indice + 1}`;
-    elementos.push({ id, tipo: 'ABERTURA', rotulo: `${abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'} ${indice + 1}`,
+    const numero = indice + 1;
+    const id = `${abertura.tipo.toLowerCase()}-${numero}`;
+    elementos.push({ id, tipo: 'ABERTURA', rotulo: `${abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'} ${numero}`,
       posicao: { x: 8 + inicioMetros / configuracao.comprimento * 84, y: 68 - (baseMetros + abertura.altura) / configuracao.altura * 50, largura, altura },
       resultados: [resultado('Área descontada', `${formatar(abertura.largura * abertura.altura)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
         `${abertura.largura} × ${abertura.altura} m; centro em ${formatar(centroHorizontal)} m e base em ${formatar(baseMetros)} m.`,

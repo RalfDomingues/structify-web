@@ -730,6 +730,62 @@ describe('App', () => {
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('.porta-visual')).toHaveLength(1);
   });
 
+  it('deve inserir uma janela na posição escolhida pelo menu da parede', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
+    fixture.detectChanges();
+    const parede = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.parede-visual')!;
+    vi.spyOn(parede, 'getBoundingClientRect').mockReturnValue({
+      left: 10, top: 20, right: 410, bottom: 320, width: 400, height: 300, x: 10, y: 20, toJSON: () => ({}),
+    });
+
+    app.abrirMenuParede(new MouseEvent('contextmenu', { clientX: 210, clientY: 170 }), parede);
+    app.inserirAberturaNoMenu('JANELA');
+
+    expect(app.aberturas).toHaveLength(1);
+    expect(app.aberturas.at(0).getRawValue()).toEqual(expect.objectContaining({
+      tipo: 'JANELA', centroHorizontal: 2, distanciaPiso: 1.2,
+    }));
+    expect(app.mensagemConflitoAberturas()).toBe('');
+  });
+
+  it('deve rejeitar inserção pelo menu quando a posição escolhida está ocupada', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
+    app.adicionarAbertura('PORTA');
+    app.aberturas.at(0).patchValue({ centroHorizontal: 2 });
+    app.menuContexto.set({ alvo: 'PAREDE', xPixels: 200, yPixels: 150, centroHorizontal: 2, centroVertical: 1.5 });
+
+    app.inserirAberturaNoMenu('PORTA');
+
+    expect(app.aberturas).toHaveLength(1);
+    expect(app.mensagemAberturas()).toContain('posição escolhida');
+  });
+
+  it('deve excluir pelo menu somente a abertura selecionada e renumerar as restantes', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
+    app.adicionarAbertura('PORTA');
+    app.adicionarAbertura('JANELA');
+    app.menuContexto.set({ alvo: 'ABERTURA', indice: 0, xPixels: 20, yPixels: 20 });
+
+    app.excluirAberturaDoMenu();
+
+    expect(app.aberturas).toHaveLength(1);
+    expect(app.aberturas.at(0).get('tipo').value).toBe('JANELA');
+    expect(app.identificacaoAbertura(0)).toBe('Janela 1');
+    expect(app.menuContexto()).toBeNull();
+  });
+
   it('deve redimensionar a parede pelo teclado e manter os campos numéricos sincronizados', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -1016,7 +1072,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
       .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
-    const valoresEsperados = ['8', '2.8', '9', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2', '12', '', '4', '2', '10', '4', '2.8', '19'];
+    const valoresEsperados = ['8', '2.8', '9', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2', '12', '', '4', '2', '10', '4', '19'];
 
     for (let clique = 0; clique < 3; clique++) {
       botao?.click();

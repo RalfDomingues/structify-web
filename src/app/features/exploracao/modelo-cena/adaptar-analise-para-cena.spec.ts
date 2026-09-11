@@ -15,6 +15,8 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.map((elemento) => elemento.id)).toEqual([
       'parede', 'porta-1', 'janela-2', 'janela-3', 'laje', 'viga-1', 'pilar-1',
     ]);
+    expect(cena.elementos.filter((elemento) => elemento.tipo === 'ABERTURA').map((elemento) => elemento.rotulo))
+      .toEqual(['Porta 1', 'Janela 2', 'Janela 3']);
     expect(cena.vinculos).toEqual(expect.arrayContaining([
       { origemId: 'parede', destinoId: 'viga-1', rotulo: 'transfere peso' },
       { origemId: 'viga-1', destinoId: 'pilar-1', rotulo: 'transfere reação' },
@@ -53,6 +55,51 @@ describe('adaptarAnaliseParaCena', () => {
     expect(janela.resultados[0].rastreabilidade.entrada).toContain('base em 2 m');
   });
 
+  it('deve posicionar o rotulo do painel em uma faixa livre das aberturas', () => {
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 4, altura: 3, espessura: .09, material: 'Bloco cerâmico', portas: 1, janelas: 0,
+        aberturas: [{ tipo: 'PORTA', largura: 2, altura: 2.4, quantidade: 1, centroHorizontal: 2, distanciaPiso: 0 }] },
+      criarAnaliseCompleta(),
+    );
+
+    expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.posicaoRotulo)
+      .toEqual({ x: 50, y: 15, externo: false });
+  });
+
+  it('deve usar rotulo externo quando as aberturas ocuparem todas as faixas candidatas', () => {
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 4, altura: 3, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 1,
+        aberturas: [{ tipo: 'JANELA', largura: 4, altura: 3, quantidade: 1, centroHorizontal: 2, distanciaPiso: 0 }] },
+      criarAnaliseCompleta(),
+    );
+
+    expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.posicaoRotulo)
+      .toEqual({ x: 50, y: -8, externo: true });
+  });
+
+  it('deve manter todos os rotulos de paineis na mesma posicao', () => {
+    const analise = criarAnaliseCompleta();
+    analise.distribuicaoEstrutural = {
+      codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 2, quantidadePilares: 0,
+      comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
+      paineis: [
+        { indice: 1, inicio: 0, fim: 4, comprimento: 4, resultadoViga: null },
+        { indice: 2, inicio: 4, fim: 8, comprimento: 4, resultadoViga: null },
+      ],
+      pilares: [], estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Dois painéis.',
+      fonte: 'Melo (2013).', limitacoes: 'Preliminar.',
+    };
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 8, altura: 3, espessura: .09, material: 'Bloco cerâm', portas: 1, janelas: 0,
+        aberturas: [{ tipo: 'PORTA', largura: 2, altura: 2.5, quantidade: 1, centroHorizontal: 1, distanciaPiso: 0 }] },
+      analise,
+    );
+
+    const posicoes = cena.elementos.filter((elemento) => elemento.tipo === 'PAREDE')
+      .map((elemento) => elemento.posicaoRotulo);
+    expect(posicoes[0]).toEqual(posicoes[1]);
+  });
+
   it('deve desenhar cada painel, viga e pilar retornado pela distribuição', () => {
     const analise = criarAnaliseCompleta();
     const viga = analise.resultadoViga!;
@@ -82,6 +129,12 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.find((elemento) => elemento.id === 'pilar-2')?.resultados
       .find((resultado) => resultado.rotulo === 'Solicitação total de cálculo')?.rastreabilidade.entrada)
       .toContain('Reações das vigas conectadas');
+    expect(cena.elementos.filter((elemento) => elemento.tipo === 'PILAR').map((elemento) => elemento.posicao))
+      .toEqual([
+        { x: 7.2, y: 18, largura: 1.6, altura: 50 },
+        { x: 49.2, y: 18, largura: 1.6, altura: 50 },
+        { x: 91.2, y: 18, largura: 1.6, altura: 50 },
+      ]);
   });
 
   it('nao deve representar laje ou pilar quando esses elementos nao foram informados', () => {

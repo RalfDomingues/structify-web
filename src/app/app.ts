@@ -93,6 +93,7 @@ export class App implements OnInit {
   protected readonly secaoPilarAberta = signal(false);
   protected readonly redimensionando = signal<string | null>(null);
   protected readonly arrastandoAbertura = signal<number | null>(null);
+  protected readonly menuContexto = signal<MenuContexto | null>(null);
   protected readonly apiDisponivel = computed(() => this.respostaHealth()?.status === 'UP');
   protected readonly cenaAnalise = computed(() => {
     const configuracao = this.configuracaoAnalisada();
@@ -188,7 +189,7 @@ export class App implements OnInit {
     );
     const possuiViga = viga?.largura != null || viga?.fck != null;
     const pilar = dimensoes.pilar;
-    const possuiPilar = pilar?.alturaLivre != null || pilar?.posicao != null;
+    const possuiPilar = pilar?.posicao != null;
     const configuracao: ConfiguracaoAnalisada = {
       comprimento: this.converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm'),
       altura: this.converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
@@ -220,7 +221,7 @@ export class App implements OnInit {
           naturezaCargaAdicional: viga?.cargaAdicionalLinear == null ? null : viga.naturezaCargaAdicional,
         } : null,
         ...(possuiPilar ? { pilar: {
-          alturaLivre: this.converterParaMetros(pilar?.alturaLivre ?? 0, pilar?.unidadeAlturaLivre ?? 'm'),
+          alturaLivre: configuracao.altura,
           posicao: pilar?.posicao ?? 'INTERMEDIARIO',
           menorDimensao: pilar?.menorDimensao == null ? null : this.converterParaMetros(pilar.menorDimensao, pilar.unidadeMenorDimensao ?? 'cm'),
         } } : {}),
@@ -307,6 +308,79 @@ export class App implements OnInit {
     }
     this.revalidarPosicaoAbertura(this.aberturas.controls.indexOf(controle));
     this.mensagemAberturas.set('');
+  }
+
+  protected abrirMenuParede(evento: MouseEvent | KeyboardEvent, parede: HTMLElement): void {
+    evento.preventDefault();
+    const limites = parede.getBoundingClientRect();
+    const acionadoPeloTeclado = evento instanceof KeyboardEvent;
+    const x = acionadoPeloTeclado ? limites.width / 2 : (evento as MouseEvent).clientX - limites.left;
+    const y = acionadoPeloTeclado ? limites.height / 2 : (evento as MouseEvent).clientY - limites.top;
+    this.menuContexto.set({
+      alvo: 'PAREDE',
+      xPixels: Math.min(limites.width, Math.max(0, x)),
+      yPixels: Math.min(limites.height, Math.max(0, y)),
+      centroHorizontal: x / Math.max(1, limites.width) * this.comprimentoParedeMetros(),
+      centroVertical: (limites.height - y) / Math.max(1, limites.height) * this.alturaParedeMetros(),
+    });
+  }
+
+  protected abrirMenuAbertura(indice: number, evento: MouseEvent | KeyboardEvent, parede: HTMLElement): void {
+    evento.preventDefault();
+    evento.stopPropagation();
+    const limites = parede.getBoundingClientRect();
+    const elemento = evento.currentTarget as HTMLElement;
+    const retangulo = elemento.getBoundingClientRect();
+    const acionadoPeloTeclado = evento instanceof KeyboardEvent;
+    this.menuContexto.set({
+      alvo: 'ABERTURA', indice,
+      xPixels: acionadoPeloTeclado ? retangulo.left - limites.left + retangulo.width / 2 : (evento as MouseEvent).clientX - limites.left,
+      yPixels: acionadoPeloTeclado ? retangulo.top - limites.top + retangulo.height / 2 : (evento as MouseEvent).clientY - limites.top,
+    });
+    elemento.focus();
+  }
+
+  protected acionarMenuPeloTeclado(evento: KeyboardEvent, alvo: 'PAREDE' | 'ABERTURA', parede: HTMLElement, indice?: number): void {
+    if (!(evento.key === 'ContextMenu' || (evento.shiftKey && evento.key === 'F10'))) return;
+    if (alvo === 'ABERTURA' && indice != null) this.abrirMenuAbertura(indice, evento, parede);
+    else this.abrirMenuParede(evento, parede);
+  }
+
+  protected inserirAberturaNoMenu(tipo: TipoAbertura): void {
+    const menu = this.menuContexto();
+    if (!menu || menu.alvo !== 'PAREDE') return;
+    const abertura: AberturaRequest = { tipo, largura: 0.6, altura: 0.6, quantidade: 1, centroHorizontal: 0, distanciaPiso: 0 };
+    const base = tipo === 'PORTA' ? 0 : menu.centroVertical - abertura.altura / 2;
+    const candidato = this.criarRetangulo(this.aberturas.length, abertura, menu.centroHorizontal, base);
+    const valido = this.retanguloDentroDaParede(candidato)
+      && !this.obterRetangulosAberturas().some((outra) => this.retangulosSeInterceptam(candidato, outra));
+    if (!valido) {
+      this.mensagemAberturas.set(`Não há espaço para inserir ${tipo === 'PORTA' ? 'a porta' : 'a janela'} na posição escolhida.`);
+      this.menuContexto.set(null);
+      return;
+    }
+    this.adicionarAbertura(tipo);
+    const indice = this.aberturas.length - 1;
+    const controle = this.aberturas.at(indice);
+    controle.patchValue({
+      centroHorizontal: this.arredondarMedida(menu.centroHorizontal),
+      distanciaPiso: tipo === 'JANELA' ? this.arredondarMedida(base) : 0,
+    });
+    this.menuContexto.set(null);
+  }
+
+  protected excluirAberturaDoMenu(): void {
+    const menu = this.menuContexto();
+    if (menu?.alvo !== 'ABERTURA') return;
+    this.removerAbertura(menu.indice);
+    this.menuContexto.set(null);
+  }
+
+  protected fecharMenuContexto(): void { this.menuContexto.set(null); }
+
+  protected aberturaSelecionadaNoMenu(indice: number): boolean {
+    const menu = this.menuContexto();
+    return menu?.alvo === 'ABERTURA' && menu.indice === indice;
   }
 
   protected removerAbertura(indice: number): void {
@@ -581,11 +655,9 @@ export class App implements OnInit {
 
   protected mensagemConfiguracaoPilar(): string {
     const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
-    const possuiAltura = pilar.alturaLivre != null;
     const possuiPosicao = pilar.posicao != null;
-    if (!possuiAltura && !possuiPosicao) return '';
+    if (!possuiPosicao) return '';
     if (!this.vigaConfigurada()) return 'Para calcular o pilar, informe primeiro os dados completos da viga.';
-    if (!possuiAltura || !possuiPosicao) return 'Complete os dados do pilar: altura livre e posição são obrigatórias em conjunto.';
     return '';
   }
 
@@ -607,7 +679,7 @@ export class App implements OnInit {
 
   protected pilarConfigurado(): boolean {
     const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
-    return pilar.alturaLivre != null && pilar.posicao != null;
+    return pilar.posicao != null;
   }
 
   protected aberturasParaVisualizacao(): AberturaVisual[] {
@@ -730,6 +802,11 @@ export class App implements OnInit {
   protected posicaoAberturaMetros(indice: number): string {
     const centro = this.centroAberturaMetros(indice);
     return `${Number(centro.toFixed(2)).toLocaleString('pt-BR')} m`;
+  }
+
+  protected identificacaoAbertura(indice: number): string {
+    const tipo = this.aberturas.at(indice).get('tipo')?.value as TipoAbertura;
+    return `${tipo === 'PORTA' ? 'Porta' : 'Janela'} ${indice + 1}`;
   }
 
   protected distanciaPisoAberturaMetros(indice: number): string {
@@ -1132,6 +1209,10 @@ interface RetanguloAbertura {
   base: number;
   topo: number;
 }
+
+type MenuContexto =
+  | { alvo: 'PAREDE'; xPixels: number; yPixels: number; centroHorizontal: number; centroVertical: number }
+  | { alvo: 'ABERTURA'; indice: number; xPixels: number; yPixels: number };
 
 interface ConfiguracaoAnalisada {
   comprimento: number;

@@ -29,6 +29,7 @@ export interface ElementoCena {
   tipo: TipoElementoCena;
   rotulo: string;
   posicao: PosicaoLogicaCena;
+  posicaoRotulo?: { x: number; y: number; externo: boolean };
   resultados: ResultadoCena[];
 }
 
