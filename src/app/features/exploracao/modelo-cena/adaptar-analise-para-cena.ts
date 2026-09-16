@@ -25,6 +25,7 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
   }
 
   adicionarAberturas(elementos, vinculos, configuracao, analise, quantidadePaineis);
+  adicionarElementosVao(elementos, vinculos, configuracao, analise);
   posicionarRotulosDosPaineis(elementos);
   const vigas = distribuicao?.paineis.map((painel) => painel.resultadoViga).filter((viga): viga is ResultadoViga => viga !== null)
     ?? (analise.resultadoViga ? [analise.resultadoViga] : []);
@@ -49,6 +50,28 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
     });
   });
   return { elementos, vinculos, parcelasCarga, elementoInicialSelecionadoId: quantidadePaineis === 1 ? 'parede' : 'painel-1' };
+}
+
+function adicionarElementosVao(elementos: ElementoCena[], vinculos: CenaAnalise['vinculos'],
+  configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse): void {
+  for (const elemento of analise.elementosVao ?? []) {
+    const id = `${elemento.tipoElemento.toLowerCase()}-${elemento.indiceAbertura}`;
+    const alturaVisual = Math.max(1.5, elemento.altura / configuracao.altura * 50);
+    elementos.push({
+      id, tipo: elemento.tipoElemento, rotulo: `${elemento.tipoElemento === 'VERGA' ? 'Verga' : 'Contraverga'} ${elemento.indiceAbertura}`,
+      posicao: {
+        x: 8 + elemento.inicioHorizontal / configuracao.comprimento * 84,
+        y: 68 - elemento.topo / configuracao.altura * 50,
+        largura: elemento.comprimento / configuracao.comprimento * 84,
+        altura: alturaVisual,
+      },
+      resultados: [resultado('Seção preliminar', `${formatar(elemento.espessuraAdotada)} × ${formatar(elemento.altura)} m`,
+        'GEOMETRIA', elemento.estadoVerificacaoEstrutural,
+        `Abertura ${elemento.indiceAbertura}; vão e posição informados pelo usuário.`, elemento.memoriaCalculo,
+        elemento.fonte, elemento.limitacoes)],
+    });
+    vinculos.push({ origemId: `${elemento.tipoAbertura.toLowerCase()}-${elemento.indiceAbertura}`, destinoId: id, rotulo: 'gera elemento local' });
+  }
 }
 
 function posicionarRotulosDosPaineis(elementos: ElementoCena[]): void {
@@ -122,7 +145,7 @@ function adicionarAberturas(elementos: ElementoCena[], vinculos: { origemId: str
       resultados: [resultado('Área descontada', `${formatar(abertura.largura * abertura.altura)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
         `${abertura.largura} × ${abertura.altura} m; centro em ${formatar(centroHorizontal)} m e base em ${formatar(baseMetros)} m.`,
         analise.memoriaCalculoAberturas, 'Geometria informada pelo usuário.',
-        'Não verifica vergas, contravergas ou capacidade resistente.')] });
+        'A carga é uma estimativa preliminar; consulte a limitação geral do produto para o alcance da análise.')] });
     vinculos.push({ origemId: id, destinoId: quantidadePaineis === 1 ? 'parede'
       : `painel-${Math.min(quantidadePaineis, Math.floor(centroHorizontal / (configuracao.comprimento / quantidadePaineis)) + 1)}`, rotulo: 'desconta área' });
     inicioLegado += abertura.largura + espacoLegado;

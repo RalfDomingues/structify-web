@@ -16,6 +16,9 @@
 .elemento[data-tipo=APOIO] { clip-path: polygon(50% 0, 100% 100%, 0 100%); background: #34423d; font-size: 0; }
 .elemento[data-tipo=ABERTURA] { background: #d5e6ef; border-color: #526c78; font-size: .65rem; z-index: 8; }
 .elemento[data-tipo=ABERTURA]:hover, .elemento[data-tipo=ABERTURA].selecionado { z-index: 10; }
+.elemento[data-tipo=VERGA], .elemento[data-tipo=CONTRAVERGA] { background: #d9903d; border-color: #774b1d; color: #2f210f; font-size: .55rem; z-index: 9; }
+.elemento[data-tipo=VERGA]:hover, .elemento[data-tipo=VERGA].selecionado,
+.elemento[data-tipo=CONTRAVERGA]:hover, .elemento[data-tipo=CONTRAVERGA].selecionado { z-index: 11; }
 .painel-rastreabilidade { box-sizing: border-box; max-height: 30rem; min-width: 0; overflow: auto; padding: 1rem; border-radius: .75rem; background: white; box-shadow: 0 5px 20px #273a3312; }
 .painel-rastreabilidade article { padding: .8rem 0; border-top: 1px solid #e2e7e5; }
 .cabecalho-resultado { display: flex; gap: .5rem; align-items: center; }

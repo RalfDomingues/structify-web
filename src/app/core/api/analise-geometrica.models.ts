@@ -46,6 +46,15 @@ export interface AnaliseGeometricaResponse {
   resultadoPilar: ResultadoPilar | null;
   distribuicaoEstrutural?: ResultadoDistribuicaoEstrutural | null;
   avaliacaoConfiguracao?: AvaliacaoConfiguracao | null;
+  elementosVao?: ElementoVao[];
+}
+
+export interface ElementoVao {
+  indiceAbertura: number; tipoAbertura: TipoAbertura; tipoElemento: 'VERGA' | 'CONTRAVERGA';
+  inicioHorizontal: number; fimHorizontal: number; base: number; topo: number;
+  comprimento: number; altura: number; espessuraAdotada: number; traspasse: number;
+  aplicavel: boolean; cabeNaParede: boolean; estadoVerificacaoEstrutural: string;
+  memoriaCalculo: string; fonte: string; limitacoes: string;
 }
 
 export type EstadoAvaliacao = 'CONFIGURACAO_INADEQUADA' | 'CONFIGURACAO_COM_RESSALVAS' | 'CONFIGURACAO_COERENTE';

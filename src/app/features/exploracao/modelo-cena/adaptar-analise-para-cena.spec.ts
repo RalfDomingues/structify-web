@@ -55,6 +55,32 @@ describe('adaptarAnaliseParaCena', () => {
     expect(janela.resultados[0].rastreabilidade.entrada).toContain('base em 2 m');
   });
 
+  it('deve representar verga e contraverga derivadas como elementos selecionaveis', () => {
+    const analise = criarAnaliseCompleta();
+    analise.elementosVao = [
+      { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'VERGA', inicioHorizontal: .9, fimHorizontal: 2.3,
+        base: 2, topo: 2.1, comprimento: 1.4, altura: .1, espessuraAdotada: .1, traspasse: .1,
+        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.' },
+      { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'CONTRAVERGA', inicioHorizontal: .6, fimHorizontal: 2.6,
+        base: .7, topo: .8, comprimento: 2, altura: .1, espessuraAdotada: .1, traspasse: .4,
+        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.' },
+    ];
+
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 4, altura: 3, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 1,
+        aberturas: [{ tipo: 'JANELA', largura: 1.2, altura: 1.2, quantidade: 1, centroHorizontal: 1.6, distanciaPiso: .8 }] }, analise,
+    );
+
+    expect(cena.elementos.filter((elemento) => elemento.tipo === 'VERGA' || elemento.tipo === 'CONTRAVERGA'))
+      .toHaveLength(2);
+    expect(cena.vinculos).toEqual(expect.arrayContaining([
+      { origemId: 'janela-1', destinoId: 'verga-1', rotulo: 'gera elemento local' },
+      { origemId: 'janela-1', destinoId: 'contraverga-1', rotulo: 'gera elemento local' },
+    ]));
+    expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados[0].rastreabilidade.fonte)
+      .toBe('SINAPI.');
+  });
+
   it('deve posicionar o rotulo do painel em uma faixa livre das aberturas', () => {
     const cena = adaptarAnaliseParaCena(
       { comprimento: 4, altura: 3, espessura: .09, material: 'Bloco cerâmico', portas: 1, janelas: 0,
@@ -157,6 +183,49 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.some((elemento) => elemento.tipo === 'VIGA')).toBe(true);
     expect(cena.elementos.some((elemento) => elemento.tipo === 'LAJE')).toBe(false);
     expect(cena.elementos.some((elemento) => elemento.tipo === 'PILAR')).toBe(false);
+  });
+
+  it('deve manter elementos e vinculos validos em uma parede completa de oitenta metros', () => {
+    const analise = criarAnaliseCompleta();
+    const quantidadePaineis = 18;
+    const comprimentoPainel = 80 / quantidadePaineis;
+    analise.distribuicaoEstrutural = {
+      codigoRegra: 'PAINEL-GEO-001', quantidadePaineis, quantidadePilares: quantidadePaineis + 1,
+      comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
+      paineis: Array.from({ length: quantidadePaineis }, (_, indice) => ({
+        indice: indice + 1, inicio: indice * comprimentoPainel, fim: (indice + 1) * comprimentoPainel,
+        comprimento: comprimentoPainel, resultadoViga: { ...analise.resultadoViga!, vao: comprimentoPainel },
+      })),
+      pilares: Array.from({ length: quantidadePaineis + 1 }, (_, indice) => ({
+        indice: indice + 1, posicaoLongitudinal: indice * comprimentoPainel,
+        classificacao: indice === 0 || indice === quantidadePaineis ? 'EXTREMIDADE' as const : 'INTERMEDIARIO' as const,
+        paineisConectados: [indice, indice + 1].filter((painel) => painel >= 1 && painel <= quantidadePaineis),
+        resultadoPilar: analise.resultadoPilar,
+      })),
+      estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Dezoito painéis.',
+      fonte: 'Melo (2013).', limitacoes: 'Preliminar.',
+    };
+    analise.elementosVao = [
+      { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'VERGA', inicioHorizontal: 1.3, fimHorizontal: 2.7,
+        base: 1.9, topo: 2, comprimento: 1.4, altura: .1, espessuraAdotada: .1, traspasse: .1,
+        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.' },
+      { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'CONTRAVERGA', inicioHorizontal: 1, fimHorizontal: 3,
+        base: .8, topo: .9, comprimento: 2, altura: .1, espessuraAdotada: .1, traspasse: .4,
+        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.' },
+    ];
+
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 80, altura: 3, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 1,
+        aberturas: [{ tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1, centroHorizontal: 2, distanciaPiso: .9 }] }, analise,
+    );
+
+    expect(cena.elementos.filter((elemento) => elemento.tipo === 'PAREDE')).toHaveLength(18);
+    expect(cena.elementos.filter((elemento) => elemento.tipo === 'VIGA')).toHaveLength(18);
+    expect(cena.elementos.filter((elemento) => elemento.tipo === 'PILAR')).toHaveLength(19);
+    expect(new Set(cena.elementos.map((elemento) => elemento.id)).size).toBe(cena.elementos.length);
+    expect(cena.elementos.every((elemento) => Object.values(elemento.posicao).every(Number.isFinite))).toBe(true);
+    const ids = new Set(cena.elementos.map((elemento) => elemento.id));
+    expect(cena.vinculos.every((vinculo) => ids.has(vinculo.origemId) && ids.has(vinculo.destinoId))).toBe(true);
   });
 });
 

@@ -633,7 +633,7 @@ describe('App', () => {
     app.adicionarAbertura('PORTA');
     app.aberturas.at(1).patchValue({ largura: 1, altura: 2 });
 
-    expect(app.aberturas.at(1).get('centroHorizontal').value).toBe(1.5);
+    expect(app.aberturas.at(1).get('centroHorizontal').value).toBe(1.55);
     expect(app.mensagemConflitoAberturas()).toBe('');
   });
 
@@ -677,6 +677,27 @@ describe('App', () => {
       primeiraEsquerda + primeiraLargura <= segundaEsquerda
       || segundaEsquerda + segundaLargura <= primeiraEsquerda,
     ).toBe(true);
+  });
+
+  it('deve individualizar e separar tres aberturas proximas pela folga operacional', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 3, altura: 2.8 });
+
+    app.adicionarAbertura('PORTA');
+    app.adicionarAbertura('JANELA');
+    app.adicionarAbertura('JANELA');
+
+    const retangulos = app.obterRetangulosAberturas();
+    expect(retangulos).toHaveLength(3);
+    for (let indice = 0; indice < retangulos.length; indice++) {
+      expect(app.retanguloDentroDaParede(retangulos[indice])).toBe(true);
+      for (let outro = indice + 1; outro < retangulos.length; outro++) {
+        expect(app.retangulosSeInterceptam(retangulos[indice], retangulos[outro])).toBe(false);
+      }
+    }
   });
 
   it('deve reservar para uma nova porta uma faixa livre das janelas existentes', async () => {
@@ -883,7 +904,7 @@ describe('App', () => {
     expect(app.aberturasParaVisualizacao()[1].estilo.bottom).toBe('0%');
   });
 
-  it('deve permitir uma janela acima da porta e rejeitar apenas a intersecao bidimensional', async () => {
+  it('deve permitir uma janela acima da porta somente com o afastamento operacional', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -892,13 +913,13 @@ describe('App', () => {
     app.adicionarAbertura('PORTA');
     app.adicionarAbertura('JANELA');
     app.aberturas.at(0).patchValue({ largura: 1, altura: 2, centroHorizontal: 2 });
-    app.aberturas.at(1).patchValue({ largura: 1, altura: 1, centroHorizontal: 2, distanciaPiso: 2 });
+    app.aberturas.at(1).patchValue({ largura: 1, altura: 1, centroHorizontal: 2, distanciaPiso: 2.05 });
 
     expect(app.mensagemConflitoAberturas()).toBe('');
 
-    app.aberturas.at(1).patchValue({ distanciaPiso: 1.9 });
+    app.aberturas.at(1).patchValue({ distanciaPiso: 2.04 });
 
-    expect(app.mensagemConflitoAberturas()).toContain('estão sobrepostas');
+		expect(app.mensagemConflitoAberturas()).toContain('manter pelo menos 5 cm');
   });
 
   it('deve representar cada abertura adicionada como uma instancia independente', async () => {
@@ -1011,6 +1032,9 @@ describe('App', () => {
 		expect(app.mensagemAnalise()).toBe(
 			'A largura da viga deve ser maior que zero A altura livre do pilar deve ser maior que zero',
 		);
+		const painel = (fixture.nativeElement as HTMLElement).querySelector('.avaliacao-configuracao.avaliacao-inadequada');
+		expect(painel?.textContent).toContain('Configuração inadequada');
+		expect(painel?.textContent).toContain('A largura da viga deve ser maior que zero');
 	});
 
 	it('deve usar mensagem segura quando a falha da API não segue o contrato', async () => {

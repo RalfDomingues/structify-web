@@ -1,4 +1,4 @@
-export type TipoElementoCena = 'PAREDE' | 'ABERTURA' | 'LAJE' | 'VIGA' | 'APOIO' | 'PILAR';
+export type TipoElementoCena = 'PAREDE' | 'ABERTURA' | 'VERGA' | 'CONTRAVERGA' | 'LAJE' | 'VIGA' | 'APOIO' | 'PILAR';
 export type NaturezaResultadoCena = 'GEOMETRIA' | 'QUANTITATIVO' | 'SOLICITACAO' | 'VERIFICACAO';
 
 export interface PosicaoLogicaCena {

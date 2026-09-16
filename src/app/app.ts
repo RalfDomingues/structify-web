@@ -39,6 +39,7 @@ import { RespostaHealth, StatusApiService } from './status-api.service';
   styleUrl: './app.scss',
 })
 export class App implements OnInit {
+  private static readonly AFASTAMENTO_OPERACIONAL_ABERTURAS = 0.05;
   private readonly analiseGeometricaService = inject(AnaliseGeometricaService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly statusApiService = inject(StatusApiService);
@@ -532,7 +533,7 @@ export class App implements OnInit {
     for (let indice = 0; indice < aberturas.length; indice++) {
       for (let outroIndice = indice + 1; outroIndice < aberturas.length; outroIndice++) {
         if (this.retangulosSeInterceptam(aberturas[indice], aberturas[outroIndice])) {
-          return `Conflito de espaço: as aberturas ${indice + 1} e ${outroIndice + 1} estão sobrepostas.`;
+          return `Conflito de espaço: as aberturas ${indice + 1} e ${outroIndice + 1} devem manter pelo menos 5 cm entre si.`;
         }
       }
     }
@@ -903,14 +904,15 @@ export class App implements OnInit {
     const aberturas = this.obterAberturasRequest();
     const abertura = aberturas[indice];
     if (!abertura) return;
+    const afastamento = App.AFASTAMENTO_OPERACIONAL_ABERTURAS;
     const metade = abertura.largura / 2;
     const comprimento = this.comprimentoParedeMetros();
-    const centro = Math.min(comprimento - metade, Math.max(metade, centroPretendido));
+    const centro = Math.min(comprimento - afastamento - metade, Math.max(afastamento + metade, centroPretendido));
     const base = abertura.tipo === 'PORTA'
       ? 0
-      : Math.min(this.alturaParedeMetros() - abertura.altura, Math.max(0, basePretendida));
+      : Math.min(this.alturaParedeMetros() - afastamento - abertura.altura, Math.max(afastamento, basePretendida));
     const candidato: RetanguloAbertura = {
-      indice, largura: abertura.largura, altura: abertura.altura,
+      indice, tipo: abertura.tipo, largura: abertura.largura, altura: abertura.altura,
       esquerda: centro - metade, direita: centro + metade, base, topo: base + abertura.altura,
     };
     const existeConflito = this.obterRetangulosAberturas()
@@ -919,11 +921,11 @@ export class App implements OnInit {
 
     const controle = this.aberturas.at(indice);
     controle.get('centroHorizontal')?.setValue(
-      Math.min(comprimento - metade, Math.max(metade, this.arredondarMedida(centro))),
+      Math.min(comprimento - afastamento - metade, Math.max(afastamento + metade, this.arredondarMedida(centro))),
     );
     if (abertura.tipo === 'JANELA') {
       const unidade = controle.get('unidadeDistanciaPiso')?.value ?? 'm';
-      const baseSegura = Math.min(this.alturaParedeMetros() - abertura.altura, Math.max(0, this.arredondarMedida(base)));
+      const baseSegura = Math.min(this.alturaParedeMetros() - afastamento - abertura.altura, Math.max(afastamento, this.arredondarMedida(base)));
       controle.get('distanciaPiso')?.setValue(this.converterDeMetros(baseSegura, unidade));
     }
   }
@@ -963,10 +965,11 @@ export class App implements OnInit {
   private procurarRegiaoLivre(indice: number, abertura: AberturaRequest, outras: RetanguloAbertura[]): { centro: number; base: number } | null {
     const comprimento = this.comprimentoParedeMetros();
     const altura = this.alturaParedeMetros();
-    if (abertura.largura > comprimento || abertura.altura > altura) return null;
+    const afastamento = App.AFASTAMENTO_OPERACIONAL_ABERTURAS;
+    if (abertura.largura + 2 * afastamento > comprimento || abertura.altura + afastamento > altura) return null;
     const passo = 0.05;
-    const bases = abertura.tipo === 'PORTA' ? [0] : this.valoresBusca(0, altura - abertura.altura, passo);
-    const centros = this.valoresBusca(abertura.largura / 2, comprimento - abertura.largura / 2, passo);
+    const bases = abertura.tipo === 'PORTA' ? [0] : this.valoresBusca(afastamento, altura - afastamento - abertura.altura, passo);
+    const centros = this.valoresBusca(afastamento + abertura.largura / 2, comprimento - afastamento - abertura.largura / 2, passo);
 
     for (const base of bases) {
       for (const centro of centros) {
@@ -986,7 +989,7 @@ export class App implements OnInit {
 
   private criarRetangulo(indice: number, abertura: AberturaRequest, centro: number, base: number): RetanguloAbertura {
     return {
-      indice, largura: abertura.largura, altura: abertura.altura,
+      indice, tipo: abertura.tipo, largura: abertura.largura, altura: abertura.altura,
       esquerda: centro - abertura.largura / 2, direita: centro + abertura.largura / 2,
       base, topo: base + abertura.altura,
     };
@@ -994,10 +997,12 @@ export class App implements OnInit {
 
   private retanguloDentroDaParede(retangulo: RetanguloAbertura): boolean {
     const tolerancia = 0.000001;
-    return retangulo.esquerda >= -tolerancia
-      && retangulo.direita <= this.comprimentoParedeMetros() + tolerancia
-      && retangulo.base >= -tolerancia
-      && retangulo.topo <= this.alturaParedeMetros() + tolerancia;
+    const afastamento = App.AFASTAMENTO_OPERACIONAL_ABERTURAS;
+    const baseMinima = retangulo.tipo === 'PORTA' ? 0 : afastamento;
+    return retangulo.esquerda >= afastamento - tolerancia
+      && retangulo.direita <= this.comprimentoParedeMetros() - afastamento + tolerancia
+      && retangulo.base >= baseMinima - tolerancia
+      && retangulo.topo <= this.alturaParedeMetros() - afastamento + tolerancia;
   }
 
   private centroAberturaMetros(indice: number): number {
@@ -1017,7 +1022,7 @@ export class App implements OnInit {
       const centro = this.centroAberturaMetros(indice);
       const base = this.baseAberturaMetros(indice, abertura);
       return {
-        indice, largura: abertura.largura, altura: abertura.altura,
+        indice, tipo: abertura.tipo, largura: abertura.largura, altura: abertura.altura,
         esquerda: centro - abertura.largura / 2,
         direita: centro + abertura.largura / 2,
         base,
@@ -1055,10 +1060,11 @@ export class App implements OnInit {
 
   private retangulosSeInterceptam(primeiro: RetanguloAbertura, segundo: RetanguloAbertura): boolean {
     const tolerancia = 0.000001;
-    return primeiro.esquerda < segundo.direita - tolerancia
-      && primeiro.direita > segundo.esquerda + tolerancia
-      && primeiro.base < segundo.topo - tolerancia
-      && primeiro.topo > segundo.base + tolerancia;
+    const metadeAfastamento = App.AFASTAMENTO_OPERACIONAL_ABERTURAS / 2;
+    return primeiro.esquerda - metadeAfastamento < segundo.direita + metadeAfastamento - tolerancia
+      && primeiro.direita + metadeAfastamento > segundo.esquerda - metadeAfastamento + tolerancia
+      && primeiro.base - metadeAfastamento < segundo.topo + metadeAfastamento - tolerancia
+      && primeiro.topo + metadeAfastamento > segundo.base - metadeAfastamento + tolerancia;
   }
 
   private centroVisualPadrao(indice: number): number {
@@ -1202,6 +1208,7 @@ interface EstadoRedimensionamento {
 
 interface RetanguloAbertura {
   indice: number;
+  tipo: TipoAbertura;
   largura: number;
   altura: number;
   esquerda: number;

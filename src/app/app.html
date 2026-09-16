@@ -327,6 +327,18 @@
       </div>
     </header>
 
+    @if (!enviandoAnalise() && !resultadoAnalise() && mensagemAnalise() && !mensagemAnalise().startsWith('Cenário') && !mensagemAnalise().startsWith('A configuração')) {
+      <section class="avaliacao-configuracao avaliacao-inadequada" aria-labelledby="titulo-avaliacao-entrada" role="alert">
+        <span class="indicador-avaliacao" aria-hidden="true"></span>
+        <div>
+          <p class="rotulo">Leitura da configuração</p>
+          <h3 id="titulo-avaliacao-entrada">Configuração inadequada</h3>
+          <p>Corrija os dados informados antes de gerar os resultados.</p>
+          <div class="motivos-avaliacao"><strong>O que precisa ser corrigido</strong><ul><li>{{ mensagemAnalise() }}</li></ul></div>
+        </div>
+      </section>
+    }
+
     @if (enviandoAnalise()) {
       <div class="estado-central" role="status" aria-live="polite">
         <mat-progress-spinner mode="indeterminate" diameter="32" />
