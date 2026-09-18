@@ -81,6 +81,26 @@ describe('adaptarAnaliseParaCena', () => {
       .toBe('SINAPI.');
   });
 
+  it('deve reposicionar o rotulo do painel quando o texto da verga ocupar a faixa preferida', () => {
+    const analise = criarAnaliseCompleta();
+    analise.distribuicaoEstrutural = undefined;
+    analise.resultadoViga = null;
+    analise.resultadoPilar = null;
+    analise.elementosVao = [
+      { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'VERGA', inicioHorizontal: 1.3, fimHorizontal: 2.7,
+        base: 2.4, topo: 2.5, comprimento: 1.4, altura: .1, espessuraAdotada: .1, traspasse: .1,
+        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.' },
+    ];
+
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 4, altura: 3, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 1,
+        aberturas: [{ tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1, centroHorizontal: 2, distanciaPiso: 1.4 }] }, analise,
+    );
+
+    expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.posicaoRotulo)
+      .not.toEqual({ x: 50, y: 15, externo: false });
+  });
+
   it('deve posicionar o rotulo do painel em uma faixa livre das aberturas', () => {
     const cena = adaptarAnaliseParaCena(
       { comprimento: 4, altura: 3, espessura: .09, material: 'Bloco cerâmico', portas: 1, janelas: 0,
@@ -138,9 +158,12 @@ describe('adaptarAnaliseParaCena', () => {
         { indice: 2, inicio: 4, fim: 8, comprimento: 4, resultadoViga: viga },
       ],
       pilares: [
-        { indice: 1, posicaoLongitudinal: 0, classificacao: 'EXTREMIDADE', paineisConectados: [1], resultadoPilar: pilar },
-        { indice: 2, posicaoLongitudinal: 4, classificacao: 'INTERMEDIARIO', paineisConectados: [1, 2], resultadoPilar: pilar },
-        { indice: 3, posicaoLongitudinal: 8, classificacao: 'EXTREMIDADE', paineisConectados: [2], resultadoPilar: pilar },
+        { indice: 1, posicaoLongitudinal: .095, inicioHorizontal: 0, fimHorizontal: .19, dimensaoLongitudinal: .19,
+          classificacao: 'EXTREMIDADE', paineisConectados: [1], resultadoPilar: pilar },
+        { indice: 2, posicaoLongitudinal: 4, inicioHorizontal: 3.905, fimHorizontal: 4.095, dimensaoLongitudinal: .19,
+          classificacao: 'INTERMEDIARIO', paineisConectados: [1, 2], resultadoPilar: pilar },
+        { indice: 3, posicaoLongitudinal: 7.905, inicioHorizontal: 7.81, fimHorizontal: 8, dimensaoLongitudinal: .19,
+          classificacao: 'EXTREMIDADE', paineisConectados: [2], resultadoPilar: pilar },
       ],
       estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Divisão próxima de 4,5 m.', fonte: 'Melo (2013).', limitacoes: 'Preliminar.',
     };
@@ -155,12 +178,14 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.find((elemento) => elemento.id === 'pilar-2')?.resultados
       .find((resultado) => resultado.rotulo === 'Solicitação total de cálculo')?.rastreabilidade.entrada)
       .toContain('Reações das vigas conectadas');
-    expect(cena.elementos.filter((elemento) => elemento.tipo === 'PILAR').map((elemento) => elemento.posicao))
-      .toEqual([
-        { x: 7.2, y: 18, largura: 1.6, altura: 50 },
-        { x: 49.2, y: 18, largura: 1.6, altura: 50 },
-        { x: 91.2, y: 18, largura: 1.6, altura: 50 },
-      ]);
+    const posicoesPilares = cena.elementos.filter((elemento) => elemento.tipo === 'PILAR').map((elemento) => elemento.posicao);
+    expect(posicoesPilares.map((posicao) => posicao.x)).toEqual([8, 49.0025, 90.005]);
+    expect(posicoesPilares).toHaveLength(3);
+    posicoesPilares.forEach((posicao) => {
+      expect(posicao.largura).toBeCloseTo(1.995, 10);
+      expect(posicao.y).toBe(18);
+      expect(posicao.altura).toBe(50);
+    });
   });
 
   it('nao deve representar laje ou pilar quando esses elementos nao foram informados', () => {

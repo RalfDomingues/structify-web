@@ -37,9 +37,13 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
     : [];
   pilaresExibidos.forEach((pilarDistribuido) => {
     const pilar = pilarDistribuido.resultadoPilar;
-    const centroPilar = 8 + pilarDistribuido.posicaoLongitudinal / configuracao.comprimento * 84;
+    const inicioPilar = pilarDistribuido.inicioHorizontal
+      ?? Math.max(0, pilarDistribuido.posicaoLongitudinal - (pilarDistribuido.dimensaoLongitudinal ?? .15) / 2);
+    const fimPilar = pilarDistribuido.fimHorizontal
+      ?? Math.min(configuracao.comprimento, pilarDistribuido.posicaoLongitudinal + (pilarDistribuido.dimensaoLongitudinal ?? .15) / 2);
     elementos.push({ id: `pilar-${pilarDistribuido.indice}`, tipo: 'PILAR', rotulo: `Pilar ${pilarDistribuido.indice}`,
-      posicao: { x: centroPilar - .8, y: 18, largura: 1.6, altura: 50 },
+      posicao: { x: 8 + inicioPilar / configuracao.comprimento * 84, y: 18,
+        largura: Math.max(.8, (fimPilar - inicioPilar) / configuracao.comprimento * 84), altura: 50 },
       resultados: pilar ? resultadosPilar(pilar, pilarDistribuido.paineisConectados) : [resultado(
         'Posição proposta', `${formatar(pilarDistribuido.posicaoLongitudinal)} m`, 'GEOMETRIA', 'NAO_VERIFICADO',
         `Painéis conectados: ${pilarDistribuido.paineisConectados.join(' e ')}.`, distribuicao?.memoriaCalculo ?? 'Apoio nas extremidades do painel.',
@@ -75,7 +79,7 @@ function adicionarElementosVao(elementos: ElementoCena[], vinculos: CenaAnalise[
 }
 
 function posicionarRotulosDosPaineis(elementos: ElementoCena[]): void {
-  const aberturas = elementos.filter((elemento) => elemento.tipo === 'ABERTURA');
+  const obstaculos = elementos.flatMap(caixasOcupadasPorElemento);
   const paineis = elementos.filter((elemento) => elemento.tipo === 'PAREDE');
   const candidatos = [15, 50, 85].flatMap((y) => [50, 25, 75].map((x) => ({ x, y })));
   const posicaoComum = candidatos.find((candidato) => paineis.every((painel) => {
@@ -87,13 +91,26 @@ function posicionarRotulosDosPaineis(elementos: ElementoCena[]): void {
       x: centroX - larguraRotulo / 2, y: centroY - alturaRotulo / 2,
       largura: larguraRotulo, altura: alturaRotulo,
     };
-    return !aberturas.some((abertura) => retangulosSeInterceptam(caixa, abertura.posicao));
+    return !obstaculos.some((obstaculo) => retangulosSeInterceptam(caixa, obstaculo));
   }));
   for (const painel of paineis) {
     painel.posicaoRotulo = posicaoComum
       ? { ...posicaoComum, externo: false }
       : { x: 50, y: -8, externo: true };
   }
+}
+
+function caixasOcupadasPorElemento(elemento: ElementoCena): Array<{ x: number; y: number; largura: number; altura: number }> {
+  if (elemento.tipo === 'ABERTURA') return [elemento.posicao];
+  if (elemento.tipo !== 'VERGA' && elemento.tipo !== 'CONTRAVERGA') return [];
+
+  const larguraRotulo = Math.max(elemento.posicao.largura, Math.min(16, 4 + elemento.rotulo.length * .65));
+  const alturaRotulo = 3.5;
+  const centroX = elemento.posicao.x + elemento.posicao.largura / 2;
+  const y = elemento.tipo === 'VERGA'
+    ? elemento.posicao.y - alturaRotulo - .5
+    : elemento.posicao.y + elemento.posicao.altura + .5;
+  return [{ x: centroX - larguraRotulo / 2, y, largura: larguraRotulo, altura: alturaRotulo }];
 }
 
 function retangulosSeInterceptam(a: { x: number; y: number; largura: number; altura: number },

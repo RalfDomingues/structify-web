@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -31,6 +32,7 @@ import { RespostaHealth, StatusApiService } from './status-api.service';
     MatProgressSpinnerModule,
     MatSelectModule,
     MatTooltipModule,
+    NgTemplateOutlet,
     ReactiveFormsModule,
     ResultadoVigaComponent, ResultadoPilarComponent, CaminhoCargasComponent,
     RouterOutlet,
@@ -111,6 +113,21 @@ export class App implements OnInit {
     });
     for (const campo of ['comprimento', 'unidadeComprimento', 'altura', 'unidadeAltura'] as const) {
       const controle: AbstractControl = this.formularioDimensoes.controls[campo];
+      controle.valueChanges.subscribe(() => {
+        this.aberturas.controls.forEach((_, indice) => this.revalidarPosicaoAbertura(indice));
+      });
+    }
+    this.formularioDimensoes.controls.codigoMaterial.valueChanges.subscribe(() => {
+      this.aberturas.controls.forEach((_, indice) => this.revalidarPosicaoAbertura(indice));
+    });
+    for (const campo of ['posicao', 'menorDimensao', 'unidadeMenorDimensao'] as const) {
+      const controle: AbstractControl = this.formularioDimensoes.controls.pilar.controls[campo];
+      controle.valueChanges.subscribe(() => {
+        this.aberturas.controls.forEach((_, indice) => this.revalidarPosicaoAbertura(indice));
+      });
+    }
+    for (const campo of ['comprimentoLaje', 'larguraLaje', 'espessuraLaje', 'unidadeEspessuraLaje'] as const) {
+      const controle: AbstractControl = this.formularioDimensoes.controls.viga.controls[campo];
       controle.valueChanges.subscribe(() => {
         this.aberturas.controls.forEach((_, indice) => this.revalidarPosicaoAbertura(indice));
       });
@@ -353,8 +370,8 @@ export class App implements OnInit {
     const abertura: AberturaRequest = { tipo, largura: 0.6, altura: 0.6, quantidade: 1, centroHorizontal: 0, distanciaPiso: 0 };
     const base = tipo === 'PORTA' ? 0 : menu.centroVertical - abertura.altura / 2;
     const candidato = this.criarRetangulo(this.aberturas.length, abertura, menu.centroHorizontal, base);
-    const valido = this.retanguloDentroDaParede(candidato)
-      && !this.obterRetangulosAberturas().some((outra) => this.retangulosSeInterceptam(candidato, outra));
+    const valido = this.retanguloDentroDaParede(candidato) && !this.reservaConflitaComPilar(candidato)
+      && !this.obterRetangulosAberturas().some((outra) => this.aberturasEntramEmConflito(candidato, outra));
     if (!valido) {
       this.mensagemAberturas.set(`Não há espaço para inserir ${tipo === 'PORTA' ? 'a porta' : 'a janela'} na posição escolhida.`);
       this.menuContexto.set(null);
@@ -483,9 +500,9 @@ export class App implements OnInit {
     this.adicionarAbertura('JANELA');
     this.aberturas.at(0).patchValue({ largura: 1.2, altura: 1.2, centroHorizontal: 1.775, distanciaPiso: 0.8, quantidade: 1 });
     this.adicionarAbertura('PORTA');
-    this.aberturas.at(1).patchValue({ largura: 0.9, altura: 2.1, centroHorizontal: 4.025, quantidade: 1 });
+    this.aberturas.at(1).patchValue({ largura: 0.9, altura: 2.1, centroHorizontal: 4.697, quantidade: 1 });
     this.adicionarAbertura('JANELA');
-    this.aberturas.at(2).patchValue({ largura: 1.2, altura: 1.2, centroHorizontal: 6.25, distanciaPiso: 0.8, quantidade: 1 });
+    this.aberturas.at(2).patchValue({ largura: 1.2, altura: 1.2, centroHorizontal: 6.30, distanciaPiso: 0.8, quantidade: 1 });
     this.resultadoAnalise.set(null);
     this.configuracaoAnalisada.set(null);
     this.mensagemAnalise.set('Cenário carregado. Revise a configuração e selecione “Analisar parede”.');
@@ -518,22 +535,25 @@ export class App implements OnInit {
 
   protected mensagemConflitoAberturas(): string {
     const aberturas = this.obterRetangulosAberturas();
-    const comprimento = this.comprimentoParedeMetros();
-    const altura = this.alturaParedeMetros();
-    const tolerancia = 0.000001;
 
     for (const abertura of aberturas) {
       if (abertura.largura <= 0 || abertura.altura <= 0) continue;
-      if (abertura.esquerda < -tolerancia || abertura.direita > comprimento + tolerancia
-          || abertura.base < -tolerancia || abertura.topo > altura + tolerancia) {
-        return `Abertura ${abertura.indice + 1} ultrapassa os limites da parede.`;
+      if (this.reservaConflitaComPilar(abertura)) {
+        return `Abertura ${abertura.indice + 1} deve preservar 5 cm entre sua zona técnica e a seção física do pilar.`;
+      }
+      if (!this.retanguloDentroDaParede(abertura)) {
+        const reserva = this.retanguloReservaElementosLocais(abertura);
+        if (this.lajeConfigurada() && reserva.topo > this.alturaUtilAberturasMetros() + 0.000001) {
+          return `Abertura ${abertura.indice + 1} e sua zona técnica atravessam a faixa ocupada pela laje.`;
+        }
+        return `Abertura ${abertura.indice + 1} ultrapassa os limites da parede com a zona técnica aplicável.`;
       }
     }
 
     for (let indice = 0; indice < aberturas.length; indice++) {
       for (let outroIndice = indice + 1; outroIndice < aberturas.length; outroIndice++) {
-        if (this.retangulosSeInterceptam(aberturas[indice], aberturas[outroIndice])) {
-          return `Conflito de espaço: as aberturas ${indice + 1} e ${outroIndice + 1} devem manter pelo menos 5 cm entre si.`;
+        if (this.aberturasEntramEmConflito(aberturas[indice], aberturas[outroIndice])) {
+          return `Conflito de espaço: as aberturas ${indice + 1} e ${outroIndice + 1} devem preservar também as zonas de verga e contraverga.`;
         }
       }
     }
@@ -552,7 +572,9 @@ export class App implements OnInit {
       return null;
     }
 
-    const metros = this.converterParaMetros(valorParede, unidadeParede ?? 'm');
+    const metros = dimensao === 'altura'
+      ? this.alturaUtilAberturasMetros()
+      : this.converterParaMetros(valorParede, unidadeParede ?? 'm');
     return this.converterDeMetros(metros, unidadeAbertura);
   }
 
@@ -597,6 +619,20 @@ export class App implements OnInit {
     return viga.largura != null && viga.fck != null && !this.mensagemConfiguracaoViga();
   }
 
+  protected lajeConfigurada(): boolean {
+    const laje = this.formularioDimensoes.controls.viga.getRawValue();
+    return laje.comprimentoLaje != null
+      && laje.larguraLaje != null
+      && laje.espessuraLaje != null
+      && !this.mensagemConfiguracaoLaje();
+  }
+
+  protected alturaLajePercentual(): string {
+    const alturaParede = this.alturaParedeMetros();
+    if (!this.lajeConfigurada() || alturaParede <= 0) return '0%';
+    return `${Math.min(100, this.espessuraLajeMetros() / alturaParede * 100)}%`;
+  }
+
   protected textoParaExibicao(texto: string): string {
     const trechosPermitidos = texto
       .split(/(?<=[.!?])\s+/)
@@ -623,6 +659,7 @@ export class App implements OnInit {
     }
     if ((possuiEspessura || possuiUso) && (!possuiComprimento || !possuiLargura)) return 'Para calcular a laje, informe também o comprimento e a largura do trecho apoiado na viga.';
     if ((possuiComprimento || possuiLargura) && !possuiEspessura && !possuiCarga) return 'Informe a espessura da laje ou uma carga conhecida; caso contrário, apague as dimensões da laje.';
+    if (possuiEspessura && this.espessuraLajeMetros() > this.alturaParedeMetros()) return 'A espessura da laje deve caber dentro da altura total da parede.';
     if (laje.tipoUsoLaje === 'PERSONALIZADO' && (laje.sobrecargaPersonalizadaLaje === null || laje.sobrecargaPersonalizadaLaje === undefined)) return 'Informe a sobrecarga personalizada ou selecione outro tipo de uso.';
     return '';
   }
@@ -659,6 +696,10 @@ export class App implements OnInit {
     const possuiPosicao = pilar.posicao != null;
     if (!possuiPosicao) return '';
     if (!this.vigaConfigurada()) return 'Para calcular o pilar, informe primeiro os dados completos da viga.';
+    const dimensao = this.converterParaMetros(pilar.menorDimensao ?? 0, pilar.unidadeMenorDimensao ?? 'cm');
+    if (2 * dimensao > this.comprimentoParedeMetros()) {
+      return 'O comprimento da parede deve comportar integralmente os dois pilares extremos.';
+    }
     return '';
   }
 
@@ -718,6 +759,11 @@ export class App implements OnInit {
         tipo: abertura.tipo,
         indiceControle: abertura.indiceControle,
         incompleta,
+        estiloZonaReserva: this.estiloZonaReserva(
+          this.criarRetangulo(abertura.indiceControle, abertura, this.centroAberturaMetros(abertura.indiceControle), baseMetros),
+          comprimentoParede,
+          alturaParede,
+        ),
         estilo: {
           width: `${larguraPercentual}%`,
           height: `${alturaPercentual}%`,
@@ -726,6 +772,16 @@ export class App implements OnInit {
         },
       };
     });
+  }
+
+  protected pilaresParaVisualizacao(): PilarVisual[] {
+    return this.faixasPilaresConfigurados().map((faixa, indice) => ({
+      indice: indice + 1,
+      estilo: {
+        width: `${(faixa.fim - faixa.inicio) / this.comprimentoParedeMetros() * 100}%`,
+        left: `${faixa.inicio / this.comprimentoParedeMetros() * 100}%`,
+      },
+    }));
   }
 
   protected iniciarRedimensionamento(
@@ -870,7 +926,7 @@ export class App implements OnInit {
     const unidadeAltura = controle.get('unidadeAltura')?.value ?? 'm';
     controle.patchValue({
       largura: this.arredondarMedida(this.converterDeMetros(Math.min(Math.max(0.01, largura), this.comprimentoParedeMetros()), unidadeLargura)),
-      altura: this.arredondarMedida(this.converterDeMetros(Math.min(Math.max(0.01, altura), this.alturaParedeMetros()), unidadeAltura)),
+      altura: this.arredondarMedida(this.converterDeMetros(Math.min(Math.max(0.01, altura), this.alturaUtilAberturasMetros()), unidadeAltura)),
     });
     controle.get('largura')?.markAsTouched();
     controle.get('altura')?.markAsTouched();
@@ -884,6 +940,16 @@ export class App implements OnInit {
   private alturaParedeMetros(): number {
     const dimensoes = this.formularioDimensoes.getRawValue();
     return this.converterParaMetros(dimensoes.altura ?? 0.01, dimensoes.unidadeAltura ?? 'm');
+  }
+
+  private espessuraLajeMetros(): number {
+    const laje = this.formularioDimensoes.controls.viga.getRawValue();
+    if (laje.espessuraLaje == null) return 0;
+    return this.converterParaMetros(laje.espessuraLaje, laje.unidadeEspessuraLaje ?? 'cm');
+  }
+
+  private alturaUtilAberturasMetros(): number {
+    return Math.max(0, this.alturaParedeMetros() - (this.lajeConfigurada() ? this.espessuraLajeMetros() : 0));
   }
 
   private arredondarMedida(valor: number): number { return Number(valor.toFixed(3)); }
@@ -904,28 +970,33 @@ export class App implements OnInit {
     const aberturas = this.obterAberturasRequest();
     const abertura = aberturas[indice];
     if (!abertura) return;
-    const afastamento = App.AFASTAMENTO_OPERACIONAL_ABERTURAS;
+    const afastamento = this.afastamentoOperacionalAplicavel(abertura);
+    const margens = this.margensElementosLocais(abertura);
     const metade = abertura.largura / 2;
     const comprimento = this.comprimentoParedeMetros();
-    const centro = Math.min(comprimento - afastamento - metade, Math.max(afastamento + metade, centroPretendido));
+    const centroMinimo = afastamento + margens.esquerda + metade;
+    const centroMaximo = comprimento - afastamento - margens.direita - metade;
+    const centro = Math.min(centroMaximo, Math.max(centroMinimo, centroPretendido));
     const base = abertura.tipo === 'PORTA'
       ? 0
-      : Math.min(this.alturaParedeMetros() - afastamento - abertura.altura, Math.max(afastamento, basePretendida));
+      : Math.min(this.alturaUtilAberturasMetros() - afastamento - margens.topo - abertura.altura,
+        Math.max(afastamento + margens.base, basePretendida));
     const candidato: RetanguloAbertura = {
       indice, tipo: abertura.tipo, largura: abertura.largura, altura: abertura.altura,
       esquerda: centro - metade, direita: centro + metade, base, topo: base + abertura.altura,
     };
-    const existeConflito = this.obterRetangulosAberturas()
-      .some((outra) => outra.indice !== indice && this.retangulosSeInterceptam(candidato, outra));
+    const existeConflito = this.reservaConflitaComPilar(candidato) || this.obterRetangulosAberturas()
+      .some((outra) => outra.indice !== indice && this.aberturasEntramEmConflito(candidato, outra));
     if (existeConflito) return;
 
     const controle = this.aberturas.at(indice);
     controle.get('centroHorizontal')?.setValue(
-      Math.min(comprimento - afastamento - metade, Math.max(afastamento + metade, this.arredondarMedida(centro))),
+      Math.min(centroMaximo, Math.max(centroMinimo, this.arredondarMedida(centro))),
     );
     if (abertura.tipo === 'JANELA') {
       const unidade = controle.get('unidadeDistanciaPiso')?.value ?? 'm';
-      const baseSegura = Math.min(this.alturaParedeMetros() - afastamento - abertura.altura, Math.max(afastamento, this.arredondarMedida(base)));
+      const baseSegura = Math.min(this.alturaUtilAberturasMetros() - afastamento - margens.topo - abertura.altura,
+        Math.max(afastamento + margens.base, this.arredondarMedida(base)));
       controle.get('distanciaPiso')?.setValue(this.converterDeMetros(baseSegura, unidade));
     }
   }
@@ -942,11 +1013,11 @@ export class App implements OnInit {
     const centroAtual = centroInformado ?? this.centroVisualPadrao(indice);
     const baseAtual = abertura.tipo === 'PORTA'
       ? 0
-      : baseInformada == null ? Math.max(0, (this.alturaParedeMetros() - abertura.altura) / 2) : this.baseAberturaMetros(indice, abertura);
+      : baseInformada == null ? Math.max(0, (this.alturaUtilAberturasMetros() - abertura.altura) / 2) : this.baseAberturaMetros(indice, abertura);
     const atual = this.criarRetangulo(indice, abertura, centroAtual, baseAtual);
     const outras = this.obterRetangulosVisuaisAberturas().filter((retangulo) => retangulo.indice !== indice);
     const atualValido = this.retanguloDentroDaParede(atual)
-      && !outras.some((retangulo) => this.retangulosSeInterceptam(atual, retangulo));
+      && !outras.some((retangulo) => this.aberturasEntramEmConflito(atual, retangulo));
     const posicao = atualValido ? { centro: centroAtual, base: baseAtual } : this.procurarRegiaoLivre(indice, abertura, outras);
     if (!posicao) return;
 
@@ -964,17 +1035,28 @@ export class App implements OnInit {
 
   private procurarRegiaoLivre(indice: number, abertura: AberturaRequest, outras: RetanguloAbertura[]): { centro: number; base: number } | null {
     const comprimento = this.comprimentoParedeMetros();
-    const altura = this.alturaParedeMetros();
-    const afastamento = App.AFASTAMENTO_OPERACIONAL_ABERTURAS;
-    if (abertura.largura + 2 * afastamento > comprimento || abertura.altura + afastamento > altura) return null;
+    const altura = this.alturaUtilAberturasMetros();
+    const afastamento = this.afastamentoOperacionalAplicavel(abertura);
+    const margens = this.margensElementosLocais(abertura);
+    if (abertura.largura + margens.esquerda + margens.direita + 2 * afastamento > comprimento
+        || abertura.altura + margens.base + margens.topo + afastamento > altura) return null;
     const passo = 0.05;
-    const bases = abertura.tipo === 'PORTA' ? [0] : this.valoresBusca(afastamento, altura - afastamento - abertura.altura, passo);
-    const centros = this.valoresBusca(afastamento + abertura.largura / 2, comprimento - afastamento - abertura.largura / 2, passo);
+    const bases = abertura.tipo === 'PORTA' ? [0] : this.valoresBusca(
+      afastamento + margens.base,
+      altura - afastamento - margens.topo - abertura.altura,
+      passo,
+    );
+    const centros = this.valoresBusca(
+      afastamento + margens.esquerda + abertura.largura / 2,
+      comprimento - afastamento - margens.direita - abertura.largura / 2,
+      passo,
+    );
 
     for (const base of bases) {
       for (const centro of centros) {
         const candidato = this.criarRetangulo(indice, abertura, centro, base);
-        if (!outras.some((retangulo) => this.retangulosSeInterceptam(candidato, retangulo))) return { centro, base };
+        if (!this.reservaConflitaComPilar(candidato)
+            && !outras.some((retangulo) => this.aberturasEntramEmConflito(candidato, retangulo))) return { centro, base };
       }
     }
     return null;
@@ -997,12 +1079,13 @@ export class App implements OnInit {
 
   private retanguloDentroDaParede(retangulo: RetanguloAbertura): boolean {
     const tolerancia = 0.000001;
-    const afastamento = App.AFASTAMENTO_OPERACIONAL_ABERTURAS;
+    const afastamento = this.afastamentoOperacionalAplicavel(retangulo);
+    const reserva = this.retanguloReservaElementosLocais(retangulo);
     const baseMinima = retangulo.tipo === 'PORTA' ? 0 : afastamento;
-    return retangulo.esquerda >= afastamento - tolerancia
-      && retangulo.direita <= this.comprimentoParedeMetros() - afastamento + tolerancia
-      && retangulo.base >= baseMinima - tolerancia
-      && retangulo.topo <= this.alturaParedeMetros() - afastamento + tolerancia;
+    return reserva.esquerda >= afastamento - tolerancia
+      && reserva.direita <= this.comprimentoParedeMetros() - afastamento + tolerancia
+      && reserva.base >= baseMinima - tolerancia
+      && reserva.topo <= this.alturaUtilAberturasMetros() - afastamento + tolerancia;
   }
 
   private centroAberturaMetros(indice: number): number {
@@ -1013,7 +1096,7 @@ export class App implements OnInit {
     if (abertura.tipo === 'PORTA') return 0;
     const controle = this.aberturas.at(indice);
     const distancia = controle.get('distanciaPiso')?.value as number | null;
-    if (distancia == null) return Math.max(0, (this.alturaParedeMetros() - abertura.altura) / 2);
+    if (distancia == null) return Math.max(0, (this.alturaUtilAberturasMetros() - abertura.altura) / 2);
     return this.converterParaMetros(distancia, controle.get('unidadeDistanciaPiso')?.value ?? 'm');
   }
 
@@ -1060,11 +1143,93 @@ export class App implements OnInit {
 
   private retangulosSeInterceptam(primeiro: RetanguloAbertura, segundo: RetanguloAbertura): boolean {
     const tolerancia = 0.000001;
-    const metadeAfastamento = App.AFASTAMENTO_OPERACIONAL_ABERTURAS / 2;
+    const metadeAfastamento = this.afastamentoEntreReservas(primeiro, segundo) / 2;
     return primeiro.esquerda - metadeAfastamento < segundo.direita + metadeAfastamento - tolerancia
       && primeiro.direita + metadeAfastamento > segundo.esquerda - metadeAfastamento + tolerancia
       && primeiro.base - metadeAfastamento < segundo.topo + metadeAfastamento - tolerancia
       && primeiro.topo + metadeAfastamento > segundo.base - metadeAfastamento + tolerancia;
+  }
+
+  private aberturasEntramEmConflito(primeira: RetanguloAbertura, segunda: RetanguloAbertura): boolean {
+    return this.retangulosSeInterceptam(
+      this.retanguloReservaElementosLocais(primeira),
+      this.retanguloReservaElementosLocais(segunda),
+    );
+  }
+
+  private afastamentoOperacionalAplicavel(abertura: Pick<RetanguloAbertura, 'largura'>): number {
+    return this.elementosLocaisAplicaveis(abertura) ? 0 : App.AFASTAMENTO_OPERACIONAL_ABERTURAS;
+  }
+
+  private afastamentoEntreReservas(primeira: Pick<RetanguloAbertura, 'largura'>, segunda: Pick<RetanguloAbertura, 'largura'>): number {
+    return this.elementosLocaisAplicaveis(primeira) && this.elementosLocaisAplicaveis(segunda)
+      ? 0 : App.AFASTAMENTO_OPERACIONAL_ABERTURAS;
+  }
+
+  private elementosLocaisAplicaveis(abertura: Pick<RetanguloAbertura, 'largura'>): boolean {
+    return this.formularioDimensoes.controls.codigoMaterial.value !== 'TABUA_E_MATA_JUNTA' && abertura.largura <= 1.5;
+  }
+
+  private margensElementosLocais(abertura: Pick<RetanguloAbertura, 'tipo' | 'largura'>): MargensReserva {
+    if (!this.elementosLocaisAplicaveis(abertura)) {
+      return { esquerda: 0, direita: 0, base: 0, topo: 0 };
+    }
+    return abertura.tipo === 'PORTA'
+      ? { esquerda: 0.1, direita: 0.1, base: 0, topo: 0.1 }
+      : { esquerda: 0.4, direita: 0.4, base: 0.1, topo: 0.1 };
+  }
+
+  private retanguloReservaElementosLocais(abertura: RetanguloAbertura): RetanguloAbertura {
+    const margens = this.margensElementosLocais(abertura);
+    return {
+      ...abertura,
+      largura: abertura.largura + margens.esquerda + margens.direita,
+      altura: abertura.altura + margens.base + margens.topo,
+      esquerda: abertura.esquerda - margens.esquerda,
+      direita: abertura.direita + margens.direita,
+      base: abertura.base - margens.base,
+      topo: abertura.topo + margens.topo,
+    };
+  }
+
+  private estiloZonaReserva(abertura: RetanguloAbertura, comprimentoParede: number, alturaParede: number): Record<string, string> {
+    const reserva = this.retanguloReservaElementosLocais(abertura);
+    return {
+      width: `${reserva.largura / comprimentoParede * 100}%`,
+      height: `${reserva.altura / alturaParede * 100}%`,
+      left: `${reserva.esquerda / comprimentoParede * 100}%`,
+      bottom: `${reserva.base / alturaParede * 100}%`,
+    };
+  }
+
+  private reservaConflitaComPilar(abertura: RetanguloAbertura): boolean {
+    if (!this.pilarConfigurado()) return false;
+    const reserva = this.retanguloReservaElementosLocais(abertura);
+    const afastamentoPilar = App.AFASTAMENTO_OPERACIONAL_ABERTURAS;
+    const tolerancia = 0.000001;
+    return this.faixasPilaresConfigurados().some((pilar) =>
+      reserva.esquerda < pilar.fim + afastamentoPilar - tolerancia
+        && reserva.direita > pilar.inicio - afastamentoPilar + tolerancia);
+  }
+
+  private faixasPilaresConfigurados(): FaixaPilar[] {
+    if (!this.pilarConfigurado()) return [];
+    const comprimento = this.comprimentoParedeMetros();
+    const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
+    const dimensao = this.converterParaMetros(pilar.menorDimensao ?? 0.19, pilar.unidadeMenorDimensao ?? 'cm');
+    if (dimensao <= 0 || dimensao > comprimento) return [];
+    const quantidadePaineis = comprimento <= 7 ? 1 : Math.max(2, Math.round(comprimento / 4.5));
+    const modulo = comprimento / quantidadePaineis;
+    const faixas: FaixaPilar[] = [];
+    for (let indice = 0; indice <= quantidadePaineis; indice++) {
+      if (indice === 0) faixas.push({ inicio: 0, fim: dimensao });
+      else if (indice === quantidadePaineis) faixas.push({ inicio: comprimento - dimensao, fim: comprimento });
+      else {
+        const centro = modulo * indice;
+        faixas.push({ inicio: centro - dimensao / 2, fim: centro + dimensao / 2 });
+      }
+    }
+    return faixas;
   }
 
   private centroVisualPadrao(indice: number): number {
@@ -1190,8 +1355,20 @@ interface AberturaVisual {
   tipo: TipoAbertura;
   indiceControle: number;
   incompleta: boolean;
+  estiloZonaReserva: Record<string, string>;
   estilo: Record<string, string>;
 }
+
+interface MargensReserva {
+  esquerda: number;
+  direita: number;
+  base: number;
+  topo: number;
+}
+
+interface FaixaPilar { inicio: number; fim: number; }
+
+interface PilarVisual { indice: number; estilo: Record<string, string>; }
 
 interface EstadoRedimensionamento {
   alvo: 'PAREDE' | 'ABERTURA';

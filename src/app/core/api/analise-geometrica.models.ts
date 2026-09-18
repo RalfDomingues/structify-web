@@ -81,6 +81,7 @@ export interface ResultadoDistribuicaoEstrutural {
 export interface PainelParede { indice: number; inicio: number; fim: number; comprimento: number; resultadoViga: ResultadoViga | null; }
 export interface PilarDistribuido {
   indice: number; posicaoLongitudinal: number; classificacao: 'INTERMEDIARIO' | 'EXTREMIDADE';
+  inicioHorizontal?: number; fimHorizontal?: number; dimensaoLongitudinal?: number;
   paineisConectados: number[]; resultadoPilar: ResultadoPilar | null;
 }
 
