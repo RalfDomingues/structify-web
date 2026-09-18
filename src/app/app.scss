@@ -213,7 +213,7 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 .conteudo-secao-recolhivel { padding-top: 1rem; }
 
 .grade-viga { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin-top: 0.9rem; }
-.secao-pilar .grade-viga { row-gap: 1.15rem; }
+.secao-pilar .grade-viga { row-gap: 1.15rem; margin-bottom: 1.5rem; }
 .grade-laje { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
 .campo-carga-laje { grid-column: 1 / -1; }
 .sufixo-unidade { padding-left: 0.65rem; }
@@ -233,7 +233,7 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 
 .linha-abertura {
   display: grid;
-  grid-template-columns: minmax(7rem, 0.7fr) repeat(2, minmax(12rem, 1fr)) minmax(7rem, 0.55fr) auto;
+  grid-template-columns: minmax(7rem, 0.7fr) repeat(3, minmax(12rem, 1fr)) auto;
   gap: 0.55rem;
   align-items: start;
   min-width: 0;
@@ -246,6 +246,7 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 .linha-abertura legend { padding: 0 0.35rem; color: var(--texto-suave); font-size: 0.75rem; font-weight: 700; }
 .campo-medida-abertura { display: grid; grid-template-columns: minmax(0, 1fr) 7.25rem; gap: 0.4rem; }
 .acao-remover { margin-top: 0.5rem; color: #92352d; }
+.apoio-porta { align-self: center; margin: .75rem 0 0; color: var(--texto-suave); font-size: .8rem; font-weight: 700; }
 .acoes-formulario { margin-top: 1.2rem; }
 
 .estado-vazio-compacto {
@@ -276,7 +277,8 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 .parede-visual:not(.parede-madeira) { border-color: #8d7768; background-color: #cbb091; background-image: linear-gradient(90deg, rgba(255,255,255,.38) 0.1rem, transparent 0.1rem), linear-gradient(rgba(91,70,57,.25) 0.1rem, transparent 0.1rem); background-size: 3.8rem 1.7rem, 100% 1.7rem; }
 .parede-visual.parede-concreto { border-color: #626c70; background-color: #aab1b4; background-size: 4.6rem 2rem, 100% 2rem; }
 
-.abertura-visual { position: absolute; z-index: 1; display: block; box-sizing: border-box; border: 0.16rem solid #34434b; }
+.abertura-visual { position: absolute; z-index: 5; display: block; box-sizing: border-box; border: 0.16rem solid #34434b; touch-action: none; cursor: grab; }
+.abertura-visual:hover, .abertura-visual:focus-visible, .abertura-visual.arrastando, .abertura-visual.redimensionando { z-index: 8; }
 .porta-visual { background: #765342; }
 .janela-visual { background: rgba(174, 226, 244, 0.82); box-shadow: inset 0 0 0 0.15rem rgba(255,255,255,.68); }
 .viga-visual { position: absolute; height: 0.7rem; left: 50%; bottom: -0.7rem; transform: translateX(-50%); background: #68767d; }
@@ -327,17 +329,12 @@ details p { margin: 0.6rem 0 0; color: var(--texto-suave); font-size: 0.84rem; l
 .regra-tecnica small { color: var(--texto-suave); }
 .nivel-regra { font-size: 0.72rem; font-weight: 850; letter-spacing: 0.06em; text-transform: uppercase; }
 
-.como-interpretar { margin-top: 1rem; padding: 0.9rem 1rem; border: 1px solid var(--linha); border-radius: 0.55rem; }
-.como-interpretar div { display: grid; gap: 0.4rem; margin-top: 0.7rem; }
-.como-interpretar p { margin-bottom: 0; color: var(--texto-suave); font-size: 0.84rem; line-height: 1.5; }
-
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem solid #1b78b5; outline-offset: 0.18rem; }
 .campo-com-ajuda { position: relative; }
 .campo-com-ajuda > mat-form-field { width: 100%; }
 .botao-ajuda { position: absolute; top: -0.42rem; z-index: 3; width: 1.05rem; height: 1.05rem; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: var(--fundo-cartao); color: var(--azul); font: 750 0.62rem/1 sans-serif; }
 .ajuda-sobrecarga { left: 11.65rem; }
 .ajuda-no-rotulo { display: inline-grid; place-items: center; width: 0.9rem; height: 0.9rem; margin-left: 0.18rem; border: 1px solid currentColor; border-radius: 50%; color: var(--azul); font: 750 0.56rem/1 sans-serif; vertical-align: middle; }
-
 @media (max-width: 1050px) {
   .fluxo-analise { grid-template-columns: 1fr; }
   .etapa-visualizacao { position: static; }

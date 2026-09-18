@@ -37,3 +37,37 @@ body {
   height: 100%;
 }
 /* You can add global styles to this file, and also import other style files */
+.resumo-distribuicao { margin: 1.25rem 0; padding: 1rem; border: 1px solid #c8d8d2; border-radius: .85rem; background: #f3f8f6; }
+.resumo-distribuicao h3 { margin: .15rem 0 .8rem; }
+.indicadores-distribuicao { display: flex; flex-wrap: wrap; gap: .55rem; }
+.indicadores-distribuicao span { padding: .55rem .7rem; border-radius: .6rem; background: white; color: var(--texto-secundario); }
+.indicadores-distribuicao strong { color: var(--texto); }
+.lista-elementos-distribuidos { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .65rem; }
+.lista-elementos-distribuidos article { display: grid; gap: .2rem; padding: .8rem; border: 1px solid var(--borda); border-radius: .7rem; background: var(--superficie); }
+.lista-elementos-distribuidos span, .lista-elementos-distribuidos small { color: var(--texto-secundario); }
+.lista-elementos-distribuidos strong { font-size: 1.05rem; }
+.avaliacao-configuracao { display: grid; grid-template-columns: .75rem 1fr; gap: 1rem; margin-bottom: 1.25rem; padding: 1rem; border: 1px solid #d5ddd9; border-radius: .9rem; background: #f7f9f8; }
+.avaliacao-configuracao h3 { margin: .1rem 0 .35rem; }
+.indicador-avaliacao { width: .75rem; min-height: 100%; border-radius: 999px; background: #c29a21; }
+.avaliacao-inadequada { border-color: #e3b7b0; background: #fff7f5; }
+.avaliacao-inadequada .indicador-avaliacao { background: #bd3527; }
+.avaliacao-ressalvas { border-color: #e2d19b; background: #fffaf0; }
+.avaliacao-coerente { border-color: #a9d3c3; background: #f3fbf7; }
+.avaliacao-coerente .indicador-avaliacao { background: #20835f; }
+.motivos-avaliacao { margin-top: .75rem; }
+.motivos-avaliacao ul, .avaliacao-configuracao details ul { margin: .35rem 0 0; padding-left: 1.2rem; }
+app-root .parede-visual.redimensionando,app-root .abertura-visual.redimensionando{outline:.2rem solid #147d64;outline-offset:.12rem}
+app-root .alca-redimensionamento{position:absolute;z-index:8;width:1.15rem;height:1.15rem;padding:0;border:.14rem solid #fff;border-radius:50%;background:#147d64;box-shadow:0 0 0 .1rem #174d40;cursor:nwse-resize;touch-action:none}
+app-root .alca-redimensionamento:after{content:'↘';display:grid;place-items:center;color:#fff;font:800 .65rem/1 sans-serif}
+app-root .alca-redimensionamento:focus-visible{outline:.2rem solid #1b78b5;outline-offset:.18rem}
+app-root .alca-parede{right:-.75rem;top:-.75rem}
+app-root .alca-abertura{right:-.65rem;top:-.65rem}
+app-root .abertura-visual{cursor:grab;touch-action:none}
+app-root .abertura-visual.arrastando{cursor:grabbing;outline:.2rem solid #147d64;z-index:6}
+app-root .cota-abertura{position:absolute;left:50%;bottom:calc(100% + .35rem);transform:translateX(-50%);padding:.12rem .3rem;border-radius:.25rem;background:#173f36;color:#fff;font:700 .65rem/1.2 sans-serif;white-space:nowrap;opacity:0;pointer-events:none}
+app-root .abertura-visual:focus .cota-abertura,app-root .abertura-visual:hover .cota-abertura,app-root .abertura-visual.arrastando .cota-abertura{opacity:1}
+app-root .viga-visual{width:100%}
+app-root .menu-contexto { position:absolute; z-index:20; display:grid; border:1px solid #a7bbc9; background:#fff; box-shadow:0 .4rem 1rem #26323855; }
+app-root .menu-contexto button { padding:.65rem; border:0; background:#fff; color:#173b4d; font-weight:700; text-align:left; }
+app-root .menu-contexto .acao-excluir-menu { color:#92352d; }
+app-root .abertura-visual.selecionada { z-index:8; outline:.2rem solid #1b78b5; }
