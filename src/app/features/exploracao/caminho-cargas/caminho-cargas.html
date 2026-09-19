@@ -11,7 +11,8 @@
           [style.width.%]="elemento.posicao.largura" [style.height.%]="elemento.posicao.altura"
           (click)="selecionar(elemento.id)" [attr.aria-pressed]="elementoSelecionado()?.id === elemento.id">
           <span class="rotulo-elemento" [class.rotulo-externo]="elemento.posicaoRotulo?.externo"
-            [style.left.%]="elemento.posicaoRotulo?.x" [style.top.%]="elemento.posicaoRotulo?.y">{{ elemento.rotulo }}</span>
+            [class.rotulo-compacto]="elemento.rotuloCurto"
+            [style.left.%]="elemento.posicaoRotulo?.x" [style.top.%]="elemento.posicaoRotulo?.y">{{ elemento.rotuloCurto ?? elemento.rotulo }}</span>
         </button>
       }
     </div>
@@ -22,8 +23,9 @@
           <article>
             <div class="cabecalho-resultado"><span>{{ nomeNatureza(resultado.natureza) }}</span><strong>{{ resultado.rotulo }}</strong></div>
             <p class="valor">{{ resultado.valor }}</p>
+            @if (resultado.interpretacao) { <p>{{ resultado.interpretacao }}</p> }
             <details><summary>Rastrear resultado</summary>
-              <dl><dt>Entrada</dt><dd>{{ resultado.rastreabilidade.entrada }}</dd><dt>Fórmula ou regra</dt><dd>{{ resultado.rastreabilidade.regra }}</dd>@if (fonteRastreavel(resultado.rastreabilidade.fonte)) { <dt>Fonte</dt><dd>{{ resultado.rastreabilidade.fonte }}</dd> }<dt>Limitação</dt><dd>{{ resultado.rastreabilidade.limitacao }}</dd></dl>
+              <dl><dt>Entrada</dt><dd>{{ resultado.rastreabilidade.entrada }}</dd><dt>Fórmula ou regra</dt><dd>{{ resultado.rastreabilidade.regra }}</dd>@if (resultado.aplicabilidade) { <dt>Aplicabilidade</dt><dd>{{ resultado.aplicabilidade }}</dd> }@if (resultado.confiabilidade) { <dt>Confiabilidade</dt><dd>{{ resultado.confiabilidade }}</dd> }@if (fonteRastreavel(resultado.rastreabilidade.fonte)) { <dt>Fonte</dt><dd>{{ resultado.rastreabilidade.fonte }}</dd> }@if (resultado.rastreabilidade.hipotese) { <dt>Hipótese</dt><dd>{{ resultado.rastreabilidade.hipotese }}</dd> }<dt>Limitação</dt><dd>{{ resultado.rastreabilidade.limitacao }}</dd></dl>
             </details>
           </article>
         } @empty { <p>Este elemento representa o vínculo físico; selecione a viga ou o pilar para ver os valores calculados.</p> }

@@ -22,12 +22,16 @@ export interface ResultadoCena {
   natureza: NaturezaResultadoCena;
   estadoVerificacao: string;
   rastreabilidade: RastreabilidadeCena;
+  aplicabilidade?: string;
+  confiabilidade?: string;
+  interpretacao?: string;
 }
 
 export interface ElementoCena {
   id: string;
   tipo: TipoElementoCena;
   rotulo: string;
+  rotuloCurto?: string;
   posicao: PosicaoLogicaCena;
   posicaoRotulo?: { x: number; y: number; externo: boolean };
   resultados: ResultadoCena[];

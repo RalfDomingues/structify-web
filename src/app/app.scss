@@ -321,14 +321,6 @@ details summary { color: var(--azul); font-size: 0.82rem; font-weight: 750; curs
 details p { margin: 0.6rem 0 0; color: var(--texto-suave); font-size: 0.84rem; line-height: 1.5; }
 .detalhe-tecnico { margin-top: 0.75rem; }
 
-.regra-tecnica { margin-top: 0.65rem; padding: 1rem; border-left: 0.25rem solid var(--verde); border-radius: 0.4rem; background: #edf7f3; }
-.regra-tecnica.regra-atencao { border-left-color: #b27b28; background: #fbf4e6; }
-.regra-tecnica.regra-alerta { border-left-color: #ad443a; background: #fbeae7; }
-.regra-tecnica header { display: flex; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.65rem; }
-.regra-tecnica p { margin-bottom: 0.45rem; font-size: 0.88rem; line-height: 1.5; }
-.regra-tecnica small { color: var(--texto-suave); }
-.nivel-regra { font-size: 0.72rem; font-weight: 850; letter-spacing: 0.06em; text-transform: uppercase; }
-
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem solid #1b78b5; outline-offset: 0.18rem; }
 .campo-com-ajuda { position: relative; }
 .campo-com-ajuda > mat-form-field { width: 100%; }

@@ -74,7 +74,7 @@ export class App implements OnInit {
     pilar: this.formBuilder.group({
       alturaLivre: [null as number | null, [Validators.min(0.01)]],
       unidadeAlturaLivre: ['m' as UnidadeComprimento],
-      posicao: [null as 'INTERMEDIARIO' | 'EXTREMIDADE' | 'CANTO' | null],
+      incluir: [false],
       menorDimensao: [19 as number | null, [Validators.min(14)]],
       unidadeMenorDimensao: ['cm' as UnidadeComprimento],
     }),
@@ -120,7 +120,7 @@ export class App implements OnInit {
     this.formularioDimensoes.controls.codigoMaterial.valueChanges.subscribe(() => {
       this.aberturas.controls.forEach((_, indice) => this.revalidarPosicaoAbertura(indice));
     });
-    for (const campo of ['posicao', 'menorDimensao', 'unidadeMenorDimensao'] as const) {
+    for (const campo of ['incluir', 'menorDimensao', 'unidadeMenorDimensao'] as const) {
       const controle: AbstractControl = this.formularioDimensoes.controls.pilar.controls[campo];
       controle.valueChanges.subscribe(() => {
         this.aberturas.controls.forEach((_, indice) => this.revalidarPosicaoAbertura(indice));
@@ -207,7 +207,7 @@ export class App implements OnInit {
     );
     const possuiViga = viga?.largura != null || viga?.fck != null;
     const pilar = dimensoes.pilar;
-    const possuiPilar = pilar?.posicao != null;
+    const possuiPilar = pilar?.incluir === true;
     const configuracao: ConfiguracaoAnalisada = {
       comprimento: this.converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm'),
       altura: this.converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
@@ -240,7 +240,6 @@ export class App implements OnInit {
         } : null,
         ...(possuiPilar ? { pilar: {
           alturaLivre: configuracao.altura,
-          posicao: pilar?.posicao ?? 'INTERMEDIARIO',
           menorDimensao: pilar?.menorDimensao == null ? null : this.converterParaMetros(pilar.menorDimensao, pilar.unidadeMenorDimensao ?? 'cm'),
         } } : {}),
       })
@@ -438,7 +437,7 @@ export class App implements OnInit {
     this.formularioDimensoes.controls.pilar.reset({
       alturaLivre: null,
       unidadeAlturaLivre: 'm',
-      posicao: null,
+      incluir: false,
       menorDimensao: null,
       unidadeMenorDimensao: 'cm',
     });
@@ -460,7 +459,7 @@ export class App implements OnInit {
         cargaLajePorArea: null, comprimentoLaje: null, unidadeComprimentoLaje: 'm',
         larguraLaje: null, unidadeLarguraLaje: 'm', espessuraLaje: null, unidadeEspessuraLaje: 'cm', tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
-      pilar: { alturaLivre: null, unidadeAlturaLivre: 'm', posicao: null, menorDimensao: null, unidadeMenorDimensao: 'cm' },
+      pilar: { alturaLivre: null, unidadeAlturaLivre: 'm', incluir: false, menorDimensao: null, unidadeMenorDimensao: 'cm' },
     });
     this.aberturas.clear();
     this.resultadoAnalise.set(null);
@@ -490,7 +489,7 @@ export class App implements OnInit {
         cargaLajePorArea: 4, comprimentoLaje: 4, unidadeComprimentoLaje: 'm',
         larguraLaje: 2, unidadeLarguraLaje: 'm', espessuraLaje: 10, unidadeEspessuraLaje: 'cm', tipoUsoLaje: 'RESIDENCIAL_GERAL', sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
-      pilar: { alturaLivre: 2.8, unidadeAlturaLivre: 'm', posicao: 'EXTREMIDADE', menorDimensao: 19, unidadeMenorDimensao: 'cm' },
+      pilar: { alturaLivre: 2.8, unidadeAlturaLivre: 'm', incluir: true, menorDimensao: 19, unidadeMenorDimensao: 'cm' },
     });
     this.aberturas.clear();
     this.secaoAberturasAberta.set(true);
@@ -603,17 +602,6 @@ export class App implements OnInit {
     return `${dimensoes.espessura ?? '—'} ${dimensoes.unidadeEspessura ?? 'cm'}`;
   }
 
-  protected textoNivel(nivel: 'INFORMACAO' | 'ATENCAO' | 'ALERTA' | 'ENTRADA_INVALIDA'): string {
-    const textos = {
-      INFORMACAO: 'Informação',
-      ATENCAO: 'Atenção',
-      ALERTA: 'Alerta',
-      ENTRADA_INVALIDA: 'Entrada inválida',
-    } as const;
-
-    return textos[nivel];
-  }
-
   protected vigaConfigurada(): boolean {
     const viga = this.formularioDimensoes.controls.viga.getRawValue();
     return viga.largura != null && viga.fck != null && !this.mensagemConfiguracaoViga();
@@ -693,8 +681,7 @@ export class App implements OnInit {
 
   protected mensagemConfiguracaoPilar(): string {
     const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
-    const possuiPosicao = pilar.posicao != null;
-    if (!possuiPosicao) return '';
+	if (!pilar.incluir) return '';
     if (!this.vigaConfigurada()) return 'Para calcular o pilar, informe primeiro os dados completos da viga.';
     const dimensao = this.converterParaMetros(pilar.menorDimensao ?? 0, pilar.unidadeMenorDimensao ?? 'cm');
     if (2 * dimensao > this.comprimentoParedeMetros()) {
@@ -721,7 +708,7 @@ export class App implements OnInit {
 
   protected pilarConfigurado(): boolean {
     const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
-    return pilar.posicao != null;
+    return pilar.incluir === true;
   }
 
   protected aberturasParaVisualizacao(): AberturaVisual[] {

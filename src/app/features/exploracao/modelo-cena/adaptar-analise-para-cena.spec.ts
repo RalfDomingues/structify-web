@@ -30,8 +30,7 @@ describe('adaptarAnaliseParaCena', () => {
 
   it('deve manter uma cena válida quando a análise possuir somente a parede', () => {
     const analise = criarAnaliseCompleta();
-    analise.resultadoViga = null;
-    analise.resultadoPilar = null;
+    analise.distribuicaoEstrutural = undefined;
 
     const cena = adaptarAnaliseParaCena(
       { comprimento: 4, altura: 3, espessura: 0.09, material: 'Bloco cerâmico', portas: 0, janelas: 0 }, analise,
@@ -84,8 +83,6 @@ describe('adaptarAnaliseParaCena', () => {
   it('deve reposicionar o rotulo do painel quando o texto da verga ocupar a faixa preferida', () => {
     const analise = criarAnaliseCompleta();
     analise.distribuicaoEstrutural = undefined;
-    analise.resultadoViga = null;
-    analise.resultadoPilar = null;
     analise.elementosVao = [
       { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'VERGA', inicioHorizontal: 1.3, fimHorizontal: 2.7,
         base: 2.4, topo: 2.5, comprimento: 1.4, altura: .1, espessuraAdotada: .1, traspasse: .1,
@@ -148,8 +145,8 @@ describe('adaptarAnaliseParaCena', () => {
 
   it('deve desenhar cada painel, viga e pilar retornado pela distribuição', () => {
     const analise = criarAnaliseCompleta();
-    const viga = analise.resultadoViga!;
-    const pilar = analise.resultadoPilar!;
+    const viga = analise.distribuicaoEstrutural!.paineis[0].resultadoViga!;
+    const pilar = analise.distribuicaoEstrutural!.pilares[0].resultadoPilar!;
     analise.distribuicaoEstrutural = {
       codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 2, quantidadePilares: 3,
       comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
@@ -190,13 +187,13 @@ describe('adaptarAnaliseParaCena', () => {
 
   it('nao deve representar laje ou pilar quando esses elementos nao foram informados', () => {
     const analise = criarAnaliseCompleta();
-    analise.resultadoPilar = null;
-    analise.resultadoViga!.parcelasCarga = analise.resultadoViga!.parcelasCarga
+    const viga = analise.distribuicaoEstrutural!.paineis[0].resultadoViga!;
+    viga.parcelasCarga = viga.parcelasCarga
       .filter((parcela) => !parcela.codigo.startsWith('LAJE_'));
     analise.distribuicaoEstrutural = {
       codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 1, quantidadePilares: 0,
       comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
-      paineis: [{ indice: 1, inicio: 0, fim: 8, comprimento: 8, resultadoViga: analise.resultadoViga }],
+      paineis: [{ indice: 1, inicio: 0, fim: 8, comprimento: 8, resultadoViga: viga }],
       pilares: [], estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Sem pilares.',
       fonte: 'Melo (2013).', limitacoes: 'Preliminar.',
     };
@@ -210,22 +207,37 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.some((elemento) => elemento.tipo === 'PILAR')).toBe(false);
   });
 
+  it('deve distinguir apoio posicionado de pilar com secao calculada', () => {
+    const analise = criarAnaliseCompleta();
+    analise.distribuicaoEstrutural!.pilares[0].resultadoPilar = null;
+
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 8, altura: 2.8, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 0 }, analise,
+    );
+
+    expect(cena.elementos.find((elemento) => elemento.id === 'pilar-1')).toEqual(
+      expect.objectContaining({ tipo: 'APOIO', rotulo: 'Apoio 1' }),
+    );
+  });
+
   it('deve manter elementos e vinculos validos em uma parede completa de oitenta metros', () => {
     const analise = criarAnaliseCompleta();
     const quantidadePaineis = 18;
     const comprimentoPainel = 80 / quantidadePaineis;
+    const viga = analise.distribuicaoEstrutural!.paineis[0].resultadoViga!;
+    const pilar = analise.distribuicaoEstrutural!.pilares[0].resultadoPilar!;
     analise.distribuicaoEstrutural = {
       codigoRegra: 'PAINEL-GEO-001', quantidadePaineis, quantidadePilares: quantidadePaineis + 1,
       comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
       paineis: Array.from({ length: quantidadePaineis }, (_, indice) => ({
         indice: indice + 1, inicio: indice * comprimentoPainel, fim: (indice + 1) * comprimentoPainel,
-        comprimento: comprimentoPainel, resultadoViga: { ...analise.resultadoViga!, vao: comprimentoPainel },
+        comprimento: comprimentoPainel, resultadoViga: { ...viga, vao: comprimentoPainel },
       })),
       pilares: Array.from({ length: quantidadePaineis + 1 }, (_, indice) => ({
         indice: indice + 1, posicaoLongitudinal: indice * comprimentoPainel,
         classificacao: indice === 0 || indice === quantidadePaineis ? 'EXTREMIDADE' as const : 'INTERMEDIARIO' as const,
         paineisConectados: [indice, indice + 1].filter((painel) => painel >= 1 && painel <= quantidadePaineis),
-        resultadoPilar: analise.resultadoPilar,
+        resultadoPilar: pilar,
       })),
       estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Dezoito painéis.',
       fonte: 'Melo (2013).', limitacoes: 'Preliminar.',
@@ -247,6 +259,9 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.filter((elemento) => elemento.tipo === 'PAREDE')).toHaveLength(18);
     expect(cena.elementos.filter((elemento) => elemento.tipo === 'VIGA')).toHaveLength(18);
     expect(cena.elementos.filter((elemento) => elemento.tipo === 'PILAR')).toHaveLength(19);
+    expect(cena.elementos.find((elemento) => elemento.id === 'painel-18')?.rotuloCurto).toBe('P18');
+    expect(cena.elementos.find((elemento) => elemento.id === 'viga-18')?.rotuloCurto).toBe('V18');
+    expect(cena.elementos.find((elemento) => elemento.id === 'pilar-19')?.rotuloCurto).toBe('Pi19');
     expect(new Set(cena.elementos.map((elemento) => elemento.id)).size).toBe(cena.elementos.length);
     expect(cena.elementos.every((elemento) => Object.values(elemento.posicao).every(Number.isFinite))).toBe(true);
     const ids = new Set(cena.elementos.map((elemento) => elemento.id));
@@ -262,7 +277,10 @@ function criarAnaliseCompleta(): AnaliseGeometricaResponse {
       unidade: 'un', percentualPerda: 5, memoriaCalculo: 'Área líquida × consumo.', aplicavel: true,
       motivoNaoAplicabilidade: '', aviso: '' },
     resultadosRegrasTecnicas: [],
-    resultadoViga: {
+    distribuicaoEstrutural: {
+      codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 1, quantidadePilares: 1,
+      comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
+      paineis: [{ indice: 1, inicio: 0, fim: 8, comprimento: 8, resultadoViga: {
       codigoRegraGeometrica: 'VIGA-GEO-001', codigoRegraCarga: 'VIGA-CARGA-001', vao: 8, largura: .12,
       alturaEstimadaSemArredondamento: .8, alturaAdotada: .8, fck: 25,
       parcelasCarga: [
@@ -272,12 +290,15 @@ function criarAnaliseCompleta(): AnaliseGeometricaResponse {
       cargaCaracteristicaTotal: 5, momentoFletorCaracteristicoMaximo: 40, cortanteCaracteristicoMaximo: 20,
       reacaoApoioA: 20, reacaoApoioB: 20, avisoCargaLaje: null, estadoVerificacaoEstrutural: 'NAO_VERIFICADO',
       memoriaCalculo: 'h = L/10.', fonte: 'Melo (2013).', limitacoes: 'Não verifica resistência.',
-    },
-    resultadoPilar: {
+      } }],
+      pilares: [{ indice: 1, posicaoLongitudinal: .095, classificacao: 'EXTREMIDADE', paineisConectados: [1], resultadoPilar: {
       codigoRegra: 'PILAR-GEO-001', alturaLivre: 2.8, posicao: 'EXTREMIDADE', menorDimensao: .19, maiorDimensao: .25,
       areaTeorica: .04, areaAdotada: .0475, coeficienteCorrecaoPosicao: 1.5, coeficienteAdicionalGammaN: 1,
       solicitacaoVigaDeCalculo: 28, pesoProprioPilarCaracteristico: 3, solicitacaoTotalDeCalculo: 32.2,
       parcelasSolicitacao: [], estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Reação + peso próprio.',
+      fonte: 'Melo (2013).', limitacoes: 'Não verifica resistência.',
+      } }],
+      estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Distribuição preliminar.',
       fonte: 'Melo (2013).', limitacoes: 'Não verifica resistência.',
     },
   };

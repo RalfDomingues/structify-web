@@ -70,7 +70,10 @@ describe('App', () => {
             naturezaResultado: 'SOLICITAÇÃO — PARCELA DO PESO PRÓPRIO DA VEDAÇÃO',
           },
         ],
-        resultadoViga: {
+        distribuicaoEstrutural: {
+          codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 1, quantidadePilares: 0,
+          comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
+          paineis: [{ indice: 1, inicio: 0, fim: 4, comprimento: 4, resultadoViga: {
           codigoRegraGeometrica: 'VIGA-GEO-001', codigoRegraCarga: 'VIGA-CARGA-001',
           vao: 4, largura: 0.12, alturaEstimadaSemArredondamento: 0.4, alturaAdotada: 0.4, fck: 25,
           parcelasCarga: [{ codigo: 'PESO_PROPRIO_VIGA', descricao: 'Peso próprio da viga', valor: 1.2, unidade: 'kN/m', memoriaCalculo: 'q_pp = b x h x 25' }],
@@ -79,6 +82,8 @@ describe('App', () => {
           avisoCargaLaje: null, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'M_k = qL²/8',
           fonte: 'Melo (2013); ABNT NBR 6118:2023; ABNT NBR 6120:2019',
           limitacoes: 'Sem combinação ELU/ELS nem verificação resistente.',
+          } }], pilares: [], estadoVerificacaoEstrutural: 'NAO_VERIFICADO',
+          memoriaCalculo: 'Parede mantida como trecho único.', fonte: 'Melo (2013).', limitacoes: 'Preliminar.',
         },
         avaliacaoConfiguracao: {
           estado: 'CONFIGURACAO_COM_RESSALVAS', titulo: 'Configuração com ressalvas',
@@ -258,15 +263,12 @@ describe('App', () => {
     expect(compiled.textContent).toContain('Configuração com ressalvas');
     expect(compiled.textContent).toContain('A viga foi calculada como um único trecho preliminar, mas não possui pilares configurados para materializar seus apoios.');
     expect(compiled.textContent).not.toContain('Verificação estrutural: NÃO VERIFICADO');
-    expect(compiled.textContent).toContain('Recomendações técnicas');
+    expect(compiled.textContent).not.toContain('Recomendações técnicas');
+    expect(compiled.textContent).not.toContain('Nenhuma recomendação técnica foi retornada.');
     expect(compiled.textContent).not.toContain('Como interpretar estes resultados');
     expect(compiled.textContent).toContain('Ação linear preliminar da parede sobre eventual viga');
-	expect(compiled.textContent).toContain('CARGA_LINEAR_PAREDE_001 · v2.2.0');
-    expect(compiled.textContent).toContain('Aplicabilidade:');
-	expect(compiled.textContent).toContain('peso por área explícito na NBR 6120');
-    expect(compiled.textContent).toContain('Interpretação:');
-    expect(compiled.textContent).toContain('Memória:');
-    expect(compiled.textContent).toContain('Fonte: ABNT NBR 6120:2019');
+	expect(compiled.textContent).toContain('2,1 kN/m');
+    expect(compiled.textContent).toContain('ABNT NBR 6120:2019');
     expect(compiled.textContent).not.toContain('Referências atuais relacionadas:');
     expect(compiled.textContent).toContain('Viga biapoiada de concreto armado');
     expect(compiled.textContent).toContain('6.6 kN·m');
@@ -276,6 +278,53 @@ describe('App', () => {
     expect(compiled.textContent).toContain('Refere-se somente ao peso da própria viga de concreto');
     expect(compiled.textContent).toContain('não representa, isoladamente, a carga total de um pilar');
     expect(compiled.querySelector<HTMLElement>('.parede-visual')?.style.aspectRatio).toBe('4 / 3');
+  });
+
+  it.each([
+    {
+      estado: 'CONFIGURACAO_COERENTE',
+      titulo: 'Configuração coerente',
+      resumo: 'Nenhum impedimento foi encontrado pelos critérios implementados e aplicáveis a este cenário. Isso não representa aprovação estrutural.',
+      classe: 'avaliacao-coerente',
+      impedimentos: [],
+      ressalvas: [],
+    },
+    {
+      estado: 'CONFIGURACAO_INADEQUADA',
+      titulo: 'Configuração inadequada',
+      resumo: 'Existem impedimentos que precisam ser corrigidos.',
+      classe: 'avaliacao-inadequada',
+      impedimentos: ['Janela 1 atravessa uma junta de painéis e precisa ser movida.'],
+      ressalvas: [],
+    },
+  ])('deve apresentar o estado $estado e sua orientação na interface', async (avaliacao) => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({
+      comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
+    });
+    app.analisarParede();
+    await fixture.whenStable();
+
+    const resultado = app.resultadoAnalise();
+    app.resultadoAnalise.set({
+      ...resultado,
+      avaliacaoConfiguracao: {
+        ...avaliacao,
+        criteriosAtendidos: ['Geometria da parede calculada.'],
+      },
+    });
+    fixture.detectChanges();
+
+    const painel = (fixture.nativeElement as HTMLElement).querySelector(`.avaliacao-configuracao.${avaliacao.classe}`);
+    expect(painel?.textContent).toContain(avaliacao.titulo);
+    expect(painel?.textContent).toContain(avaliacao.resumo);
+    if (avaliacao.impedimentos.length > 0) {
+      expect(painel?.textContent).toContain('O que precisa ser corrigido');
+      expect(painel?.textContent).toContain(avaliacao.impedimentos[0]);
+    }
   });
 
   it('deve converter unidades selecionadas para metros antes do envio', async () => {
@@ -421,14 +470,14 @@ describe('App', () => {
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
-      pilar: { alturaLivre: 2.8, posicao: 'EXTREMIDADE', menorDimensao: 19 },
+      pilar: { alturaLivre: 2.8, menorDimensao: 19 },
     });
 
     app.removerDadosPilar();
     app.analisarParede();
 
     expect(app.formularioDimensoes.controls.pilar.getRawValue()).toEqual({
-      alturaLivre: null, unidadeAlturaLivre: 'm', posicao: null,
+      alturaLivre: null, unidadeAlturaLivre: 'm', incluir: false,
       menorDimensao: null, unidadeMenorDimensao: 'cm',
     });
     expect(app.mensagemConfiguracaoPilar()).toBe('');
@@ -949,7 +998,7 @@ describe('App', () => {
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 8, altura: 3, codigoMaterial: 'BLOCO_CERAMICO',
-      pilar: { posicao: 'EXTREMIDADE', menorDimensao: 19, unidadeMenorDimensao: 'cm' },
+      pilar: { incluir: true, menorDimensao: 19, unidadeMenorDimensao: 'cm' },
     });
 
     const pilares = app.pilaresParaVisualizacao();
@@ -968,7 +1017,7 @@ describe('App', () => {
     app.aberturas.at(0).patchValue({ largura: .6, altura: 1, centroHorizontal: .8, distanciaPiso: 1 });
     expect(app.mensagemConflitoAberturas()).toBe('');
 
-    app.formularioDimensoes.controls.pilar.patchValue({ posicao: 'EXTREMIDADE', menorDimensao: 19 });
+    app.formularioDimensoes.controls.pilar.patchValue({ incluir: true, menorDimensao: 19 });
     app.aberturas.at(0).patchValue({ centroHorizontal: .8 });
 
     expect(app.mensagemConflitoAberturas()).toContain('seção física do pilar');
@@ -981,7 +1030,7 @@ describe('App', () => {
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
     app.formularioDimensoes.controls.viga.patchValue({ largura: 12, fck: 25 });
-    app.formularioDimensoes.controls.pilar.patchValue({ posicao: 'INTERMEDIARIO', menorDimensao: 19 });
+    app.formularioDimensoes.controls.pilar.patchValue({ incluir: true, menorDimensao: 19 });
     app.adicionarAbertura('JANELA');
 
     app.aberturas.at(0).patchValue({ largura: 1, altura: 1, centroHorizontal: 3, distanciaPiso: 1 });
@@ -998,7 +1047,7 @@ describe('App', () => {
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 12, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
     app.formularioDimensoes.controls.viga.patchValue({ largura: 12, fck: 25 });
-    app.formularioDimensoes.controls.pilar.patchValue({ posicao: 'EXTREMIDADE', menorDimensao: 19 });
+    app.formularioDimensoes.controls.pilar.patchValue({ incluir: true, menorDimensao: 19 });
     const cenarios = [
       { tipo: 'PORTA', largura: .9, altura: 2.1, centroHorizontal: 1.2, distanciaPiso: 0 },
       { tipo: 'JANELA', largura: 1, altura: 1, centroHorizontal: 6, distanciaPiso: 1 },
@@ -1023,7 +1072,7 @@ describe('App', () => {
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 12, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
     app.formularioDimensoes.controls.viga.patchValue({ largura: 12, fck: 25 });
-    app.formularioDimensoes.controls.pilar.patchValue({ posicao: 'EXTREMIDADE', menorDimensao: 19 });
+    app.formularioDimensoes.controls.pilar.patchValue({ incluir: true, menorDimensao: 19 });
     const cenarios = [
       { tipo: 'JANELA', largura: 1, altura: 1, centroHorizontal: 3.35, distanciaPiso: 1 },
       { tipo: 'PORTA', largura: .9, altura: 2.1, centroHorizontal: 6, distanciaPiso: 0 },

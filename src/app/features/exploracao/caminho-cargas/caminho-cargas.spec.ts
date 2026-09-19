@@ -17,7 +17,8 @@ describe('CaminhoCargasComponent', () => {
     expect(painel?.textContent).toContain('Viga biapoiada');
     expect(painel?.textContent).toContain('Momento máximo');
     expect(painel?.textContent).toContain('Melo (2013)');
-    expect(painel?.textContent).not.toContain('Hipótese');
+    expect(painel?.textContent).toContain('Hipótese');
+    expect(painel?.textContent).toContain('Viga biapoiada');
   });
 
   it('deve ocultar uma fonte descritiva que não identifica uma referência real', () => {

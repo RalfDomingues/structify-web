@@ -8,7 +8,7 @@ export interface AnaliseGeometricaRequest {
   pilar?: PilarRequest | null;
 }
 
-export interface PilarRequest { alturaLivre: number; posicao: 'INTERMEDIARIO' | 'EXTREMIDADE' | 'CANTO'; menorDimensao: number | null; }
+export interface PilarRequest { alturaLivre: number; menorDimensao: number | null; }
 
 export interface VigaRequest {
   largura: number;
@@ -42,8 +42,6 @@ export interface AnaliseGeometricaResponse {
   memoriaCalculoAberturas: string;
   estimativaMaterial: EstimativaMaterial;
   resultadosRegrasTecnicas: ResultadoRegraTecnica[];
-  resultadoViga: ResultadoViga | null;
-  resultadoPilar: ResultadoPilar | null;
   distribuicaoEstrutural?: ResultadoDistribuicaoEstrutural | null;
   avaliacaoConfiguracao?: AvaliacaoConfiguracao | null;
   elementosVao?: ElementoVao[];

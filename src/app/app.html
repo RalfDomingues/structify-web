@@ -115,7 +115,7 @@
       <details class="secao-objeto secao-pilar" formGroupName="pilar" [open]="secaoPilarAberta()" (toggle)="alternarSecaoPilar($event)">
         <summary class="cabecalho-secao-recolhivel"><div><h3>Pilares dentro da parede</h3><p class="texto-apoio">Opcional. Quando informados, os pilares ocupam parte do comprimento total da parede e limitam o posicionamento das aberturas.</p></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
         <div class="conteudo-secao-recolhivel"><div class="grade-viga">
-          <mat-form-field appearance="outline"><mat-label>Classificação de referência</mat-label><mat-select formControlName="posicao"><mat-option value="INTERMEDIARIO">Intermediário</mat-option><mat-option value="EXTREMIDADE">Extremidade</mat-option><mat-option value="CANTO">Canto</mat-option></mat-select><mat-hint>Ativa os pilares e seleciona o coeficiente de referência do primeiro recorte</mat-hint></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Incluir pilares</mat-label><mat-select formControlName="incluir"><mat-option [value]="false">Não</mat-option><mat-option [value]="true">Sim</mat-option></mat-select><mat-hint>A classificação de extremidade ou intermediário é derivada dos painéis conectados.</mat-hint></mat-form-field>
           <div class="campo-medida campo-medida-pilar"><mat-form-field appearance="outline"><mat-label>Dimensão longitudinal adotada</mat-label><input matInput type="number" min="14" step="1" formControlName="menorDimensao" /><mat-hint>É a largura ocupada pelo pilar no comprimento da parede.</mat-hint></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeMenorDimensao"><mat-option value="cm">cm</mat-option><mat-option value="m">m</mat-option></mat-select></mat-form-field></div>
         </div>@if (mensagemConfiguracaoPilar()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoPilar() }}</p> }<p class="texto-apoio texto-apoio-pilar">Os pilares extremos ficam totalmente contidos na parede. Os intermediários são centralizados nas divisões preliminares dos painéis.</p><button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosPilar()">Remover dados do pilar</button></div>
       </details>
@@ -314,7 +314,7 @@
           <span>Espessura: {{ espessuraInformada() }}</span>
           @if (vigaConfigurada()) { <span>Viga informada</span> }
           @if (lajeConfigurada()) { <span>Laje informada</span> }
-          @if (pilarConfigurado()) { <span>1 pilar informado</span> }
+          @if (pilarConfigurado()) { <span>Pilares distribuídos pela geometria</span> }
         </div>
       } @else {
         <div class="estado-vazio">
@@ -435,39 +435,14 @@
           </details>
         </section>
 
-        <section aria-labelledby="titulo-recomendacoes">
-          <h3 id="titulo-recomendacoes">Recomendações técnicas</h3>
-          @for (regra of resultado.resultadosRegrasTecnicas; track regra.codigoRegra) {
-            <article class="regra-tecnica" [class.regra-alerta]="regra.nivel === 'ALERTA' || regra.nivel === 'ENTRADA_INVALIDA'" [class.regra-atencao]="regra.nivel === 'ATENCAO'">
-              <header>
-                <span class="nivel-regra">{{ textoNivel(regra.nivel) }}</span>
-                <small>{{ regra.codigoRegra }} · v{{ regra.versao }}</small>
-              </header>
-              <h4>{{ regra.nome }}</h4>
-            <p>{{ textoParaExibicao(regra.mensagem) }}</p>
-              @if (regra.aplicavel && regra.valor !== null) {
-                <p class="resultado-principal">{{ regra.valor }} <span>{{ regra.unidade }}</span></p>
-              }
-              <p><strong>Aplicabilidade:</strong> {{ textoParaExibicao(regra.motivoAplicabilidade) }}</p>
-              <p><strong>Confiabilidade da regra:</strong> {{ regra.confiabilidadeRegra }}</p>
-              <details class="detalhe-tecnico">
-                <summary>Ver memória</summary>
-                <p><strong>Interpretação:</strong> {{ textoParaExibicao(regra.interpretacao) }}</p>
-                @if (regra.memoriaCalculo) { <p><strong>Memória:</strong> {{ textoParaExibicao(regra.memoriaCalculo) }}</p> }
-                <p><strong>Fonte:</strong> {{ regra.fonte }}</p>
-              </details>
-            </article>
-          } @empty {
-            <p class="estado-vazio-compacto">Nenhuma recomendação técnica foi retornada.</p>
-          }
-        </section>
       </div>
 
-      @if ((resultado.resultadoViga || resultado.resultadoPilar)
-          && (!resultado.distribuicaoEstrutural || resultado.distribuicaoEstrutural.quantidadePaineis <= 1)) {
-        <div class="titulo-subsecao"><p class="rotulo">Estrutura</p><h3>Elementos de concreto armado</h3></div>
-        @if (resultado.resultadoViga; as viga) { <app-resultado-viga [viga]="viga" /> }
-        @if (resultado.resultadoPilar; as pilar) { <app-resultado-pilar [pilar]="pilar" /> }
+      @if (resultado.distribuicaoEstrutural; as distribuicao) {
+        @if (distribuicao.quantidadePaineis === 1 && distribuicao.paineis[0].resultadoViga; as viga) {
+          <div class="titulo-subsecao"><p class="rotulo">Estrutura</p><h3>Elementos de concreto armado</h3></div>
+          <app-resultado-viga [viga]="viga" />
+          @if (distribuicao.pilares[0]?.resultadoPilar; as pilar) { <app-resultado-pilar [pilar]="pilar" /> }
+        }
       }
 
     } @else {

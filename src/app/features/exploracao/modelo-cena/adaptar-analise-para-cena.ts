@@ -20,6 +20,7 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
     elementos.push({
       id: quantidadePaineis === 1 ? 'parede' : `painel-${indice + 1}`, tipo: 'PAREDE',
       rotulo: quantidadePaineis === 1 ? configuracao.material : `Painel ${indice + 1} · ${formatar(painel?.comprimento ?? configuracao.comprimento)} m`,
+      rotuloCurto: quantidadePaineis >= 8 ? `P${indice + 1}` : undefined,
       posicao: { x: 8 + indice * larguraPainel, y: 18, largura: larguraPainel - .35, altura: 50 }, resultados: resultadosParede,
     });
   }
@@ -27,21 +28,19 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
   adicionarAberturas(elementos, vinculos, configuracao, analise, quantidadePaineis);
   adicionarElementosVao(elementos, vinculos, configuracao, analise);
   posicionarRotulosDosPaineis(elementos);
-  const vigas = distribuicao?.paineis.map((painel) => painel.resultadoViga).filter((viga): viga is ResultadoViga => viga !== null)
-    ?? (analise.resultadoViga ? [analise.resultadoViga] : []);
+  const vigas = distribuicao?.paineis.map((painel) => painel.resultadoViga).filter((viga): viga is ResultadoViga => viga !== null) ?? [];
   if (vigas.length > 0) adicionarVigas(elementos, vinculos, parcelasCarga, vigas, quantidadePaineis, larguraPainel);
 
   const pilares = distribuicao?.pilares ?? [];
-  const pilaresExibidos = pilares.length > 0 ? pilares : analise.resultadoPilar
-    ? [{ indice: 1, posicaoLongitudinal: 0, classificacao: 'EXTREMIDADE' as const, paineisConectados: [1], resultadoPilar: analise.resultadoPilar }]
-    : [];
-  pilaresExibidos.forEach((pilarDistribuido) => {
+  pilares.forEach((pilarDistribuido) => {
     const pilar = pilarDistribuido.resultadoPilar;
     const inicioPilar = pilarDistribuido.inicioHorizontal
       ?? Math.max(0, pilarDistribuido.posicaoLongitudinal - (pilarDistribuido.dimensaoLongitudinal ?? .15) / 2);
     const fimPilar = pilarDistribuido.fimHorizontal
       ?? Math.min(configuracao.comprimento, pilarDistribuido.posicaoLongitudinal + (pilarDistribuido.dimensaoLongitudinal ?? .15) / 2);
-    elementos.push({ id: `pilar-${pilarDistribuido.indice}`, tipo: 'PILAR', rotulo: `Pilar ${pilarDistribuido.indice}`,
+    elementos.push({ id: `pilar-${pilarDistribuido.indice}`, tipo: pilar ? 'PILAR' : 'APOIO',
+      rotulo: pilar ? `Pilar ${pilarDistribuido.indice}` : `Apoio ${pilarDistribuido.indice}`,
+      rotuloCurto: quantidadePaineis >= 8 ? `${pilar ? 'Pi' : 'A'}${pilarDistribuido.indice}` : undefined,
       posicao: { x: 8 + inicioPilar / configuracao.comprimento * 84, y: 18,
         largura: Math.max(.8, (fimPilar - inicioPilar) / configuracao.comprimento * 84), altura: 50 },
       resultados: pilar ? resultadosPilar(pilar, pilarDistribuido.paineisConectados) : [resultado(
@@ -130,6 +129,7 @@ function adicionarVigas(elementos: ElementoCena[], vinculos: { origemId: string;
     const vigaId = `viga-${indice + 1}`;
     const painelId = quantidadePaineis === 1 ? 'parede' : `painel-${indice + 1}`;
     elementos.push({ id: vigaId, tipo: 'VIGA', rotulo: `Viga ${indice + 1}`,
+      rotuloCurto: quantidadePaineis >= 8 ? `V${indice + 1}` : undefined,
       posicao: { x: 8 + indice * larguraPainel, y: 70, largura: larguraPainel - .35, altura: 8 }, resultados: resultadosViga(viga) });
     vinculos.push({ origemId: painelId, destinoId: vigaId, rotulo: 'transfere peso' });
     if (possuiLaje) vinculos.push({ origemId: 'laje', destinoId: vigaId, rotulo: 'transfere carga' });
@@ -178,6 +178,16 @@ function criarResultadosParede(configuracao: ConfiguracaoCena, analise: AnaliseG
       ? `${formatar(analise.estimativaMaterial.quantidade)} ${analise.estimativaMaterial.unidade}` : 'Não aplicável', 'QUANTITATIVO', 'NAO_SE_APLICA',
       configuracao.material, analise.estimativaMaterial.memoriaCalculo, analise.estimativaMaterial.componentes?.[0]?.fontePerda || 'Composição controlada.',
       analise.estimativaMaterial.aviso || analise.estimativaMaterial.motivoNaoAplicabilidade || 'Estimativa preliminar.'),
+    ...analise.resultadosRegrasTecnicas
+      .filter((regra) => regra.codigoRegra === 'CARGA_LINEAR_PAREDE_001' || regra.codigoRegra === 'CARGA_LINEAR_MADEIRA_001')
+      .map((regra) => ({
+        ...resultado(regra.nome, regra.valor === null ? 'Não aplicável' : `${formatar(regra.valor)} ${regra.unidade}`,
+          'SOLICITACAO', regra.estadoVerificacaoEstrutural, regra.elementoAnalisado,
+          regra.memoriaCalculo ?? regra.mensagem, regra.fonte, regra.limitacoes),
+        aplicabilidade: regra.motivoAplicabilidade,
+        confiabilidade: regra.confiabilidadeRegra,
+        interpretacao: regra.interpretacao,
+      })),
   ];
 }
 
