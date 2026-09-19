@@ -19,16 +19,26 @@
     @if (elementoSelecionado(); as elemento) {
       <aside class="painel-rastreabilidade" aria-live="polite">
         <p class="rotulo">Elemento selecionado</p><h4>{{ elemento.rotulo }}</h4>
-        @for (resultado of elemento.resultados; track resultado.rotulo) {
-          <article>
-            <div class="cabecalho-resultado"><span>{{ nomeNatureza(resultado.natureza) }}</span><strong>{{ resultado.rotulo }}</strong></div>
-            <p class="valor">{{ resultado.valor }}</p>
-            @if (resultado.interpretacao) { <p>{{ resultado.interpretacao }}</p> }
-            <details><summary>Rastrear resultado</summary>
-              <dl><dt>Entrada</dt><dd>{{ resultado.rastreabilidade.entrada }}</dd><dt>Fórmula ou regra</dt><dd>{{ resultado.rastreabilidade.regra }}</dd>@if (resultado.aplicabilidade) { <dt>Aplicabilidade</dt><dd>{{ resultado.aplicabilidade }}</dd> }@if (resultado.confiabilidade) { <dt>Confiabilidade</dt><dd>{{ resultado.confiabilidade }}</dd> }@if (fonteRastreavel(resultado.rastreabilidade.fonte)) { <dt>Fonte</dt><dd>{{ resultado.rastreabilidade.fonte }}</dd> }@if (resultado.rastreabilidade.hipotese) { <dt>Hipótese</dt><dd>{{ resultado.rastreabilidade.hipotese }}</dd> }<dt>Limitação</dt><dd>{{ resultado.rastreabilidade.limitacao }}</dd></dl>
-            </details>
-          </article>
-        } @empty { <p>Este elemento representa o vínculo físico; selecione a viga ou o pilar para ver os valores calculados.</p> }
+        <p class="orientacao-painel">As informações seguem a mesma ordem em todos os elementos.</p>
+        @for (grupo of gruposResultados; track grupo.id) {
+          @if (resultadosDoGrupo(elemento.resultados, grupo.id); as resultadosGrupo) {
+            @if (resultadosGrupo.length > 0) {
+              <section class="grupo-resultados" [attr.data-grupo]="grupo.id">
+                <h5>{{ grupo.rotulo }}</h5>
+                @for (resultado of resultadosGrupo; track resultado.rotulo) {
+                  <article [class.resultado-principal]="resultado.destaque === 'PRINCIPAL'">
+                    <div class="cabecalho-resultado"><span>{{ nomeNatureza(resultado.natureza) }}</span><strong>{{ resultado.rotulo }}</strong></div>
+                    <p class="valor">{{ resultado.valor }}</p>
+                    @if (resultado.interpretacao) { <p>{{ resultado.interpretacao }}</p> }
+                    <details><summary>Ver detalhes e memória</summary>
+                      <dl><dt>Identificação</dt><dd>{{ elemento.rotulo }} · {{ resultado.rotulo }}</dd><dt>Resultado</dt><dd>{{ resultado.valor }}</dd><dt>Entrada</dt><dd>{{ resultado.rastreabilidade.entrada }}</dd><dt>Regra ou memória</dt><dd>{{ resultado.rastreabilidade.regra }}</dd>@if (resultado.aplicabilidade) { <dt>Aplicabilidade</dt><dd>{{ resultado.aplicabilidade }}</dd> }@if (resultado.confiabilidade) { <dt>Confiabilidade</dt><dd>{{ resultado.confiabilidade }}</dd> }<dt>Fonte</dt><dd>{{ fonteParaExibicao(resultado.rastreabilidade.fonte) }}</dd><dt>Hipótese</dt><dd>{{ resultado.rastreabilidade.hipotese || 'Nenhuma hipótese específica além das entradas e da regra apresentadas.' }}</dd><dt>Limitação</dt><dd>{{ resultado.rastreabilidade.limitacao }}</dd>@if (resultado.estadoVerificacao !== 'NAO_SE_APLICA') { <dt>Verificação</dt><dd>{{ nomeEstado(resultado.estadoVerificacao) }}</dd> }</dl>
+                    </details>
+                  </article>
+                }
+              </section>
+            }
+          }
+        }
       </aside>
     }
   </div>

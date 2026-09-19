@@ -1,5 +1,6 @@
 export type TipoElementoCena = 'PAREDE' | 'ABERTURA' | 'VERGA' | 'CONTRAVERGA' | 'LAJE' | 'VIGA' | 'APOIO' | 'PILAR';
 export type NaturezaResultadoCena = 'GEOMETRIA' | 'QUANTITATIVO' | 'SOLICITACAO' | 'VERIFICACAO';
+export type GrupoResultadoCena = 'GEOMETRIA' | 'QUANTITATIVOS' | 'ACOES_SOLICITACOES' | 'VERIFICACAO';
 
 export interface PosicaoLogicaCena {
   x: number;
@@ -20,7 +21,10 @@ export interface ResultadoCena {
   rotulo: string;
   valor: string;
   natureza: NaturezaResultadoCena;
+  grupo: GrupoResultadoCena;
   estadoVerificacao: string;
+  ordem: number;
+  destaque: 'PRINCIPAL' | 'COMPLEMENTAR';
   rastreabilidade: RastreabilidadeCena;
   aplicabilidade?: string;
   confiabilidade?: string;

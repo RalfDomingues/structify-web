@@ -26,10 +26,14 @@
 .elemento[data-tipo=VERGA]:hover, .elemento[data-tipo=VERGA].selecionado,
 .elemento[data-tipo=CONTRAVERGA]:hover, .elemento[data-tipo=CONTRAVERGA].selecionado { z-index: 11; }
 .painel-rastreabilidade { box-sizing: border-box; max-height: 30rem; min-width: 0; overflow: auto; padding: 1rem; border-radius: .75rem; background: white; box-shadow: 0 5px 20px #273a3312; }
-.painel-rastreabilidade article { padding: .8rem 0; border-top: 1px solid #e2e7e5; }
+.orientacao-painel { margin: .35rem 0 .8rem; color: #66756f; font-size: .78rem; }
+.grupo-resultados { padding: .75rem 0; border-top: 1px solid #e2e7e5; }
+.grupo-resultados h5 { margin: 0 0 .35rem; color: #42534d; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+.painel-rastreabilidade article { padding: .55rem 0; }
+.painel-rastreabilidade article + article { border-top: 1px solid #edf0ef; }
 .cabecalho-resultado { display: flex; gap: .5rem; align-items: center; }
 .cabecalho-resultado span, .estado { font-size: .75rem; text-transform: uppercase; color: #66756f; }
-.valor { font-size: 1.2rem; font-weight: 800; margin: .4rem 0; }
+.valor { font-size: 1.05rem; font-weight: 750; margin: .4rem 0; }
 .painel-rastreabilidade dl { display: grid; grid-template-columns: 7rem 1fr; gap: .4rem; margin: .7rem 0 0; font-size: .85rem; }
 .painel-rastreabilidade dt { font-weight: 700; }
 .painel-rastreabilidade dd { margin: 0; }

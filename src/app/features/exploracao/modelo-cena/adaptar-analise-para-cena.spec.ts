@@ -5,6 +5,7 @@ describe('adaptarAnaliseParaCena', () => {
   it('deve representar o caminho completo sem depender do renderizador', () => {
     const cena = adaptarAnaliseParaCena(
       { comprimento: 8, altura: 2.8, espessura: 0.09, material: 'Bloco cerâmico', portas: 1, janelas: 2,
+        areaLaje: 24, espessuraLaje: .12,
         aberturas: [
           { tipo: 'PORTA', largura: .9, altura: 2.1, quantidade: 1 },
           { tipo: 'JANELA', largura: 1.2, altura: 1.2, quantidade: 2 },
@@ -26,6 +27,20 @@ describe('adaptarAnaliseParaCena', () => {
       .toEqual(expect.arrayContaining([expect.objectContaining({ rotulo: 'Momento máximo', natureza: 'SOLICITACAO' })]));
     expect(cena.elementos.find((elemento) => elemento.id === 'viga-1')?.resultados.map((resultado) => resultado.rotulo))
       .toEqual(expect.arrayContaining(['Altura estimada antes do arredondamento', 'Cortante máximo', 'Reação no apoio A', 'Reação no apoio B']));
+    const viga = cena.elementos.find((elemento) => elemento.id === 'viga-1')!;
+    expect(viga.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo).toBe('Carga total');
+    expect([...viga.resultados].sort((a, b) => a.ordem - b.ordem)[0].rotulo).toBe('Seção inicial');
+    const pilar = cena.elementos.find((elemento) => elemento.id === 'pilar-1')!;
+    expect(pilar.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo)
+      .toBe('Solicitação total de cálculo');
+    expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Área líquida total', 'Volume líquido', 'Material estimado']));
+    expect(viga.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Área da seção', 'Volume geométrico de concreto']));
+    expect(pilar.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Área adotada', 'Volume geométrico de concreto']));
+    expect(cena.elementos.find((elemento) => elemento.id === 'laje')?.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Área de influência', 'Volume geométrico de concreto', 'Sobrecarga da laje']));
   });
 
   it('deve manter uma cena válida quando a análise possuir somente a parede', () => {
@@ -78,6 +93,8 @@ describe('adaptarAnaliseParaCena', () => {
     ]));
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados[0].rastreabilidade.fonte)
       .toBe('SINAPI.');
+    expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Área da seção', 'Volume geométrico da peça']));
   });
 
   it('deve reposicionar o rotulo do painel quando o texto da verga ocupar a faixa preferida', () => {
@@ -205,6 +222,36 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.some((elemento) => elemento.tipo === 'VIGA')).toBe(true);
     expect(cena.elementos.some((elemento) => elemento.tipo === 'LAJE')).toBe(false);
     expect(cena.elementos.some((elemento) => elemento.tipo === 'PILAR')).toBe(false);
+  });
+
+  it('deve individualizar area volume e material de cada painel', () => {
+    const analise = criarAnaliseCompleta();
+    analise.areaLiquida = 22;
+    analise.volume = 1.98;
+    analise.estimativaMaterial.quantidade = 220;
+    analise.distribuicaoEstrutural = {
+      codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 2, quantidadePilares: 0,
+      comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
+      paineis: [
+        { indice: 1, inicio: 0, fim: 4, comprimento: 4, resultadoViga: null },
+        { indice: 2, inicio: 4, fim: 8, comprimento: 4, resultadoViga: null },
+      ],
+      pilares: [], estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Dois painéis.',
+      fonte: 'Melo (2013).', limitacoes: 'Preliminar.',
+    };
+
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 8, altura: 3, espessura: .09, material: 'Bloco cerâmico', portas: 1, janelas: 0,
+        aberturas: [{ tipo: 'PORTA', largura: 1, altura: 2, quantidade: 1, centroHorizontal: 2, distanciaPiso: 0 }] },
+      analise,
+    );
+
+    const painel1 = cena.elementos.find((elemento) => elemento.id === 'painel-1')!;
+    const painel2 = cena.elementos.find((elemento) => elemento.id === 'painel-2')!;
+    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Área líquida do painel')?.valor).toBe('10 m²');
+    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Área líquida do painel')?.valor).toBe('12 m²');
+    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('100 un');
+    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('120 un');
   });
 
   it('deve distinguir apoio posicionado de pilar com secao calculada', () => {
