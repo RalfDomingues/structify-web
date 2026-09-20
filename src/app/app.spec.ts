@@ -113,7 +113,7 @@ describe('App', () => {
         },
         {
           codigo: 'TABUA_E_MATA_JUNTA',
-          nome: 'Vedação simplificada de madeira em duas faces',
+          nome: 'Vedação de tábuas de madeira com mata-juntas nas duas faces',
           sistemaConstrutivo: 'TABUA_E_MATA_JUNTA',
           unidadeEstimativa: 'm²',
           percentualPerda: 0,
@@ -435,7 +435,7 @@ describe('App', () => {
     expect(app.mensagemAnalise()).toContain('largura da laje também precisa ser informada');
   });
 
-  it('não deve calcular quando a viga estiver parcialmente preenchida', async () => {
+  it('deve adotar C25 quando a largura da viga for informada sem concreto', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -447,8 +447,9 @@ describe('App', () => {
 
     app.analisarParede();
 
-    expect(analiseGeometricaServiceMock.analisar).not.toHaveBeenCalled();
-    expect(app.mensagemAnalise()).toContain('falta informar concreto');
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(
+      expect.objectContaining({ viga: expect.objectContaining({ fck: 25 }) }),
+    );
   });
 
   it('não deve calcular carga da laje sem suas duas dimensões', async () => {

@@ -231,7 +231,7 @@ export class App implements OnInit {
         aberturas,
         viga: possuiViga ? {
           largura: this.converterParaMetros(viga?.largura ?? 0, viga?.unidadeLargura ?? 'cm'),
-          fck: viga?.fck ?? 0,
+          fck: viga?.fck ?? 25,
           cargaLajePorArea: viga?.cargaLajePorArea ?? null,
           areaInfluenciaLaje: viga?.cargaLajePorArea != null && comprimentoLaje !== null && larguraLaje !== null
             ? comprimentoLaje * larguraLaje
@@ -608,7 +608,7 @@ export class App implements OnInit {
 
   protected vigaConfigurada(): boolean {
     const viga = this.formularioDimensoes.controls.viga.getRawValue();
-    return viga.largura != null && viga.fck != null && !this.mensagemConfiguracaoViga();
+    return viga.largura != null && !this.mensagemConfiguracaoViga();
   }
 
   protected lajeConfigurada(): boolean {
@@ -662,16 +662,10 @@ export class App implements OnInit {
 
   protected mensagemConfiguracaoViga(): string {
     const viga = this.formularioDimensoes.controls.viga.getRawValue();
-    const camposPrincipais = [viga.largura, viga.fck];
-    const quantidadeInformada = camposPrincipais.filter((valor) => valor !== null && valor !== undefined).length;
-    if (quantidadeInformada > 0 && quantidadeInformada < camposPrincipais.length) {
-      const camposAusentes = [
-        viga.largura == null ? 'largura' : '',
-        viga.fck == null ? 'concreto' : '',
-      ].filter(Boolean).join(' e ');
-      return `Complete os dados da viga: falta informar ${camposAusentes}. Para analisar somente a parede, deixe todos os campos da viga vazios.`;
+    if (viga.largura == null && viga.fck != null) {
+      return 'Complete os dados da viga: falta informar a largura. Para analisar somente a parede, deixe os campos da viga vazios.';
     }
-    if (quantidadeInformada === 0) {
+    if (viga.largura == null) {
       if (viga.cargaLajePorArea != null || viga.cargaAdicionalLinear != null) {
         return 'Para usar cargas da laje ou cargas adicionais, informe primeiro os dados completos da viga.';
       }
