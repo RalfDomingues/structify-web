@@ -45,6 +45,34 @@ export interface AnaliseGeometricaResponse {
   distribuicaoEstrutural?: ResultadoDistribuicaoEstrutural | null;
   avaliacaoConfiguracao?: AvaliacaoConfiguracao | null;
   elementosVao?: ElementoVao[];
+  consolidacaoMateriais?: ConsolidacaoMateriais;
+}
+
+export interface ConsolidacaoMateriais {
+  totais: TotalMaterial[];
+  volumesSemComposicao: VolumeGeometricoSemComposicao[];
+  limitacao: string;
+}
+
+export interface TotalMaterial {
+  material: string;
+  unidade: string;
+  quantidade: number;
+  parcelas: ParcelaMaterial[];
+}
+
+export interface ParcelaMaterial {
+  origem: string;
+  quantidade: number;
+  memoriaCalculo: string;
+  fonte: string;
+  politicaPerdas: string;
+}
+
+export interface VolumeGeometricoSemComposicao {
+  elemento: string;
+  volume: number;
+  memoriaCalculo: string;
 }
 
 export interface ElementoVao {
@@ -53,6 +81,14 @@ export interface ElementoVao {
   comprimento: number; altura: number; espessuraAdotada: number; traspasse: number;
   aplicavel: boolean; cabeNaParede: boolean; estadoVerificacaoEstrutural: string;
   memoriaCalculo: string; fonte: string; limitacoes: string;
+  solicitacao?: SolicitacaoElementoVao | null;
+}
+
+export interface SolicitacaoElementoVao {
+  codigoRegra: string; aplicavel: boolean;
+  areaTributaria: number | null; pesoPorArea: number | null;
+  cargaCaracteristicaTotal: number | null; reacaoEsquerda: number | null; reacaoDireita: number | null;
+  memoriaCalculo: string; fonte: string; hipotese: string; limitacao: string;
 }
 
 export type EstadoAvaliacao = 'CONFIGURACAO_INADEQUADA' | 'CONFIGURACAO_COM_RESSALVAS' | 'CONFIGURACAO_COERENTE';

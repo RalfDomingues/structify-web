@@ -252,8 +252,8 @@ describe('App', () => {
       aberturas: [],
       viga: null,
     });
-    expect(compiled.textContent).toContain('12 m²');
-    expect(compiled.textContent).toContain('1.8 m³');
+    expect(compiled.textContent).toContain('12,00 m²');
+    expect(compiled.textContent).toContain('1.800,00 L');
     expect(compiled.textContent).toContain('Bloco cerâmico 9 x 19 x 19 cm');
     expect(compiled.textContent).toContain('336');
     expect(compiled.textContent).toContain('Argamassa de assentamento');
@@ -267,17 +267,58 @@ describe('App', () => {
     expect(compiled.textContent).not.toContain('Nenhuma recomendação técnica foi retornada.');
     expect(compiled.textContent).not.toContain('Como interpretar estes resultados');
     expect(compiled.textContent).toContain('Ação linear preliminar da parede sobre eventual viga');
-	expect(compiled.textContent).toContain('2,1 kN/m');
+  expect(compiled.textContent).toContain('2,10 kN/m');
     expect(compiled.textContent).toContain('ABNT NBR 6120:2019');
     expect(compiled.textContent).not.toContain('Referências atuais relacionadas:');
     expect(compiled.textContent).toContain('Viga biapoiada de concreto armado');
-    expect(compiled.textContent).toContain('6.6 kN·m');
+    expect(compiled.textContent).toContain('6,60 kN·m');
     expect(compiled.textContent).toContain('Carga característica total sobre a viga');
     expect(compiled.textContent).toContain('Foram somadas somente as parcelas presentes nesta análise: Peso próprio da viga.');
     expect(compiled.textContent).not.toContain('Peso próprio da viga e Carga distribuída da laje');
     expect(compiled.textContent).toContain('Refere-se somente ao peso da própria viga de concreto');
     expect(compiled.textContent).toContain('não representa, isoladamente, a carga total de um pilar');
     expect(compiled.querySelector<HTMLElement>('.parede-visual')?.style.aspectRatio).toBe('4 / 3');
+  });
+
+  it('deve exibir totais de materiais com origem e separar volume sem composição', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.analisarParede();
+    await fixture.whenStable();
+    app.resultadoAnalise.set({
+      ...app.resultadoAnalise(),
+      consolidacaoMateriais: {
+        totais: [{ material: 'Argamassa de assentamento de peças 1:2:9', unidade: 'L', quantidade: 2.6,
+          parcelas: [{ origem: 'Verga 1', quantidade: 2.6, memoriaCalculo: '2 m × 1,3 L/m',
+            fonte: 'SINAPI 105037', politicaPerdas: 'Perda incorporada no coeficiente.' }] },
+          { material: 'Concreto usinado bombeável C25', unidade: 'L', quantidade: 1640.42572,
+            parcelas: [{ origem: 'Viga 1', quantidade: 758.02572,
+              memoriaCalculo: 'Volume geométrico × 1,103 × 1000.', fonte: 'SINAPI', politicaPerdas: '10,3% incorporados.' },
+            { origem: 'Laje (faixa de influência)', quantidade: 882.4,
+              memoriaCalculo: '0,8 m³ × 1,103 × 1000 L/m³.', fonte: 'SINAPI', politicaPerdas: '10,3% incorporados.' }] }],
+        volumesSemComposicao: [{ elemento: 'Viga 1', volume: 0.2, memoriaCalculo: 'Volume apenas geométrico.' }],
+        limitacao: 'Não equivale a consumo comercial.',
+      },
+    });
+    fixture.detectChanges();
+
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Montante consolidado por material');
+    expect(texto).toContain('Argamassa de assentamento de peças 1:2:9');
+    expect(texto).toContain('Verga 1');
+    expect(texto).toContain('1.640,43 L');
+    expect(texto).toContain('200,00 L');
+    const lista = (fixture.nativeElement as HTMLElement).querySelector('.lista-materiais-consolidados');
+    expect(lista?.querySelector('.parcelas-materiais-visiveis')).toBeNull();
+    const memoriaConcreto = lista?.querySelector('article:last-child details') as HTMLDetailsElement;
+    expect(memoriaConcreto.open).toBe(false);
+    expect(memoriaConcreto.textContent).toContain('Viga 1: 758,03 L');
+    expect(memoriaConcreto.textContent).toContain('Laje (faixa de influência): 882,40 L');
+    expect(texto).toContain('Volumes estruturais ainda sem composição de consumo');
+    expect(texto).toContain('Não equivale a consumo comercial.');
   });
 
   it.each([

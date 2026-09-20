@@ -2,6 +2,28 @@ import { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 
 describe('adaptarAnaliseParaCena', () => {
+  it('deve apresentar em cada peça o consumo exato usado no total da API', () => {
+    const analise = criarAnaliseCompleta();
+    analise.consolidacaoMateriais = {
+      totais: [{ material: 'Concreto usinado bombeável C25', unidade: 'L', quantidade: 1876.203,
+        parcelas: [
+          { origem: 'Viga 1', quantidade: 847.104, memoriaCalculo: '0,768 m³ × 1,103 × 1000.', fonte: 'SINAPI', politicaPerdas: '10,3% incorporados.' },
+          { origem: 'Pilar 1', quantidade: 146.699, memoriaCalculo: '0,133 m³ × 1,103 × 1000.', fonte: 'SINAPI', politicaPerdas: '10,3% incorporados.' },
+          { origem: 'Laje (faixa de influência)', quantidade: 882.4, memoriaCalculo: '0,8 m³ × 1,103 × 1000.', fonte: 'SINAPI', politicaPerdas: '10,3% incorporados.' },
+        ] }], volumesSemComposicao: [], limitacao: 'Estimativa preliminar.',
+    };
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 8, altura: 2.8, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 0,
+        areaLaje: 8, espessuraLaje: .1 }, analise,
+    );
+    for (const [id, valor] of [['viga-1', '847,11 L'], ['pilar-1', '146,70 L'], ['laje', '882,40 L']]) {
+      const consumo = cena.elementos.find((elemento) => elemento.id === id)?.resultados
+        .find((resultado) => resultado.rotulo === 'Consumo estimado de concreto C25');
+      expect(consumo?.valor).toBe(valor);
+      expect(consumo?.rastreabilidade.regra).toContain('m³');
+    }
+  });
+
   it('deve representar o caminho completo sem depender do renderizador', () => {
     const cena = adaptarAnaliseParaCena(
       { comprimento: 8, altura: 2.8, espessura: 0.09, material: 'Bloco cerâmico', portas: 1, janelas: 2,
@@ -37,6 +59,10 @@ describe('adaptarAnaliseParaCena', () => {
       .toEqual(expect.arrayContaining(['Área líquida total', 'Volume líquido', 'Material estimado']));
     expect(viga.resultados.map((resultado) => resultado.rotulo))
       .toEqual(expect.arrayContaining(['Área da seção', 'Volume geométrico de concreto']));
+    expect(viga.resultados.find((resultado) => resultado.rotulo === 'Volume geométrico de concreto')?.valor)
+      .toContain('L');
+    expect(viga.resultados.find((resultado) => resultado.rotulo === 'Volume geométrico de concreto')?.rastreabilidade.regra)
+      .toContain('m³ × 1000 L/m³');
     expect(pilar.resultados.map((resultado) => resultado.rotulo))
       .toEqual(expect.arrayContaining(['Área adotada', 'Volume geométrico de concreto']));
     expect(cena.elementos.find((elemento) => elemento.id === 'laje')?.resultados.map((resultado) => resultado.rotulo))
@@ -65,19 +91,32 @@ describe('adaptarAnaliseParaCena', () => {
 
     const janela = cena.elementos.find((elemento) => elemento.id === 'janela-1')!;
     expect(janela.posicao).toEqual({ x: 60.5, y: 30.5, largura: 21, altura: 12.5 });
-    expect(janela.resultados[0].rastreabilidade.entrada).toContain('centro em 6 m');
-    expect(janela.resultados[0].rastreabilidade.entrada).toContain('base em 2 m');
+    expect(janela.resultados[0].rastreabilidade.entrada).toContain('centro em 6,00 m');
+    expect(janela.resultados[0].rastreabilidade.entrada).toContain('base em 2,00 m');
   });
 
   it('deve representar verga e contraverga derivadas como elementos selecionaveis', () => {
     const analise = criarAnaliseCompleta();
+    analise.consolidacaoMateriais = { totais: [{ material: 'Peça pré-moldada de concreto armado', unidade: 'L', quantidade: 34,
+      parcelas: [
+        { origem: 'Verga 1', quantidade: 14, memoriaCalculo: '1,4 m × 0,010 m³/m × 1000.', fonte: 'SINAPI', politicaPerdas: 'Sem perda adicional.' },
+        { origem: 'Contraverga 1', quantidade: 20, memoriaCalculo: '2 m × 0,010 m³/m × 1000.', fonte: 'SINAPI', politicaPerdas: 'Sem perda adicional.' },
+      ] }], volumesSemComposicao: [], limitacao: 'Estimativa preliminar.' };
     analise.elementosVao = [
       { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'VERGA', inicioHorizontal: .9, fimHorizontal: 2.3,
         base: 2, topo: 2.1, comprimento: 1.4, altura: .1, espessuraAdotada: .1, traspasse: .1,
-        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.' },
+        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.',
+        solicitacao: { codigoRegra: 'VERGA-SOL-001', aplicavel: true, areaTributaria: 1.08, pesoPorArea: .7,
+          cargaCaracteristicaTotal: .756, reacaoEsquerda: .378, reacaoDireita: .378,
+          memoriaCalculo: 'P = 0,756 kN; R = P/2.', fonte: 'NBR 6120, Tabela 2.',
+          hipotese: 'Faixa retangular acima do vão.', limitacao: 'Parcela já contada na parede.' } },
       { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'CONTRAVERGA', inicioHorizontal: .6, fimHorizontal: 2.6,
         base: .7, topo: .8, comprimento: 2, altura: .1, espessuraAdotada: .1, traspasse: .4,
-        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.' },
+        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.',
+        solicitacao: { codigoRegra: 'CONTRAVERGA-SOL-001', aplicavel: true, areaTributaria: .2, pesoPorArea: 2.5,
+          cargaCaracteristicaTotal: .5, reacaoEsquerda: null, reacaoDireita: null,
+          memoriaCalculo: 'P = 2 × 0,1 × 0,1 × 25 = 0,5 kN; p = 2,5 kN/m².', fonte: 'NBR 6120.',
+          hipotese: 'Apoio contínuo.', limitacao: 'Sem momentos ou cortantes.' } },
     ];
 
     const cena = adaptarAnaliseParaCena(
@@ -90,11 +129,19 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.vinculos).toEqual(expect.arrayContaining([
       { origemId: 'janela-1', destinoId: 'verga-1', rotulo: 'gera elemento local' },
       { origemId: 'janela-1', destinoId: 'contraverga-1', rotulo: 'gera elemento local' },
+      { origemId: 'verga-1', destinoId: 'parede', rotulo: 'distribui reações à alvenaria lateral' },
     ]));
+    expect(cena.elementos.find((elemento) => elemento.id === 'verga-1')?.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Carga da alvenaria acima do vão', 'Reação lateral esquerda', 'Reação lateral direita']));
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados[0].rastreabilidade.fonte)
       .toBe('SINAPI.');
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados.map((resultado) => resultado.rotulo))
-      .toEqual(expect.arrayContaining(['Área da seção', 'Volume geométrico da peça']));
+      .toEqual(expect.arrayContaining(['Área da seção', 'Volume geométrico da peça',
+        'Peso próprio da contraverga', 'Pressão média na base']));
+    expect(cena.elementos.find((elemento) => elemento.id === 'verga-1')?.resultados
+      .find((resultado) => resultado.rotulo === 'Consumo estimado da peça pré-moldada')?.valor).toBe('14,00 L');
+    expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados
+      .find((resultado) => resultado.rotulo === 'Consumo estimado da peça pré-moldada')?.valor).toBe('20,00 L');
   });
 
   it('deve reposicionar o rotulo do painel quando o texto da verga ocupar a faixa preferida', () => {
@@ -248,10 +295,10 @@ describe('adaptarAnaliseParaCena', () => {
 
     const painel1 = cena.elementos.find((elemento) => elemento.id === 'painel-1')!;
     const painel2 = cena.elementos.find((elemento) => elemento.id === 'painel-2')!;
-    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Área líquida do painel')?.valor).toBe('10 m²');
-    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Área líquida do painel')?.valor).toBe('12 m²');
-    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('100 un');
-    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('120 un');
+    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Área líquida do painel')?.valor).toBe('10,00 m²');
+    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Área líquida do painel')?.valor).toBe('12,00 m²');
+    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('100,00 un');
+    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('120,00 un');
   });
 
   it('deve distinguir apoio posicionado de pilar com secao calculada', () => {

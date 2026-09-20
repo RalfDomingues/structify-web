@@ -21,6 +21,7 @@ import { ResultadoPilarComponent } from './features/analise/resultado-pilar/resu
 import { CaminhoCargasComponent } from './features/exploracao/caminho-cargas/caminho-cargas';
 import { adaptarAnaliseParaCena } from './features/exploracao/modelo-cena/adaptar-analise-para-cena';
 import { converterDeMetros, converterParaMetros, UnidadeComprimento } from './shared/unidades/comprimento';
+import { formatarNumeroResultado } from './shared/formatacao/numero-resultado';
 import { RespostaHealth, StatusApiService } from './status-api.service';
 
 @Component({
@@ -41,6 +42,7 @@ import { RespostaHealth, StatusApiService } from './status-api.service';
   styleUrl: './app.scss',
 })
 export class App implements OnInit {
+  protected readonly exibirNumero = formatarNumeroResultado;
   private static readonly AFASTAMENTO_OPERACIONAL_ABERTURAS = 0.05;
   private readonly analiseGeometricaService = inject(AnaliseGeometricaService);
   private readonly formBuilder = inject(FormBuilder);
@@ -629,6 +631,10 @@ export class App implements OnInit {
       .filter((trecho) => !/(pendente|depend\w* de validação|validação técnica|avaliação técnica|revisão técnica|supervisora)/i.test(trecho));
 
     return trechosPermitidos.join(' ').trim() || 'Consulte as hipóteses e limitações documentadas para este resultado.';
+  }
+
+  protected volumeEmLitros(volumeMetrosCubicos: number): string {
+    return formatarNumeroResultado(volumeMetrosCubicos * 1000);
   }
 
   protected mensagemConfiguracaoLaje(): string {

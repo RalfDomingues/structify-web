@@ -306,7 +306,7 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 .grade-indicadores strong { color: var(--azul-escuro); font-size: 1.35rem; }
 .grade-indicadores .indicador-destaque { border-color: #8db8ae; background: #edf7f3; }
 
-.grade-resultados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.grade-resultados { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 .grade-resultados > section { min-width: 0; padding: 1.15rem; border: 1px solid var(--linha); border-radius: 0.6rem; }
 .resultado-principal { margin-bottom: 0.2rem; color: var(--azul); font-size: 2rem; font-weight: 850; }
 .resultado-principal span { font-size: 0.95rem; font-weight: 700; }
@@ -316,6 +316,8 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 .lista-componentes article { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 1rem; padding-top: 0.65rem; border-top: 1px solid var(--linha); }
 .lista-componentes span { color: var(--texto-suave); font-size: 0.82rem; }
 .lista-componentes details { grid-column: 1 / -1; }
+.lista-materiais-consolidados { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+.lista-materiais-consolidados article { align-content: start; min-width: 0; }
 
 details summary { color: var(--azul); font-size: 0.82rem; font-weight: 750; cursor: pointer; }
 details p { margin: 0.6rem 0 0; color: var(--texto-suave); font-size: 0.84rem; line-height: 1.5; }
@@ -336,7 +338,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem s
 
 @media (max-width: 760px) {
   .barra-superior { position: static; }
-  .cabecalho-pagina, .grade-resultados { grid-template-columns: 1fr; }
+  .cabecalho-pagina, .grade-resultados, .lista-materiais-consolidados { grid-template-columns: 1fr; }
   .grade-dimensoes, .grade-indicadores, .grade-viga { grid-template-columns: 1fr; }
   .linha-abertura { grid-template-columns: 1fr; }
   .resumo-configuracao { align-items: flex-start; flex-direction: column; }
