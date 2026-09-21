@@ -115,6 +115,7 @@ export interface ResultadoDistribuicaoEstrutural {
 export interface PainelParede {
   indice: number; inicio: number; fim: number; comprimento: number; resultadoViga: ResultadoViga | null;
   resultadoVedacaoMadeira?: ResultadoVedacaoMadeiraPainel | null;
+  inicioVedacao?: number; fimVedacao?: number; comprimentoVedacao?: number;
 }
 export interface ResultadoVedacaoMadeiraPainel {
   areaTabuas: number; metrosMataJuntas: number;

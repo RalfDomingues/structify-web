@@ -18,13 +18,18 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
 
   for (let indice = 0; indice < quantidadePaineis; indice++) {
     const painel = distribuicao?.paineis[indice];
-    const inicioPainel = painel?.inicio ?? 0;
-    const fimPainel = painel?.fim ?? configuracao.comprimento;
+    const possuiRecorteEstrutural = painel?.inicioVedacao != null && painel?.fimVedacao != null
+      && (painel.inicioVedacao !== painel.inicio || painel.fimVedacao !== painel.fim);
+    const inicioPainel = painel?.inicioVedacao ?? painel?.inicio ?? 0;
+    const fimPainel = painel?.fimVedacao ?? painel?.fim ?? configuracao.comprimento;
+    const xPainel = possuiRecorteEstrutural ? 8 + inicioPainel / configuracao.comprimento * 84 : 8 + indice * larguraPainel;
+    const larguraPainelVisual = possuiRecorteEstrutural
+      ? (fimPainel - inicioPainel) / configuracao.comprimento * 84 : larguraPainel - .35;
     elementos.push({
       id: quantidadePaineis === 1 ? 'parede' : `painel-${indice + 1}`, tipo: 'PAREDE',
       rotulo: quantidadePaineis === 1 ? configuracao.material : `Painel ${indice + 1} · ${formatar(painel?.comprimento ?? configuracao.comprimento)} m`,
       rotuloCurto: quantidadePaineis >= 8 ? `P${indice + 1}` : undefined,
-      posicao: { x: 8 + indice * larguraPainel, y: 18, largura: larguraPainel - .35, altura: 50 },
+      posicao: { x: xPainel, y: 18, largura: Math.max(.35, larguraPainelVisual), altura: 50 },
       resultados: criarResultadosParede(configuracao, analise, inicioPainel, fimPainel,
         quantidadePaineis > 1, painel?.resultadoVedacaoMadeira),
     });
