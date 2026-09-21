@@ -112,7 +112,7 @@
         <p class="mensagem mensagem-alerta" role="status">{{ avisoEspessuraMaterial() }}</p>
       }
       @if (paredeDeMadeiraSelecionada()) {
-        <p class="texto-apoio">A madeira selecionada define a vedação. Se você incluir a viga e os pilares abaixo, a análise os tratará como elementos de concreto; os esteios e quadros da vedação de madeira são contabilizados separadamente.</p>
+        <p class="texto-apoio">A madeira selecionada define a vedação de tábuas e mata-juntas. O cálculo de vigas, pilares e laje de madeira ainda está em desenvolvimento; se você incluir os elementos estruturais abaixo nesta versão, eles serão de concreto.</p>
       }
 
       <details class="secao-objeto secao-pilar" formGroupName="pilar" [open]="secaoPilarAberta()" (toggle)="alternarSecaoPilar($event)">

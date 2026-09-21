@@ -112,7 +112,16 @@ export interface ResultadoDistribuicaoEstrutural {
   limitacoes: string;
 }
 
-export interface PainelParede { indice: number; inicio: number; fim: number; comprimento: number; resultadoViga: ResultadoViga | null; }
+export interface PainelParede {
+  indice: number; inicio: number; fim: number; comprimento: number; resultadoViga: ResultadoViga | null;
+  resultadoVedacaoMadeira?: ResultadoVedacaoMadeiraPainel | null;
+}
+export interface ResultadoVedacaoMadeiraPainel {
+  areaTabuas: number; metrosMataJuntas: number;
+  volumeTabuas: number; volumeMataJuntas: number; volumeTotal: number;
+  pesoProprio: number; cargaLinearMedia: number;
+  memoriaCalculo: string; fonte: string; limitacoes: string;
+}
 export interface PilarDistribuido {
   indice: number; posicaoLongitudinal: number; classificacao: 'INTERMEDIARIO' | 'EXTREMIDADE';
   inicioHorizontal?: number; fimHorizontal?: number; dimensaoLongitudinal?: number;

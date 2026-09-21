@@ -1,4 +1,4 @@
-import { AberturaRequest, AnaliseGeometricaResponse, ResultadoPilar, ResultadoViga } from '../../../core/api/analise-geometrica.models';
+import { AberturaRequest, AnaliseGeometricaResponse, ResultadoPilar, ResultadoViga, ResultadoVedacaoMadeiraPainel } from '../../../core/api/analise-geometrica.models';
 import { CenaAnalise, ElementoCena, GrupoResultadoCena, ResultadoCena } from './modelo-cena';
 import { formatarNumeroResultado } from '../../../shared/formatacao/numero-resultado';
 
@@ -25,7 +25,8 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
       rotulo: quantidadePaineis === 1 ? configuracao.material : `Painel ${indice + 1} · ${formatar(painel?.comprimento ?? configuracao.comprimento)} m`,
       rotuloCurto: quantidadePaineis >= 8 ? `P${indice + 1}` : undefined,
       posicao: { x: 8 + indice * larguraPainel, y: 18, largura: larguraPainel - .35, altura: 50 },
-      resultados: criarResultadosParede(configuracao, analise, inicioPainel, fimPainel, quantidadePaineis > 1),
+      resultados: criarResultadosParede(configuracao, analise, inicioPainel, fimPainel,
+        quantidadePaineis > 1, painel?.resultadoVedacaoMadeira),
     });
   }
 
@@ -257,9 +258,10 @@ function adicionarAberturas(elementos: ElementoCena[], vinculos: { origemId: str
 }
 
 function criarResultadosParede(configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse,
-  inicioPainel: number, fimPainel: number, painelIndividual: boolean): ResultadoCena[] {
+  inicioPainel: number, fimPainel: number, painelIndividual: boolean,
+  madeira?: ResultadoVedacaoMadeiraPainel | null): ResultadoCena[] {
   const comprimento = fimPainel - inicioPainel;
-  const areaAberturas = (configuracao.aberturas ?? []).reduce((total, abertura) => {
+  const areaAberturasCalculadaNaTela = (configuracao.aberturas ?? []).reduce((total, abertura) => {
     const centro = abertura.centroHorizontal;
     if (centro == null) return total;
     const inicioAbertura = centro - abertura.largura / 2;
@@ -267,27 +269,49 @@ function criarResultadosParede(configuracao: ConfiguracaoCena, analise: AnaliseG
     const larguraNoPainel = Math.max(0, Math.min(fimPainel, fimAbertura) - Math.max(inicioPainel, inicioAbertura));
     return total + larguraNoPainel * abertura.altura;
   }, 0);
-  const areaLiquida = painelIndividual ? comprimento * configuracao.altura - areaAberturas : analise.areaLiquida;
+  const areaLiquida = madeira ? madeira.areaTabuas
+    : painelIndividual ? comprimento * configuracao.altura - areaAberturasCalculadaNaTela : analise.areaLiquida;
+  const areaAberturas = madeira ? comprimento * configuracao.altura - madeira.areaTabuas : areaAberturasCalculadaNaTela;
   const proporcaoMaterial = analise.areaLiquida > 0 ? areaLiquida / analise.areaLiquida : 0;
-  const quantidadeMaterial = painelIndividual ? analise.estimativaMaterial.quantidade * proporcaoMaterial : analise.estimativaMaterial.quantidade;
+  const quantidadeMaterial = madeira ? madeira.areaTabuas
+    : painelIndividual ? analise.estimativaMaterial.quantidade * proporcaoMaterial : analise.estimativaMaterial.quantidade;
   return [
     resultado(painelIndividual ? 'Área líquida do painel' : 'Área líquida total', `${formatar(areaLiquida)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
       `${formatar(comprimento)} × ${formatar(configuracao.altura)} m; ${formatar(areaAberturas)} m² de aberturas no trecho.`,
       painelIndividual ? 'Área bruta do painel menos a área das aberturas contidas no trecho.' : analise.memoriaCalculoAberturas,
       'Aberturas são descontadas da área bruta.', 'Geometria simplificada de uma única parede.'),
-    resultado('Volume líquido', litros(areaLiquida * configuracao.espessura), 'GEOMETRIA', 'NAO_SE_APLICA',
+    resultado(madeira ? 'Volume geométrico do envelope' : 'Volume líquido', litros(areaLiquida * configuracao.espessura), 'GEOMETRIA', 'NAO_SE_APLICA',
       `Área líquida ${formatar(areaLiquida)} m² e espessura ${formatar(configuracao.espessura)} m.`,
       `V = A líquida × e = ${formatarMetrosCubicos(areaLiquida * configuracao.espessura)} m³ × 1000 L/m³.`,
-      'Geometria calculada pela API.', 'Volume geométrico; não equivale ao volume comercial dos componentes.'),
+      'Geometria calculada pela API.', madeira
+        ? 'Envelope geométrico; o volume instalado de tábuas e mata-juntas aparece separadamente.'
+        : 'Volume geométrico; não equivale ao volume comercial dos componentes.'),
+    ...(madeira ? [
+      resultado('Tábuas instaladas', `${formatar(madeira.areaTabuas)} m²`, 'QUANTITATIVO', 'NAO_SE_APLICA',
+        `Painel de ${formatar(inicioPainel)} a ${formatar(fimPainel)} m.`, madeira.memoriaCalculo,
+        madeira.fonte, madeira.limitacoes),
+      resultado('Mata-juntas instaladas', `${formatar(madeira.metrosMataJuntas)} m`, 'QUANTITATIVO', 'NAO_SE_APLICA',
+        'Trechos nas duas faces, fora dos vãos.', madeira.memoriaCalculo, madeira.fonte, madeira.limitacoes),
+      resultado('Volume instalado da vedação', litros(madeira.volumeTotal), 'QUANTITATIVO', 'NAO_SE_APLICA',
+        `Tábuas ${formatarMetrosCubicos(madeira.volumeTabuas)} m³ e mata-juntas ${formatarMetrosCubicos(madeira.volumeMataJuntas)} m³.`,
+        madeira.memoriaCalculo, madeira.fonte, madeira.limitacoes),
+      resultado('Peso próprio da vedação', `${formatar(madeira.pesoProprio)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
+        `Volume instalado ${formatarMetrosCubicos(madeira.volumeTotal)} m³.`, madeira.memoriaCalculo,
+        madeira.fonte, madeira.limitacoes),
+      resultado('Carga linear média do painel', `${formatar(madeira.cargaLinearMedia)} kN/m`, 'SOLICITACAO', 'NAO_VERIFICADO',
+        `Peso ${formatar(madeira.pesoProprio)} kN / comprimento ${formatar(comprimento)} m.`,
+        madeira.memoriaCalculo, madeira.fonte, madeira.limitacoes),
+    ] : []),
     resultado('Material estimado', analise.estimativaMaterial.aplicavel
       ? `${formatar(quantidadeMaterial)} ${analise.estimativaMaterial.unidade}` : 'Não aplicável', 'QUANTITATIVO', 'NAO_SE_APLICA',
-      configuracao.material, painelIndividual
+      configuracao.material, painelIndividual && !madeira
         ? `Rateio da estimativa total pela participação da área líquida do painel (${formatar(proporcaoMaterial * 100)}%).`
-        : analise.estimativaMaterial.memoriaCalculo,
+        : madeira?.memoriaCalculo ?? analise.estimativaMaterial.memoriaCalculo,
       analise.estimativaMaterial.componentes?.[0]?.fontePerda || 'Composição controlada.',
       analise.estimativaMaterial.aviso || analise.estimativaMaterial.motivoNaoAplicabilidade || 'Estimativa preliminar.'),
     ...analise.resultadosRegrasTecnicas
-      .filter((regra) => regra.codigoRegra === 'CARGA_LINEAR_PAREDE_001' || regra.codigoRegra === 'CARGA_LINEAR_MADEIRA_001')
+      .filter((regra) => regra.codigoRegra === 'CARGA_LINEAR_PAREDE_001'
+        || (regra.codigoRegra === 'CARGA_LINEAR_MADEIRA_001' && !painelIndividual))
       .map((regra) => ({
         ...resultado(regra.nome, regra.valor === null ? 'Não aplicável' : `${formatar(regra.valor)} ${regra.unidade}`,
           'SOLICITACAO', regra.estadoVerificacaoEstrutural, regra.elementoAnalisado,

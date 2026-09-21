@@ -2,6 +2,37 @@ import { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 
 describe('adaptarAnaliseParaCena', () => {
+  it('mostra quantitativos e carga reais de cada painel de madeira sem rateio da parede inteira', () => {
+    const analise = criarAnaliseCompleta();
+    analise.areaLiquida = 22.8;
+    analise.estimativaMaterial = { ...analise.estimativaMaterial, codigoMaterial: 'TABUA_E_MATA_JUNTA',
+      nomeMaterial: 'Casa de Araucária', quantidade: 22.8, unidade: 'm²' };
+    analise.distribuicaoEstrutural!.quantidadePaineis = 2;
+    analise.distribuicaoEstrutural!.paineis = [
+      { indice: 1, inicio: 0, fim: 4, comprimento: 4, resultadoViga: null,
+        resultadoVedacaoMadeira: { areaTabuas: 12, metrosMataJuntas: 78, volumeTabuas: .3,
+          volumeMataJuntas: .05616, volumeTotal: .35616, pesoProprio: 1.92, cargaLinearMedia: .48,
+          memoriaCalculo: 'Inventário do painel esquerdo.', fonte: 'Batista (2007); IPT.', limitacoes: 'Não verificado.' } },
+      { indice: 2, inicio: 4, fim: 8, comprimento: 4, resultadoViga: null,
+        resultadoVedacaoMadeira: { areaTabuas: 10.8, metrosMataJuntas: 70, volumeTabuas: .27,
+          volumeMataJuntas: .0504, volumeTotal: .3204, pesoProprio: 1.73, cargaLinearMedia: .4325,
+          memoriaCalculo: 'Inventário do painel direito.', fonte: 'Batista (2007); IPT.', limitacoes: 'Não verificado.' } },
+    ];
+    analise.distribuicaoEstrutural!.pilares = [];
+    const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 3, espessura: .1,
+      material: 'Casa de Araucária', portas: 0, janelas: 1,
+      aberturas: [{ tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1,
+        centroHorizontal: 5, distanciaPiso: 1 }] }, analise);
+    const esquerdo = cena.elementos.find((elemento) => elemento.id === 'painel-1')!;
+    const direito = cena.elementos.find((elemento) => elemento.id === 'painel-2')!;
+    expect(esquerdo.resultados.find((r) => r.rotulo === 'Mata-juntas instaladas')?.valor).toBe('78,00 m');
+    expect(direito.resultados.find((r) => r.rotulo === 'Mata-juntas instaladas')?.valor).toBe('70,00 m');
+    expect(direito.resultados.find((r) => r.rotulo === 'Peso próprio da vedação')?.valor).toBe('1,73 kN');
+    expect(direito.resultados.find((r) => r.rotulo === 'Material estimado')?.rastreabilidade.regra)
+      .toBe('Inventário do painel direito.');
+    expect(direito.resultados.find((r) => r.rotulo === 'Volume geométrico do envelope')).toBeDefined();
+  });
+
   it('deve apresentar em cada peça o consumo exato usado no total da API', () => {
     const analise = criarAnaliseCompleta();
     analise.consolidacaoMateriais = {
