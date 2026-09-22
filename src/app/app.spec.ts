@@ -419,6 +419,43 @@ describe('App', () => {
     }));
   });
 
+	it('deve enviar estrutura e piso de madeira sem campos de concreto', async () => {
+		const fixture = TestBed.createComponent(App);
+		fixture.detectChanges();
+		await fixture.whenStable();
+		const app = fixture.componentInstance as any;
+		app.formularioDimensoes.patchValue({
+			comprimento: 8, altura: 3, espessura: 10, codigoMaterial: 'TABUA_E_MATA_JUNTA',
+			pilar: { incluir: true, menorDimensao: 19, unidadeMenorDimensao: 'cm' },
+			viga: { larguraLaje: 3, unidadeLarguraLaje: 'm', espessuraLaje: 2.5,
+				unidadeEspessuraLaje: 'cm', tipoUsoLaje: 'RESIDENCIAL_GERAL' },
+		});
+		app.analisarParede();
+		expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({
+			viga: null,
+			estruturaMadeira: { larguraPilar: .19, incluirEsteiosIntermediarios: true,
+				pisoSuperior: { profundidade: 3, espessura: .025,
+					tipoUso: 'RESIDENCIAL_GERAL', sobrecargaPersonalizada: null } },
+		}));
+	});
+
+	it('deve manter estrutura de madeira com esteios extremos sem intermediários', async () => {
+		const fixture = TestBed.createComponent(App);
+		fixture.detectChanges();
+		await fixture.whenStable();
+		const app = fixture.componentInstance as any;
+		app.formularioDimensoes.patchValue({
+			comprimento: 8, altura: 3, espessura: 10, codigoMaterial: 'TABUA_E_MATA_JUNTA',
+			pilar: { incluir: false, menorDimensao: 19, unidadeMenorDimensao: 'cm' },
+		});
+		app.analisarParede();
+		expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({
+			viga: null,
+			estruturaMadeira: { larguraPilar: .19, incluirEsteiosIntermediarios: false,
+				pisoSuperior: null },
+		}));
+	});
+
   it('deve orientar o usuário quando as dimensões da laje estiverem incompletas', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

@@ -6,6 +6,14 @@ export interface AnaliseGeometricaRequest {
   aberturas: AberturaRequest[];
   viga: VigaRequest | null;
   pilar?: PilarRequest | null;
+	estruturaMadeira?: EstruturaMadeiraRequest | null;
+}
+
+export interface EstruturaMadeiraRequest {
+  larguraPilar: number;
+  incluirEsteiosIntermediarios: boolean;
+  pisoSuperior: { profundidade: number; espessura: number; tipoUso: string | null;
+    sobrecargaPersonalizada: number | null } | null;
 }
 
 export interface PilarRequest { alturaLivre: number; menorDimensao: number | null; }
@@ -46,6 +54,42 @@ export interface AnaliseGeometricaResponse {
   avaliacaoConfiguracao?: AvaliacaoConfiguracao | null;
   elementosVao?: ElementoVao[];
   consolidacaoMateriais?: ConsolidacaoMateriais;
+  casaAraucaria?: ResultadoCasaAraucaria | null;
+}
+
+export interface ResultadoCasaAraucaria {
+  paineis: Array<{ indice: number; inicio: number; fim: number; inicioVedacao: number;
+    fimVedacao: number; vedacao: ResultadoVedacaoMadeiraPainel }>;
+  inventarioEstrutura: { pecas: Array<{ tipo: 'BALDRAME' | 'FRECHAL' | 'PILAR'; indice: number;
+    inicioHorizontal: number; fimHorizontal: number; comprimento: number; altura: number;
+    larguraSecao: number; alturaOuProfundidadeSecao: number; volume: number; pesoProprio: number }>;
+    volumeTotal: number; pesoProprioTotal: number; memoriaCalculo: string; fonte: string; limitacoes: string };
+  solicitacoes: { baldrames: ResultadoVigaMadeira[]; frechais: ResultadoVigaMadeira[];
+    cargasAxiaisPilares: number[]; estadoVerificacaoEstrutural: string;
+    memoriaCalculo: string; limitacoes: string };
+  pisoSuperior: ResultadoPisoMadeira | null;
+  volumeVedacao: number; volumeTotalMadeira: number;
+  fonte: string; hipotese: string; limitacoes: string;
+}
+
+export interface ResultadoVigaMadeira {
+  vao: number; largura: number; altura: number; cargaLinearPesoProprio: number;
+  parcelasCarga: Array<{ codigo: string; descricao: string; valorLinear: number;
+    natureza: string; memoriaCalculo: string }>;
+  cargaLinearTotal: number; cargaTotal: number; momentoFletorMaximo: number;
+  cortanteMaximo: number; reacaoApoioA: number; reacaoApoioB: number;
+  estadoVerificacaoEstrutural: string; memoriaCalculo: string; fonte: string; limitacoes: string;
+}
+
+export interface ResultadoPisoMadeira {
+  area: number; espessuraAssoalho: number; profundidade: number;
+  volumeAssoalho: number; volumeBarrotes: number; volumeTotal: number;
+  pesoAssoalhoPorArea: number; sobrecargaUsoPorArea: number;
+  barrotes: Array<{ indice: number; posicaoHorizontal: number; larguraTributaria: number;
+    indicePainel: number; volume: number; solicitacao: ResultadoVigaMadeira;
+    reacaoApoioExterno: number }>;
+  reacoesNoFrechalPorPainel: number[]; estadoVerificacaoEstrutural: string;
+  memoriaCalculo: string; fonte: string; limitacoes: string;
 }
 
 export interface ConsolidacaoMateriais {

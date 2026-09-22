@@ -9,6 +9,7 @@ export interface ConfiguracaoCena {
 }
 
 export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse): CenaAnalise {
+	if (analise.casaAraucaria) return adaptarCasaAraucariaParaCena(configuracao, analise);
   const elementos: ElementoCena[] = [];
   const vinculos: CenaAnalise['vinculos'] = [];
   const parcelasCarga: CenaAnalise['parcelasCarga'] = [];
@@ -64,6 +65,132 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
   });
   elementos.forEach(aplicarMatrizApresentacao);
   return { elementos, vinculos, parcelasCarga, elementoInicialSelecionadoId: quantidadePaineis === 1 ? 'parede' : 'painel-1' };
+}
+
+function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse): CenaAnalise {
+	const casa = analise.casaAraucaria!;
+	const elementos: ElementoCena[] = [];
+	const vinculos: CenaAnalise['vinculos'] = [];
+	const parcelasCarga: CenaAnalise['parcelasCarga'] = [];
+	const escala = (x: number) => 8 + x / configuracao.comprimento * 84;
+	for (const painel of casa.paineis) {
+		const id = `painel-${painel.indice}`;
+		elementos.push({ id, tipo: 'PAREDE', rotulo: `Painel de tábuas ${painel.indice}`,
+			posicao: { x: escala(painel.inicioVedacao), y: 20,
+				largura: Math.max(.5, (painel.fimVedacao - painel.inicioVedacao) / configuracao.comprimento * 84), altura: 46 },
+			resultados: criarResultadosParede(configuracao, analise, painel.inicioVedacao, painel.fimVedacao,
+				true, painel.vedacao) });
+		vinculos.push({ origemId: id, destinoId: `baldrame-${painel.indice}`, rotulo: 'peso da vedação' });
+		parcelasCarga.push({ id: `vedacao-${painel.indice}`, origemId: id,
+			destinoId: `baldrame-${painel.indice}`, rotulo: 'Peso próprio da vedação',
+			valor: `${formatar(painel.vedacao.pesoProprio)} kN`, natureza: 'PERMANENTE' });
+	}
+	adicionarAberturas(elementos, vinculos, configuracao, analise, casa.paineis.length);
+	for (const peca of casa.inventarioEstrutura.pecas) {
+		const tipo = peca.tipo === 'PILAR' ? 'PILAR' : 'VIGA';
+		const id = `${peca.tipo.toLowerCase()}-${peca.indice}`;
+		const calculo = peca.tipo === 'BALDRAME' ? casa.solicitacoes.baldrames[peca.indice - 1]
+			: peca.tipo === 'FRECHAL' ? casa.solicitacoes.frechais[peca.indice - 1] : null;
+		const largura = peca.tipo === 'PILAR' ? peca.larguraSecao / configuracao.comprimento * 84
+			: (peca.fimHorizontal - peca.inicioHorizontal) / configuracao.comprimento * 84;
+		const x = peca.tipo === 'PILAR'
+			? peca.indice === 1 ? escala(0)
+				: peca.indice === casa.paineis.length + 1 ? escala(configuracao.comprimento - peca.larguraSecao)
+					: escala(peca.inicioHorizontal) - largura / 2
+			: escala(peca.inicioHorizontal);
+		const resultados: ResultadoCena[] = [
+			resultado('Seção de madeira', `${formatar(peca.larguraSecao)} × ${formatar(peca.alturaOuProfundidadeSecao)} m`,
+				'GEOMETRIA', 'NAO_VERIFICADO', `Peça ${peca.tipo} ${peca.indice}.`,
+				casa.inventarioEstrutura.memoriaCalculo, casa.inventarioEstrutura.fonte,
+				casa.inventarioEstrutura.limitacoes, { hipotese: casa.hipotese }),
+			resultado('Volume de madeira', litros(peca.volume), 'QUANTITATIVO', 'NAO_SE_APLICA',
+				`Comprimento ${formatar(peca.comprimento || peca.altura)} m e seção informada.`,
+				'V = comprimento × largura × altura da seção.', casa.fonte, casa.limitacoes),
+			resultado('Peso próprio', `${formatar(peca.pesoProprio)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
+				'Volume de madeira da peça.', 'Peso = volume × 5,3955 kN/m³.', casa.fonte, casa.limitacoes),
+		];
+		if (calculo) resultados.push(
+			resultado('Carga linear total', `${formatar(calculo.cargaLinearTotal)} kN/m`, 'SOLICITACAO', 'NAO_VERIFICADO',
+				`Vão ${formatar(calculo.vao)} m.`, calculo.memoriaCalculo, calculo.fonte, calculo.limitacoes),
+			resultado('Momento máximo', `${formatar(calculo.momentoFletorMaximo)} kN·m`, 'SOLICITACAO', 'NAO_VERIFICADO',
+				'Carga linear equivalente.', calculo.memoriaCalculo, calculo.fonte, calculo.limitacoes),
+			resultado('Cortante máximo', `${formatar(calculo.cortanteMaximo)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
+				'Carga linear equivalente.', calculo.memoriaCalculo, calculo.fonte, calculo.limitacoes),
+			resultado('Reações nos apoios', `${formatar(calculo.reacaoApoioA)} + ${formatar(calculo.reacaoApoioB)} kN`,
+				'SOLICITACAO', 'NAO_VERIFICADO', 'Apoios nas extremidades do vão.',
+				calculo.memoriaCalculo, calculo.fonte, calculo.limitacoes),
+			...calculo.parcelasCarga.map((parcela) => resultado(parcela.descricao,
+				`${formatar(parcela.valorLinear)} kN/m`, 'SOLICITACAO', 'NAO_VERIFICADO',
+				parcela.natureza, parcela.memoriaCalculo, calculo.fonte, calculo.limitacoes)));
+		if (peca.tipo === 'PILAR') resultados.push(resultado('Carga axial preliminar',
+			`${formatar(casa.solicitacoes.cargasAxiaisPilares[peca.indice - 1])} kN`, 'SOLICITACAO',
+			'NAO_VERIFICADO', 'Reações das vigas ligadas e peso próprio do esteio.',
+			casa.solicitacoes.memoriaCalculo, casa.fonte, casa.solicitacoes.limitacoes));
+		elementos.push({ id, tipo, rotulo: `${peca.tipo === 'PILAR' ? 'Esteio' : peca.tipo === 'BALDRAME' ? 'Baldrame' : 'Frechal'} ${peca.indice}`,
+			rotuloCurto: `${peca.tipo === 'PILAR' ? 'E' : peca.tipo === 'BALDRAME' ? 'B' : 'F'}${peca.indice}`,
+			posicao: { x, y: peca.tipo === 'PILAR' ? 20 : peca.tipo === 'BALDRAME' ? 66 : 15,
+				largura: Math.max(.7, largura), altura: peca.tipo === 'PILAR' ? 46 : 4 }, resultados });
+		if (calculo) {
+			vinculos.push({ origemId: id, destinoId: `pilar-${peca.indice}`, rotulo: 'reação no apoio A' });
+			vinculos.push({ origemId: id, destinoId: `pilar-${peca.indice + 1}`, rotulo: 'reação no apoio B' });
+		}
+	}
+	if (casa.pisoSuperior) {
+		const piso = casa.pisoSuperior;
+		elementos.push({ id: 'piso-superior', tipo: 'LAJE', rotulo: 'Assoalho superior de madeira', rotuloCurto: 'Piso',
+			posicao: { x: 8, y: 1, largura: 84, altura: 8 }, resultados: [
+			resultado('Área de tábuas', `${formatar(piso.area)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
+				'Comprimento da parede × profundidade informada.', piso.memoriaCalculo, piso.fonte, piso.limitacoes),
+			resultado('Volume de tábuas', litros(piso.volumeAssoalho), 'QUANTITATIVO', 'NAO_SE_APLICA',
+				'Espessura das tábuas informada.', 'Volume = área × espessura.', piso.fonte, piso.limitacoes),
+			resultado('Peso próprio', `${formatar(piso.pesoAssoalhoPorArea)} kN/m²`, 'SOLICITACAO', 'NAO_VERIFICADO',
+				'Espessura e peso específico da madeira.', piso.memoriaCalculo, piso.fonte, piso.limitacoes),
+			resultado('Sobrecarga de uso', `${formatar(piso.sobrecargaUsoPorArea)} kN/m²`, 'SOLICITACAO', 'NAO_VERIFICADO',
+				'Tipo de uso selecionado.', piso.memoriaCalculo, piso.fonte, piso.limitacoes),
+		] });
+		elementos.push({ id: 'apoio-externo-piso', tipo: 'APOIO', rotulo: 'Segundo apoio dos barrotes',
+			posicao: { x: 93, y: 2, largura: 5, altura: 7 }, resultados: [resultado(
+			'Reação recebida', `${formatar(piso.barrotes.reduce((soma, barrote) => soma + barrote.reacaoApoioExterno, 0))} kN`,
+			'SOLICITACAO', 'NAO_VERIFICADO', 'Extremidades externas dos barrotes.', piso.memoriaCalculo,
+			piso.fonte, piso.limitacoes)] });
+		for (const barrote of piso.barrotes) {
+			const id = `barrote-${barrote.indice}`;
+			const solicitacao = barrote.solicitacao;
+			elementos.push({ id, tipo: 'VIGA', rotulo: `Barrote superior ${barrote.indice}`,
+				posicao: { x: escala(barrote.posicaoHorizontal) - 1.1, y: 10, largura: 2.2, altura: 5 }, resultados: [
+					resultado('Vão e seção', `${formatar(solicitacao.vao)} m · ${formatar(solicitacao.largura)} × ${formatar(solicitacao.altura)} m`,
+						'GEOMETRIA', 'NAO_VERIFICADO', `Faixa tributária ${formatar(barrote.larguraTributaria)} m.`,
+						piso.memoriaCalculo, piso.fonte, piso.limitacoes),
+					resultado('Volume de madeira', litros(barrote.volume), 'QUANTITATIVO', 'NAO_SE_APLICA',
+						'Seção e profundidade do piso.', 'V = vão × seção.', piso.fonte, piso.limitacoes),
+					resultado('Largura tributária', `${formatar(barrote.larguraTributaria)} m`, 'GEOMETRIA', 'NAO_SE_APLICA',
+						'Faixa do assoalho atribuída a este barrote.', piso.memoriaCalculo, piso.fonte, piso.limitacoes),
+					resultado('Peso próprio', `${formatar(solicitacao.cargaLinearPesoProprio)} kN/m`, 'SOLICITACAO',
+						'NAO_VERIFICADO', 'Seção e peso específico da madeira.', solicitacao.memoriaCalculo,
+						solicitacao.fonte, solicitacao.limitacoes),
+					resultado('Carga linear', `${formatar(solicitacao.cargaLinearTotal)} kN/m`, 'SOLICITACAO',
+						'NAO_VERIFICADO', 'Faixa tributária e cargas do assoalho.', solicitacao.memoriaCalculo,
+						solicitacao.fonte, solicitacao.limitacoes),
+					resultado('Carga recebida', `${formatar(solicitacao.cargaTotal)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
+						'Assoalho, uso e peso próprio.', solicitacao.memoriaCalculo, solicitacao.fonte, solicitacao.limitacoes),
+					resultado('Momento máximo', `${formatar(solicitacao.momentoFletorMaximo)} kN·m`, 'SOLICITACAO',
+						'NAO_VERIFICADO', 'Barrote biapoiado sob carga uniforme.', solicitacao.memoriaCalculo,
+						solicitacao.fonte, solicitacao.limitacoes),
+					resultado('Cortante máximo', `${formatar(solicitacao.cortanteMaximo)} kN`, 'SOLICITACAO',
+						'NAO_VERIFICADO', 'Barrote biapoiado sob carga uniforme.', solicitacao.memoriaCalculo,
+						solicitacao.fonte, solicitacao.limitacoes),
+					resultado('Reação ao frechal', `${formatar(solicitacao.reacaoApoioA)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
+						`Frechal ${barrote.indicePainel}.`, solicitacao.memoriaCalculo, solicitacao.fonte, solicitacao.limitacoes),
+					resultado('Reação ao apoio externo', `${formatar(barrote.reacaoApoioExterno)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
+						'Segundo apoio fora desta parede.', solicitacao.memoriaCalculo, solicitacao.fonte, solicitacao.limitacoes),
+				] });
+			vinculos.push({ origemId: 'piso-superior', destinoId: id, rotulo: 'carga tributária' });
+			vinculos.push({ origemId: id, destinoId: `frechal-${barrote.indicePainel}`, rotulo: 'reação nesta parede' });
+			vinculos.push({ origemId: id, destinoId: 'apoio-externo-piso', rotulo: 'reação externa' });
+		}
+	}
+	elementos.forEach(aplicarMatrizApresentacao);
+	return { elementos, vinculos, parcelasCarga, elementoInicialSelecionadoId: 'painel-1' };
 }
 
 const ORDEM_RESULTADOS: Partial<Record<ElementoCena['tipo'], string[]>> = {

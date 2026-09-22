@@ -112,14 +112,15 @@
         <p class="mensagem mensagem-alerta" role="status">{{ avisoEspessuraMaterial() }}</p>
       }
       @if (paredeDeMadeiraSelecionada()) {
-        <p class="texto-apoio">A madeira selecionada define a vedação de tábuas e mata-juntas. O cálculo de vigas, pilares e laje de madeira ainda está em desenvolvimento; se você incluir os elementos estruturais abaixo nesta versão, eles serão de concreto.</p>
+        <mat-form-field appearance="outline"><mat-label>Estrutura de apoio</mat-label><mat-select formControlName="sistemaEstruturalMadeira"><mat-option value="MADEIRA">Madeira — Casa de Araucária</mat-option><mat-option value="CONCRETO">Concreto — opção mista</mat-option></mat-select></mat-form-field>
+        <p class="texto-apoio">A vedação usa tábuas e mata-juntas nas duas faces. Na opção de madeira, frechais, baldrames, esteios e eventual piso superior são calculados separadamente, sem verificação resistente.</p>
       }
 
       <details class="secao-objeto secao-pilar" formGroupName="pilar" [open]="secaoPilarAberta()" (toggle)="alternarSecaoPilar($event)">
-        <summary class="cabecalho-secao-recolhivel"><div><h3>Pilares de concreto dentro da parede</h3><p class="texto-apoio">Opcional. Quando informados, os pilares ocupam parte do comprimento total da parede e limitam o posicionamento das aberturas.</p></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
+        <summary class="cabecalho-secao-recolhivel"><div><h3>{{ estruturaDeMadeiraSelecionada() ? 'Esteios de madeira' : 'Pilares de concreto dentro da parede' }}</h3><p class="texto-apoio">{{ estruturaDeMadeiraSelecionada() ? 'Dois esteios extremos sempre apoiam as vigas; você pode acrescentar esteios intermediários.' : 'Opcional. Quando informados, os apoios ocupam parte do comprimento total da parede e limitam o posicionamento das aberturas.' }}</p></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
         <div class="conteudo-secao-recolhivel"><div class="grade-viga">
-          <mat-form-field appearance="outline"><mat-label>Incluir pilares</mat-label><mat-select formControlName="incluir"><mat-option [value]="false">Não</mat-option><mat-option [value]="true">Sim</mat-option></mat-select><mat-hint>A classificação de extremidade ou intermediário é derivada dos painéis conectados.</mat-hint></mat-form-field>
-          <div class="campo-medida campo-medida-pilar"><mat-form-field appearance="outline"><mat-label>Dimensão longitudinal adotada</mat-label><input matInput type="number" min="14" step="1" formControlName="menorDimensao" /><mat-hint>É a largura ocupada pelo pilar no comprimento da parede.</mat-hint></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeMenorDimensao"><mat-option value="cm">cm</mat-option><mat-option value="m">m</mat-option></mat-select></mat-form-field></div>
+          <mat-form-field appearance="outline"><mat-label>{{ estruturaDeMadeiraSelecionada() ? 'Incluir esteios intermediários' : 'Incluir pilares' }}</mat-label><mat-select formControlName="incluir"><mat-option [value]="false">Não</mat-option><mat-option [value]="true">Sim</mat-option></mat-select><mat-hint>A classificação de extremidade ou intermediário é derivada dos painéis conectados.</mat-hint></mat-form-field>
+          <div class="campo-medida campo-medida-pilar"><mat-form-field appearance="outline"><mat-label>Dimensão longitudinal adotada</mat-label><input matInput type="number" [min]="estruturaDeMadeiraSelecionada() ? 0.01 : 14" step="1" formControlName="menorDimensao" /><mat-hint>É a largura ocupada pelo apoio no comprimento da parede.</mat-hint></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeMenorDimensao"><mat-option value="cm">cm</mat-option><mat-option value="m">m</mat-option></mat-select></mat-form-field></div>
         </div>@if (mensagemConfiguracaoPilar()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoPilar() }}</p> }<p class="texto-apoio texto-apoio-pilar">Os pilares extremos ficam totalmente contidos na parede. Os intermediários são centralizados nas divisões preliminares dos painéis.</p><button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosPilar()">Remover dados do pilar</button></div>
       </details>
 
@@ -197,6 +198,7 @@
       </details>
       </ng-template>
 
+      @if (!estruturaDeMadeiraSelecionada()) {
       <details class="secao-objeto secao-viga" formGroupName="viga" [open]="secaoVigaAberta()" (toggle)="alternarSecaoViga($event)">
         <summary class="cabecalho-secao-recolhivel">
           <div>
@@ -226,16 +228,25 @@
         <button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosViga()">Remover dados da viga</button>
         </div>
       </details>
+      }
 
       <details class="secao-objeto secao-laje" formGroupName="viga" [open]="secaoLajeAberta()" (toggle)="alternarSecaoLaje($event)">
         <summary class="cabecalho-secao-recolhivel">
           <div>
-            <h3 id="titulo-laje">Dados da laje</h3>
-            <p class="texto-apoio">Opcional. Informe as dimensões que você conhece; a carga só entra no cálculo quando também for fornecida.</p>
+            <h3 id="titulo-laje">{{ estruturaDeMadeiraSelecionada() ? 'Piso superior de madeira' : 'Dados da laje' }}</h3>
+            <p class="texto-apoio">{{ estruturaDeMadeiraSelecionada() ? 'Opcional. O assoalho ocupa o comprimento da parede e os barrotes vencem a profundidade informada até um segundo apoio externo.' : 'Opcional. Informe as dimensões que você conhece; a carga só entra no cálculo quando também for fornecida.' }}</p>
           </div>
           <span class="indicador-expansao" aria-hidden="true">⌄</span>
         </summary>
         <div class="conteudo-secao-recolhivel">
+          @if (estruturaDeMadeiraSelecionada()) {
+          <div class="grade-laje">
+            <div class="campo-medida campo-medida-laje"><mat-form-field appearance="outline"><mat-label>Profundidade do piso</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="larguraLaje" /></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeLarguraLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field></div>
+            <div class="campo-medida campo-medida-laje"><mat-form-field appearance="outline"><mat-label>Espessura das tábuas</mat-label><input matInput type="number" min="0.01" step="0.5" formControlName="espessuraLaje" /></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeEspessuraLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field></div>
+            <mat-form-field appearance="outline"><mat-label>Tipo de uso</mat-label><mat-select formControlName="tipoUsoLaje"><mat-option [value]="null">Sem sobrecarga informada</mat-option><mat-option value="RESIDENCIAL_GERAL">Dormitório, sala, cozinha ou banheiro</mat-option><mat-option value="SERVICO_LAVANDERIA">Despensa, serviço ou lavanderia</mat-option><mat-option value="VARANDA">Varanda residencial</mat-option><mat-option value="PERSONALIZADO">Valor personalizado</mat-option></mat-select></mat-form-field>
+            @if (formularioDimensoes.controls.viga.controls.tipoUsoLaje.value === 'PERSONALIZADO') { <mat-form-field appearance="outline"><mat-label>Sobrecarga personalizada</mat-label><input matInput type="number" min="0" step="0.1" formControlName="sobrecargaPersonalizadaLaje" /><span matTextSuffix>kN/m²</span></mat-form-field> }
+          </div>
+          } @else {
           <div class="grade-laje">
             <div class="campo-medida campo-medida-laje">
               <mat-form-field appearance="outline"><mat-label>Comprimento</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="comprimentoLaje" /></mat-form-field>
@@ -250,8 +261,9 @@
             <mat-form-field appearance="outline"><mat-label>Tipo de uso <span class="ajuda-no-rotulo" matTooltip="Uso previsto da laje para estimar pessoas, móveis e objetos." aria-label="Informação sobre o tipo de uso">i</span></mat-label><mat-select formControlName="tipoUsoLaje"><mat-option [value]="null">Não informar sobrecarga</mat-option><mat-option value="RESIDENCIAL_GERAL">Dormitório, sala, cozinha ou banheiro</mat-option><mat-option value="SERVICO_LAVANDERIA">Despensa, serviço ou lavanderia</mat-option><mat-option value="VARANDA">Varanda residencial</mat-option><mat-option value="COBERTURA_MANUTENCAO">Cobertura apenas para manutenção</mat-option><mat-option value="PERSONALIZADO">Valor personalizado</mat-option></mat-select></mat-form-field>
             @if (formularioDimensoes.controls.viga.controls.tipoUsoLaje.value === 'PERSONALIZADO') { <div class="campo-com-ajuda"><mat-form-field appearance="outline"><mat-label>Sobrecarga personalizada</mat-label><input matInput type="number" min="0" step="0.1" formControlName="sobrecargaPersonalizadaLaje" /><span matTextSuffix>kN/m²</span></mat-form-field><button type="button" class="botao-ajuda ajuda-sobrecarga" matTooltip="Peso variável previsto por metro quadrado para pessoas, móveis e objetos." aria-label="Informação sobre a sobrecarga personalizada">i</button></div> }
           </div>
+          }
           @if (mensagemConfiguracaoLaje()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoLaje() }}</p> }
-          <button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosLaje()">Remover dados da laje</button>
+          <button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosLaje()">{{ estruturaDeMadeiraSelecionada() ? 'Remover dados do piso' : 'Remover dados da laje' }}</button>
         </div>
       </details>
 
@@ -287,7 +299,7 @@
               <span class="pilar-visual" style="position:absolute;height:100%;bottom:0;background:#596970;z-index:3" [style.width]="pilar.estilo['width']" [style.left]="pilar.estilo['left']" [attr.aria-label]="'Pilar ' + pilar.indice + ' contido no comprimento da parede'"></span>
             }
             @if (lajeConfigurada()) {
-              <span class="laje-visual" style="position:absolute;z-index:4;top:0;left:0;width:100%;min-height:.25rem;box-sizing:border-box;border-bottom:.12rem solid #45545b;background:#7c898e;pointer-events:none" [style.height]="alturaLajePercentual()" aria-label="Representação da laje contida na altura total da parede"></span>
+              <span class="laje-visual" style="position:absolute;z-index:4;top:0;left:0;width:100%;min-height:.25rem;box-sizing:border-box;border-bottom:.12rem solid #45545b;background:#7c898e;pointer-events:none" [style.height]="alturaLajePercentual()" [attr.aria-label]="estruturaDeMadeiraSelecionada() ? 'Representação do piso superior de madeira' : 'Representação da laje contida na altura total da parede'"></span>
             }
             @for (abertura of aberturasParaVisualizacao(); track abertura.indiceControle) {
               <span class="zona-reserva-abertura" style="position:absolute;z-index:4;outline:1px dashed #245060;background:#cdebf133;pointer-events:none" [style.width]="abertura.estiloZonaReserva['width']" [style.height]="abertura.estiloZonaReserva['height']" [style.left]="abertura.estiloZonaReserva['left']" [style.bottom]="abertura.estiloZonaReserva['bottom']" aria-hidden="true"></span>
@@ -316,8 +328,8 @@
           <span>{{ nomeMaterialSelecionado() }}</span>
           <span>Espessura: {{ espessuraInformada() }}</span>
           @if (vigaConfigurada()) { <span>Viga informada</span> }
-          @if (lajeConfigurada()) { <span>Laje informada</span> }
-          @if (pilarConfigurado()) { <span>Pilares distribuídos pela geometria</span> }
+          @if (lajeConfigurada()) { <span>{{ estruturaDeMadeiraSelecionada() ? 'Piso superior informado' : 'Laje informada' }}</span> }
+          @if (pilarConfigurado()) { <span>{{ estruturaDeMadeiraSelecionada() ? 'Esteios distribuídos pela geometria' : 'Pilares distribuídos pela geometria' }}</span> }
         </div>
       } @else {
         <div class="estado-vazio">
@@ -325,7 +337,7 @@
           <p>Informe comprimento e altura para gerar a prévia proporcional.</p>
         </div>
       }
-      <p class="nota-visualizacao">O quadro tracejado mostra a extensão real reservada para o vão, a verga e, nas janelas, a contraverga. As faixas cinza representam pilares e a laje dentro das dimensões totais da parede; as aberturas não podem ocupar essas regiões. Arraste portas horizontalmente e janelas em qualquer direção. Não é desenho executivo.</p>
+      <p class="nota-visualizacao">{{ estruturaDeMadeiraSelecionada() ? 'As faixas cinza representam esteios e o piso superior de madeira. As aberturas não podem ocupar os esteios. Arraste portas horizontalmente e janelas em qualquer direção. Não é desenho executivo.' : 'O quadro tracejado mostra a extensão real reservada para o vão, a verga e, nas janelas, a contraverga. As faixas cinza representam pilares e a laje dentro das dimensões totais da parede; as aberturas não podem ocupar essas regiões. Arraste portas horizontalmente e janelas em qualquer direção. Não é desenho executivo.' }}</p>
     </section>
   </form>
 
@@ -384,9 +396,9 @@
 
       <div class="grade-indicadores">
         <article><span>Área bruta</span><strong>{{ exibirNumero(resultado.areaBruta) }} m²</strong></article>
-        <article class="indicador-destaque"><span>Área líquida</span><strong>{{ exibirNumero(resultado.areaLiquida) }} m²</strong></article>
+        <article class="indicador-destaque"><span>{{ resultado.casaAraucaria ? 'Área líquida do envelope' : 'Área líquida' }}</span><strong>{{ exibirNumero(resultado.areaLiquida) }} m²</strong></article>
         <article><span>Aberturas</span><strong>{{ exibirNumero(resultado.areaAberturas) }} m²</strong></article>
-        <article><span>Volume</span><strong>{{ volumeEmLitros(resultado.volume) }} L</strong></article>
+        <article><span>{{ resultado.casaAraucaria ? 'Volume instalado de madeira' : 'Volume' }}</span><strong>{{ volumeEmLitros(resultado.casaAraucaria?.volumeTotalMadeira ?? resultado.volume) }} L</strong></article>
       </div>
 
       @if (resultado.distribuicaoEstrutural; as distribuicao) {
@@ -450,7 +462,7 @@
               }
             </div>
             @for (componente of resultado.estimativaMaterial.componentes ?? []; track componente.componente) {
-              @if (componente.componente === 'Tábuas equivalentes de 22 cm') {
+              @if (componente.componente === 'Tábuas equivalentes de 30 cm') {
                 <details class="detalhe-tecnico">
                   <summary>Leitura alternativa das tábuas de fechamento: {{ exibirNumero(componente.quantidade) }} {{ componente.unidade }}</summary>
                   <p>{{ textoParaExibicao(componente.memoriaCalculo) }}</p>
@@ -475,6 +487,14 @@
         </section>
 
       </div>
+
+			@if (resultado.casaAraucaria; as casa) {
+				<section class="resumo-distribuicao" aria-labelledby="titulo-distribuicao-madeira">
+					<div><p class="rotulo">Casa de Araucária simplificada</p><h3 id="titulo-distribuicao-madeira">{{ casa.paineis.length }} {{ casa.paineis.length === 1 ? 'painel' : 'painéis' }}, {{ casa.inventarioEstrutura.pecas.length }} peças estruturais de madeira</h3></div>
+					<p>{{ casa.hipotese }}</p>
+					@if (casa.pisoSuperior) { <p>Piso superior de madeira com {{ casa.pisoSuperior.barrotes.length }} barrotes; parte da carga segue ao segundo apoio externo.</p> }
+				</section>
+			}
 
       @if (resultado.distribuicaoEstrutural; as distribuicao) {
         @if (distribuicao.quantidadePaineis === 1 && distribuicao.paineis[0].resultadoViga; as viga) {

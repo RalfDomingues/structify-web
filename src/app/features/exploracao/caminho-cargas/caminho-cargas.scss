@@ -13,6 +13,7 @@
 .elemento[data-tipo=PAREDE] { font-size: clamp(.48rem, .85vw, .82rem); }
 .elemento[data-tipo=LAJE] { background: #dce8e5; }
 .elemento[data-tipo=VIGA] { background: #798b85; color: white; font-size: .7rem; }
+.elemento[data-id^=barrote-] .rotulo-elemento { display: none; }
 .elemento[data-tipo=PILAR] { background: #596970; color: white; font-size: .62rem; z-index: 3; }
 .elemento[data-tipo=PILAR] .rotulo-elemento { min-width: 1rem; padding: .3rem .08rem; border-radius: .25rem; background: #405159; writing-mode: vertical-rl; white-space: nowrap; box-shadow: 0 0 0 1px #ffffff42; }
 .elemento[data-tipo=APOIO] { clip-path: polygon(50% 0, 100% 100%, 0 100%); border-style: dashed; background: #d7dfdc; color: #25332e; font-size: 0; }

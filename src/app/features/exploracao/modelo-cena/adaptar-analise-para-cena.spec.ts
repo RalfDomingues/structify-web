@@ -2,6 +2,50 @@ import { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 
 describe('adaptarAnaliseParaCena', () => {
+	it('liga painel, baldrame, frechal, barrote e esteios sem converter o piso em concreto', () => {
+		const analise = criarAnaliseCompleta();
+		const vedacao = { areaTabuas: 5.7, metrosMataJuntas: 38, volumeTabuas: .1425,
+			volumeMataJuntas: .02736, volumeTotal: .16986, pesoProprio: .916, cargaLinearMedia: .229,
+			memoriaCalculo: 'Inventário recortado.', fonte: 'Batista; IPT.', limitacoes: 'Preliminar.' };
+		const viga = { vao: 4, largura: .06, altura: .16, cargaLinearPesoProprio: .052,
+			parcelasCarga: [{ codigo: 'PESO_PROPRIO', descricao: 'Peso próprio', valorLinear: .052,
+				natureza: 'PERMANENTE', memoriaCalculo: 'Seção × peso específico.' }],
+			cargaLinearTotal: .052, cargaTotal: .208, momentoFletorMaximo: .104,
+			cortanteMaximo: .104, reacaoApoioA: .104, reacaoApoioB: .104,
+			estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'qL²/8.', fonte: 'Melo.', limitacoes: 'Sem resistência.' };
+		analise.casaAraucaria = {
+			paineis: [{ indice: 1, inicio: 0, fim: 4, inicioVedacao: .19, fimVedacao: 3.905, vedacao }],
+			inventarioEstrutura: { pecas: [
+				{ tipo: 'BALDRAME', indice: 1, inicioHorizontal: 0, fimHorizontal: 4, comprimento: 4,
+					altura: 0, larguraSecao: .06, alturaOuProfundidadeSecao: .16, volume: .0384, pesoProprio: .207 },
+				{ tipo: 'FRECHAL', indice: 1, inicioHorizontal: 0, fimHorizontal: 4, comprimento: 4,
+					altura: 0, larguraSecao: .06, alturaOuProfundidadeSecao: .16, volume: .0384, pesoProprio: .207 },
+				...([0, 4] as const).map((eixo, indice) => ({ tipo: 'PILAR' as const, indice: indice + 1,
+					inicioHorizontal: eixo, fimHorizontal: eixo, comprimento: 0, altura: 3,
+					larguraSecao: .19, alturaOuProfundidadeSecao: .19, volume: .1083, pesoProprio: .584 })),
+			], volumeTotal: .2934, pesoProprioTotal: 1.582, memoriaCalculo: 'Peças independentes.',
+				fonte: 'Batista.', limitacoes: 'Hipótese.' },
+			solicitacoes: { baldrames: [viga], frechais: [viga], cargasAxiaisPilares: [1.1, 1.1],
+				estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Reações.', limitacoes: 'Sem resistência.' },
+			pisoSuperior: { area: 12, espessuraAssoalho: .025, profundidade: 3, volumeAssoalho: .3,
+				volumeBarrotes: .018, volumeTotal: .318, pesoAssoalhoPorArea: .135, sobrecargaUsoPorArea: 1.5,
+				barrotes: [{ indice: 1, posicaoHorizontal: 2, larguraTributaria: 4, indicePainel: 1,
+					volume: .018, solicitacao: viga, reacaoApoioExterno: .104 }],
+				reacoesNoFrechalPorPainel: [.104], estadoVerificacaoEstrutural: 'NAO_VERIFICADO',
+				memoriaCalculo: 'Área tributária.', fonte: 'Batista.', limitacoes: 'Apoio externo.' },
+			volumeVedacao: .16986, volumeTotalMadeira: .78126,
+			fonte: 'Batista.', hipotese: 'Vãos preliminares.', limitacoes: 'Sem verificação.' };
+		const cena = adaptarAnaliseParaCena({ comprimento: 4, altura: 3, espessura: .1,
+			material: 'Casa de Araucária', portas: 0, janelas: 0 }, analise);
+		const ids = new Set(cena.elementos.map((elemento) => elemento.id));
+		expect(['painel-1', 'baldrame-1', 'frechal-1', 'pilar-1', 'pilar-2',
+			'piso-superior', 'barrote-1', 'apoio-externo-piso'].every((id) => ids.has(id))).toBe(true);
+		expect(cena.vinculos).toContainEqual({ origemId: 'painel-1', destinoId: 'baldrame-1', rotulo: 'peso da vedação' });
+		expect(cena.vinculos).toContainEqual({ origemId: 'barrote-1', destinoId: 'frechal-1', rotulo: 'reação nesta parede' });
+		expect(cena.vinculos.every((vinculo) => ids.has(vinculo.origemId) && ids.has(vinculo.destinoId))).toBe(true);
+		expect(cena.elementos.find((elemento) => elemento.id === 'piso-superior')?.resultados
+			.some((resultado) => resultado.rotulo.includes('concreto'))).toBe(false);
+	});
   it('mostra quantitativos e carga reais de cada painel de madeira sem rateio da parede inteira', () => {
     const analise = criarAnaliseCompleta();
     analise.areaLiquida = 22.8;

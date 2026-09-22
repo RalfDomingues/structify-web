@@ -7,7 +7,7 @@
     <div class="projecao" role="group" aria-label="Projeção esquemática do caminho de cargas">
       @for (elemento of cena().elementos; track elemento.id) {
         <button type="button" class="elemento" [class.selecionado]="elementoSelecionado()?.id === elemento.id"
-          [attr.data-tipo]="elemento.tipo" [style.left.%]="elemento.posicao.x" [style.top.%]="elemento.posicao.y"
+          [attr.data-tipo]="elemento.tipo" [attr.data-id]="elemento.id" [attr.aria-label]="elemento.rotulo" [style.left.%]="elemento.posicao.x" [style.top.%]="elemento.posicao.y"
           [style.width.%]="elemento.posicao.largura" [style.height.%]="elemento.posicao.altura"
           (click)="selecionar(elemento.id)" [attr.aria-pressed]="elementoSelecionado()?.id === elemento.id">
           <span class="rotulo-elemento" [class.rotulo-externo]="elemento.posicaoRotulo?.externo"
