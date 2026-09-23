@@ -229,6 +229,8 @@ export class App implements OnInit {
       janelas: aberturas.filter((abertura) => abertura.tipo === 'JANELA').reduce((total, abertura) => total + abertura.quantidade, 0),
       aberturas,
       areaLaje: comprimentoLaje !== null && larguraLaje !== null ? comprimentoLaje * larguraLaje : null,
+      comprimentoLaje,
+      larguraLaje,
       espessuraLaje: viga?.espessuraLaje == null ? null : this.converterParaMetros(viga.espessuraLaje, viga.unidadeEspessuraLaje ?? 'cm'),
     };
 
@@ -1445,5 +1447,7 @@ interface ConfiguracaoAnalisada {
   janelas: number;
   aberturas: AberturaRequest[];
   areaLaje?: number | null;
+  comprimentoLaje?: number | null;
+  larguraLaje?: number | null;
   espessuraLaje?: number | null;
 }

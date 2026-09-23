@@ -1,11 +1,12 @@
 import { AberturaRequest, AnaliseGeometricaResponse, ResultadoPilar, ResultadoViga, ResultadoVedacaoMadeiraPainel } from '../../../core/api/analise-geometrica.models';
 import { CenaAnalise, ElementoCena, GrupoResultadoCena, ResultadoCena } from './modelo-cena';
 import { formatarNumeroResultado } from '../../../shared/formatacao/numero-resultado';
+import { formatarDimensaoLinear, formatarDimensoes } from '../../../shared/formatacao/dimensao-linear';
 
 export interface ConfiguracaoCena {
   comprimento: number; altura: number; espessura: number; material: string;
   portas: number; janelas: number; aberturas?: AberturaRequest[];
-  areaLaje?: number | null; espessuraLaje?: number | null;
+  areaLaje?: number | null; comprimentoLaje?: number | null; larguraLaje?: number | null; espessuraLaje?: number | null;
 }
 
 export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse): CenaAnalise {
@@ -55,7 +56,7 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
       posicao: { x: 8 + inicioPilar / configuracao.comprimento * 84, y: 18,
         largura: Math.max(.8, (fimPilar - inicioPilar) / configuracao.comprimento * 84), altura: 50 },
       resultados: pilar ? resultadosPilar(pilar, pilarDistribuido.paineisConectados, pilarDistribuido.indice, analise) : [resultado(
-        'Posição proposta', `${formatar(pilarDistribuido.posicaoLongitudinal)} m`, 'GEOMETRIA', 'NAO_VERIFICADO',
+        'Posição proposta', formatarDimensaoLinear(pilarDistribuido.posicaoLongitudinal), 'GEOMETRIA', 'NAO_VERIFICADO',
         `Painéis conectados: ${pilarDistribuido.paineisConectados.join(' e ')}.`, distribuicao?.memoriaCalculo ?? 'Apoio nas extremidades do painel.',
         distribuicao?.fonte ?? 'Melo (2013).', distribuicao?.limitacoes ?? 'Pilar ainda não calculado.')],
     });
@@ -100,7 +101,10 @@ function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: A
 					: escala(peca.inicioHorizontal) - largura / 2
 			: escala(peca.inicioHorizontal);
 		const resultados: ResultadoCena[] = [
-			resultado('Seção de madeira', `${formatar(peca.larguraSecao)} × ${formatar(peca.alturaOuProfundidadeSecao)} m`,
+			resultado('Dimensões da peça', formatarDimensoes(
+				{ nome: 'Altura', metros: peca.tipo === 'PILAR' ? peca.altura : peca.alturaOuProfundidadeSecao },
+				{ nome: 'Largura', metros: peca.larguraSecao },
+				{ nome: peca.tipo === 'PILAR' ? 'Profundidade' : 'Comprimento', metros: peca.tipo === 'PILAR' ? peca.alturaOuProfundidadeSecao : peca.comprimento }),
 				'GEOMETRIA', 'NAO_VERIFICADO', `Peça ${peca.tipo} ${peca.indice}.`,
 				casa.inventarioEstrutura.memoriaCalculo, casa.inventarioEstrutura.fonte,
 				casa.inventarioEstrutura.limitacoes, { hipotese: casa.hipotese }),
@@ -139,8 +143,10 @@ function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: A
 		const piso = casa.pisoSuperior;
 		elementos.push({ id: 'piso-superior', tipo: 'LAJE', rotulo: 'Laje/piso superior de madeira', rotuloCurto: 'Laje/piso',
 			posicao: { x: 8, y: 1, largura: 84, altura: 8 }, resultados: [
-			resultado('Área de tábuas', `${formatar(piso.area)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
-				'Comprimento da parede × profundidade informada.', piso.memoriaCalculo, piso.fonte, piso.limitacoes),
+			resultado('Dimensões do piso', formatarDimensoes(
+				{ nome: 'Altura', metros: piso.espessuraAssoalho }, { nome: 'Largura', metros: piso.profundidade },
+				{ nome: 'Comprimento', metros: piso.area / piso.profundidade }), 'GEOMETRIA', 'NAO_SE_APLICA',
+				'Assoalho superior: espessura × profundidade × comprimento da parede.', piso.memoriaCalculo, piso.fonte, piso.limitacoes),
 			resultado('Tábuas de assoalho', `${Math.ceil(piso.profundidade / .3)} un`, 'QUANTITATIVO', 'NAO_SE_APLICA',
 				'Módulo provisório de 0,30 m na profundidade.', 'Quantidade = teto(profundidade / 0,30 m).', piso.fonte, piso.limitacoes),
 			resultado('Peso próprio', `${formatar(piso.pesoAssoalhoPorArea)} kN/m²`, 'SOLICITACAO', 'NAO_VERIFICADO',
@@ -153,13 +159,13 @@ function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: A
 			const solicitacao = barrote.solicitacao;
 			elementos.push({ id, tipo: 'VIGA', rotulo: `Barrote superior ${barrote.indice}`,
 				posicao: { x: escala(barrote.posicaoHorizontal) - 1.1, y: 10, largura: 2.2, altura: 5 }, resultados: [
-					resultado('Vão e seção', `${formatar(solicitacao.vao)} m · ${formatar(solicitacao.largura)} × ${formatar(solicitacao.altura)} m`,
+					resultado('Dimensões do barrote', formatarDimensoes(
+						{ nome: 'Altura', metros: solicitacao.altura }, { nome: 'Largura', metros: solicitacao.largura },
+						{ nome: 'Comprimento', metros: solicitacao.vao }),
 						'GEOMETRIA', 'NAO_VERIFICADO', `Faixa tributária ${formatar(barrote.larguraTributaria)} m.`,
 						piso.memoriaCalculo, piso.fonte, piso.limitacoes),
 					resultado('Quantidade de peças', '1 un', 'QUANTITATIVO', 'NAO_SE_APLICA',
 						'Seção e profundidade do piso.', 'Um barrote corresponde a uma peça geométrica.', piso.fonte, piso.limitacoes),
-					resultado('Largura tributária', `${formatar(barrote.larguraTributaria)} m`, 'GEOMETRIA', 'NAO_SE_APLICA',
-						'Faixa do assoalho atribuída a este barrote.', piso.memoriaCalculo, piso.fonte, piso.limitacoes),
 					resultado('Peso próprio', `${formatar(solicitacao.cargaLinearPesoProprio)} kN/m`, 'SOLICITACAO',
 						'NAO_VERIFICADO', 'Seção e peso específico da madeira.', solicitacao.memoriaCalculo,
 						solicitacao.fonte, solicitacao.limitacoes),
@@ -188,19 +194,19 @@ function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: A
 }
 
 const ORDEM_RESULTADOS: Partial<Record<ElementoCena['tipo'], string[]>> = {
-  PAREDE: ['Área líquida total', 'Área líquida do painel', 'Volume líquido', 'Material estimado', 'Ação linear preliminar da parede sobre eventual viga'],
-  ABERTURA: ['Área descontada', 'Volume descontado'],
-  VERGA: ['Seção preliminar', 'Área da seção', 'Volume geométrico da peça', 'Consumo estimado da peça pré-moldada', 'Carga da alvenaria acima do vão', 'Reação lateral esquerda', 'Reação lateral direita'],
-  CONTRAVERGA: ['Seção preliminar', 'Área da seção', 'Volume geométrico da peça', 'Consumo estimado da peça pré-moldada'],
-  LAJE: ['Área de influência', 'Volume geométrico de concreto', 'Consumo estimado de concreto C25', 'Peso próprio da laje', 'Sobrecarga da laje'],
-  VIGA: ['Seção inicial', 'Área da seção', 'Altura estimada antes do arredondamento', 'Volume geométrico de concreto', 'Consumo estimado de concreto C25', 'Carga total', 'Momento máximo', 'Cortante máximo', 'Reação no apoio A', 'Reação no apoio B'],
+  PAREDE: ['Dimensões da parede', 'Dimensões do painel', 'Material estimado', 'Ação linear preliminar da parede sobre eventual viga'],
+  ABERTURA: ['Dimensões da abertura'],
+  VERGA: ['Dimensões da peça', 'Volume geométrico da peça', 'Consumo estimado da peça pré-moldada', 'Carga da alvenaria acima do vão', 'Reação lateral esquerda', 'Reação lateral direita'],
+  CONTRAVERGA: ['Dimensões da peça', 'Volume geométrico da peça', 'Consumo estimado da peça pré-moldada'],
+  LAJE: ['Dimensões da laje', 'Dimensões do piso', 'Volume geométrico de concreto', 'Consumo estimado de concreto C25', 'Peso próprio da laje', 'Sobrecarga da laje'],
+  VIGA: ['Dimensões da viga', 'Dimensões da peça', 'Dimensões do barrote', 'Volume geométrico de concreto', 'Consumo estimado de concreto C25', 'Carga total', 'Momento máximo', 'Cortante máximo', 'Reação no apoio A', 'Reação no apoio B'],
   APOIO: ['Posição proposta'],
-  PILAR: ['Seção preliminar', 'Área adotada', 'Área teórica', 'Volume geométrico de concreto', 'Consumo estimado de concreto C25', 'Solicitação total de cálculo', 'Solicitação da viga', 'Peso próprio do pilar'],
+  PILAR: ['Dimensões do pilar', 'Dimensões da peça', 'Volume geométrico de concreto', 'Consumo estimado de concreto C25', 'Solicitação total de cálculo', 'Solicitação da viga', 'Peso próprio do pilar'],
 };
 
 const RESULTADO_PRINCIPAL: Partial<Record<ElementoCena['tipo'], string>> = {
-  PAREDE: 'Área líquida total', ABERTURA: 'Área descontada', VERGA: 'Seção preliminar',
-  CONTRAVERGA: 'Seção preliminar', LAJE: 'Peso próprio da laje', VIGA: 'Carga total',
+  PAREDE: 'Dimensões da parede', ABERTURA: 'Dimensões da abertura', VERGA: 'Dimensões da peça',
+  CONTRAVERGA: 'Dimensões da peça', LAJE: 'Peso próprio da laje', VIGA: 'Carga total',
   APOIO: 'Posição proposta', PILAR: 'Solicitação total de cálculo',
 };
 
@@ -227,13 +233,12 @@ function adicionarElementosVao(elementos: ElementoCena[], vinculos: CenaAnalise[
         altura: alturaVisual,
       },
       resultados: [
-        resultado('Seção preliminar', `${formatar(elemento.espessuraAdotada)} × ${formatar(elemento.altura)} m`,
+        resultado('Dimensões da peça', formatarDimensoes(
+          { nome: 'Altura', metros: elemento.altura }, { nome: 'Largura', metros: elemento.espessuraAdotada },
+          { nome: 'Comprimento', metros: elemento.comprimento }),
           'GEOMETRIA', elemento.estadoVerificacaoEstrutural,
           `Abertura ${elemento.indiceAbertura}; vão e posição informados pelo usuário.`, elemento.memoriaCalculo,
           elemento.fonte, elemento.limitacoes),
-        resultado('Área da seção', `${formatar(elemento.espessuraAdotada * elemento.altura)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
-          `Espessura ${formatar(elemento.espessuraAdotada)} m e altura ${formatar(elemento.altura)} m.`, 'A = b × h.',
-          'Geometria derivada das dimensões calculadas da peça.', 'Área geométrica; não representa armadura ou capacidade resistente.'),
         resultado('Volume geométrico da peça', litros(elemento.comprimento * elemento.espessuraAdotada * elemento.altura),
           'QUANTITATIVO', 'NAO_SE_APLICA', `Comprimento ${formatar(elemento.comprimento)} m e seção calculada.`,
           `V = L × b × h = ${formatarMetrosCubicos(elemento.comprimento * elemento.espessuraAdotada * elemento.altura)} m³ × 1000 L/m³.`,
@@ -318,9 +323,13 @@ function adicionarVigas(elementos: ElementoCena[], vinculos: { origemId: string;
   const possuiLaje = vigas[0].parcelasCarga.some((parcela) => parcela.codigo.startsWith('LAJE_'));
   if (possuiLaje) {
     const resultadosLaje: ResultadoCena[] = [];
-    if (configuracao.areaLaje != null) resultadosLaje.push(resultado('Área de influência', `${formatar(configuracao.areaLaje)} m²`,
-      'GEOMETRIA', 'NAO_SE_APLICA', 'Comprimento e largura informados para a laje.', 'A = comprimento × largura.',
-      'Geometria informada pelo usuário.', 'Área de influência simplificada; não representa a geometria completa da laje.'));
+    if (configuracao.comprimentoLaje != null && configuracao.larguraLaje != null) resultadosLaje.push(resultado('Dimensões da laje', formatarDimensoes(
+      { nome: 'Altura', metros: configuracao.espessuraLaje ?? 0 },
+      { nome: 'Largura', metros: configuracao.larguraLaje },
+      { nome: 'Comprimento', metros: configuracao.comprimentoLaje }),
+      'GEOMETRIA', 'NAO_SE_APLICA', 'Espessura × largura × comprimento informados para a laje.',
+      'Dimensões originais convertidas para metros; nenhuma lateral é reconstruída pela área.',
+      'Geometria informada pelo usuário.', 'Faixa de influência simplificada; não representa a geometria completa da laje.'));
     if (configuracao.areaLaje != null && configuracao.espessuraLaje != null) resultadosLaje.push(resultado(
       'Volume geométrico de concreto', litros(configuracao.areaLaje * configuracao.espessuraLaje), 'QUANTITATIVO', 'NAO_SE_APLICA',
       `Área ${formatar(configuracao.areaLaje)} m² e espessura ${formatar(configuracao.espessuraLaje)} m.`,
@@ -370,14 +379,12 @@ function adicionarAberturas(elementos: ElementoCena[], vinculos: { origemId: str
 		const escalaVertical = analise.casaAraucaria ? 46 : 50;
     elementos.push({ id, tipo: 'ABERTURA', rotulo: `${abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'} ${numero}`,
       posicao: { x: 8 + inicioMetros / configuracao.comprimento * 84, y: baseVisual - (baseMetros + abertura.altura) / configuracao.altura * escalaVertical, largura, altura: abertura.altura / configuracao.altura * escalaVertical },
-      resultados: [resultado('Área descontada', `${formatar(abertura.largura * abertura.altura)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
-        `${abertura.largura} × ${abertura.altura} m; centro em ${formatar(centroHorizontal)} m e base em ${formatar(baseMetros)} m.`,
+      resultados: [resultado('Dimensões da abertura', formatarDimensoes(
+        { nome: 'Altura', metros: abertura.altura }, { nome: 'Largura', metros: abertura.largura },
+        { nome: 'Profundidade', metros: configuracao.espessura }), 'GEOMETRIA', 'NAO_SE_APLICA',
+        `Centro em ${formatarDimensaoLinear(centroHorizontal)} e base em ${formatarDimensaoLinear(baseMetros)}.`,
         analise.memoriaCalculoAberturas, 'Geometria informada pelo usuário.',
-        'A carga é uma estimativa preliminar; consulte a limitação geral do produto para o alcance da análise.'),
-        resultado('Volume descontado', litros(abertura.largura * abertura.altura * configuracao.espessura), 'GEOMETRIA', 'NAO_SE_APLICA',
-          `Área da abertura e espessura ${formatar(configuracao.espessura)} m.`,
-          `V = largura × altura × espessura = ${formatarMetrosCubicos(abertura.largura * abertura.altura * configuracao.espessura)} m³ × 1000 L/m³.`,
-          'Geometria informada pelo usuário.', 'Volume vazio descontado da parede; não é quantitativo de material.')],
+        'A carga é uma estimativa preliminar; consulte a limitação geral do produto para o alcance da análise.')],
     });
     vinculos.push({ origemId: id, destinoId: analise.casaAraucaria && quantidadePaineis === 1 ? 'painel-1'
 			: quantidadePaineis === 1 ? 'parede'
@@ -400,21 +407,16 @@ function criarResultadosParede(configuracao: ConfiguracaoCena, analise: AnaliseG
   }, 0);
   const areaLiquida = madeira ? madeira.areaTabuas
     : painelIndividual ? comprimento * configuracao.altura - areaAberturasCalculadaNaTela : analise.areaLiquida;
-  const areaAberturas = madeira ? comprimento * configuracao.altura - madeira.areaTabuas : areaAberturasCalculadaNaTela;
   const proporcaoMaterial = analise.areaLiquida > 0 ? areaLiquida / analise.areaLiquida : 0;
   const quantidadeMaterial = madeira ? madeira.areaTabuas
     : painelIndividual ? analise.estimativaMaterial.quantidade * proporcaoMaterial : analise.estimativaMaterial.quantidade;
   return [
-    resultado(painelIndividual ? 'Área líquida do painel' : 'Área líquida total', `${formatar(areaLiquida)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
-      `${formatar(comprimento)} × ${formatar(configuracao.altura)} m; ${formatar(areaAberturas)} m² de aberturas no trecho.`,
+    resultado(painelIndividual ? 'Dimensões do painel' : 'Dimensões da parede', formatarDimensoes(
+      { nome: 'Altura', metros: configuracao.altura }, { nome: 'Largura', metros: comprimento },
+      { nome: 'Profundidade', metros: configuracao.espessura }), 'GEOMETRIA', 'NAO_SE_APLICA',
+      `Trecho de ${formatarDimensaoLinear(inicioPainel)} a ${formatarDimensaoLinear(fimPainel)}; aberturas descontadas no quantitativo.`,
       painelIndividual ? 'Área bruta do painel menos a área das aberturas contidas no trecho.' : analise.memoriaCalculoAberturas,
       'Aberturas são descontadas da área bruta.', 'Geometria simplificada de uma única parede.'),
-    resultado(madeira ? 'Volume geométrico do envelope' : 'Volume líquido', litros(areaLiquida * configuracao.espessura), 'GEOMETRIA', 'NAO_SE_APLICA',
-      `Área líquida ${formatar(areaLiquida)} m² e espessura ${formatar(configuracao.espessura)} m.`,
-      `V = A líquida × e = ${formatarMetrosCubicos(areaLiquida * configuracao.espessura)} m³ × 1000 L/m³.`,
-      'Geometria calculada pela API.', madeira
-        ? 'Envelope geométrico; o volume instalado de tábuas e mata-juntas aparece separadamente.'
-        : 'Volume geométrico; não equivale ao volume comercial dos componentes.'),
     ...(madeira ? [
 		resultado('Tábuas de fechamento', `${madeira.quantidadeTabuas ?? Math.ceil(madeira.areaTabuas / (configuracao.altura * .3))} un`, 'QUANTITATIVO', 'NAO_SE_APLICA',
         `Painel de ${formatar(inicioPainel)} a ${formatar(fimPainel)} m.`, madeira.memoriaCalculo,
@@ -451,19 +453,16 @@ function criarResultadosParede(configuracao: ConfiguracaoCena, analise: AnaliseG
 
 function resultadosViga(viga: ResultadoViga, indice: number, analise: AnaliseGeometricaResponse): ResultadoCena[] {
   const resultados: ResultadoCena[] = [
-    resultado('Seção inicial', `${formatar(viga.largura)} × ${formatar(viga.alturaAdotada)} m`, 'GEOMETRIA', viga.estadoVerificacaoEstrutural,
+    resultado('Dimensões da viga', formatarDimensoes(
+      { nome: 'Altura', metros: viga.alturaAdotada }, { nome: 'Largura', metros: viga.largura },
+      { nome: 'Comprimento', metros: viga.vao }), 'GEOMETRIA', viga.estadoVerificacaoEstrutural,
       `Vão ${formatar(viga.vao)} m e fck ${formatar(viga.fck)} MPa.`, viga.memoriaCalculo, viga.fonte, viga.limitacoes),
-    resultado('Área da seção', `${formatar(viga.largura * viga.alturaAdotada)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
-      `Largura ${formatar(viga.largura)} m e altura ${formatar(viga.alturaAdotada)} m.`, 'A = b × h.',
-      'Geometria derivada da seção adotada.', 'Área geométrica; não representa capacidade resistente.'),
     resultado('Volume geométrico de concreto', litros(viga.largura * viga.alturaAdotada * viga.vao), 'QUANTITATIVO', 'NAO_SE_APLICA',
       `Seção adotada e vão ${formatar(viga.vao)} m.`,
       `V = b × h × L = ${formatarMetrosCubicos(viga.largura * viga.alturaAdotada * viga.vao)} m³ × 1000 L/m³.`, 'Geometria derivada da seção adotada.',
       'Não inclui perdas, armadura, formas ou detalhamento executivo.'),
     ...resultadoConsumoMaterial(analise, 'Concreto usinado bombeável C25', `Viga ${indice}`,
       'Consumo estimado de concreto C25'),
-    resultado('Altura estimada antes do arredondamento', `${formatar(viga.alturaEstimadaSemArredondamento)} m`, 'GEOMETRIA', viga.estadoVerificacaoEstrutural,
-      `Vão ${formatar(viga.vao)} m.`, viga.memoriaCalculo, viga.fonte, viga.limitacoes),
     ...viga.parcelasCarga.map((parcela) => resultado(parcela.descricao, `${formatar(parcela.valor)} ${parcela.unidade}`, 'SOLICITACAO', viga.estadoVerificacaoEstrutural,
       parcela.natureza ?? 'Natureza não informada.', parcela.memoriaCalculo, viga.fonte, viga.limitacoes)),
     resultado('Carga total', `${formatar(viga.cargaCaracteristicaTotal)} kN/m`, 'SOLICITACAO', viga.estadoVerificacaoEstrutural,
@@ -485,12 +484,10 @@ function resultadosViga(viga: ResultadoViga, indice: number, analise: AnaliseGeo
 function resultadosPilar(pilar: ResultadoPilar, paineis: number[], indice: number,
   analise: AnaliseGeometricaResponse): ResultadoCena[] {
   return [
-    resultado('Seção preliminar', `${formatar(pilar.menorDimensao)} × ${formatar(pilar.maiorDimensao)} m`, 'GEOMETRIA', pilar.estadoVerificacaoEstrutural,
+    resultado('Dimensões do pilar', formatarDimensoes(
+      { nome: 'Altura', metros: pilar.alturaLivre }, { nome: 'Largura', metros: pilar.menorDimensao },
+      { nome: 'Profundidade', metros: pilar.maiorDimensao }), 'GEOMETRIA', pilar.estadoVerificacaoEstrutural,
       `Painéis conectados: ${paineis.join(' e ')}.`, pilar.memoriaCalculo, pilar.fonte, pilar.limitacoes),
-    resultado('Área teórica', `${formatar(pilar.areaTeorica)} m²`, 'GEOMETRIA', pilar.estadoVerificacaoEstrutural,
-      `Altura livre ${formatar(pilar.alturaLivre)} m e posição ${pilar.posicao}.`, pilar.memoriaCalculo, pilar.fonte, pilar.limitacoes),
-    resultado('Área adotada', `${formatar(pilar.areaAdotada)} m²`, 'GEOMETRIA', pilar.estadoVerificacaoEstrutural,
-      `Coeficiente de posição ${formatar(pilar.coeficienteCorrecaoPosicao)} e γn ${formatar(pilar.coeficienteAdicionalGammaN)}.`, pilar.memoriaCalculo, pilar.fonte, pilar.limitacoes),
     resultado('Volume geométrico de concreto', litros(pilar.areaAdotada * pilar.alturaLivre), 'QUANTITATIVO', 'NAO_SE_APLICA',
       `Área adotada ${formatar(pilar.areaAdotada)} m² e altura livre ${formatar(pilar.alturaLivre)} m.`,
       `V = A × H = ${formatarMetrosCubicos(pilar.areaAdotada * pilar.alturaLivre)} m³ × 1000 L/m³.`,

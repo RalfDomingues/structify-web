@@ -50,6 +50,9 @@ describe('adaptarAnaliseParaCena', () => {
 			.some((resultado) => resultado.rotulo.includes('concreto'))).toBe(false);
 		const porta = cena.elementos.find((elemento) => elemento.id === 'porta-1')!;
 		expect(porta.posicao.y + porta.posicao.altura).toBeCloseTo(66, 6);
+		expect(cena.elementos.flatMap((elemento) => elemento.resultados)
+			.filter((resultado) => resultado.natureza === 'GEOMETRIA')
+			.every((resultado) => !resultado.valor.includes('m²') && !resultado.valor.includes('m³'))).toBe(true);
 	});
   it('mostra quantitativos e carga reais de cada painel de madeira sem rateio da parede inteira', () => {
     const analise = criarAnaliseCompleta();
@@ -79,7 +82,8 @@ describe('adaptarAnaliseParaCena', () => {
     expect(direito.resultados.find((r) => r.rotulo === 'Peso próprio da vedação')?.valor).toBe('1,73 kN');
     expect(direito.resultados.find((r) => r.rotulo === 'Material estimado')?.rastreabilidade.regra)
       .toBe('Inventário do painel direito.');
-    expect(direito.resultados.find((r) => r.rotulo === 'Volume geométrico do envelope')).toBeDefined();
+    expect(direito.resultados.find((r) => r.rotulo === 'Dimensões do painel')?.valor)
+      .toBe('Altura 3 m × Largura 4 m × Profundidade 10 cm');
     expect(esquerdo.posicaoRotulo).not.toEqual(direito.posicaoRotulo);
   });
 
@@ -95,8 +99,11 @@ describe('adaptarAnaliseParaCena', () => {
     };
     const cena = adaptarAnaliseParaCena(
       { comprimento: 8, altura: 2.8, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 0,
-        areaLaje: 8, espessuraLaje: .1 }, analise,
+        areaLaje: 8, comprimentoLaje: 4, larguraLaje: 2, espessuraLaje: .1 }, analise,
     );
+		expect(cena.elementos.flatMap((elemento) => elemento.resultados)
+			.filter((resultado) => resultado.natureza === 'GEOMETRIA')
+			.every((resultado) => !resultado.valor.includes('m²') && !resultado.valor.includes('m³'))).toBe(true);
     for (const [id, valor] of [['viga-1', '847,11 L'], ['pilar-1', '146,70 L'], ['laje', '882,40 L']]) {
       const consumo = cena.elementos.find((elemento) => elemento.id === id)?.resultados
         .find((resultado) => resultado.rotulo === 'Consumo estimado de concreto C25');
@@ -108,7 +115,7 @@ describe('adaptarAnaliseParaCena', () => {
   it('deve representar o caminho completo sem depender do renderizador', () => {
     const cena = adaptarAnaliseParaCena(
       { comprimento: 8, altura: 2.8, espessura: 0.09, material: 'Bloco cerâmico', portas: 1, janelas: 2,
-        areaLaje: 24, espessuraLaje: .12,
+        areaLaje: 24, comprimentoLaje: 8, larguraLaje: 3, espessuraLaje: .12,
         aberturas: [
           { tipo: 'PORTA', largura: .9, altura: 2.1, quantidade: 1 },
           { tipo: 'JANELA', largura: 1.2, altura: 1.2, quantidade: 2 },
@@ -129,25 +136,28 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.find((elemento) => elemento.id === 'viga-1')?.resultados)
       .toEqual(expect.arrayContaining([expect.objectContaining({ rotulo: 'Momento máximo', natureza: 'SOLICITACAO' })]));
     expect(cena.elementos.find((elemento) => elemento.id === 'viga-1')?.resultados.map((resultado) => resultado.rotulo))
-      .toEqual(expect.arrayContaining(['Altura estimada antes do arredondamento', 'Cortante máximo', 'Reação no apoio A', 'Reação no apoio B']));
+      .toEqual(expect.arrayContaining(['Cortante máximo', 'Reação no apoio A', 'Reação no apoio B']));
+		expect(cena.elementos.find((elemento) => elemento.id === 'laje')?.resultados
+			.find((resultado) => resultado.rotulo === 'Dimensões da laje')?.valor)
+			.toBe('Altura 12 cm × Largura 3 m × Comprimento 8 m');
     const viga = cena.elementos.find((elemento) => elemento.id === 'viga-1')!;
     expect(viga.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo).toBe('Carga total');
-    expect([...viga.resultados].sort((a, b) => a.ordem - b.ordem)[0].rotulo).toBe('Seção inicial');
+    expect([...viga.resultados].sort((a, b) => a.ordem - b.ordem)[0].rotulo).toBe('Dimensões da viga');
     const pilar = cena.elementos.find((elemento) => elemento.id === 'pilar-1')!;
     expect(pilar.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo)
       .toBe('Solicitação total de cálculo');
     expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.resultados.map((resultado) => resultado.rotulo))
-      .toEqual(expect.arrayContaining(['Área líquida total', 'Volume líquido', 'Material estimado']));
+      .toEqual(expect.arrayContaining(['Dimensões da parede', 'Material estimado']));
     expect(viga.resultados.map((resultado) => resultado.rotulo))
-      .toEqual(expect.arrayContaining(['Área da seção', 'Volume geométrico de concreto']));
+      .toEqual(expect.arrayContaining(['Dimensões da viga', 'Volume geométrico de concreto']));
     expect(viga.resultados.find((resultado) => resultado.rotulo === 'Volume geométrico de concreto')?.valor)
       .toContain('L');
     expect(viga.resultados.find((resultado) => resultado.rotulo === 'Volume geométrico de concreto')?.rastreabilidade.regra)
       .toContain('m³ × 1000 L/m³');
     expect(pilar.resultados.map((resultado) => resultado.rotulo))
-      .toEqual(expect.arrayContaining(['Área adotada', 'Volume geométrico de concreto']));
+      .toEqual(expect.arrayContaining(['Dimensões do pilar', 'Volume geométrico de concreto']));
     expect(cena.elementos.find((elemento) => elemento.id === 'laje')?.resultados.map((resultado) => resultado.rotulo))
-      .toEqual(expect.arrayContaining(['Área de influência', 'Volume geométrico de concreto', 'Sobrecarga da laje']));
+      .toEqual(expect.arrayContaining(['Dimensões da laje', 'Volume geométrico de concreto', 'Sobrecarga da laje']));
   });
 
   it('deve manter uma cena válida quando a análise possuir somente a parede', () => {
@@ -172,8 +182,8 @@ describe('adaptarAnaliseParaCena', () => {
 
     const janela = cena.elementos.find((elemento) => elemento.id === 'janela-1')!;
     expect(janela.posicao).toEqual({ x: 60.5, y: 30.5, largura: 21, altura: 12.5 });
-    expect(janela.resultados[0].rastreabilidade.entrada).toContain('centro em 6,00 m');
-    expect(janela.resultados[0].rastreabilidade.entrada).toContain('base em 2,00 m');
+    expect(janela.resultados[0].rastreabilidade.entrada).toContain('Centro em 6 m');
+    expect(janela.resultados[0].rastreabilidade.entrada).toContain('base em 2 m');
   });
 
   it('deve representar verga e contraverga derivadas como elementos selecionaveis', () => {
@@ -217,7 +227,7 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados[0].rastreabilidade.fonte)
       .toBe('SINAPI.');
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados.map((resultado) => resultado.rotulo))
-      .toEqual(expect.arrayContaining(['Área da seção', 'Volume geométrico da peça',
+      .toEqual(expect.arrayContaining(['Dimensões da peça', 'Volume geométrico da peça',
         'Peso próprio da contraverga', 'Pressão média na base']));
     expect(cena.elementos.find((elemento) => elemento.id === 'verga-1')?.resultados
       .find((resultado) => resultado.rotulo === 'Consumo estimado da peça pré-moldada')?.valor).toBe('14,00 L');
@@ -376,8 +386,10 @@ describe('adaptarAnaliseParaCena', () => {
 
     const painel1 = cena.elementos.find((elemento) => elemento.id === 'painel-1')!;
     const painel2 = cena.elementos.find((elemento) => elemento.id === 'painel-2')!;
-    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Área líquida do painel')?.valor).toBe('10,00 m²');
-    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Área líquida do painel')?.valor).toBe('12,00 m²');
+    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Dimensões do painel')?.valor)
+      .toBe('Altura 3 m × Largura 4 m × Profundidade 9 cm');
+    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Dimensões do painel')?.valor)
+      .toBe('Altura 3 m × Largura 4 m × Profundidade 9 cm');
     expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('100 un');
     expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('120 un');
   });
