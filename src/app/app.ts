@@ -43,6 +43,9 @@ import { RespostaHealth, StatusApiService } from './status-api.service';
 })
 export class App implements OnInit {
   protected readonly exibirNumero = formatarNumeroResultado;
+	protected exibirQuantidade(valor: number, unidade: string): string {
+		return unidade === 'un' ? Math.ceil(valor).toLocaleString('pt-BR') : formatarNumeroResultado(valor);
+	}
   private static readonly AFASTAMENTO_OPERACIONAL_ABERTURAS = 0.05;
   private readonly analiseGeometricaService = inject(AnaliseGeometricaService);
   private readonly formBuilder = inject(FormBuilder);
@@ -56,7 +59,6 @@ export class App implements OnInit {
     espessura: [null as number | null, [Validators.required, Validators.min(0.1)]],
     unidadeEspessura: ['cm' as UnidadeComprimento],
     codigoMaterial: ['', [Validators.required]],
-		sistemaEstruturalMadeira: ['MADEIRA' as 'MADEIRA' | 'CONCRETO'],
     aberturas: this.formBuilder.array([]),
     viga: this.formBuilder.group({
       largura: [null as number | null, [Validators.min(0.01)]],
@@ -254,9 +256,8 @@ export class App implements OnInit {
           alturaLivre: configuracao.altura,
           menorDimensao: pilar?.menorDimensao == null ? null : this.converterParaMetros(pilar.menorDimensao, pilar.unidadeMenorDimensao ?? 'cm'),
         } } : {}),
-			...(estruturaMadeira ? { estruturaMadeira: {
+			...(estruturaMadeira && possuiPilar ? { estruturaMadeira: {
 				larguraPilar: this.converterParaMetros(pilar?.menorDimensao ?? 0, pilar?.unidadeMenorDimensao ?? 'cm'),
-				incluirEsteiosIntermediarios: possuiPilar,
 				pisoSuperior: viga?.larguraLaje != null && viga?.espessuraLaje != null ? {
 					profundidade: this.converterParaMetros(viga.larguraLaje, viga.unidadeLarguraLaje ?? 'm'),
 					espessura: this.converterParaMetros(viga.espessuraLaje, viga.unidadeEspessuraLaje ?? 'cm'),
@@ -476,7 +477,6 @@ export class App implements OnInit {
       espessura: null,
       unidadeEspessura: 'cm',
       codigoMaterial: this.materiais()[0]?.codigo ?? '',
-			sistemaEstruturalMadeira: 'MADEIRA',
       viga: {
         largura: null, unidadeLargura: 'cm', fck: null,
         cargaLajePorArea: null, comprimentoLaje: null, unidadeComprimentoLaje: 'm',
@@ -495,23 +495,23 @@ export class App implements OnInit {
   }
 
   protected carregarCenarioDemonstracao(): void {
-    const codigoMaterial = this.materiais().some((material) => material.codigo === 'BLOCO_CERAMICO')
-      ? 'BLOCO_CERAMICO'
-      : (this.materiais()[0]?.codigo ?? '');
+    const selecionado = this.formularioDimensoes.controls.codigoMaterial.value;
+    const codigoMaterial = ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'].includes(selecionado ?? '')
+      ? selecionado! : (this.materiais()[0]?.codigo ?? '');
+    const madeira = codigoMaterial === 'TABUA_E_MATA_JUNTA';
 
     this.formularioDimensoes.reset({
       comprimento: 8,
       unidadeComprimento: 'm',
       altura: 2.8,
       unidadeAltura: 'm',
-      espessura: 9,
+      espessura: madeira ? 10 : 9,
       unidadeEspessura: 'cm',
       codigoMaterial,
-			sistemaEstruturalMadeira: 'MADEIRA',
       viga: {
-        largura: 12, unidadeLargura: 'cm', fck: 25,
-        cargaLajePorArea: 4, comprimentoLaje: 4, unidadeComprimentoLaje: 'm',
-        larguraLaje: 2, unidadeLarguraLaje: 'm', espessuraLaje: 10, unidadeEspessuraLaje: 'cm', tipoUsoLaje: 'RESIDENCIAL_GERAL', sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
+				largura: madeira ? null : 12, unidadeLargura: 'cm', fck: madeira ? null : 25,
+				cargaLajePorArea: madeira ? null : 4, comprimentoLaje: madeira ? null : 4, unidadeComprimentoLaje: 'm',
+				larguraLaje: madeira ? 3 : 2, unidadeLarguraLaje: 'm', espessuraLaje: madeira ? 2.5 : 10, unidadeEspessuraLaje: 'cm', tipoUsoLaje: 'RESIDENCIAL_GERAL', sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
       pilar: { alturaLivre: 2.8, unidadeAlturaLivre: 'm', incluir: true, menorDimensao: 19, unidadeMenorDimensao: 'cm' },
     });
@@ -613,8 +613,7 @@ export class App implements OnInit {
   }
 
 	protected estruturaDeMadeiraSelecionada(): boolean {
-		return this.paredeDeMadeiraSelecionada()
-			&& this.formularioDimensoes.controls.sistemaEstruturalMadeira.value === 'MADEIRA';
+		return this.paredeDeMadeiraSelecionada();
 	}
 
   protected paredeDeConcretoSelecionada(): boolean {
@@ -665,6 +664,13 @@ export class App implements OnInit {
   protected volumeEmLitros(volumeMetrosCubicos: number): string {
     return formatarNumeroResultado(volumeMetrosCubicos * 1000);
   }
+
+	protected cargaPermanentePisoMadeira(): string {
+		const piso = this.formularioDimensoes.controls.viga.getRawValue();
+		if (piso.espessuraLaje == null) return '—';
+		const espessura = this.converterParaMetros(piso.espessuraLaje, piso.unidadeEspessuraLaje ?? 'cm');
+		return formatarNumeroResultado(espessura * 5.3955);
+	}
 
   protected mensagemConfiguracaoLaje(): string {
     const laje = this.formularioDimensoes.controls.viga.getRawValue();
@@ -722,7 +728,7 @@ export class App implements OnInit {
 
   protected mensagemConfiguracaoPilar(): string {
     const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
-	if (!pilar.incluir && !this.estruturaDeMadeiraSelecionada()) return '';
+	if (!pilar.incluir) return '';
     if (!this.estruturaDeMadeiraSelecionada() && !this.vigaConfigurada()) return 'Para calcular o pilar, informe primeiro os dados completos da viga.';
     const dimensao = this.converterParaMetros(pilar.menorDimensao ?? 0, pilar.unidadeMenorDimensao ?? 'cm');
 		if (this.estruturaDeMadeiraSelecionada() && dimensao <= 0) return 'Informe a largura inicial dos esteios de madeira.';
@@ -751,7 +757,7 @@ export class App implements OnInit {
 
   protected pilarConfigurado(): boolean {
     const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
-    return this.estruturaDeMadeiraSelecionada() || pilar.incluir === true;
+    return pilar.incluir === true;
   }
 
   protected aberturasParaVisualizacao(): AberturaVisual[] {
@@ -1250,8 +1256,7 @@ export class App implements OnInit {
     const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
     const dimensao = this.converterParaMetros(pilar.menorDimensao ?? 0.19, pilar.unidadeMenorDimensao ?? 'cm');
     if (dimensao <= 0 || dimensao > comprimento) return [];
-    const quantidadePaineis = this.estruturaDeMadeiraSelecionada() && !pilar.incluir
-      ? 1 : comprimento <= 7 ? 1 : Math.max(2, Math.round(comprimento / 4.5));
+    const quantidadePaineis = comprimento <= 7 ? 1 : Math.max(2, Math.round(comprimento / 4.5));
     const modulo = comprimento / quantidadePaineis;
     const faixas: FaixaPilar[] = [];
     for (let indice = 0; indice <= quantidadePaineis; indice++) {

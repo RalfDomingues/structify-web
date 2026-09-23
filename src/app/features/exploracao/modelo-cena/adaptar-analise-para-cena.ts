@@ -75,7 +75,7 @@ function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: A
 	const escala = (x: number) => 8 + x / configuracao.comprimento * 84;
 	for (const painel of casa.paineis) {
 		const id = `painel-${painel.indice}`;
-		elementos.push({ id, tipo: 'PAREDE', rotulo: `Painel de tábuas ${painel.indice}`,
+		elementos.push({ id, tipo: 'PAREDE', rotulo: `Painel ${painel.indice}`,
 			posicao: { x: escala(painel.inicioVedacao), y: 20,
 				largura: Math.max(.5, (painel.fimVedacao - painel.inicioVedacao) / configuracao.comprimento * 84), altura: 46 },
 			resultados: criarResultadosParede(configuracao, analise, painel.inicioVedacao, painel.fimVedacao,
@@ -86,6 +86,7 @@ function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: A
 			valor: `${formatar(painel.vedacao.pesoProprio)} kN`, natureza: 'PERMANENTE' });
 	}
 	adicionarAberturas(elementos, vinculos, configuracao, analise, casa.paineis.length);
+	posicionarRotulosDosPaineis(elementos);
 	for (const peca of casa.inventarioEstrutura.pecas) {
 		const tipo = peca.tipo === 'PILAR' ? 'PILAR' : 'VIGA';
 		const id = `${peca.tipo.toLowerCase()}-${peca.indice}`;
@@ -103,7 +104,7 @@ function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: A
 				'GEOMETRIA', 'NAO_VERIFICADO', `Peça ${peca.tipo} ${peca.indice}.`,
 				casa.inventarioEstrutura.memoriaCalculo, casa.inventarioEstrutura.fonte,
 				casa.inventarioEstrutura.limitacoes, { hipotese: casa.hipotese }),
-			resultado('Volume de madeira', litros(peca.volume), 'QUANTITATIVO', 'NAO_SE_APLICA',
+			resultado('Quantidade de peças', '1 un', 'QUANTITATIVO', 'NAO_SE_APLICA',
 				`Comprimento ${formatar(peca.comprimento || peca.altura)} m e seção informada.`,
 				'V = comprimento × largura × altura da seção.', casa.fonte, casa.limitacoes),
 			resultado('Peso próprio', `${formatar(peca.pesoProprio)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
@@ -127,7 +128,6 @@ function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: A
 			'NAO_VERIFICADO', 'Reações das vigas ligadas e peso próprio do esteio.',
 			casa.solicitacoes.memoriaCalculo, casa.fonte, casa.solicitacoes.limitacoes));
 		elementos.push({ id, tipo, rotulo: `${peca.tipo === 'PILAR' ? 'Esteio' : peca.tipo === 'BALDRAME' ? 'Baldrame' : 'Frechal'} ${peca.indice}`,
-			rotuloCurto: `${peca.tipo === 'PILAR' ? 'E' : peca.tipo === 'BALDRAME' ? 'B' : 'F'}${peca.indice}`,
 			posicao: { x, y: peca.tipo === 'PILAR' ? 20 : peca.tipo === 'BALDRAME' ? 66 : 15,
 				largura: Math.max(.7, largura), altura: peca.tipo === 'PILAR' ? 46 : 4 }, resultados });
 		if (calculo) {
@@ -137,22 +137,17 @@ function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: A
 	}
 	if (casa.pisoSuperior) {
 		const piso = casa.pisoSuperior;
-		elementos.push({ id: 'piso-superior', tipo: 'LAJE', rotulo: 'Assoalho superior de madeira', rotuloCurto: 'Piso',
+		elementos.push({ id: 'piso-superior', tipo: 'LAJE', rotulo: 'Laje/piso superior de madeira', rotuloCurto: 'Laje/piso',
 			posicao: { x: 8, y: 1, largura: 84, altura: 8 }, resultados: [
 			resultado('Área de tábuas', `${formatar(piso.area)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
 				'Comprimento da parede × profundidade informada.', piso.memoriaCalculo, piso.fonte, piso.limitacoes),
-			resultado('Volume de tábuas', litros(piso.volumeAssoalho), 'QUANTITATIVO', 'NAO_SE_APLICA',
-				'Espessura das tábuas informada.', 'Volume = área × espessura.', piso.fonte, piso.limitacoes),
+			resultado('Tábuas de assoalho', `${Math.ceil(piso.profundidade / .3)} un`, 'QUANTITATIVO', 'NAO_SE_APLICA',
+				'Módulo provisório de 0,30 m na profundidade.', 'Quantidade = teto(profundidade / 0,30 m).', piso.fonte, piso.limitacoes),
 			resultado('Peso próprio', `${formatar(piso.pesoAssoalhoPorArea)} kN/m²`, 'SOLICITACAO', 'NAO_VERIFICADO',
 				'Espessura e peso específico da madeira.', piso.memoriaCalculo, piso.fonte, piso.limitacoes),
 			resultado('Sobrecarga de uso', `${formatar(piso.sobrecargaUsoPorArea)} kN/m²`, 'SOLICITACAO', 'NAO_VERIFICADO',
 				'Tipo de uso selecionado.', piso.memoriaCalculo, piso.fonte, piso.limitacoes),
 		] });
-		elementos.push({ id: 'apoio-externo-piso', tipo: 'APOIO', rotulo: 'Segundo apoio dos barrotes',
-			posicao: { x: 93, y: 2, largura: 5, altura: 7 }, resultados: [resultado(
-			'Reação recebida', `${formatar(piso.barrotes.reduce((soma, barrote) => soma + barrote.reacaoApoioExterno, 0))} kN`,
-			'SOLICITACAO', 'NAO_VERIFICADO', 'Extremidades externas dos barrotes.', piso.memoriaCalculo,
-			piso.fonte, piso.limitacoes)] });
 		for (const barrote of piso.barrotes) {
 			const id = `barrote-${barrote.indice}`;
 			const solicitacao = barrote.solicitacao;
@@ -161,8 +156,8 @@ function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: A
 					resultado('Vão e seção', `${formatar(solicitacao.vao)} m · ${formatar(solicitacao.largura)} × ${formatar(solicitacao.altura)} m`,
 						'GEOMETRIA', 'NAO_VERIFICADO', `Faixa tributária ${formatar(barrote.larguraTributaria)} m.`,
 						piso.memoriaCalculo, piso.fonte, piso.limitacoes),
-					resultado('Volume de madeira', litros(barrote.volume), 'QUANTITATIVO', 'NAO_SE_APLICA',
-						'Seção e profundidade do piso.', 'V = vão × seção.', piso.fonte, piso.limitacoes),
+					resultado('Quantidade de peças', '1 un', 'QUANTITATIVO', 'NAO_SE_APLICA',
+						'Seção e profundidade do piso.', 'Um barrote corresponde a uma peça geométrica.', piso.fonte, piso.limitacoes),
 					resultado('Largura tributária', `${formatar(barrote.larguraTributaria)} m`, 'GEOMETRIA', 'NAO_SE_APLICA',
 						'Faixa do assoalho atribuída a este barrote.', piso.memoriaCalculo, piso.fonte, piso.limitacoes),
 					resultado('Peso próprio', `${formatar(solicitacao.cargaLinearPesoProprio)} kN/m`, 'SOLICITACAO',
@@ -186,7 +181,6 @@ function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, analise: A
 				] });
 			vinculos.push({ origemId: 'piso-superior', destinoId: id, rotulo: 'carga tributária' });
 			vinculos.push({ origemId: id, destinoId: `frechal-${barrote.indicePainel}`, rotulo: 'reação nesta parede' });
-			vinculos.push({ origemId: id, destinoId: 'apoio-externo-piso', rotulo: 'reação externa' });
 		}
 	}
 	elementos.forEach(aplicarMatrizApresentacao);
@@ -281,7 +275,8 @@ function posicionarRotulosDosPaineis(elementos: ElementoCena[]): void {
   const obstaculos = elementos.flatMap(caixasOcupadasPorElemento);
   const paineis = elementos.filter((elemento) => elemento.tipo === 'PAREDE');
   const candidatos = [15, 50, 85].flatMap((y) => [50, 25, 75].map((x) => ({ x, y })));
-  const posicaoComum = candidatos.find((candidato) => paineis.every((painel) => {
+  for (const painel of paineis) {
+    const posicaoLivre = candidatos.find((candidato) => {
     const larguraRotulo = Math.min(18, painel.posicao.largura * .8);
     const alturaRotulo = 5;
     const centroX = painel.posicao.x + painel.posicao.largura * candidato.x / 100;
@@ -291,10 +286,9 @@ function posicionarRotulosDosPaineis(elementos: ElementoCena[]): void {
       largura: larguraRotulo, altura: alturaRotulo,
     };
     return !obstaculos.some((obstaculo) => retangulosSeInterceptam(caixa, obstaculo));
-  }));
-  for (const painel of paineis) {
-    painel.posicaoRotulo = posicaoComum
-      ? { ...posicaoComum, externo: false }
+    });
+    painel.posicaoRotulo = posicaoLivre
+      ? { ...posicaoLivre, externo: false }
       : { x: 50, y: -8, externo: true };
   }
 }
@@ -372,8 +366,10 @@ function adicionarAberturas(elementos: ElementoCena[], vinculos: { origemId: str
     const baseMetros = abertura.tipo === 'PORTA' ? 0 : abertura.distanciaPiso ?? (configuracao.altura - abertura.altura) / 2;
     const numero = indice + 1;
     const id = `${abertura.tipo.toLowerCase()}-${numero}`;
+		const baseVisual = analise.casaAraucaria ? 66 : 68;
+		const escalaVertical = analise.casaAraucaria ? 46 : 50;
     elementos.push({ id, tipo: 'ABERTURA', rotulo: `${abertura.tipo === 'PORTA' ? 'Porta' : 'Janela'} ${numero}`,
-      posicao: { x: 8 + inicioMetros / configuracao.comprimento * 84, y: 68 - (baseMetros + abertura.altura) / configuracao.altura * 50, largura, altura },
+      posicao: { x: 8 + inicioMetros / configuracao.comprimento * 84, y: baseVisual - (baseMetros + abertura.altura) / configuracao.altura * escalaVertical, largura, altura: abertura.altura / configuracao.altura * escalaVertical },
       resultados: [resultado('Área descontada', `${formatar(abertura.largura * abertura.altura)} m²`, 'GEOMETRIA', 'NAO_SE_APLICA',
         `${abertura.largura} × ${abertura.altura} m; centro em ${formatar(centroHorizontal)} m e base em ${formatar(baseMetros)} m.`,
         analise.memoriaCalculoAberturas, 'Geometria informada pelo usuário.',
@@ -383,7 +379,8 @@ function adicionarAberturas(elementos: ElementoCena[], vinculos: { origemId: str
           `V = largura × altura × espessura = ${formatarMetrosCubicos(abertura.largura * abertura.altura * configuracao.espessura)} m³ × 1000 L/m³.`,
           'Geometria informada pelo usuário.', 'Volume vazio descontado da parede; não é quantitativo de material.')],
     });
-    vinculos.push({ origemId: id, destinoId: quantidadePaineis === 1 ? 'parede'
+    vinculos.push({ origemId: id, destinoId: analise.casaAraucaria && quantidadePaineis === 1 ? 'painel-1'
+			: quantidadePaineis === 1 ? 'parede'
       : `painel-${Math.min(quantidadePaineis, Math.floor(centroHorizontal / (configuracao.comprimento / quantidadePaineis)) + 1)}`, rotulo: 'desconta área' });
     inicioLegado += abertura.largura + espacoLegado;
   });
@@ -419,14 +416,11 @@ function criarResultadosParede(configuracao: ConfiguracaoCena, analise: AnaliseG
         ? 'Envelope geométrico; o volume instalado de tábuas e mata-juntas aparece separadamente.'
         : 'Volume geométrico; não equivale ao volume comercial dos componentes.'),
     ...(madeira ? [
-      resultado('Tábuas instaladas', `${formatar(madeira.areaTabuas)} m²`, 'QUANTITATIVO', 'NAO_SE_APLICA',
+		resultado('Tábuas de fechamento', `${madeira.quantidadeTabuas ?? Math.ceil(madeira.areaTabuas / (configuracao.altura * .3))} un`, 'QUANTITATIVO', 'NAO_SE_APLICA',
         `Painel de ${formatar(inicioPainel)} a ${formatar(fimPainel)} m.`, madeira.memoriaCalculo,
         madeira.fonte, madeira.limitacoes),
-      resultado('Mata-juntas instaladas', `${formatar(madeira.metrosMataJuntas)} m`, 'QUANTITATIVO', 'NAO_SE_APLICA',
+		resultado('Mata-juntas das faces interna e externa', `${madeira.quantidadeMataJuntas ?? Math.ceil(madeira.metrosMataJuntas / configuracao.altura)} un`, 'QUANTITATIVO', 'NAO_SE_APLICA',
         'Trechos nas duas faces, fora dos vãos.', madeira.memoriaCalculo, madeira.fonte, madeira.limitacoes),
-      resultado('Volume instalado da vedação', litros(madeira.volumeTotal), 'QUANTITATIVO', 'NAO_SE_APLICA',
-        `Tábuas ${formatarMetrosCubicos(madeira.volumeTabuas)} m³ e mata-juntas ${formatarMetrosCubicos(madeira.volumeMataJuntas)} m³.`,
-        madeira.memoriaCalculo, madeira.fonte, madeira.limitacoes),
       resultado('Peso próprio da vedação', `${formatar(madeira.pesoProprio)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
         `Volume instalado ${formatarMetrosCubicos(madeira.volumeTotal)} m³.`, madeira.memoriaCalculo,
         madeira.fonte, madeira.limitacoes),
@@ -435,7 +429,7 @@ function criarResultadosParede(configuracao: ConfiguracaoCena, analise: AnaliseG
         madeira.memoriaCalculo, madeira.fonte, madeira.limitacoes),
     ] : []),
     resultado('Material estimado', analise.estimativaMaterial.aplicavel
-      ? `${formatar(quantidadeMaterial)} ${analise.estimativaMaterial.unidade}` : 'Não aplicável', 'QUANTITATIVO', 'NAO_SE_APLICA',
+      ? `${analise.estimativaMaterial.unidade === 'un' ? Math.ceil(quantidadeMaterial) : formatar(quantidadeMaterial)} ${analise.estimativaMaterial.unidade}` : 'Não aplicável', 'QUANTITATIVO', 'NAO_SE_APLICA',
       configuracao.material, painelIndividual && !madeira
         ? `Rateio da estimativa total pela participação da área líquida do painel (${formatar(proporcaoMaterial * 100)}%).`
         : madeira?.memoriaCalculo ?? analise.estimativaMaterial.memoriaCalculo,

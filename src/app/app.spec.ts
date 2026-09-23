@@ -433,13 +433,13 @@ describe('App', () => {
 		app.analisarParede();
 		expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({
 			viga: null,
-			estruturaMadeira: { larguraPilar: .19, incluirEsteiosIntermediarios: true,
+			estruturaMadeira: { larguraPilar: .19,
 				pisoSuperior: { profundidade: 3, espessura: .025,
 					tipoUso: 'RESIDENCIAL_GERAL', sobrecargaPersonalizada: null } },
 		}));
 	});
 
-	it('deve manter estrutura de madeira com esteios extremos sem intermediários', async () => {
+	it('não deve criar esteios ocultos quando o controle estiver desligado', async () => {
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
 		await fixture.whenStable();
@@ -449,10 +449,8 @@ describe('App', () => {
 			pilar: { incluir: false, menorDimensao: 19, unidadeMenorDimensao: 'cm' },
 		});
 		app.analisarParede();
-		expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({
-			viga: null,
-			estruturaMadeira: { larguraPilar: .19, incluirEsteiosIntermediarios: false,
-				pisoSuperior: null },
+		expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.not.objectContaining({
+			estruturaMadeira: expect.anything(),
 		}));
 	});
 
@@ -1398,6 +1396,29 @@ describe('App', () => {
     expect(app.mensagemConflitoAberturas()).toBe('');
     expect(app.mensagemAnalise()).toContain('Cenário carregado');
   });
+
+	it('deve carregar o preset correspondente ao material selecionado', async () => {
+		const fixture = TestBed.createComponent(App);
+		fixture.detectChanges();
+		await fixture.whenStable();
+		const app = fixture.componentInstance as any;
+
+		for (const codigo of ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA']) {
+			app.formularioDimensoes.controls.codigoMaterial.setValue(codigo);
+			app.carregarCenarioDemonstracao();
+			const valor = app.formularioDimensoes.getRawValue();
+			expect(valor.codigoMaterial).toBe(codigo);
+			expect(app.aberturas).toHaveLength(3);
+			if (codigo === 'TABUA_E_MATA_JUNTA') {
+				expect(valor.viga.largura).toBeNull();
+				expect(valor.viga.larguraLaje).toBe(3);
+				expect(valor.viga.espessuraLaje).toBe(2.5);
+			} else {
+				expect(valor.viga.largura).toBe(12);
+				expect(valor.viga.cargaLajePorArea).toBe(4);
+			}
+		}
+	});
 
   it('deve restaurar todos os valores ao carregar o cenário repetidamente', async () => {
     const fixture = TestBed.createComponent(App);

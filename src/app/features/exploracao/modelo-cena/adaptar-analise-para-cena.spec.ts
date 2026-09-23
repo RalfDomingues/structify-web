@@ -36,15 +36,20 @@ describe('adaptarAnaliseParaCena', () => {
 			volumeVedacao: .16986, volumeTotalMadeira: .78126,
 			fonte: 'Batista.', hipotese: 'Vãos preliminares.', limitacoes: 'Sem verificação.' };
 		const cena = adaptarAnaliseParaCena({ comprimento: 4, altura: 3, espessura: .1,
-			material: 'Casa de Araucária', portas: 0, janelas: 0 }, analise);
+			material: 'Casa de Araucária', portas: 1, janelas: 0,
+			aberturas: [{ tipo: 'PORTA', largura: .8, altura: 2.1, quantidade: 1, centroHorizontal: 2, distanciaPiso: 0 }] }, analise);
 		const ids = new Set(cena.elementos.map((elemento) => elemento.id));
 		expect(['painel-1', 'baldrame-1', 'frechal-1', 'pilar-1', 'pilar-2',
-			'piso-superior', 'barrote-1', 'apoio-externo-piso'].every((id) => ids.has(id))).toBe(true);
+			'piso-superior', 'barrote-1'].every((id) => ids.has(id))).toBe(true);
+		expect(ids.has('apoio-externo-piso')).toBe(false);
 		expect(cena.vinculos).toContainEqual({ origemId: 'painel-1', destinoId: 'baldrame-1', rotulo: 'peso da vedação' });
 		expect(cena.vinculos).toContainEqual({ origemId: 'barrote-1', destinoId: 'frechal-1', rotulo: 'reação nesta parede' });
 		expect(cena.vinculos.every((vinculo) => ids.has(vinculo.origemId) && ids.has(vinculo.destinoId))).toBe(true);
+		expect(cena.elementos.find((elemento) => elemento.id === 'painel-1')?.rotulo).toBe('Painel 1');
 		expect(cena.elementos.find((elemento) => elemento.id === 'piso-superior')?.resultados
 			.some((resultado) => resultado.rotulo.includes('concreto'))).toBe(false);
+		const porta = cena.elementos.find((elemento) => elemento.id === 'porta-1')!;
+		expect(porta.posicao.y + porta.posicao.altura).toBeCloseTo(66, 6);
 	});
   it('mostra quantitativos e carga reais de cada painel de madeira sem rateio da parede inteira', () => {
     const analise = criarAnaliseCompleta();
@@ -54,11 +59,11 @@ describe('adaptarAnaliseParaCena', () => {
     analise.distribuicaoEstrutural!.quantidadePaineis = 2;
     analise.distribuicaoEstrutural!.paineis = [
       { indice: 1, inicio: 0, fim: 4, comprimento: 4, resultadoViga: null,
-        resultadoVedacaoMadeira: { areaTabuas: 12, metrosMataJuntas: 78, volumeTabuas: .3,
+        resultadoVedacaoMadeira: { areaTabuas: 12, metrosMataJuntas: 78, quantidadeTabuas: 14, quantidadeMataJuntas: 26, volumeTabuas: .3,
           volumeMataJuntas: .05616, volumeTotal: .35616, pesoProprio: 1.92, cargaLinearMedia: .48,
           memoriaCalculo: 'Inventário do painel esquerdo.', fonte: 'Batista (2007); IPT.', limitacoes: 'Não verificado.' } },
       { indice: 2, inicio: 4, fim: 8, comprimento: 4, resultadoViga: null,
-        resultadoVedacaoMadeira: { areaTabuas: 10.8, metrosMataJuntas: 70, volumeTabuas: .27,
+        resultadoVedacaoMadeira: { areaTabuas: 10.8, metrosMataJuntas: 70, quantidadeTabuas: 12, quantidadeMataJuntas: 24, volumeTabuas: .27,
           volumeMataJuntas: .0504, volumeTotal: .3204, pesoProprio: 1.73, cargaLinearMedia: .4325,
           memoriaCalculo: 'Inventário do painel direito.', fonte: 'Batista (2007); IPT.', limitacoes: 'Não verificado.' } },
     ];
@@ -66,15 +71,16 @@ describe('adaptarAnaliseParaCena', () => {
     const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 3, espessura: .1,
       material: 'Casa de Araucária', portas: 0, janelas: 1,
       aberturas: [{ tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1,
-        centroHorizontal: 5, distanciaPiso: 1 }] }, analise);
+        centroHorizontal: 5, distanciaPiso: 1.8 }] }, analise);
     const esquerdo = cena.elementos.find((elemento) => elemento.id === 'painel-1')!;
     const direito = cena.elementos.find((elemento) => elemento.id === 'painel-2')!;
-    expect(esquerdo.resultados.find((r) => r.rotulo === 'Mata-juntas instaladas')?.valor).toBe('78,00 m');
-    expect(direito.resultados.find((r) => r.rotulo === 'Mata-juntas instaladas')?.valor).toBe('70,00 m');
+    expect(esquerdo.resultados.find((r) => r.rotulo === 'Mata-juntas das faces interna e externa')?.valor).toBe('26 un');
+    expect(direito.resultados.find((r) => r.rotulo === 'Mata-juntas das faces interna e externa')?.valor).toBe('24 un');
     expect(direito.resultados.find((r) => r.rotulo === 'Peso próprio da vedação')?.valor).toBe('1,73 kN');
     expect(direito.resultados.find((r) => r.rotulo === 'Material estimado')?.rastreabilidade.regra)
       .toBe('Inventário do painel direito.');
     expect(direito.resultados.find((r) => r.rotulo === 'Volume geométrico do envelope')).toBeDefined();
+    expect(esquerdo.posicaoRotulo).not.toEqual(direito.posicaoRotulo);
   });
 
   it('deve apresentar em cada peça o consumo exato usado no total da API', () => {
@@ -259,7 +265,7 @@ describe('adaptarAnaliseParaCena', () => {
       .toEqual({ x: 50, y: -8, externo: true });
   });
 
-  it('deve manter todos os rotulos de paineis na mesma posicao', () => {
+  it('deve reposicionar cada rotulo de painel conforme as aberturas do seu trecho', () => {
     const analise = criarAnaliseCompleta();
     analise.distribuicaoEstrutural = {
       codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 2, quantidadePilares: 0,
@@ -279,7 +285,7 @@ describe('adaptarAnaliseParaCena', () => {
 
     const posicoes = cena.elementos.filter((elemento) => elemento.tipo === 'PAREDE')
       .map((elemento) => elemento.posicaoRotulo);
-    expect(posicoes[0]).toEqual(posicoes[1]);
+    expect(posicoes[0]).not.toEqual(posicoes[1]);
   });
 
   it('deve desenhar cada painel, viga e pilar retornado pela distribuição', () => {
@@ -372,8 +378,8 @@ describe('adaptarAnaliseParaCena', () => {
     const painel2 = cena.elementos.find((elemento) => elemento.id === 'painel-2')!;
     expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Área líquida do painel')?.valor).toBe('10,00 m²');
     expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Área líquida do painel')?.valor).toBe('12,00 m²');
-    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('100,00 un');
-    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('120,00 un');
+    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('100 un');
+    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('120 un');
   });
 
   it('deve distinguir apoio posicionado de pilar com secao calculada', () => {

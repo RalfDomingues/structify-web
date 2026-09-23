@@ -11,7 +11,6 @@ export interface AnaliseGeometricaRequest {
 
 export interface EstruturaMadeiraRequest {
   larguraPilar: number;
-  incluirEsteiosIntermediarios: boolean;
   pisoSuperior: { profundidade: number; espessura: number; tipoUso: string | null;
     sobrecargaPersonalizada: number | null } | null;
 }
@@ -163,6 +162,7 @@ export interface PainelParede {
 }
 export interface ResultadoVedacaoMadeiraPainel {
   areaTabuas: number; metrosMataJuntas: number;
+  quantidadeTabuas?: number; quantidadeMataJuntas?: number;
   volumeTabuas: number; volumeMataJuntas: number; volumeTotal: number;
   pesoProprio: number; cargaLinearMedia: number;
   memoriaCalculo: string; fonte: string; limitacoes: string;
