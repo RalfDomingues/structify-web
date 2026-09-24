@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
-import { AnaliseGeometricaService } from './analise-geometrica.service';
+import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { App } from './app';
-import { StatusApiService } from './status-api.service';
+import { StatusApiService } from './core/api/status-api.service';
 
 describe('App', () => {
   const seisPermutacoes = [

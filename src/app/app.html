@@ -40,232 +40,43 @@
         </div>
       </header>
 
-      <mat-form-field appearance="outline" class="campo-material">
-        <mat-label>Sistema construtivo e material</mat-label>
-        <mat-select formControlName="codigoMaterial" aria-label="Sistema construtivo e material">
-          @for (material of materiais(); track material.codigo) {
-            <mat-option [value]="material.codigo">
-              {{ material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA' ? 'Madeira — ' : 'Alvenaria — ' }}{{ material.nome }}
-            </mat-option>
-          }
-        </mat-select>
-        @if (formularioDimensoes.controls.codigoMaterial.touched && formularioDimensoes.controls.codigoMaterial.invalid) {
-          <mat-error>{{ mensagemCampo('codigoMaterial') }}</mat-error>
-        }
-      </mat-form-field>
+      <app-configuracao-parede
+        [formulario]="formularioDimensoes"
+        [materiais]="materiais()"
+        [avisoEspessura]="avisoEspessuraMaterial()"
+        [madeiraSelecionada]="paredeDeMadeiraSelecionada()"
+      />
 
-      <div class="titulo-subsecao">
-        <h3>Dimensões da parede</h3>
-      </div>
-
-      <div class="grade-dimensoes">
-        <div class="campo-medida">
-          <mat-form-field appearance="outline">
-            <mat-label>Comprimento</mat-label>
-            <input matInput type="number" min="0.01" step="0.01" formControlName="comprimento" />
-            @if (formularioDimensoes.controls.comprimento.touched && formularioDimensoes.controls.comprimento.invalid) {
-              <mat-error>{{ mensagemCampo('comprimento') }}</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline" class="seletor-unidade">
-            <mat-label>Unidade</mat-label>
-            <mat-select formControlName="unidadeComprimento" aria-label="Unidade do comprimento">
-              <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
-            </mat-select>
-          </mat-form-field>
-        </div>
-
-        <div class="campo-medida">
-          <mat-form-field appearance="outline">
-            <mat-label>Altura</mat-label>
-            <input matInput type="number" min="0.01" step="0.01" formControlName="altura" />
-            @if (formularioDimensoes.controls.altura.touched && formularioDimensoes.controls.altura.invalid) {
-              <mat-error>{{ mensagemCampo('altura') }}</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline" class="seletor-unidade">
-            <mat-label>Unidade</mat-label>
-            <mat-select formControlName="unidadeAltura" aria-label="Unidade da altura">
-              <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
-            </mat-select>
-          </mat-form-field>
-        </div>
-
-        <div class="campo-medida">
-          <mat-form-field appearance="outline">
-            <mat-label>Espessura</mat-label>
-            <input matInput type="number" min="0.1" step="0.1" formControlName="espessura" />
-            @if (formularioDimensoes.controls.espessura.touched && formularioDimensoes.controls.espessura.invalid) {
-              <mat-error>{{ mensagemCampo('espessura') }}</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline" class="seletor-unidade">
-            <mat-label>Unidade</mat-label>
-            <mat-select formControlName="unidadeEspessura" aria-label="Unidade da espessura">
-              <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
-            </mat-select>
-          </mat-form-field>
-        </div>
-      </div>
-
-      @if (avisoEspessuraMaterial()) {
-        <p class="mensagem mensagem-alerta" role="status">{{ avisoEspessuraMaterial() }}</p>
-      }
-      @if (paredeDeMadeiraSelecionada()) {
-        <p class="texto-apoio">A Casa de Araucária usa uma camada de tábuas verticais, com mata-juntas nas faces interna e externa. Frechais, baldrames, esteios e eventual laje/piso superior são de madeira.</p>
-      }
-
-      <details class="secao-objeto secao-pilar" formGroupName="pilar" [open]="secaoPilarAberta()" (toggle)="alternarSecaoPilar($event)">
-        <summary class="cabecalho-secao-recolhivel"><div><h3>{{ estruturaDeMadeiraSelecionada() ? 'Esteios de madeira' : 'Pilares de concreto dentro da parede' }}</h3><p class="texto-apoio">Opcional. Quando incluídos, os apoios extremos e intermediários usam a mesma seção informada e ocupam parte do comprimento da parede.</p></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
-        <div class="conteudo-secao-recolhivel"><div class="grade-viga">
-          <mat-form-field appearance="outline"><mat-label>{{ estruturaDeMadeiraSelecionada() ? 'Incluir esteios' : 'Incluir pilares' }}</mat-label><mat-select formControlName="incluir"><mat-option [value]="false">Não</mat-option><mat-option [value]="true">Sim</mat-option></mat-select><mat-hint>A classificação de extremidade ou intermediário é derivada dos painéis conectados.</mat-hint></mat-form-field>
-          <div class="campo-medida campo-medida-pilar"><mat-form-field appearance="outline"><mat-label>Dimensão longitudinal adotada</mat-label><input matInput type="number" [min]="estruturaDeMadeiraSelecionada() ? 0.01 : 14" step="1" formControlName="menorDimensao" /><mat-hint>É a largura ocupada pelo apoio no comprimento da parede.</mat-hint></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeMenorDimensao"><mat-option value="cm">cm</mat-option><mat-option value="m">m</mat-option></mat-select></mat-form-field></div>
-        </div>@if (mensagemConfiguracaoPilar()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoPilar() }}</p> }<p class="texto-apoio texto-apoio-pilar">Os pilares extremos ficam totalmente contidos na parede. Os intermediários são centralizados nas divisões preliminares dos painéis.</p><button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosPilar()">Remover dados do pilar</button></div>
-      </details>
+      <app-configuracao-estrutura
+        [formulario]="formularioDimensoes"
+        [madeira]="estruturaDeMadeiraSelecionada()"
+        [vigaAberta]="secaoVigaAberta()"
+        [lajeAberta]="secaoLajeAberta()"
+        [pilarAberto]="secaoPilarAberta()"
+        [mensagemViga]="mensagemConfiguracaoViga()"
+        [mensagemLaje]="mensagemConfiguracaoLaje()"
+        [mensagemPilar]="mensagemConfiguracaoPilar()"
+        [cargaPermanentePiso]="cargaPermanentePisoMadeira()"
+        (vigaAbertaChange)="secaoVigaAberta.set($event)"
+        (lajeAbertaChange)="secaoLajeAberta.set($event)"
+        (pilarAbertoChange)="secaoPilarAberta.set($event)"
+        (removerViga)="removerDadosViga()"
+        (removerLaje)="removerDadosLaje()"
+        (removerPilar)="removerDadosPilar()"
+      />
 
       <ng-template #formularioAberturas>
-      <details class="secao-objeto secao-aberturas" [open]="secaoAberturasAberta()" (toggle)="alternarSecaoAberturas($event)">
-        <summary class="cabecalho-aberturas">
-          <div>
-            <h3 id="titulo-aberturas">Portas e janelas</h3>
-            <p class="texto-apoio">Opcional. Ajuste cada abertura pelos campos ou pela alça no desenho.</p>
-          </div>
-          <span class="indicador-expansao" aria-hidden="true">⌄</span>
-        </summary>
-        <div class="conteudo-secao-recolhivel">
-          <div class="acoes-aberturas">
-            <button mat-stroked-button type="button" (click)="adicionarAbertura('PORTA')">Adicionar porta</button>
-            <button mat-stroked-button type="button" (click)="adicionarAbertura('JANELA')">Adicionar janela</button>
-          </div>
-          @if (mensagemAberturas()) {
-            <p class="mensagem mensagem-erro" role="alert">{{ mensagemAberturas() }}</p>
-          }
-
-        @if (aberturas.length === 0) {
-          <p class="estado-vazio-compacto">Nenhuma abertura adicionada.</p>
-        }
-
-        <div formArrayName="aberturas" class="lista-aberturas">
-          @for (abertura of aberturas.controls; track abertura; let indice = $index) {
-            <fieldset class="linha-abertura" [formGroupName]="indice">
-              <legend>{{ identificacaoAbertura(indice) }}</legend>
-              <mat-form-field appearance="outline">
-                <mat-label>Tipo</mat-label>
-                <mat-select formControlName="tipo">
-                  <mat-option value="PORTA">Porta</mat-option>
-                  <mat-option value="JANELA">Janela</mat-option>
-                </mat-select>
-              </mat-form-field>
-              <div class="campo-medida-abertura">
-                <mat-form-field appearance="outline" [class.mat-form-field-invalid]="abertura.get('largura')?.invalid">
-                  <mat-label>Largura</mat-label>
-                  <input matInput type="number" min="0.01" [max]="maximoAbertura(indice, 'largura')" step="0.01" formControlName="largura" />
-                  @if (abertura.get('largura')?.touched && abertura.get('largura')?.invalid) {
-                    <mat-error>{{ mensagemCampoAbertura(indice, 'largura') }}</mat-error>
-                  }
-                </mat-form-field>
-                <mat-form-field appearance="outline" class="seletor-unidade-abertura">
-                  <mat-label>Unidade</mat-label>
-                  <mat-select formControlName="unidadeLargura" aria-label="Unidade da largura da abertura">
-                    <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
-                  </mat-select>
-                </mat-form-field>
-              </div>
-              <div class="campo-medida-abertura">
-                <mat-form-field appearance="outline" [class.mat-form-field-invalid]="abertura.get('altura')?.invalid">
-                  <mat-label>Altura</mat-label>
-                  <input matInput type="number" min="0.01" [max]="maximoAbertura(indice, 'altura')" step="0.01" formControlName="altura" />
-                  @if (abertura.get('altura')?.touched && abertura.get('altura')?.invalid) {
-                    <mat-error>{{ mensagemCampoAbertura(indice, 'altura') }}</mat-error>
-                  }
-                </mat-form-field>
-                <mat-form-field appearance="outline" class="seletor-unidade-abertura">
-                  <mat-label>Unidade</mat-label>
-                  <mat-select formControlName="unidadeAltura" aria-label="Unidade da altura da abertura">
-                    <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
-                  </mat-select>
-                </mat-form-field>
-              </div>
-              <button mat-button type="button" class="acao-remover" (click)="removerAbertura(indice)" [attr.aria-label]="'Remover ' + identificacaoAbertura(indice)">Remover</button>
-            </fieldset>
-          }
-        </div>
-        @if (mensagemConflitoAberturas()) {
-          <p class="mensagem mensagem-erro" role="alert">{{ mensagemConflitoAberturas() }}</p>
-        }
-        </div>
-      </details>
+        <app-editor-aberturas
+          [formulario]="formularioDimensoes"
+          [aberta]="secaoAberturasAberta()"
+          [mensagem]="mensagemAberturas()"
+          [mensagemConflito]="mensagemConflitoAberturas()"
+          [alturaUtilMetros]="alturaUtilAberturasMetros()"
+          (abertaChange)="secaoAberturasAberta.set($event)"
+          (adicionar)="adicionarAbertura($event)"
+          (remover)="removerAbertura($event)"
+        />
       </ng-template>
-
-      @if (!estruturaDeMadeiraSelecionada()) {
-      <details class="secao-objeto secao-viga" formGroupName="viga" [open]="secaoVigaAberta()" (toggle)="alternarSecaoViga($event)">
-        <summary class="cabecalho-secao-recolhivel">
-          <div>
-          <h3 id="titulo-viga">Primeira viga de concreto armado</h3>
-          <p class="texto-apoio">Informe apenas o tamanho inicial da viga. O resultado é uma estimativa preliminar, não uma aprovação estrutural.</p>
-          </div>
-          <span class="indicador-expansao" aria-hidden="true">⌄</span>
-        </summary>
-        <div class="conteudo-secao-recolhivel">
-        <p class="texto-apoio">O vão é calculado automaticamente pelo comprimento de cada painel da parede.</p>
-        <div class="grade-viga">
-          <div class="campo-medida">
-            <mat-form-field appearance="outline"><mat-label>Largura da viga</mat-label><input matInput type="number" min="0.12" step="0.01" formControlName="largura" /><mat-hint>Referência usual mínima: 12 cm</mat-hint></mat-form-field>
-            <mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeLargura"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
-          </div>
-          <mat-form-field appearance="outline"><mat-label>Concreto <span class="ajuda-no-rotulo" matTooltip="C25 indica resistência característica de 25 MPa e é a hipótese inicial desta estimativa. Classes maiores indicam maior resistência, mas a escolha real depende do projeto estrutural e das condições de exposição. Se você não souber, deixe em branco: o sistema adotará C25 para o cálculo." aria-label="Informação sobre a classe do concreto">i</span></mat-label><mat-select formControlName="fck"><mat-option [value]="null">Usar C25 automaticamente</mat-option><mat-option [value]="20">C20</mat-option><mat-option [value]="25">C25</mat-option><mat-option [value]="30">C30</mat-option><mat-option [value]="35">C35</mat-option><mat-option [value]="40">C40</mat-option></mat-select><mat-hint>Opcional; sem escolha, o cálculo adota C25</mat-hint></mat-form-field>
-        </div>
-        @if (mensagemConfiguracaoViga()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoViga() }}</p> }
-
-        <details class="campos-avancados">
-          <summary>Outra carga distribuída sobre a viga (opcional)</summary>
-          <div class="grade-viga">
-            <mat-form-field appearance="outline"><mat-label>Outra carga distribuída</mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaAdicionalLinear" /><span matTextSuffix>kN/m</span><mat-hint>Use somente quando conhecer o valor técnico</mat-hint></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Tipo da carga <span class="ajuda-no-rotulo" matTooltip="Carga fixa permanece na construção, como revestimentos ou equipamentos instalados. Carga variável depende do uso, como pessoas, móveis ou objetos temporários." aria-label="Informação sobre carga fixa ou variável">i</span></mat-label><mat-select formControlName="naturezaCargaAdicional"><mat-option value="PERMANENTE">Fixa</mat-option><mat-option value="VARIAVEL">Variável</mat-option></mat-select></mat-form-field>
-          </div>
-        </details>
-        <button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosViga()">Remover dados da viga</button>
-        </div>
-      </details>
-      }
-
-      <details class="secao-objeto secao-laje" formGroupName="viga" [open]="secaoLajeAberta()" (toggle)="alternarSecaoLaje($event)">
-        <summary class="cabecalho-secao-recolhivel">
-          <div>
-            <h3 id="titulo-laje">{{ estruturaDeMadeiraSelecionada() ? 'Laje/piso superior de madeira' : 'Dados da laje' }}</h3>
-            <p class="texto-apoio">{{ estruturaDeMadeiraSelecionada() ? 'Opcional. O assoalho ocupa o comprimento da parede e os barrotes vencem a profundidade informada até um segundo apoio externo.' : 'Opcional. Informe as dimensões que você conhece; a carga só entra no cálculo quando também for fornecida.' }}</p>
-          </div>
-          <span class="indicador-expansao" aria-hidden="true">⌄</span>
-        </summary>
-        <div class="conteudo-secao-recolhivel">
-          @if (estruturaDeMadeiraSelecionada()) {
-          <div class="grade-laje">
-            <div class="campo-medida campo-medida-laje"><mat-form-field appearance="outline"><mat-label>Profundidade do piso</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="larguraLaje" /></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeLarguraLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field></div>
-            <div class="campo-medida campo-medida-laje"><mat-form-field appearance="outline"><mat-label>Espessura das tábuas</mat-label><input matInput type="number" min="0.01" step="0.5" formControlName="espessuraLaje" /></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeEspessuraLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field></div>
-            <mat-form-field appearance="outline"><mat-label>Carga permanente calculada</mat-label><input matInput readonly [value]="cargaPermanentePisoMadeira()" /><span matTextSuffix>kN/m²</span><mat-hint>Calculada pela espessura e pelo peso específico da madeira</mat-hint></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Tipo de uso</mat-label><mat-select formControlName="tipoUsoLaje"><mat-option [value]="null">Sem sobrecarga informada</mat-option><mat-option value="RESIDENCIAL_GERAL">Dormitório, sala, cozinha ou banheiro</mat-option><mat-option value="SERVICO_LAVANDERIA">Despensa, serviço ou lavanderia</mat-option><mat-option value="VARANDA">Varanda residencial</mat-option><mat-option value="PERSONALIZADO">Valor personalizado</mat-option></mat-select></mat-form-field>
-            @if (formularioDimensoes.controls.viga.controls.tipoUsoLaje.value === 'PERSONALIZADO') { <mat-form-field appearance="outline"><mat-label>Sobrecarga personalizada</mat-label><input matInput type="number" min="0" step="0.1" formControlName="sobrecargaPersonalizadaLaje" /><span matTextSuffix>kN/m²</span></mat-form-field> }
-          </div>
-          } @else {
-          <div class="grade-laje">
-            <div class="campo-medida campo-medida-laje">
-              <mat-form-field appearance="outline"><mat-label>Comprimento</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="comprimentoLaje" /></mat-form-field>
-              <mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeComprimentoLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
-            </div>
-            <div class="campo-medida campo-medida-laje">
-              <mat-form-field appearance="outline"><mat-label>Largura</mat-label><input matInput type="number" min="0.01" step="0.01" formControlName="larguraLaje" /></mat-form-field>
-              <mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeLarguraLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
-            </div>
-            <div class="campo-medida campo-medida-laje"><mat-form-field appearance="outline"><mat-label>Espessura</mat-label><input matInput type="number" min="0.01" step="0.5" formControlName="espessuraLaje" /></mat-form-field><mat-form-field appearance="outline" class="seletor-unidade"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeEspessuraLaje"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field></div>
-            <mat-form-field appearance="outline" class="campo-carga-laje"><mat-label>Carga permanente conhecida <span class="ajuda-no-rotulo" matTooltip="Peso fixo por metro quadrado já calculado. Quando não informado, o sistema calcula esse peso automaticamente se a espessura da laje estiver preenchida. Quando informado, prevalece sobre o peso calculado pela espessura." aria-label="Informação sobre a carga permanente conhecida">i</span></mat-label><input matInput type="number" min="0" step="0.1" formControlName="cargaLajePorArea" /><span matTextSuffix class="sufixo-unidade">kN/m²</span><mat-hint>Opcional; não inclui pessoas, móveis e objetos</mat-hint></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Tipo de uso <span class="ajuda-no-rotulo" matTooltip="Uso previsto da laje para estimar pessoas, móveis e objetos." aria-label="Informação sobre o tipo de uso">i</span></mat-label><mat-select formControlName="tipoUsoLaje"><mat-option [value]="null">Não informar sobrecarga</mat-option><mat-option value="RESIDENCIAL_GERAL">Dormitório, sala, cozinha ou banheiro</mat-option><mat-option value="SERVICO_LAVANDERIA">Despensa, serviço ou lavanderia</mat-option><mat-option value="VARANDA">Varanda residencial</mat-option><mat-option value="COBERTURA_MANUTENCAO">Cobertura apenas para manutenção</mat-option><mat-option value="PERSONALIZADO">Valor personalizado</mat-option></mat-select></mat-form-field>
-            @if (formularioDimensoes.controls.viga.controls.tipoUsoLaje.value === 'PERSONALIZADO') { <div class="campo-com-ajuda"><mat-form-field appearance="outline"><mat-label>Sobrecarga personalizada</mat-label><input matInput type="number" min="0" step="0.1" formControlName="sobrecargaPersonalizadaLaje" /><span matTextSuffix>kN/m²</span></mat-form-field><button type="button" class="botao-ajuda ajuda-sobrecarga" matTooltip="Peso variável previsto por metro quadrado para pessoas, móveis e objetos." aria-label="Informação sobre a sobrecarga personalizada">i</button></div> }
-          </div>
-          }
-          @if (mensagemConfiguracaoLaje()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemConfiguracaoLaje() }}</p> }
-          <button mat-stroked-button type="button" class="acao-remover" (click)="removerDadosLaje()">{{ estruturaDeMadeiraSelecionada() ? 'Remover dados do piso' : 'Remover dados da laje' }}</button>
-        </div>
-      </details>
 
       <ng-container [ngTemplateOutlet]="formularioAberturas" />
 
