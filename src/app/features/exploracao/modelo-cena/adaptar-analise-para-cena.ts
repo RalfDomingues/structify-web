@@ -408,8 +408,9 @@ function criarResultadosParede(configuracao: ConfiguracaoCena, analise: AnaliseG
   const areaLiquida = madeira ? madeira.areaTabuas
     : painelIndividual ? comprimento * configuracao.altura - areaAberturasCalculadaNaTela : analise.areaLiquida;
   const proporcaoMaterial = analise.areaLiquida > 0 ? areaLiquida / analise.areaLiquida : 0;
-  const quantidadeMaterial = madeira ? madeira.areaTabuas
-    : painelIndividual ? analise.estimativaMaterial.quantidade * proporcaoMaterial : analise.estimativaMaterial.quantidade;
+  const quantidadeMaterial = painelIndividual
+    ? analise.estimativaMaterial.quantidade * proporcaoMaterial
+    : analise.estimativaMaterial.quantidade;
   return [
     resultado(painelIndividual ? 'Dimensões do painel' : 'Dimensões da parede', formatarDimensoes(
       { nome: 'Altura', metros: configuracao.altura }, { nome: 'Largura', metros: comprimento },
@@ -430,13 +431,13 @@ function criarResultadosParede(configuracao: ConfiguracaoCena, analise: AnaliseG
         `Peso ${formatar(madeira.pesoProprio)} kN / comprimento ${formatar(comprimento)} m.`,
         madeira.memoriaCalculo, madeira.fonte, madeira.limitacoes),
     ] : []),
-    resultado('Material estimado', analise.estimativaMaterial.aplicavel
+    ...(!madeira ? [resultado('Material estimado', analise.estimativaMaterial.aplicavel
       ? `${analise.estimativaMaterial.unidade === 'un' ? Math.ceil(quantidadeMaterial) : formatar(quantidadeMaterial)} ${analise.estimativaMaterial.unidade}` : 'Não aplicável', 'QUANTITATIVO', 'NAO_SE_APLICA',
-      configuracao.material, painelIndividual && !madeira
+      configuracao.material, painelIndividual
         ? `Rateio da estimativa total pela participação da área líquida do painel (${formatar(proporcaoMaterial * 100)}%).`
-        : madeira?.memoriaCalculo ?? analise.estimativaMaterial.memoriaCalculo,
+        : analise.estimativaMaterial.memoriaCalculo,
       analise.estimativaMaterial.componentes?.[0]?.fontePerda || 'Composição controlada.',
-      analise.estimativaMaterial.aviso || analise.estimativaMaterial.motivoNaoAplicabilidade || 'Estimativa preliminar.'),
+      analise.estimativaMaterial.aviso || analise.estimativaMaterial.motivoNaoAplicabilidade || 'Estimativa preliminar.')] : []),
     ...analise.resultadosRegrasTecnicas
       .filter((regra) => regra.codigoRegra === 'CARGA_LINEAR_PAREDE_001'
         || (regra.codigoRegra === 'CARGA_LINEAR_MADEIRA_001' && !painelIndividual))

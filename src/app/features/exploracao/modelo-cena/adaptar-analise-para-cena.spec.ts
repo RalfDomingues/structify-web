@@ -80,8 +80,7 @@ describe('adaptarAnaliseParaCena', () => {
     expect(esquerdo.resultados.find((r) => r.rotulo === 'Mata-juntas das faces interna e externa')?.valor).toBe('26 un');
     expect(direito.resultados.find((r) => r.rotulo === 'Mata-juntas das faces interna e externa')?.valor).toBe('24 un');
     expect(direito.resultados.find((r) => r.rotulo === 'Peso próprio da vedação')?.valor).toBe('1,73 kN');
-    expect(direito.resultados.find((r) => r.rotulo === 'Material estimado')?.rastreabilidade.regra)
-      .toBe('Inventário do painel direito.');
+    expect(direito.resultados.find((r) => r.rotulo === 'Material estimado')).toBeUndefined();
     expect(direito.resultados.find((r) => r.rotulo === 'Dimensões do painel')?.valor)
       .toBe('Altura 3 m × Largura 4 m × Profundidade 10 cm');
     expect(esquerdo.posicaoRotulo).not.toEqual(direito.posicaoRotulo);

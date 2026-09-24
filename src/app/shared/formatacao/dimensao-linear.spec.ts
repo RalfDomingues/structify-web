@@ -8,6 +8,7 @@ describe('formatação de dimensões lineares', () => {
     [.01, '1 cm'],
     [.009, '9 mm'],
     [.003, '3 mm'],
+    [0, '0 m'],
   ])('converte %s m para %s', (metros, esperado) => {
     expect(formatarDimensaoLinear(metros)).toBe(esperado);
   });
