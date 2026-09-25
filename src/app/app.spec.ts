@@ -888,13 +888,7 @@ describe('App', () => {
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     fixture.detectChanges();
-    const parede = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.parede-visual')!;
-    vi.spyOn(parede, 'getBoundingClientRect').mockReturnValue({
-      left: 10, top: 20, right: 410, bottom: 320, width: 400, height: 300, x: 10, y: 20, toJSON: () => ({}),
-    });
-
-    app.abrirMenuParede(new MouseEvent('contextmenu', { clientX: 210, clientY: 170 }), parede);
-    app.inserirAberturaNoMenu('JANELA');
+    app.inserirAberturaNaPosicao({ tipo: 'JANELA', centroHorizontal: 2, centroVertical: 1.5 });
 
     expect(app.aberturas).toHaveLength(1);
     expect(app.aberturas.at(0).getRawValue()).toEqual(expect.objectContaining({
@@ -911,9 +905,7 @@ describe('App', () => {
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     app.adicionarAbertura('PORTA');
     app.aberturas.at(0).patchValue({ centroHorizontal: 2 });
-    app.menuContexto.set({ alvo: 'PAREDE', xPixels: 200, yPixels: 150, centroHorizontal: 2, centroVertical: 1.5 });
-
-    app.inserirAberturaNoMenu('PORTA');
+    app.inserirAberturaNaPosicao({ tipo: 'PORTA', centroHorizontal: 2, centroVertical: 1.5 });
 
     expect(app.aberturas).toHaveLength(1);
     expect(app.mensagemAberturas()).toContain('posição escolhida');
@@ -927,14 +919,11 @@ describe('App', () => {
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     app.adicionarAbertura('PORTA');
     app.adicionarAbertura('JANELA');
-    app.menuContexto.set({ alvo: 'ABERTURA', indice: 0, xPixels: 20, yPixels: 20 });
-
-    app.excluirAberturaDoMenu();
+    app.removerAbertura(0);
 
     expect(app.aberturas).toHaveLength(1);
     expect(app.aberturas.at(0).get('tipo').value).toBe('JANELA');
     expect(app.identificacaoAbertura(0)).toBe('Janela 1');
-    expect(app.menuContexto()).toBeNull();
   });
 
   it('deve redimensionar a parede pelo teclado e manter os campos numéricos sincronizados', async () => {

@@ -1,0 +1,183 @@
+import { Component, input, output, signal } from '@angular/core';
+
+import { TipoAbertura } from '../../../core/api/analise-geometrica.models';
+import { AberturaFachadaVisual, PilarFachadaVisual } from './projetar-fachada';
+
+type MenuContextoFachada =
+  | { alvo: 'PAREDE'; xPixels: number; yPixels: number; centroHorizontal: number; centroVertical: number }
+  | { alvo: 'ABERTURA'; indice: number; xPixels: number; yPixels: number };
+
+export interface PosicaoAberturaPretendida { indice: number; centro: number; base: number; }
+export interface DimensoesPretendidas { alvo: 'PAREDE' | 'ABERTURA'; indice: number | null; largura: number; altura: number; relativo?: boolean; }
+
+@Component({
+  selector: 'app-fachada-preview',
+  templateUrl: './fachada-preview.html',
+  styleUrl: './fachada-preview.scss',
+})
+export class FachadaPreviewComponent {
+  readonly visualizacaoValida = input.required<boolean>();
+  readonly paredeMadeira = input.required<boolean>();
+  readonly paredeConcreto = input.required<boolean>();
+  readonly proporcaoParede = input.required<string>();
+  readonly aberturas = input.required<AberturaFachadaVisual[]>();
+  readonly pilares = input.required<PilarFachadaVisual[]>();
+  readonly lajeConfigurada = input.required<boolean>();
+  readonly alturaLaje = input.required<string>();
+  readonly vigaConfigurada = input.required<boolean>();
+  readonly pilarConfigurado = input.required<boolean>();
+  readonly nomeMaterial = input.required<string>();
+  readonly espessura = input.required<string>();
+  readonly comprimentoParede = input.required<number>();
+  readonly alturaParede = input.required<number>();
+  readonly identificacaoAbertura = input.required<(indice: number) => string>();
+  readonly posicaoAbertura = input.required<(indice: number) => string>();
+  readonly distanciaPisoAbertura = input.required<(indice: number) => string>();
+
+  readonly inserirAbertura = output<{ tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }>();
+  readonly excluirAbertura = output<number>();
+  readonly posicionarAbertura = output<PosicaoAberturaPretendida>();
+  readonly alterarDimensoes = output<DimensoesPretendidas>();
+  readonly menuContexto = signal<MenuContextoFachada | null>(null);
+  readonly redimensionando = signal<string | null>(null);
+  readonly arrastandoAbertura = signal<number | null>(null);
+
+  private estadoArraste: { indice: number; esquerda: number; base: number; larguraPixels: number; alturaPixels: number } | null = null;
+  private estadoResize: EstadoRedimensionamento | null = null;
+
+  abrirMenuParede(evento: MouseEvent | KeyboardEvent, parede: HTMLElement): void {
+    evento.preventDefault();
+    const limites = parede.getBoundingClientRect();
+    const teclado = evento instanceof KeyboardEvent;
+    const x = teclado ? limites.width / 2 : (evento as MouseEvent).clientX - limites.left;
+    const y = teclado ? limites.height / 2 : (evento as MouseEvent).clientY - limites.top;
+    this.menuContexto.set({
+      alvo: 'PAREDE',
+      xPixels: Math.min(limites.width, Math.max(0, x)),
+      yPixels: Math.min(limites.height, Math.max(0, y)),
+      centroHorizontal: x / Math.max(1, limites.width) * this.comprimentoParede(),
+      centroVertical: (limites.height - y) / Math.max(1, limites.height) * this.alturaParede(),
+    });
+  }
+
+  abrirMenuAbertura(indice: number, evento: MouseEvent | KeyboardEvent, parede: HTMLElement): void {
+    evento.preventDefault();
+    evento.stopPropagation();
+    const limites = parede.getBoundingClientRect();
+    const elemento = evento.currentTarget as HTMLElement;
+    const retangulo = elemento.getBoundingClientRect();
+    const teclado = evento instanceof KeyboardEvent;
+    this.menuContexto.set({
+      alvo: 'ABERTURA', indice,
+      xPixels: teclado ? retangulo.left - limites.left + retangulo.width / 2 : (evento as MouseEvent).clientX - limites.left,
+      yPixels: teclado ? retangulo.top - limites.top + retangulo.height / 2 : (evento as MouseEvent).clientY - limites.top,
+    });
+    elemento.focus();
+  }
+
+  acionarMenuPeloTeclado(evento: KeyboardEvent, alvo: 'PAREDE' | 'ABERTURA', parede: HTMLElement, indice?: number): void {
+    if (!(evento.key === 'ContextMenu' || (evento.shiftKey && evento.key === 'F10'))) return;
+    if (alvo === 'ABERTURA' && indice != null) this.abrirMenuAbertura(indice, evento, parede);
+    else this.abrirMenuParede(evento, parede);
+  }
+
+  solicitarInsercao(tipo: TipoAbertura): void {
+    const menu = this.menuContexto();
+    if (menu?.alvo !== 'PAREDE') return;
+    this.inserirAbertura.emit({ tipo, centroHorizontal: menu.centroHorizontal, centroVertical: menu.centroVertical });
+    this.menuContexto.set(null);
+  }
+
+  solicitarExclusao(indice: number): void {
+    this.excluirAbertura.emit(indice);
+    this.menuContexto.set(null);
+  }
+
+  iniciarArrasteAbertura(indice: number, evento: PointerEvent, parede: HTMLElement): void {
+    if (evento.button !== 0) return;
+    evento.preventDefault();
+    (evento.currentTarget as HTMLElement).setPointerCapture(evento.pointerId);
+    const limites = parede.getBoundingClientRect();
+    this.estadoArraste = { indice, esquerda: limites.left, base: limites.bottom, larguraPixels: parede.clientWidth, alturaPixels: parede.clientHeight };
+    this.arrastandoAbertura.set(indice);
+    this.arrastarAbertura(evento);
+  }
+
+  arrastarAbertura(evento: PointerEvent): void {
+    const estado = this.estadoArraste;
+    if (!estado) return;
+    evento.preventDefault();
+    const abertura = this.aberturas().find((item) => item.indiceControle === estado.indice);
+    if (!abertura) return;
+    const centro = (evento.clientX - estado.esquerda) / Math.max(1, estado.larguraPixels) * this.comprimentoParede();
+    const base = abertura.tipo === 'JANELA'
+      ? (estado.base - evento.clientY) / Math.max(1, estado.alturaPixels) * this.alturaParede() - abertura.altura / 2
+      : 0;
+    this.posicionarAbertura.emit({ indice: estado.indice, centro, base });
+  }
+
+  finalizarArrasteAbertura(): void {
+    this.estadoArraste = null;
+    this.arrastandoAbertura.set(null);
+  }
+
+  moverAberturaPeloTeclado(indice: number, evento: KeyboardEvent): void {
+    const abertura = this.aberturas().find((item) => item.indiceControle === indice);
+    const teclas = abertura?.tipo === 'JANELA' ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+    if (!abertura || !teclas.includes(evento.key)) return;
+    evento.preventDefault();
+    const passo = evento.shiftKey ? 0.1 : 0.01;
+    this.posicionarAbertura.emit({
+      indice,
+      centro: abertura.centroHorizontal + (evento.key === 'ArrowRight' ? passo : evento.key === 'ArrowLeft' ? -passo : 0),
+      base: abertura.distanciaPiso + (evento.key === 'ArrowUp' ? passo : evento.key === 'ArrowDown' ? -passo : 0),
+    });
+  }
+
+  iniciarResize(alvo: 'PAREDE' | 'ABERTURA', indice: number | null, evento: PointerEvent, parede: HTMLElement): void {
+    evento.preventDefault(); evento.stopPropagation();
+    (evento.currentTarget as HTMLElement).setPointerCapture(evento.pointerId);
+    const abertura = indice == null ? null : this.aberturas().find((item) => item.indiceControle === indice);
+    this.estadoResize = {
+      alvo, indice, xInicial: evento.clientX, yInicial: evento.clientY,
+      larguraInicial: alvo === 'PAREDE' ? this.comprimentoParede() : abertura?.largura ?? 0,
+      alturaInicial: alvo === 'PAREDE' ? this.alturaParede() : abertura?.altura ?? 0,
+      larguraPixels: parede.clientWidth, alturaPixels: parede.clientHeight,
+    };
+    this.redimensionando.set(alvo === 'PAREDE' ? 'parede' : `abertura-${indice}`);
+  }
+
+  redimensionar(evento: PointerEvent): void {
+    const estado = this.estadoResize;
+    if (!estado) return;
+    evento.preventDefault();
+    this.alterarDimensoes.emit({
+      alvo: estado.alvo, indice: estado.indice,
+      largura: estado.larguraInicial + (evento.clientX - estado.xInicial) / Math.max(1, estado.larguraPixels) * this.comprimentoParede(),
+      altura: estado.alturaInicial + (estado.yInicial - evento.clientY) / Math.max(1, estado.alturaPixels) * this.alturaParede(),
+    });
+  }
+
+  finalizarResize(): void { this.estadoResize = null; this.redimensionando.set(null); }
+
+  ajustarDimensaoPeloTeclado(alvo: 'PAREDE' | 'ABERTURA', indice: number | null, evento: KeyboardEvent): void {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(evento.key)) return;
+    evento.preventDefault(); evento.stopPropagation();
+    const passo = evento.shiftKey ? 0.1 : 0.01;
+    this.alterarDimensoes.emit({ alvo, indice, relativo: true,
+      largura: evento.key === 'ArrowRight' ? passo : evento.key === 'ArrowLeft' ? -passo : 0,
+      altura: evento.key === 'ArrowUp' ? passo : evento.key === 'ArrowDown' ? -passo : 0,
+    });
+  }
+
+  protegidaSelecionada(indice: number): boolean {
+    const menu = this.menuContexto();
+    return menu?.alvo === 'ABERTURA' && menu.indice === indice;
+  }
+}
+
+interface EstadoRedimensionamento {
+  alvo: 'PAREDE' | 'ABERTURA'; indice: number | null;
+  xInicial: number; yInicial: number; larguraInicial: number; alturaInicial: number;
+  larguraPixels: number; alturaPixels: number;
+}
