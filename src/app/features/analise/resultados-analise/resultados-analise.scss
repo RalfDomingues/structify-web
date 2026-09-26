@@ -40,6 +40,8 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 .selo-hipotese { display: inline-block; margin: 0.75rem 0; padding: 0.35rem 0.55rem; border-radius: 99rem; background: #f2e9d6; color: #6a5228; font-size: 0.72rem; font-weight: 800; }
 .lista-componentes { display: grid; gap: 0.55rem; margin-top: 0.4rem; }
 .lista-componentes article { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 1rem; padding-top: 0.65rem; border-top: 1px solid var(--linha); }
+.cartao-resultado { margin: 0.65rem 0; padding: 0.85rem 1rem; border: 1px solid var(--linha); border-radius: 0.55rem; }
+.cartao-resultado p:last-child { margin-bottom: 0; }
 .lista-componentes span { color: var(--texto-suave); font-size: 0.82rem; }
 .lista-componentes details { grid-column: 1 / -1; }
 .lista-materiais-consolidados { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }

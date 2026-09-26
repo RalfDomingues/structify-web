@@ -72,11 +72,17 @@ export interface ResultadoCasaAraucaria {
 }
 
 export interface ResultadoVigaMadeira {
-  vao: number; largura: number; altura: number; cargaLinearPesoProprio: number;
+  vao: number; vaoAcoes?: number; largura: number; altura: number; cargaLinearPesoProprio: number;
   parcelasCarga: Array<{ codigo: string; descricao: string; valorLinear: number;
     natureza: string; memoriaCalculo: string }>;
   cargaLinearTotal: number; cargaTotal: number; momentoFletorMaximo: number;
   cortanteMaximo: number; reacaoApoioA: number; reacaoApoioB: number;
+  momentoPermanenteCaracteristico?: number; momentoVariavelCaracteristico?: number;
+  reacaoPermanenteCaracteristica?: number; reacaoVariavelCaracteristica?: number;
+  resistenciaFlexao?: { estado: string; perfil: string; moduloResistenteM3: number | null;
+    resistenciaCalculoMPa: number | null; momentoSolicitanteKNm: number | null;
+    momentoResistenteKNm: number | null; indiceUtilizacao: number | null;
+    secaoAtende: boolean; fonte: string; limitacoes: string };
   estadoVerificacaoEstrutural: string; memoriaCalculo: string; fonte: string; limitacoes: string;
 }
 
@@ -88,6 +94,8 @@ export interface ResultadoPisoMadeira {
     indicePainel: number; volume: number; solicitacao: ResultadoVigaMadeira;
     reacaoApoioExterno: number }>;
   reacoesNoFrechalPorPainel: number[]; estadoVerificacaoEstrutural: string;
+  reacoesPermanentesNoFrechalPorPainel?: number[];
+  reacoesVariaveisNoFrechalPorPainel?: number[];
   memoriaCalculo: string; fonte: string; limitacoes: string;
 }
 
@@ -201,6 +209,12 @@ export interface ResultadoViga {
   memoriaCalculo: string;
   fonte: string;
   limitacoes: string;
+  resistenciaFlexao?: {
+    estado: string; perfil: string; momentoSolicitanteKNm: number | null; momentoResistenteKNm: number | null;
+    areaAcoMm2: number | null; diametroBarrasMm: number | null; quantidadeBarras: number | null;
+    camadas: number | null; profundidadeEfetivaMm: number | null; fcdMPa: number | null; fydMPa: number | null;
+    areaMinimaMm2: number | null; profundidadeLinhaNeutraMm: number | null; secaoAtende: boolean; fonte: string; limitacoes: string;
+  };
 }
 
 export interface ParcelaCargaViga {

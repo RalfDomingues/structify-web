@@ -15,6 +15,16 @@
         <article><span>{{ parcela.descricao }}</span><strong>{{ exibirNumero(parcela.valor) }} {{ parcela.unidade }}</strong><details><summary>O que significa e como foi calculado?</summary><p>{{ explicacaoParcelaCarga(parcela) }}</p><p><strong>Cálculo:</strong> {{ parcela.memoriaCalculo }}</p></details></article>
       }
     </div>
+    @if (resultado.resistenciaFlexao; as resistencia) {
+      <article class="resistencia-secao">
+        <h4>Flexão da seção — armadura inferior proposta</h4>
+        @if (resistencia.estado === 'CALCULADO_COMPARAVEL') {
+          <p>Solicitação de cálculo: <strong>{{ exibirNumero(resistencia.momentoSolicitanteKNm!) }} kN·m</strong> · resistência calculada: <strong>{{ exibirNumero(resistencia.momentoResistenteKNm!) }} kN·m</strong>.</p>
+          <p>Armadura hipotética: {{ resistencia.quantidadeBarras }} barras Ø{{ exibirNumero(resistencia.diametroBarrasMm!) }} mm em {{ resistencia.camadas }} camada(s), {{ exibirNumero(resistencia.areaAcoMm2!) }} mm². Condição da seção para esse perfil: {{ resistencia.secaoAtende ? 'atendida' : 'não atendida' }}.</p>
+        } @else { <p>Comparação não calculada: {{ resistencia.limitacoes }}</p> }
+        <details><summary>Hipótese, memória e limites</summary><p>{{ resistencia.perfil }} · fcd={{ exibirNumero(resistencia.fcdMPa!) }} MPa · fyd={{ exibirNumero(resistencia.fydMPa!) }} MPa · As,min={{ exibirNumero(resistencia.areaMinimaMm2!) }} mm² · x={{ exibirNumero(resistencia.profundidadeLinhaNeutraMm!) }} mm · d={{ exibirNumero(resistencia.profundidadeEfetivaMm!) }} mm.</p><p>{{ resistencia.limitacoes }}</p><p><strong>Fontes:</strong> {{ resistencia.fonte }}</p></details>
+      </article>
+    }
     <details class="detalhe-tecnico"><summary>Memória, fontes e limitações</summary><p>{{ resultado.memoriaCalculo }}</p><p><strong>Fontes:</strong> {{ resultado.fonte }}</p><p><strong>Limitações:</strong> {{ resultado.limitacoes }}</p></details>
   </section>
 }
