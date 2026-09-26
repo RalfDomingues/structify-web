@@ -1,7 +1,7 @@
 import { Component, input, output, signal } from '@angular/core';
 
 import { TipoAbertura } from '../../../core/api/analise-geometrica.models';
-import { AberturaFachadaVisual, PilarFachadaVisual } from './projetar-fachada';
+import type { ModeloFachadaPreview } from './projetar-fachada';
 
 type MenuContextoFachada =
   | { alvo: 'PAREDE'; xPixels: number; yPixels: number; centroHorizontal: number; centroVertical: number }
@@ -16,23 +16,7 @@ export interface DimensoesPretendidas { alvo: 'PAREDE' | 'ABERTURA'; indice: num
   styleUrl: './fachada-preview.scss',
 })
 export class FachadaPreviewComponent {
-  readonly visualizacaoValida = input.required<boolean>();
-  readonly paredeMadeira = input.required<boolean>();
-  readonly paredeConcreto = input.required<boolean>();
-  readonly proporcaoParede = input.required<string>();
-  readonly aberturas = input.required<AberturaFachadaVisual[]>();
-  readonly pilares = input.required<PilarFachadaVisual[]>();
-  readonly lajeConfigurada = input.required<boolean>();
-  readonly alturaLaje = input.required<string>();
-  readonly vigaConfigurada = input.required<boolean>();
-  readonly pilarConfigurado = input.required<boolean>();
-  readonly nomeMaterial = input.required<string>();
-  readonly espessura = input.required<string>();
-  readonly comprimentoParede = input.required<number>();
-  readonly alturaParede = input.required<number>();
-  readonly identificacaoAbertura = input.required<(indice: number) => string>();
-  readonly posicaoAbertura = input.required<(indice: number) => string>();
-  readonly distanciaPisoAbertura = input.required<(indice: number) => string>();
+  readonly modelo = input.required<ModeloFachadaPreview>();
 
   readonly inserirAbertura = output<{ tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }>();
   readonly excluirAbertura = output<number>();
@@ -45,6 +29,11 @@ export class FachadaPreviewComponent {
   private estadoArraste: { indice: number; esquerda: number; base: number; larguraPixels: number; alturaPixels: number } | null = null;
   private estadoResize: EstadoRedimensionamento | null = null;
 
+  identificacaoDaAbertura(indice: number): string {
+		return this.modelo().aberturas.find((abertura) => abertura.indiceControle === indice)?.identificacao
+			?? `Abertura ${indice + 1}`;
+	}
+
   abrirMenuParede(evento: MouseEvent | KeyboardEvent, parede: HTMLElement): void {
     evento.preventDefault();
     const limites = parede.getBoundingClientRect();
@@ -55,8 +44,8 @@ export class FachadaPreviewComponent {
       alvo: 'PAREDE',
       xPixels: Math.min(limites.width, Math.max(0, x)),
       yPixels: Math.min(limites.height, Math.max(0, y)),
-      centroHorizontal: x / Math.max(1, limites.width) * this.comprimentoParede(),
-      centroVertical: (limites.height - y) / Math.max(1, limites.height) * this.alturaParede(),
+      centroHorizontal: x / Math.max(1, limites.width) * this.modelo().comprimentoParede,
+      centroVertical: (limites.height - y) / Math.max(1, limites.height) * this.modelo().alturaParede,
     });
   }
 
@@ -107,11 +96,11 @@ export class FachadaPreviewComponent {
     const estado = this.estadoArraste;
     if (!estado) return;
     evento.preventDefault();
-    const abertura = this.aberturas().find((item) => item.indiceControle === estado.indice);
+    const abertura = this.modelo().aberturas.find((item) => item.indiceControle === estado.indice);
     if (!abertura) return;
-    const centro = (evento.clientX - estado.esquerda) / Math.max(1, estado.larguraPixels) * this.comprimentoParede();
+    const centro = (evento.clientX - estado.esquerda) / Math.max(1, estado.larguraPixels) * this.modelo().comprimentoParede;
     const base = abertura.tipo === 'JANELA'
-      ? (estado.base - evento.clientY) / Math.max(1, estado.alturaPixels) * this.alturaParede() - abertura.altura / 2
+      ? (estado.base - evento.clientY) / Math.max(1, estado.alturaPixels) * this.modelo().alturaParede - abertura.altura / 2
       : 0;
     this.posicionarAbertura.emit({ indice: estado.indice, centro, base });
   }
@@ -122,7 +111,7 @@ export class FachadaPreviewComponent {
   }
 
   moverAberturaPeloTeclado(indice: number, evento: KeyboardEvent): void {
-    const abertura = this.aberturas().find((item) => item.indiceControle === indice);
+    const abertura = this.modelo().aberturas.find((item) => item.indiceControle === indice);
     const teclas = abertura?.tipo === 'JANELA' ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
     if (!abertura || !teclas.includes(evento.key)) return;
     evento.preventDefault();
@@ -137,11 +126,11 @@ export class FachadaPreviewComponent {
   iniciarResize(alvo: 'PAREDE' | 'ABERTURA', indice: number | null, evento: PointerEvent, parede: HTMLElement): void {
     evento.preventDefault(); evento.stopPropagation();
     (evento.currentTarget as HTMLElement).setPointerCapture(evento.pointerId);
-    const abertura = indice == null ? null : this.aberturas().find((item) => item.indiceControle === indice);
+    const abertura = indice == null ? null : this.modelo().aberturas.find((item) => item.indiceControle === indice);
     this.estadoResize = {
       alvo, indice, xInicial: evento.clientX, yInicial: evento.clientY,
-      larguraInicial: alvo === 'PAREDE' ? this.comprimentoParede() : abertura?.largura ?? 0,
-      alturaInicial: alvo === 'PAREDE' ? this.alturaParede() : abertura?.altura ?? 0,
+      larguraInicial: alvo === 'PAREDE' ? this.modelo().comprimentoParede : abertura?.largura ?? 0,
+      alturaInicial: alvo === 'PAREDE' ? this.modelo().alturaParede : abertura?.altura ?? 0,
       larguraPixels: parede.clientWidth, alturaPixels: parede.clientHeight,
     };
     this.redimensionando.set(alvo === 'PAREDE' ? 'parede' : `abertura-${indice}`);
@@ -153,8 +142,8 @@ export class FachadaPreviewComponent {
     evento.preventDefault();
     this.alterarDimensoes.emit({
       alvo: estado.alvo, indice: estado.indice,
-      largura: estado.larguraInicial + (evento.clientX - estado.xInicial) / Math.max(1, estado.larguraPixels) * this.comprimentoParede(),
-      altura: estado.alturaInicial + (estado.yInicial - evento.clientY) / Math.max(1, estado.alturaPixels) * this.alturaParede(),
+      largura: estado.larguraInicial + (evento.clientX - estado.xInicial) / Math.max(1, estado.larguraPixels) * this.modelo().comprimentoParede,
+      altura: estado.alturaInicial + (estado.yInicial - evento.clientY) / Math.max(1, estado.alturaPixels) * this.modelo().alturaParede,
     });
   }
 

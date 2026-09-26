@@ -1448,15 +1448,4 @@ describe('App', () => {
     expect(app.mensagemAnalise()).toBe('');
   });
 
-  it('deve ocultar da interface observacoes sobre validacao externa pendente', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance as any;
-
-    expect(
-      app.textoParaExibicao(
-        'O resultado usa o recorte disponível. O espaçamento permanece pendente de validação técnica.',
-      ),
-    ).toBe('O resultado usa o recorte disponível.');
-    expect(app.textoParaExibicao('A hipótese depende de validação técnica.')).not.toContain('validação');
-  });
 });

@@ -26,6 +26,29 @@ export interface PilarFachadaVisual {
   estilo: Record<string, string>;
 }
 
+export interface AberturaFachadaPreview extends AberturaFachadaVisual {
+  identificacao: string;
+  posicao: string;
+  distanciaPisoFormatada: string;
+}
+
+export interface ModeloFachadaPreview {
+  visualizacaoValida: boolean;
+  paredeMadeira: boolean;
+  paredeConcreto: boolean;
+  proporcaoParede: string;
+  aberturas: AberturaFachadaPreview[];
+  pilares: PilarFachadaVisual[];
+  lajeConfigurada: boolean;
+  alturaLaje: string;
+  vigaConfigurada: boolean;
+  pilarConfigurado: boolean;
+  nomeMaterial: string;
+  espessura: string;
+  comprimentoParede: number;
+  alturaParede: number;
+}
+
 export function projetarAberturasFachada(
   aberturas: AberturaPosicionada[], comprimentoParede: number, alturaParede: number, alvenaria: boolean,
 ): AberturaFachadaVisual[] {

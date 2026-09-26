@@ -1,5 +1,4 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -13,8 +12,7 @@ import {
 } from './core/api/analise-geometrica.models';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { mapearErroAnalise } from './core/api/mapear-erro-analise';
-import { ResultadoVigaComponent } from './features/analise/resultado-viga/resultado-viga';
-import { ResultadoPilarComponent } from './features/analise/resultado-pilar/resultado-pilar';
+import { ResultadosAnaliseComponent } from './features/analise/resultados-analise/resultados-analise';
 import { ConfiguracaoParedeComponent } from './features/analise/configuracao-parede/configuracao-parede';
 import { EditorAberturasComponent } from './features/analise/editor-aberturas/editor-aberturas';
 import { ConfiguracaoEstruturaComponent } from './features/analise/configuracao-estrutura/configuracao-estrutura';
@@ -22,6 +20,7 @@ import { FachadaPreviewComponent } from './features/analise/fachada-preview/fach
 import {
   projetarAberturasFachada,
   projetarPilaresFachada,
+  type ModeloFachadaPreview,
   type AberturaFachadaVisual,
   type PilarFachadaVisual,
 } from './features/analise/fachada-preview/projetar-fachada';
@@ -38,14 +37,21 @@ import {
   aberturasEntramEmConflito as verificarConflitoEntreAberturas,
   afastamentoOperacionalAplicavel,
   criarRetanguloAbertura,
-  limitarPosicaoAbertura,
   procurarRegiaoLivre as buscarRegiaoLivre,
   reservarElementosLocais,
   reservaConflitaComFaixas,
   retangulosSeInterceptam as verificarIntersecaoRetangulos,
   type RetanguloAbertura,
 } from './features/analise/geometria-aberturas/geometria-aberturas';
-import { CaminhoCargasComponent } from './features/exploracao/caminho-cargas/caminho-cargas';
+import {
+  criarContextoGeometriaAberturas,
+  dimensoesReservaAbertura,
+  mapearAberturasDoFormulario,
+  proporDimensoesRelativas,
+  proporPosicaoAbertura,
+  proporRevalidacaoAbertura,
+  validarInsercaoAbertura,
+} from './features/analise/geometria-aberturas/operacoes-aberturas';
 import { adaptarAnaliseParaCena } from './features/exploracao/modelo-cena/adaptar-analise-para-cena';
 import { converterDeMetros, converterParaMetros } from './shared/unidades/comprimento';
 import { formatarNumeroResultado } from './shared/formatacao/numero-resultado';
@@ -56,23 +62,18 @@ import { RespostaHealth, StatusApiService } from './core/api/status-api.service'
   imports: [
     MatButtonModule,
     MatProgressSpinnerModule,
-    NgTemplateOutlet,
     ReactiveFormsModule,
     ConfiguracaoParedeComponent,
     EditorAberturasComponent,
     ConfiguracaoEstruturaComponent,
     FachadaPreviewComponent,
-    ResultadoVigaComponent, ResultadoPilarComponent, CaminhoCargasComponent,
+    ResultadosAnaliseComponent,
     RouterOutlet,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
 export class App implements OnInit {
-  protected readonly exibirNumero = formatarNumeroResultado;
-	protected exibirQuantidade(valor: number, unidade: string): string {
-		return unidade === 'un' ? Math.ceil(valor).toLocaleString('pt-BR') : formatarNumeroResultado(valor);
-	}
   private readonly analiseGeometricaService = inject(AnaliseGeometricaService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly statusApiService = inject(StatusApiService);
@@ -279,8 +280,9 @@ export class App implements OnInit {
     const abertura: AberturaRequest = { tipo, largura: 0.6, altura: 0.6, quantidade: 1, centroHorizontal: 0, distanciaPiso: 0 };
     const base = tipo === 'PORTA' ? 0 : centroVertical - abertura.altura / 2;
     const candidato = this.criarRetangulo(this.aberturas.length, abertura, centroHorizontal, base);
-    const valido = this.retanguloDentroDaParede(candidato) && !this.reservaConflitaComPilar(candidato)
-      && !this.obterRetangulosAberturas().some((outra) => this.aberturasEntramEmConflito(candidato, outra));
+    const valido = validarInsercaoAbertura(
+      candidato, this.obterRetangulosAberturas(), this.contextoGeometriaAberturas(),
+    );
     if (!valido) {
       this.mensagemAberturas.set(`Não há espaço para inserir ${tipo === 'PORTA' ? 'a porta' : 'a janela'} na posição escolhida.`);
       return;
@@ -456,18 +458,6 @@ export class App implements OnInit {
     return `${Math.min(100, this.espessuraLajeMetros() / alturaParede * 100)}%`;
   }
 
-  protected textoParaExibicao(texto: string): string {
-    const trechosPermitidos = texto
-      .split(/(?<=[.!?])\s+/)
-      .filter((trecho) => !/(pendente|depend\w* de validação|validação técnica|avaliação técnica|revisão técnica|supervisora)/i.test(trecho));
-
-    return trechosPermitidos.join(' ').trim() || 'Consulte as hipóteses e limitações documentadas para este resultado.';
-  }
-
-  protected volumeEmLitros(volumeMetrosCubicos: number): string {
-    return formatarNumeroResultado(volumeMetrosCubicos * 1000);
-  }
-
 	protected cargaPermanentePisoMadeira(): string {
 		const piso = this.formularioDimensoes.controls.viga.getRawValue();
 		if (piso.espessuraLaje == null) return '—';
@@ -521,6 +511,32 @@ export class App implements OnInit {
     return projetarPilaresFachada(this.faixasPilaresConfigurados(), this.comprimentoParedeMetros());
   }
 
+  protected modeloFachadaPreview(): ModeloFachadaPreview {
+    const aberturas = this.aberturasParaVisualizacao().map((abertura) => ({
+      ...abertura,
+      identificacao: this.identificacaoAbertura(abertura.indiceControle),
+      posicao: this.posicaoAberturaMetros(abertura.indiceControle),
+      distanciaPisoFormatada: this.distanciaPisoAberturaMetros(abertura.indiceControle),
+    }));
+
+    return {
+      visualizacaoValida: this.visualizacaoParedeValida(),
+      paredeMadeira: this.paredeDeMadeiraSelecionada(),
+      paredeConcreto: this.paredeDeConcretoSelecionada(),
+      proporcaoParede: this.proporcaoVisualParede(),
+      aberturas,
+      pilares: this.pilaresParaVisualizacao(),
+      lajeConfigurada: this.lajeConfigurada(),
+      alturaLaje: this.alturaLajePercentual(),
+      vigaConfigurada: this.vigaConfigurada(),
+      pilarConfigurado: this.pilarConfigurado(),
+      nomeMaterial: this.nomeMaterialSelecionado(),
+      espessura: this.espessuraInformada(),
+      comprimentoParede: this.comprimentoParedeMetros(),
+      alturaParede: this.alturaParedeMetros(),
+    };
+  }
+
   protected posicaoAberturaMetros(indice: number): string {
     const centro = this.centroAberturaMetros(indice);
     return `${Number(centro.toFixed(2)).toLocaleString('pt-BR')} m`;
@@ -570,8 +586,12 @@ export class App implements OnInit {
     const abertura = evento.indice == null ? null : this.obterAberturasRequest()[evento.indice];
     const larguraAtual = evento.alvo === 'PAREDE' ? this.comprimentoParedeMetros() : abertura?.largura ?? 0;
     const alturaAtual = evento.alvo === 'PAREDE' ? this.alturaParedeMetros() : abertura?.altura ?? 0;
+    const dimensoes = proporDimensoesRelativas(
+      { largura: larguraAtual, altura: alturaAtual },
+      { largura: evento.largura, altura: evento.altura },
+    );
     this.aplicarDimensoesDoDesenho(
-      evento.alvo, evento.indice, larguraAtual + evento.largura, alturaAtual + evento.altura,
+      evento.alvo, evento.indice, dimensoes.largura, dimensoes.altura,
     );
   }
 
@@ -592,8 +612,7 @@ export class App implements OnInit {
   }
 
   protected alturaUtilAberturasMetros(): number {
-    return Math.max(0, this.alturaParedeMetros() - (this.lajeConfigurada() && !this.estruturaDeMadeiraSelecionada()
-			? this.espessuraLajeMetros() : 0));
+	return this.contextoGeometriaAberturas().alturaUtil;
   }
 
   private arredondarMedida(valor: number): number { return Number(valor.toFixed(3)); }
@@ -602,18 +621,10 @@ export class App implements OnInit {
     const aberturas = this.obterAberturasRequest();
     const abertura = aberturas[indice];
     if (!abertura) return;
-    const posicao = limitarPosicaoAbertura(
-      abertura, centroPretendido, basePretendida, this.contextoGeometriaAberturas(),
-    );
+    const posicao = proporPosicaoAbertura(indice, abertura, centroPretendido, basePretendida,
+      this.obterRetangulosAberturas(), this.contextoGeometriaAberturas());
+    if (!posicao) return;
     const { centro, base, centroMinimo, centroMaximo, baseMinima, baseMaxima } = posicao;
-    const metade = abertura.largura / 2;
-    const candidato: RetanguloAbertura = {
-      indice, tipo: abertura.tipo, largura: abertura.largura, altura: abertura.altura,
-      esquerda: centro - metade, direita: centro + metade, base, topo: base + abertura.altura,
-    };
-    const existeConflito = this.reservaConflitaComPilar(candidato) || this.obterRetangulosAberturas()
-      .some((outra) => outra.indice !== indice && this.aberturasEntramEmConflito(candidato, outra));
-    if (existeConflito) return;
 
     const controle = this.aberturas.at(indice);
     controle.get('centroHorizontal')?.setValue(
@@ -631,7 +642,9 @@ export class App implements OnInit {
     const aberturaInformada = this.obterAberturasBasicas()[indice];
     const controle = this.aberturas.at(indice);
     if (!aberturaInformada) return;
-    const abertura = { ...aberturaInformada, ...this.dimensoesReservaAbertura(aberturaInformada) };
+    const abertura = { ...aberturaInformada, ...dimensoesReservaAbertura(
+      aberturaInformada, this.comprimentoParedeMetros(), this.alturaParedeMetros(),
+    ) };
 
     const centroInformado = controle.get('centroHorizontal')?.value as number | null;
     const baseInformada = controle.get('distanciaPiso')?.value as number | null;
@@ -639,12 +652,9 @@ export class App implements OnInit {
     const baseAtual = abertura.tipo === 'PORTA'
       ? 0
       : baseInformada == null ? Math.max(0, (this.alturaUtilAberturasMetros() - abertura.altura) / 2) : this.baseAberturaMetros(indice, abertura);
-    const atual = this.criarRetangulo(indice, abertura, centroAtual, baseAtual);
     const outras = this.obterRetangulosVisuaisAberturas().filter((retangulo) => retangulo.indice !== indice);
-    const atualValido = this.retanguloDentroDaParede(atual)
-		&& !this.reservaConflitaComPilar(atual)
-      && !outras.some((retangulo) => this.aberturasEntramEmConflito(atual, retangulo));
-    const posicao = atualValido ? { centro: centroAtual, base: baseAtual } : this.procurarRegiaoLivre(indice, abertura, outras);
+    const posicao = proporRevalidacaoAbertura(indice, abertura, { centro: centroAtual, base: baseAtual },
+      outras, this.contextoGeometriaAberturas());
     if (!posicao) return;
 
     this.atualizandoPosicaoAbertura = true;
@@ -699,7 +709,9 @@ export class App implements OnInit {
 
   private obterRetangulosVisuaisAberturas(): RetanguloAbertura[] {
     return this.obterAberturasRequest().map((abertura, indice) => {
-      const dimensoes = this.dimensoesReservaAbertura(abertura);
+      const dimensoes = dimensoesReservaAbertura(
+        abertura, this.comprimentoParedeMetros(), this.alturaParedeMetros(),
+      );
       return this.criarRetangulo(
         indice,
         { ...abertura, ...dimensoes },
@@ -707,14 +719,6 @@ export class App implements OnInit {
         abertura.tipo === 'PORTA' ? 0 : this.baseAberturaMetros(indice, { ...abertura, ...dimensoes }),
       );
     });
-  }
-
-  private dimensoesReservaAbertura(abertura: AberturaRequest): { largura: number; altura: number } {
-    const alturaProvisoria = abertura.tipo === 'PORTA' ? 2.1 : 1.2;
-    return {
-      largura: abertura.largura > 0 ? abertura.largura : Math.min(0.4, this.comprimentoParedeMetros()),
-      altura: abertura.altura > 0 ? abertura.altura : Math.min(alturaProvisoria, this.alturaParedeMetros()),
-    };
   }
 
   private retangulosSeInterceptam(primeiro: RetanguloAbertura, segundo: RetanguloAbertura): boolean {
@@ -743,32 +747,26 @@ export class App implements OnInit {
   }
 
   private contextoGeometriaAberturas() {
-    return {
-      comprimentoParede: this.comprimentoParedeMetros(),
-      alturaUtil: this.alturaUtilAberturasMetros(),
-      alvenaria: !this.estruturaDeMadeiraSelecionada(),
-      faixasPilares: this.faixasPilaresConfigurados(),
-    };
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const viga = this.formularioDimensoes.controls.viga.getRawValue();
+    const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
+    return criarContextoGeometriaAberturas({
+      comprimento: dimensoes.comprimento,
+      unidadeComprimento: dimensoes.unidadeComprimento,
+      altura: dimensoes.altura,
+      unidadeAltura: dimensoes.unidadeAltura,
+      lajeConfigurada: this.lajeConfigurada(),
+      espessuraLaje: viga.espessuraLaje,
+      unidadeEspessuraLaje: viga.unidadeEspessuraLaje,
+      madeira: this.estruturaDeMadeiraSelecionada(),
+      pilarConfigurado: pilar.incluir === true,
+      menorDimensaoPilar: pilar.menorDimensao,
+      unidadeMenorDimensaoPilar: pilar.unidadeMenorDimensao,
+    });
   }
 
   private faixasPilaresConfigurados(): FaixaPilar[] {
-    if (!this.pilarConfigurado()) return [];
-    const comprimento = this.comprimentoParedeMetros();
-    const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
-    const dimensao = converterParaMetros(pilar.menorDimensao ?? 0.19, pilar.unidadeMenorDimensao ?? 'cm');
-    if (dimensao <= 0 || dimensao > comprimento) return [];
-    const quantidadePaineis = comprimento <= 7 ? 1 : Math.max(2, Math.round(comprimento / 4.5));
-    const modulo = comprimento / quantidadePaineis;
-    const faixas: FaixaPilar[] = [];
-    for (let indice = 0; indice <= quantidadePaineis; indice++) {
-      if (indice === 0) faixas.push({ inicio: 0, fim: dimensao });
-      else if (indice === quantidadePaineis) faixas.push({ inicio: comprimento - dimensao, fim: comprimento });
-      else {
-        const centro = modulo * indice;
-        faixas.push({ inicio: centro - dimensao / 2, fim: centro + dimensao / 2 });
-      }
-    }
-    return faixas;
+    return this.contextoGeometriaAberturas().faixasPilares;
   }
 
   private centroVisualPadrao(indice: number): number {
@@ -799,18 +797,13 @@ export class App implements OnInit {
   }
 
   private obterAberturasBasicas(): AberturaRequest[] {
-    return this.aberturas.controls.map((controle) => {
-      const tipo = controle.get('tipo')?.value ?? 'PORTA';
-      const largura = converterParaMetros(
-        controle.get('largura')?.value ?? 0,
-        controle.get('unidadeLargura')?.value ?? 'm',
-      );
-      const altura = converterParaMetros(
-        controle.get('altura')?.value ?? 0,
-        controle.get('unidadeAltura')?.value ?? 'm',
-      );
-      return { tipo, largura, altura, quantidade: 1, centroHorizontal: 0, distanciaPiso: 0 };
-    });
+    return mapearAberturasDoFormulario(this.aberturas.controls.map((controle) => ({
+      tipo: controle.get('tipo')?.value,
+      largura: controle.get('largura')?.value,
+      unidadeLargura: controle.get('unidadeLargura')?.value,
+      altura: controle.get('altura')?.value,
+      unidadeAltura: controle.get('unidadeAltura')?.value,
+    })));
   }
 
   private carregarMateriais(): void {

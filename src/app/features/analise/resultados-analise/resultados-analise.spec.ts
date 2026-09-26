@@ -1,0 +1,31 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ResultadosAnaliseComponent } from './resultados-analise';
+
+describe('ResultadosAnaliseComponent', () => {
+  let fixture: ComponentFixture<ResultadosAnaliseComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [ResultadosAnaliseComponent] }).compileComponents();
+    fixture = TestBed.createComponent(ResultadosAnaliseComponent);
+    fixture.detectChanges();
+  });
+
+  it('mostra o estado vazio enquanto não existe análise', () => {
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pronto para analisar');
+  });
+
+  it('apresenta o estado de carregamento recebido pela entrada', () => {
+    fixture.componentRef.setInput('enviando', true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Calculando áreas, materiais e resultados técnicos');
+  });
+
+  it('apresenta a orientação quando a configuração não pode ser analisada', () => {
+    fixture.componentRef.setInput('mensagem', 'Informe dimensões válidas.');
+    fixture.detectChanges();
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Configuração inadequada');
+    expect(texto).toContain('Informe dimensões válidas.');
+  });
+
+});
