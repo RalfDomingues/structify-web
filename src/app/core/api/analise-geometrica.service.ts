@@ -7,7 +7,7 @@ import {
   AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
   MaterialDisponivel,
-} from './core/api/analise-geometrica.models';
+} from './analise-geometrica.models';
 
 @Injectable({
   providedIn: 'root',

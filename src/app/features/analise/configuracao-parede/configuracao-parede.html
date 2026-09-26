@@ -1,0 +1,70 @@
+<div [formGroup]="formulario()">
+  <mat-form-field appearance="outline" class="campo-material">
+    <mat-label>Sistema construtivo e material</mat-label>
+    <mat-select formControlName="codigoMaterial" aria-label="Sistema construtivo e material">
+      @for (material of materiais(); track material.codigo) {
+        <mat-option [value]="material.codigo">
+          {{ material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA' ? 'Madeira — ' : 'Alvenaria — ' }}{{ material.nome }}
+        </mat-option>
+      }
+    </mat-select>
+    @if (formulario().controls.codigoMaterial.touched && formulario().controls.codigoMaterial.invalid) {
+      <mat-error>{{ mensagemCampo('codigoMaterial') }}</mat-error>
+    }
+  </mat-form-field>
+
+  <div class="titulo-subsecao"><h3>Dimensões da parede</h3></div>
+  <div class="grade-dimensoes">
+    <div class="campo-medida">
+      <mat-form-field appearance="outline">
+        <mat-label>Comprimento</mat-label>
+        <input matInput type="number" min="0.01" step="0.01" formControlName="comprimento" />
+        @if (formulario().controls.comprimento.touched && formulario().controls.comprimento.invalid) {
+          <mat-error>{{ mensagemCampo('comprimento') }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="seletor-unidade">
+        <mat-label>Unidade</mat-label>
+        <mat-select formControlName="unidadeComprimento" aria-label="Unidade do comprimento">
+          <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <div class="campo-medida">
+      <mat-form-field appearance="outline">
+        <mat-label>Altura</mat-label>
+        <input matInput type="number" min="0.01" step="0.01" formControlName="altura" />
+        @if (formulario().controls.altura.touched && formulario().controls.altura.invalid) {
+          <mat-error>{{ mensagemCampo('altura') }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="seletor-unidade">
+        <mat-label>Unidade</mat-label>
+        <mat-select formControlName="unidadeAltura" aria-label="Unidade da altura">
+          <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <div class="campo-medida">
+      <mat-form-field appearance="outline">
+        <mat-label>Espessura</mat-label>
+        <input matInput type="number" min="0.1" step="0.1" formControlName="espessura" />
+        @if (formulario().controls.espessura.touched && formulario().controls.espessura.invalid) {
+          <mat-error>{{ mensagemCampo('espessura') }}</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="seletor-unidade">
+        <mat-label>Unidade</mat-label>
+        <mat-select formControlName="unidadeEspessura" aria-label="Unidade da espessura">
+          <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </div>
+  @if (avisoEspessura()) {
+    <p class="mensagem mensagem-alerta" role="status">{{ avisoEspessura() }}</p>
+  }
+  @if (madeiraSelecionada()) {
+    <p class="texto-apoio">A Casa de Araucária usa uma camada de tábuas verticais, com mata-juntas nas faces interna e externa. Frechais, baldrames, esteios e eventual laje/piso superior são de madeira.</p>
+  }
+</div>

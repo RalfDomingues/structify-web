@@ -1,0 +1,33 @@
+<section class="cartao etapa-visualizacao" aria-labelledby="titulo-visualizacao">
+  <header class="cabecalho-cartao">
+    <span class="numero-etapa" aria-hidden="true">02</span>
+    <div><p class="rotulo">Visualização</p><h2 id="titulo-visualizacao">Parede configurada</h2></div>
+  </header>
+  @if (modelo().visualizacaoValida) {
+    <div class="area-visualizacao">
+      <div #paredeVisual class="parede-visual" [class.parede-madeira]="modelo().paredeMadeira" [class.parede-concreto]="modelo().paredeConcreto" [class.redimensionando]="redimensionando() === 'parede'" [style.aspect-ratio]="modelo().proporcaoParede" role="group" tabindex="0" aria-label="Representação proporcional editável da parede e de suas aberturas. Abra o menu de contexto para inserir uma abertura." (contextmenu)="abrirMenuParede($event, paredeVisual)" (keydown)="acionarMenuPeloTeclado($event, 'PAREDE', paredeVisual)" (pointerdown)="menuContexto.set(null)">
+        @for (pilar of modelo().pilares; track pilar.indice) {
+          <span class="pilar-visual" [style.width]="pilar.estilo['width']" [style.left]="pilar.estilo['left']" [attr.aria-label]="'Pilar ' + pilar.indice + ' contido no comprimento da parede'"></span>
+        }
+        @if (modelo().lajeConfigurada) { <span class="laje-visual" [style.height]="modelo().alturaLaje" [attr.aria-label]="modelo().paredeMadeira ? 'Representação do piso superior de madeira' : 'Representação da laje contida na altura total da parede'"></span> }
+        @for (abertura of modelo().aberturas; track abertura.indiceControle) {
+          <span class="zona-reserva-abertura" [style.width]="abertura.estiloZonaReserva['width']" [style.height]="abertura.estiloZonaReserva['height']" [style.left]="abertura.estiloZonaReserva['left']" [style.bottom]="abertura.estiloZonaReserva['bottom']" aria-hidden="true"></span>
+          <span class="abertura-visual" [class.porta-visual]="abertura.tipo === 'PORTA'" [class.janela-visual]="abertura.tipo === 'JANELA'" [class.redimensionando]="redimensionando() === 'abertura-' + abertura.indiceControle" [class.arrastando]="arrastandoAbertura() === abertura.indiceControle" [class.selecionada]="protegidaSelecionada(abertura.indiceControle)" [style.width]="abertura.estilo['width']" [style.height]="abertura.estilo['height']" [style.left]="abertura.estilo['left']" [style.bottom]="abertura.estilo['bottom']" role="button" tabindex="0" (pointerdown)="iniciarArrasteAbertura(abertura.indiceControle, $event, paredeVisual)" (pointermove)="arrastarAbertura($event)" (pointerup)="finalizarArrasteAbertura()" (pointercancel)="finalizarArrasteAbertura()" (contextmenu)="abrirMenuAbertura(abertura.indiceControle, $event, paredeVisual)" (keydown)="moverAberturaPeloTeclado(abertura.indiceControle, $event); acionarMenuPeloTeclado($event, 'ABERTURA', paredeVisual, abertura.indiceControle)" [attr.aria-label]="abertura.identificacao + ', centro a ' + abertura.posicao + ' da esquerda' + (abertura.tipo === 'JANELA' ? ' e base a ' + abertura.distanciaPisoFormatada + ' do piso. Use as quatro setas para mover.' : '. Use as setas esquerda e direita para mover.')">
+            <span class="cota-abertura" aria-hidden="true">{{ abertura.posicao }}@if (abertura.tipo === 'JANELA') { · ↑ {{ abertura.distanciaPisoFormatada }} }</span>
+            <button type="button" class="alca-redimensionamento alca-abertura" (pointerdown)="iniciarResize('ABERTURA', abertura.indiceControle, $event, paredeVisual)" (pointermove)="redimensionar($event)" (pointerup)="finalizarResize()" (pointercancel)="finalizarResize()" (keydown)="ajustarDimensaoPeloTeclado('ABERTURA', abertura.indiceControle, $event)" [attr.aria-label]="'Redimensionar ' + abertura.identificacao"></button>
+          </span>
+        }
+        @if (modelo().vigaConfigurada) { <span class="viga-visual" aria-label="Representação esquemática da viga calculada para a parede"></span> }
+        <button type="button" class="alca-redimensionamento alca-parede" (pointerdown)="iniciarResize('PAREDE', null, $event, paredeVisual)" (pointermove)="redimensionar($event)" (pointerup)="finalizarResize()" (pointercancel)="finalizarResize()" (keydown)="ajustarDimensaoPeloTeclado('PAREDE', null, $event)" aria-label="Redimensionar parede"></button>
+        @if (menuContexto(); as menu) {
+          <div class="menu-contexto" role="menu" [style.left.px]="menu.xPixels" [style.top.px]="menu.yPixels" (pointerdown)="$event.stopPropagation()">
+            @if (menu.alvo === 'PAREDE') { <button type="button" role="menuitem" (click)="solicitarInsercao('PORTA')">Inserir porta</button><button type="button" role="menuitem" (click)="solicitarInsercao('JANELA')">Inserir janela</button> }
+            @else { <button type="button" role="menuitem" class="acao-excluir-menu" (click)="solicitarExclusao(menu.indice)">Excluir {{ identificacaoDaAbertura(menu.indice) }}</button> }
+          </div>
+        }
+      </div>
+    </div>
+    <div class="legenda-visualizacao"><span>{{ modelo().nomeMaterial }}</span><span>Espessura: {{ modelo().espessura }}</span>@if (modelo().vigaConfigurada) { <span>Viga informada</span> }@if (modelo().lajeConfigurada) { <span>{{ modelo().paredeMadeira ? 'Piso superior informado' : 'Laje informada' }}</span> }@if (modelo().pilarConfigurado) { <span>{{ modelo().paredeMadeira ? 'Esteios distribuídos pela geometria' : 'Pilares distribuídos pela geometria' }}</span> }</div>
+  } @else { <div class="estado-vazio"><span aria-hidden="true">▱</span><p>Informe comprimento e altura para gerar a prévia proporcional.</p></div> }
+  <p class="nota-visualizacao">{{ modelo().paredeMadeira ? 'As faixas cinza representam esteios e o piso superior de madeira. As aberturas não podem ocupar os esteios. Arraste portas horizontalmente e janelas em qualquer direção. Não é desenho executivo.' : 'O quadro tracejado mostra a extensão real reservada para o vão, a verga e, nas janelas, a contraverga. As faixas cinza representam pilares e a laje dentro das dimensões totais da parede; as aberturas não podem ocupar essas regiões. Arraste portas horizontalmente e janelas em qualquer direção. Não é desenho executivo.' }}</p>
+</section>

@@ -1,0 +1,32 @@
+<details class="secao-objeto secao-aberturas" [formGroup]="formulario()" [open]="aberta()" (toggle)="alternar($event)">
+  <summary class="cabecalho-aberturas">
+    <div><h3 id="titulo-aberturas">Portas e janelas</h3><p class="texto-apoio">Opcional. Ajuste cada abertura pelos campos ou pela alça no desenho.</p></div>
+    <span class="indicador-expansao" aria-hidden="true">⌄</span>
+  </summary>
+  <div class="conteudo-secao-recolhivel">
+    <div class="acoes-aberturas">
+      <button mat-stroked-button type="button" (click)="adicionar.emit('PORTA')">Adicionar porta</button>
+      <button mat-stroked-button type="button" (click)="adicionar.emit('JANELA')">Adicionar janela</button>
+    </div>
+    @if (mensagem()) { <p class="mensagem mensagem-erro" role="alert">{{ mensagem() }}</p> }
+    @if (aberturas.length === 0) { <p class="estado-vazio-compacto">Nenhuma abertura adicionada.</p> }
+    <div formArrayName="aberturas" class="lista-aberturas">
+      @for (abertura of aberturas.controls; track abertura; let indice = $index) {
+        <fieldset class="linha-abertura" [formGroupName]="indice">
+          <legend>{{ identificacao(indice) }}</legend>
+          <mat-form-field appearance="outline"><mat-label>Tipo</mat-label><mat-select formControlName="tipo"><mat-option value="PORTA">Porta</mat-option><mat-option value="JANELA">Janela</mat-option></mat-select></mat-form-field>
+          <div class="campo-medida-abertura">
+            <mat-form-field appearance="outline" [class.mat-form-field-invalid]="abertura.get('largura')?.invalid"><mat-label>Largura</mat-label><input matInput type="number" min="0.01" [max]="maximo(indice, 'largura')" step="0.01" formControlName="largura" />@if (abertura.get('largura')?.touched && abertura.get('largura')?.invalid) { <mat-error>{{ mensagemCampo(indice, 'largura') }}</mat-error> }</mat-form-field>
+            <mat-form-field appearance="outline" class="seletor-unidade-abertura"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeLargura" aria-label="Unidade da largura da abertura"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
+          </div>
+          <div class="campo-medida-abertura">
+            <mat-form-field appearance="outline" [class.mat-form-field-invalid]="abertura.get('altura')?.invalid"><mat-label>Altura</mat-label><input matInput type="number" min="0.01" [max]="maximo(indice, 'altura')" step="0.01" formControlName="altura" />@if (abertura.get('altura')?.touched && abertura.get('altura')?.invalid) { <mat-error>{{ mensagemCampo(indice, 'altura') }}</mat-error> }</mat-form-field>
+            <mat-form-field appearance="outline" class="seletor-unidade-abertura"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeAltura" aria-label="Unidade da altura da abertura"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
+          </div>
+          <button mat-button type="button" class="acao-remover" (click)="remover.emit(indice)" [attr.aria-label]="'Remover ' + identificacao(indice)">Remover</button>
+        </fieldset>
+      }
+    </div>
+    @if (mensagemConflito()) { <p class="mensagem mensagem-erro" role="alert">{{ mensagemConflito() }}</p> }
+  </div>
+</details>

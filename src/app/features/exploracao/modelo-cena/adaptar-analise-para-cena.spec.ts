@@ -2,9 +2,119 @@ import { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 
 describe('adaptarAnaliseParaCena', () => {
+	it('liga painel, baldrame, frechal, barrote e esteios sem converter o piso em concreto', () => {
+		const analise = criarAnaliseCompleta();
+		const vedacao = { areaTabuas: 5.7, metrosMataJuntas: 38, volumeTabuas: .1425,
+			volumeMataJuntas: .02736, volumeTotal: .16986, pesoProprio: .916, cargaLinearMedia: .229,
+			memoriaCalculo: 'Inventário recortado.', fonte: 'Batista; IPT.', limitacoes: 'Preliminar.' };
+		const viga = { vao: 4, largura: .06, altura: .16, cargaLinearPesoProprio: .052,
+			parcelasCarga: [{ codigo: 'PESO_PROPRIO', descricao: 'Peso próprio', valorLinear: .052,
+				natureza: 'PERMANENTE', memoriaCalculo: 'Seção × peso específico.' }],
+			cargaLinearTotal: .052, cargaTotal: .208, momentoFletorMaximo: .104,
+			cortanteMaximo: .104, reacaoApoioA: .104, reacaoApoioB: .104,
+			estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'qL²/8.', fonte: 'Melo.', limitacoes: 'Sem resistência.' };
+		analise.casaAraucaria = {
+			paineis: [{ indice: 1, inicio: 0, fim: 4, inicioVedacao: .19, fimVedacao: 3.905, vedacao }],
+			inventarioEstrutura: { pecas: [
+				{ tipo: 'BALDRAME', indice: 1, inicioHorizontal: 0, fimHorizontal: 4, comprimento: 4,
+					altura: 0, larguraSecao: .06, alturaOuProfundidadeSecao: .16, volume: .0384, pesoProprio: .207 },
+				{ tipo: 'FRECHAL', indice: 1, inicioHorizontal: 0, fimHorizontal: 4, comprimento: 4,
+					altura: 0, larguraSecao: .06, alturaOuProfundidadeSecao: .16, volume: .0384, pesoProprio: .207 },
+				...([0, 4] as const).map((eixo, indice) => ({ tipo: 'PILAR' as const, indice: indice + 1,
+					inicioHorizontal: eixo, fimHorizontal: eixo, comprimento: 0, altura: 3,
+					larguraSecao: .19, alturaOuProfundidadeSecao: .19, volume: .1083, pesoProprio: .584 })),
+			], volumeTotal: .2934, pesoProprioTotal: 1.582, memoriaCalculo: 'Peças independentes.',
+				fonte: 'Batista.', limitacoes: 'Hipótese.' },
+			solicitacoes: { baldrames: [viga], frechais: [viga], cargasAxiaisPilares: [1.1, 1.1],
+				estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Reações.', limitacoes: 'Sem resistência.' },
+			pisoSuperior: { area: 12, espessuraAssoalho: .025, profundidade: 3, volumeAssoalho: .3,
+				volumeBarrotes: .018, volumeTotal: .318, pesoAssoalhoPorArea: .135, sobrecargaUsoPorArea: 1.5,
+				barrotes: [{ indice: 1, posicaoHorizontal: 2, larguraTributaria: 4, indicePainel: 1,
+					volume: .018, solicitacao: viga, reacaoApoioExterno: .104 }],
+				reacoesNoFrechalPorPainel: [.104], estadoVerificacaoEstrutural: 'NAO_VERIFICADO',
+				memoriaCalculo: 'Área tributária.', fonte: 'Batista.', limitacoes: 'Apoio externo.' },
+			volumeVedacao: .16986, volumeTotalMadeira: .78126,
+			fonte: 'Batista.', hipotese: 'Vãos preliminares.', limitacoes: 'Sem verificação.' };
+		const cena = adaptarAnaliseParaCena({ comprimento: 4, altura: 3, espessura: .1,
+			material: 'Casa de Araucária', portas: 1, janelas: 0,
+			aberturas: [{ tipo: 'PORTA', largura: .8, altura: 2.1, quantidade: 1, centroHorizontal: 2, distanciaPiso: 0 }] }, analise);
+		const ids = new Set(cena.elementos.map((elemento) => elemento.id));
+		expect(['painel-1', 'baldrame-1', 'frechal-1', 'pilar-1', 'pilar-2',
+			'piso-superior', 'barrote-1'].every((id) => ids.has(id))).toBe(true);
+		expect(ids.has('apoio-externo-piso')).toBe(false);
+		expect(cena.vinculos).toContainEqual({ origemId: 'painel-1', destinoId: 'baldrame-1', rotulo: 'peso da vedação' });
+		expect(cena.vinculos).toContainEqual({ origemId: 'barrote-1', destinoId: 'frechal-1', rotulo: 'reação nesta parede' });
+		expect(cena.vinculos.every((vinculo) => ids.has(vinculo.origemId) && ids.has(vinculo.destinoId))).toBe(true);
+		expect(cena.elementos.find((elemento) => elemento.id === 'painel-1')?.rotulo).toBe('Painel 1');
+		expect(cena.elementos.find((elemento) => elemento.id === 'piso-superior')?.resultados
+			.some((resultado) => resultado.rotulo.includes('concreto'))).toBe(false);
+		const porta = cena.elementos.find((elemento) => elemento.id === 'porta-1')!;
+		expect(porta.posicao.y + porta.posicao.altura).toBeCloseTo(66, 6);
+		expect(cena.elementos.flatMap((elemento) => elemento.resultados)
+			.filter((resultado) => resultado.natureza === 'GEOMETRIA')
+			.every((resultado) => !resultado.valor.includes('m²') && !resultado.valor.includes('m³'))).toBe(true);
+	});
+  it('mostra quantitativos e carga reais de cada painel de madeira sem rateio da parede inteira', () => {
+    const analise = criarAnaliseCompleta();
+    analise.areaLiquida = 22.8;
+    analise.estimativaMaterial = { ...analise.estimativaMaterial, codigoMaterial: 'TABUA_E_MATA_JUNTA',
+      nomeMaterial: 'Casa de Araucária', quantidade: 22.8, unidade: 'm²' };
+    analise.distribuicaoEstrutural!.quantidadePaineis = 2;
+    analise.distribuicaoEstrutural!.paineis = [
+      { indice: 1, inicio: 0, fim: 4, comprimento: 4, resultadoViga: null,
+        resultadoVedacaoMadeira: { areaTabuas: 12, metrosMataJuntas: 78, quantidadeTabuas: 14, quantidadeMataJuntas: 26, volumeTabuas: .3,
+          volumeMataJuntas: .05616, volumeTotal: .35616, pesoProprio: 1.92, cargaLinearMedia: .48,
+          memoriaCalculo: 'Inventário do painel esquerdo.', fonte: 'Batista (2007); IPT.', limitacoes: 'Não verificado.' } },
+      { indice: 2, inicio: 4, fim: 8, comprimento: 4, resultadoViga: null,
+        resultadoVedacaoMadeira: { areaTabuas: 10.8, metrosMataJuntas: 70, quantidadeTabuas: 12, quantidadeMataJuntas: 24, volumeTabuas: .27,
+          volumeMataJuntas: .0504, volumeTotal: .3204, pesoProprio: 1.73, cargaLinearMedia: .4325,
+          memoriaCalculo: 'Inventário do painel direito.', fonte: 'Batista (2007); IPT.', limitacoes: 'Não verificado.' } },
+    ];
+    analise.distribuicaoEstrutural!.pilares = [];
+    const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 3, espessura: .1,
+      material: 'Casa de Araucária', portas: 0, janelas: 1,
+      aberturas: [{ tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1,
+        centroHorizontal: 5, distanciaPiso: 1.8 }] }, analise);
+    const esquerdo = cena.elementos.find((elemento) => elemento.id === 'painel-1')!;
+    const direito = cena.elementos.find((elemento) => elemento.id === 'painel-2')!;
+    expect(esquerdo.resultados.find((r) => r.rotulo === 'Mata-juntas das faces interna e externa')?.valor).toBe('26 un');
+    expect(direito.resultados.find((r) => r.rotulo === 'Mata-juntas das faces interna e externa')?.valor).toBe('24 un');
+    expect(direito.resultados.find((r) => r.rotulo === 'Peso próprio da vedação')?.valor).toBe('1,73 kN');
+    expect(direito.resultados.find((r) => r.rotulo === 'Material estimado')).toBeUndefined();
+    expect(direito.resultados.find((r) => r.rotulo === 'Dimensões do painel')?.valor)
+      .toBe('Altura 3 m × Largura 4 m × Profundidade 10 cm');
+    expect(esquerdo.posicaoRotulo).not.toEqual(direito.posicaoRotulo);
+  });
+
+  it('deve apresentar em cada peça o consumo exato usado no total da API', () => {
+    const analise = criarAnaliseCompleta();
+    analise.consolidacaoMateriais = {
+      totais: [{ material: 'Concreto usinado bombeável C25', unidade: 'L', quantidade: 1876.203,
+        parcelas: [
+          { origem: 'Viga 1', quantidade: 847.104, memoriaCalculo: '0,768 m³ × 1,103 × 1000.', fonte: 'SINAPI', politicaPerdas: '10,3% incorporados.' },
+          { origem: 'Pilar 1', quantidade: 146.699, memoriaCalculo: '0,133 m³ × 1,103 × 1000.', fonte: 'SINAPI', politicaPerdas: '10,3% incorporados.' },
+          { origem: 'Laje (faixa de influência)', quantidade: 882.4, memoriaCalculo: '0,8 m³ × 1,103 × 1000.', fonte: 'SINAPI', politicaPerdas: '10,3% incorporados.' },
+        ] }], volumesSemComposicao: [], limitacao: 'Estimativa preliminar.',
+    };
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 8, altura: 2.8, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 0,
+        areaLaje: 8, comprimentoLaje: 4, larguraLaje: 2, espessuraLaje: .1 }, analise,
+    );
+		expect(cena.elementos.flatMap((elemento) => elemento.resultados)
+			.filter((resultado) => resultado.natureza === 'GEOMETRIA')
+			.every((resultado) => !resultado.valor.includes('m²') && !resultado.valor.includes('m³'))).toBe(true);
+    for (const [id, valor] of [['viga-1', '847,11 L'], ['pilar-1', '146,70 L'], ['laje', '882,40 L']]) {
+      const consumo = cena.elementos.find((elemento) => elemento.id === id)?.resultados
+        .find((resultado) => resultado.rotulo === 'Consumo estimado de concreto C25');
+      expect(consumo?.valor).toBe(valor);
+      expect(consumo?.rastreabilidade.regra).toContain('m³');
+    }
+  });
+
   it('deve representar o caminho completo sem depender do renderizador', () => {
     const cena = adaptarAnaliseParaCena(
       { comprimento: 8, altura: 2.8, espessura: 0.09, material: 'Bloco cerâmico', portas: 1, janelas: 2,
+        areaLaje: 24, comprimentoLaje: 8, larguraLaje: 3, espessuraLaje: .12,
         aberturas: [
           { tipo: 'PORTA', largura: .9, altura: 2.1, quantidade: 1 },
           { tipo: 'JANELA', largura: 1.2, altura: 1.2, quantidade: 2 },
@@ -25,13 +135,33 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.find((elemento) => elemento.id === 'viga-1')?.resultados)
       .toEqual(expect.arrayContaining([expect.objectContaining({ rotulo: 'Momento máximo', natureza: 'SOLICITACAO' })]));
     expect(cena.elementos.find((elemento) => elemento.id === 'viga-1')?.resultados.map((resultado) => resultado.rotulo))
-      .toEqual(expect.arrayContaining(['Altura estimada antes do arredondamento', 'Cortante máximo', 'Reação no apoio A', 'Reação no apoio B']));
+      .toEqual(expect.arrayContaining(['Cortante máximo', 'Reação no apoio A', 'Reação no apoio B']));
+		expect(cena.elementos.find((elemento) => elemento.id === 'laje')?.resultados
+			.find((resultado) => resultado.rotulo === 'Dimensões da laje')?.valor)
+			.toBe('Altura 12 cm × Largura 3 m × Comprimento 8 m');
+    const viga = cena.elementos.find((elemento) => elemento.id === 'viga-1')!;
+    expect(viga.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo).toBe('Carga total');
+    expect([...viga.resultados].sort((a, b) => a.ordem - b.ordem)[0].rotulo).toBe('Dimensões da viga');
+    const pilar = cena.elementos.find((elemento) => elemento.id === 'pilar-1')!;
+    expect(pilar.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo)
+      .toBe('Solicitação total de cálculo');
+    expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Dimensões da parede', 'Material estimado']));
+    expect(viga.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Dimensões da viga', 'Volume geométrico de concreto']));
+    expect(viga.resultados.find((resultado) => resultado.rotulo === 'Volume geométrico de concreto')?.valor)
+      .toContain('L');
+    expect(viga.resultados.find((resultado) => resultado.rotulo === 'Volume geométrico de concreto')?.rastreabilidade.regra)
+      .toContain('m³ × 1000 L/m³');
+    expect(pilar.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Dimensões do pilar', 'Volume geométrico de concreto']));
+    expect(cena.elementos.find((elemento) => elemento.id === 'laje')?.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Dimensões da laje', 'Volume geométrico de concreto', 'Sobrecarga da laje']));
   });
 
   it('deve manter uma cena válida quando a análise possuir somente a parede', () => {
     const analise = criarAnaliseCompleta();
-    analise.resultadoViga = null;
-    analise.resultadoPilar = null;
+    analise.distribuicaoEstrutural = undefined;
 
     const cena = adaptarAnaliseParaCena(
       { comprimento: 4, altura: 3, espessura: 0.09, material: 'Bloco cerâmico', portas: 0, janelas: 0 }, analise,
@@ -51,19 +181,32 @@ describe('adaptarAnaliseParaCena', () => {
 
     const janela = cena.elementos.find((elemento) => elemento.id === 'janela-1')!;
     expect(janela.posicao).toEqual({ x: 60.5, y: 30.5, largura: 21, altura: 12.5 });
-    expect(janela.resultados[0].rastreabilidade.entrada).toContain('centro em 6 m');
+    expect(janela.resultados[0].rastreabilidade.entrada).toContain('Centro em 6 m');
     expect(janela.resultados[0].rastreabilidade.entrada).toContain('base em 2 m');
   });
 
   it('deve representar verga e contraverga derivadas como elementos selecionaveis', () => {
     const analise = criarAnaliseCompleta();
+    analise.consolidacaoMateriais = { totais: [{ material: 'Peça pré-moldada de concreto armado', unidade: 'L', quantidade: 34,
+      parcelas: [
+        { origem: 'Verga 1', quantidade: 14, memoriaCalculo: '1,4 m × 0,010 m³/m × 1000.', fonte: 'SINAPI', politicaPerdas: 'Sem perda adicional.' },
+        { origem: 'Contraverga 1', quantidade: 20, memoriaCalculo: '2 m × 0,010 m³/m × 1000.', fonte: 'SINAPI', politicaPerdas: 'Sem perda adicional.' },
+      ] }], volumesSemComposicao: [], limitacao: 'Estimativa preliminar.' };
     analise.elementosVao = [
       { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'VERGA', inicioHorizontal: .9, fimHorizontal: 2.3,
         base: 2, topo: 2.1, comprimento: 1.4, altura: .1, espessuraAdotada: .1, traspasse: .1,
-        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.' },
+        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.',
+        solicitacao: { codigoRegra: 'VERGA-SOL-001', aplicavel: true, areaTributaria: 1.08, pesoPorArea: .7,
+          cargaCaracteristicaTotal: .756, reacaoEsquerda: .378, reacaoDireita: .378,
+          memoriaCalculo: 'P = 0,756 kN; R = P/2.', fonte: 'NBR 6120, Tabela 2.',
+          hipotese: 'Faixa retangular acima do vão.', limitacao: 'Parcela já contada na parede.' } },
       { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'CONTRAVERGA', inicioHorizontal: .6, fimHorizontal: 2.6,
         base: .7, topo: .8, comprimento: 2, altura: .1, espessuraAdotada: .1, traspasse: .4,
-        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.' },
+        aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.',
+        solicitacao: { codigoRegra: 'CONTRAVERGA-SOL-001', aplicavel: true, areaTributaria: .2, pesoPorArea: 2.5,
+          cargaCaracteristicaTotal: .5, reacaoEsquerda: null, reacaoDireita: null,
+          memoriaCalculo: 'P = 2 × 0,1 × 0,1 × 25 = 0,5 kN; p = 2,5 kN/m².', fonte: 'NBR 6120.',
+          hipotese: 'Apoio contínuo.', limitacao: 'Sem momentos ou cortantes.' } },
     ];
 
     const cena = adaptarAnaliseParaCena(
@@ -76,16 +219,24 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.vinculos).toEqual(expect.arrayContaining([
       { origemId: 'janela-1', destinoId: 'verga-1', rotulo: 'gera elemento local' },
       { origemId: 'janela-1', destinoId: 'contraverga-1', rotulo: 'gera elemento local' },
+      { origemId: 'verga-1', destinoId: 'parede', rotulo: 'distribui reações à alvenaria lateral' },
     ]));
+    expect(cena.elementos.find((elemento) => elemento.id === 'verga-1')?.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Carga da alvenaria acima do vão', 'Reação lateral esquerda', 'Reação lateral direita']));
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados[0].rastreabilidade.fonte)
       .toBe('SINAPI.');
+    expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados.map((resultado) => resultado.rotulo))
+      .toEqual(expect.arrayContaining(['Dimensões da peça', 'Volume geométrico da peça',
+        'Peso próprio da contraverga', 'Pressão média na base']));
+    expect(cena.elementos.find((elemento) => elemento.id === 'verga-1')?.resultados
+      .find((resultado) => resultado.rotulo === 'Consumo estimado da peça pré-moldada')?.valor).toBe('14,00 L');
+    expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados
+      .find((resultado) => resultado.rotulo === 'Consumo estimado da peça pré-moldada')?.valor).toBe('20,00 L');
   });
 
   it('deve reposicionar o rotulo do painel quando o texto da verga ocupar a faixa preferida', () => {
     const analise = criarAnaliseCompleta();
     analise.distribuicaoEstrutural = undefined;
-    analise.resultadoViga = null;
-    analise.resultadoPilar = null;
     analise.elementosVao = [
       { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'VERGA', inicioHorizontal: 1.3, fimHorizontal: 2.7,
         base: 2.4, topo: 2.5, comprimento: 1.4, altura: .1, espessuraAdotada: .1, traspasse: .1,
@@ -123,7 +274,7 @@ describe('adaptarAnaliseParaCena', () => {
       .toEqual({ x: 50, y: -8, externo: true });
   });
 
-  it('deve manter todos os rotulos de paineis na mesma posicao', () => {
+  it('deve reposicionar cada rotulo de painel conforme as aberturas do seu trecho', () => {
     const analise = criarAnaliseCompleta();
     analise.distribuicaoEstrutural = {
       codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 2, quantidadePilares: 0,
@@ -143,13 +294,13 @@ describe('adaptarAnaliseParaCena', () => {
 
     const posicoes = cena.elementos.filter((elemento) => elemento.tipo === 'PAREDE')
       .map((elemento) => elemento.posicaoRotulo);
-    expect(posicoes[0]).toEqual(posicoes[1]);
+    expect(posicoes[0]).not.toEqual(posicoes[1]);
   });
 
   it('deve desenhar cada painel, viga e pilar retornado pela distribuição', () => {
     const analise = criarAnaliseCompleta();
-    const viga = analise.resultadoViga!;
-    const pilar = analise.resultadoPilar!;
+    const viga = analise.distribuicaoEstrutural!.paineis[0].resultadoViga!;
+    const pilar = analise.distribuicaoEstrutural!.pilares[0].resultadoPilar!;
     analise.distribuicaoEstrutural = {
       codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 2, quantidadePilares: 3,
       comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
@@ -190,13 +341,13 @@ describe('adaptarAnaliseParaCena', () => {
 
   it('nao deve representar laje ou pilar quando esses elementos nao foram informados', () => {
     const analise = criarAnaliseCompleta();
-    analise.resultadoPilar = null;
-    analise.resultadoViga!.parcelasCarga = analise.resultadoViga!.parcelasCarga
+    const viga = analise.distribuicaoEstrutural!.paineis[0].resultadoViga!;
+    viga.parcelasCarga = viga.parcelasCarga
       .filter((parcela) => !parcela.codigo.startsWith('LAJE_'));
     analise.distribuicaoEstrutural = {
       codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 1, quantidadePilares: 0,
       comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
-      paineis: [{ indice: 1, inicio: 0, fim: 8, comprimento: 8, resultadoViga: analise.resultadoViga }],
+      paineis: [{ indice: 1, inicio: 0, fim: 8, comprimento: 8, resultadoViga: viga }],
       pilares: [], estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Sem pilares.',
       fonte: 'Melo (2013).', limitacoes: 'Preliminar.',
     };
@@ -210,22 +361,69 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.some((elemento) => elemento.tipo === 'PILAR')).toBe(false);
   });
 
+  it('deve individualizar area volume e material de cada painel', () => {
+    const analise = criarAnaliseCompleta();
+    analise.areaLiquida = 22;
+    analise.volume = 1.98;
+    analise.estimativaMaterial.quantidade = 220;
+    analise.distribuicaoEstrutural = {
+      codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 2, quantidadePilares: 0,
+      comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
+      paineis: [
+        { indice: 1, inicio: 0, fim: 4, comprimento: 4, resultadoViga: null },
+        { indice: 2, inicio: 4, fim: 8, comprimento: 4, resultadoViga: null },
+      ],
+      pilares: [], estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Dois painéis.',
+      fonte: 'Melo (2013).', limitacoes: 'Preliminar.',
+    };
+
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 8, altura: 3, espessura: .09, material: 'Bloco cerâmico', portas: 1, janelas: 0,
+        aberturas: [{ tipo: 'PORTA', largura: 1, altura: 2, quantidade: 1, centroHorizontal: 2, distanciaPiso: 0 }] },
+      analise,
+    );
+
+    const painel1 = cena.elementos.find((elemento) => elemento.id === 'painel-1')!;
+    const painel2 = cena.elementos.find((elemento) => elemento.id === 'painel-2')!;
+    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Dimensões do painel')?.valor)
+      .toBe('Altura 3 m × Largura 4 m × Profundidade 9 cm');
+    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Dimensões do painel')?.valor)
+      .toBe('Altura 3 m × Largura 4 m × Profundidade 9 cm');
+    expect(painel1.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('100 un');
+    expect(painel2.resultados.find((resultado) => resultado.rotulo === 'Material estimado')?.valor).toBe('120 un');
+  });
+
+  it('deve distinguir apoio posicionado de pilar com secao calculada', () => {
+    const analise = criarAnaliseCompleta();
+    analise.distribuicaoEstrutural!.pilares[0].resultadoPilar = null;
+
+    const cena = adaptarAnaliseParaCena(
+      { comprimento: 8, altura: 2.8, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 0 }, analise,
+    );
+
+    expect(cena.elementos.find((elemento) => elemento.id === 'pilar-1')).toEqual(
+      expect.objectContaining({ tipo: 'APOIO', rotulo: 'Apoio 1' }),
+    );
+  });
+
   it('deve manter elementos e vinculos validos em uma parede completa de oitenta metros', () => {
     const analise = criarAnaliseCompleta();
     const quantidadePaineis = 18;
     const comprimentoPainel = 80 / quantidadePaineis;
+    const viga = analise.distribuicaoEstrutural!.paineis[0].resultadoViga!;
+    const pilar = analise.distribuicaoEstrutural!.pilares[0].resultadoPilar!;
     analise.distribuicaoEstrutural = {
       codigoRegra: 'PAINEL-GEO-001', quantidadePaineis, quantidadePilares: quantidadePaineis + 1,
       comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
       paineis: Array.from({ length: quantidadePaineis }, (_, indice) => ({
         indice: indice + 1, inicio: indice * comprimentoPainel, fim: (indice + 1) * comprimentoPainel,
-        comprimento: comprimentoPainel, resultadoViga: { ...analise.resultadoViga!, vao: comprimentoPainel },
+        comprimento: comprimentoPainel, resultadoViga: { ...viga, vao: comprimentoPainel },
       })),
       pilares: Array.from({ length: quantidadePaineis + 1 }, (_, indice) => ({
         indice: indice + 1, posicaoLongitudinal: indice * comprimentoPainel,
         classificacao: indice === 0 || indice === quantidadePaineis ? 'EXTREMIDADE' as const : 'INTERMEDIARIO' as const,
         paineisConectados: [indice, indice + 1].filter((painel) => painel >= 1 && painel <= quantidadePaineis),
-        resultadoPilar: analise.resultadoPilar,
+        resultadoPilar: pilar,
       })),
       estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Dezoito painéis.',
       fonte: 'Melo (2013).', limitacoes: 'Preliminar.',
@@ -247,6 +445,9 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.filter((elemento) => elemento.tipo === 'PAREDE')).toHaveLength(18);
     expect(cena.elementos.filter((elemento) => elemento.tipo === 'VIGA')).toHaveLength(18);
     expect(cena.elementos.filter((elemento) => elemento.tipo === 'PILAR')).toHaveLength(19);
+    expect(cena.elementos.find((elemento) => elemento.id === 'painel-18')?.rotuloCurto).toBe('P18');
+    expect(cena.elementos.find((elemento) => elemento.id === 'viga-18')?.rotuloCurto).toBe('V18');
+    expect(cena.elementos.find((elemento) => elemento.id === 'pilar-19')?.rotuloCurto).toBe('Pi19');
     expect(new Set(cena.elementos.map((elemento) => elemento.id)).size).toBe(cena.elementos.length);
     expect(cena.elementos.every((elemento) => Object.values(elemento.posicao).every(Number.isFinite))).toBe(true);
     const ids = new Set(cena.elementos.map((elemento) => elemento.id));
@@ -262,7 +463,10 @@ function criarAnaliseCompleta(): AnaliseGeometricaResponse {
       unidade: 'un', percentualPerda: 5, memoriaCalculo: 'Área líquida × consumo.', aplicavel: true,
       motivoNaoAplicabilidade: '', aviso: '' },
     resultadosRegrasTecnicas: [],
-    resultadoViga: {
+    distribuicaoEstrutural: {
+      codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 1, quantidadePilares: 1,
+      comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
+      paineis: [{ indice: 1, inicio: 0, fim: 8, comprimento: 8, resultadoViga: {
       codigoRegraGeometrica: 'VIGA-GEO-001', codigoRegraCarga: 'VIGA-CARGA-001', vao: 8, largura: .12,
       alturaEstimadaSemArredondamento: .8, alturaAdotada: .8, fck: 25,
       parcelasCarga: [
@@ -272,12 +476,15 @@ function criarAnaliseCompleta(): AnaliseGeometricaResponse {
       cargaCaracteristicaTotal: 5, momentoFletorCaracteristicoMaximo: 40, cortanteCaracteristicoMaximo: 20,
       reacaoApoioA: 20, reacaoApoioB: 20, avisoCargaLaje: null, estadoVerificacaoEstrutural: 'NAO_VERIFICADO',
       memoriaCalculo: 'h = L/10.', fonte: 'Melo (2013).', limitacoes: 'Não verifica resistência.',
-    },
-    resultadoPilar: {
+      } }],
+      pilares: [{ indice: 1, posicaoLongitudinal: .095, classificacao: 'EXTREMIDADE', paineisConectados: [1], resultadoPilar: {
       codigoRegra: 'PILAR-GEO-001', alturaLivre: 2.8, posicao: 'EXTREMIDADE', menorDimensao: .19, maiorDimensao: .25,
       areaTeorica: .04, areaAdotada: .0475, coeficienteCorrecaoPosicao: 1.5, coeficienteAdicionalGammaN: 1,
       solicitacaoVigaDeCalculo: 28, pesoProprioPilarCaracteristico: 3, solicitacaoTotalDeCalculo: 32.2,
       parcelasSolicitacao: [], estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Reação + peso próprio.',
+      fonte: 'Melo (2013).', limitacoes: 'Não verifica resistência.',
+      } }],
+      estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Distribuição preliminar.',
       fonte: 'Melo (2013).', limitacoes: 'Não verifica resistência.',
     },
   };
