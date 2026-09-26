@@ -1,6 +1,7 @@
 import { Component, input } from '@angular/core';
 
 import { ParcelaCargaViga, ResultadoViga } from '../../../core/api/analise-geometrica.models';
+import { formatarNumeroResultado } from '../../../shared/formatacao/numero-resultado';
 
 @Component({
   selector: 'app-resultado-viga',
@@ -9,6 +10,7 @@ import { ParcelaCargaViga, ResultadoViga } from '../../../core/api/analise-geome
 })
 export class ResultadoVigaComponent {
   readonly viga = input.required<ResultadoViga>();
+  protected readonly exibirNumero = formatarNumeroResultado;
 
   protected explicacaoParcelaCarga(parcela: ParcelaCargaViga): string {
     const explicacoes: Record<string, string> = {

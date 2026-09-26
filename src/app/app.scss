@@ -166,7 +166,7 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
   box-shadow: 0 0.7rem 2rem rgba(19, 38, 50, 0.055);
 }
 
-.etapa-configuracao, .etapa-visualizacao, .secao-resultados { padding: clamp(1.15rem, 3vw, 1.8rem); }
+.etapa-configuracao, .etapa-visualizacao { padding: clamp(1.15rem, 3vw, 1.8rem); }
 .etapa-visualizacao { position: sticky; top: 5.5rem; }
 
 .cabecalho-cartao {
@@ -290,45 +290,6 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 .estado-vazio > span { color: #8aa1af; font-family: Georgia, serif; font-size: 3rem; }
 .estado-vazio h3, .estado-vazio p, .estado-central p { margin-bottom: 0; }
 
-.secao-resultados { margin-top: 1.25rem; }
-.cabecalho-resultados { max-width: 50rem; }
-
-.resumo-configuracao { display:flex; justify-content:space-between; gap:1.5rem; align-items:center; margin-bottom:1rem; padding:1rem 1.1rem; border-radius:.55rem; background:#eef3f4; }
-
-.resumo-configuracao h3 { margin-bottom: 0; }
-.resumo-configuracao ul { display: flex; flex-wrap: wrap; gap: 0.65rem 1.5rem; margin: 0; padding: 0; list-style: none; }
-.resumo-configuracao li { display: grid; gap: 0.15rem; }
-.resumo-configuracao li span { color: var(--texto-suave); font-size: 0.72rem; }
-
-.grade-indicadores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 1.4rem; }
-.grade-indicadores article { display: grid; gap: 0.3rem; padding: 1rem; border: 1px solid var(--linha); border-radius: 0.55rem; }
-.grade-indicadores span { color: var(--texto-suave); font-size: 0.78rem; }
-.grade-indicadores strong { color: var(--azul-escuro); font-size: 1.35rem; }
-.grade-indicadores .indicador-destaque { border-color: #8db8ae; background: #edf7f3; }
-
-.grade-resultados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
-.grade-resultados > section { min-width: 0; padding: 1.15rem; border: 1px solid var(--linha); border-radius: 0.6rem; }
-.resultado-principal { margin-bottom: 0.2rem; color: var(--azul); font-size: 2rem; font-weight: 850; }
-.resultado-principal span { font-size: 0.95rem; font-weight: 700; }
-.selo-hipotese { display: inline-block; margin: 0.75rem 0; padding: 0.35rem 0.55rem; border-radius: 99rem; background: #f2e9d6; color: #6a5228; font-size: 0.72rem; font-weight: 800; }
-
-.lista-componentes { display: grid; gap: 0.55rem; margin-top: 0.4rem; }
-.lista-componentes article { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 1rem; padding-top: 0.65rem; border-top: 1px solid var(--linha); }
-.lista-componentes span { color: var(--texto-suave); font-size: 0.82rem; }
-.lista-componentes details { grid-column: 1 / -1; }
-
-details summary { color: var(--azul); font-size: 0.82rem; font-weight: 750; cursor: pointer; }
-details p { margin: 0.6rem 0 0; color: var(--texto-suave); font-size: 0.84rem; line-height: 1.5; }
-.detalhe-tecnico { margin-top: 0.75rem; }
-
-.regra-tecnica { margin-top: 0.65rem; padding: 1rem; border-left: 0.25rem solid var(--verde); border-radius: 0.4rem; background: #edf7f3; }
-.regra-tecnica.regra-atencao { border-left-color: #b27b28; background: #fbf4e6; }
-.regra-tecnica.regra-alerta { border-left-color: #ad443a; background: #fbeae7; }
-.regra-tecnica header { display: flex; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.65rem; }
-.regra-tecnica p { margin-bottom: 0.45rem; font-size: 0.88rem; line-height: 1.5; }
-.regra-tecnica small { color: var(--texto-suave); }
-.nivel-regra { font-size: 0.72rem; font-weight: 850; letter-spacing: 0.06em; text-transform: uppercase; }
-
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem solid #1b78b5; outline-offset: 0.18rem; }
 .campo-com-ajuda { position: relative; }
 .campo-com-ajuda > mat-form-field { width: 100%; }
@@ -344,10 +305,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem s
 
 @media (max-width: 760px) {
   .barra-superior { position: static; }
-  .cabecalho-pagina, .grade-resultados { grid-template-columns: 1fr; }
-  .grade-dimensoes, .grade-indicadores, .grade-viga { grid-template-columns: 1fr; }
+  .cabecalho-pagina { grid-template-columns: 1fr; }
+  .grade-dimensoes, .grade-viga { grid-template-columns: 1fr; }
   .linha-abertura { grid-template-columns: 1fr; }
-  .resumo-configuracao { align-items: flex-start; flex-direction: column; }
   .area-visualizacao { min-height: 16rem; }
 }
 
@@ -355,7 +315,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem s
   .pagina-inicial { width: min(100% - 1rem, 82rem); padding-top: 1.25rem; }
   .barra-superior { padding-inline: 0.75rem; }
   .status-resumido span:last-child { display: none; }
-  .etapa-configuracao, .etapa-visualizacao, .secao-resultados { padding: 1rem; }
+  .etapa-configuracao, .etapa-visualizacao { padding: 1rem; }
   .campo-medida { grid-template-columns: minmax(0, 1fr) 7.1rem; }
   .acoes-formulario button { flex: 1 1 100%; }
 }

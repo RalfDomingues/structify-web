@@ -1,0 +1,101 @@
+  <section class="cartao secao-resultados" aria-labelledby="titulo-resultados">
+    <header class="cabecalho-cartao cabecalho-resultados">
+      <span class="numero-etapa" aria-hidden="true">03</span>
+      <div>
+        <p class="rotulo">Resultados</p>
+        <h2 id="titulo-resultados">Quantitativos e recomendações</h2>
+        <p class="texto-apoio">Os valores essenciais aparecem primeiro. Memórias e referências podem ser abertas quando necessário.</p>
+      </div>
+    </header>
+
+    @if (!enviando() && !resultado() && mensagem() && !mensagem().startsWith('Cenário') && !mensagem().startsWith('A configuração')) {
+      <section class="avaliacao-configuracao avaliacao-inadequada" aria-labelledby="titulo-avaliacao-entrada" role="alert">
+        <span class="indicador-avaliacao" aria-hidden="true"></span>
+        <div>
+          <p class="rotulo">Leitura da configuração</p>
+          <h3 id="titulo-avaliacao-entrada">Configuração inadequada</h3>
+          <p>Corrija os dados informados antes de gerar os resultados.</p>
+          <div class="motivos-avaliacao"><strong>O que precisa ser corrigido</strong><ul><li>{{ mensagem() }}</li></ul></div>
+        </div>
+      </section>
+    }
+
+    @if (enviando()) {
+      <div class="estado-central" role="status" aria-live="polite">
+        <mat-progress-spinner mode="indeterminate" diameter="32" />
+        <p>Calculando áreas, materiais e resultados técnicos…</p>
+      </div>
+    } @else if (resultado(); as resultado) {
+      @if (resultado.avaliacaoConfiguracao; as avaliacao) {
+        <section class="avaliacao-configuracao" [class.avaliacao-inadequada]="avaliacao.estado === 'CONFIGURACAO_INADEQUADA'" [class.avaliacao-ressalvas]="avaliacao.estado === 'CONFIGURACAO_COM_RESSALVAS'" [class.avaliacao-coerente]="avaliacao.estado === 'CONFIGURACAO_COERENTE'" aria-labelledby="titulo-avaliacao">
+          <span class="indicador-avaliacao" aria-hidden="true"></span>
+          <div><p class="rotulo">Leitura da configuração</p><h3 id="titulo-avaliacao">{{ avaliacao.titulo }}</h3><p>{{ avaliacao.resumo }}</p>
+            @if (avaliacao.impedimentos.length > 0) { <div class="motivos-avaliacao"><strong>O que precisa ser corrigido</strong><ul>@for (motivo of avaliacao.impedimentos; track motivo) { <li>{{ motivo }}</li> }</ul></div> }
+            @if (avaliacao.ressalvas.length > 0) { <div class="motivos-avaliacao"><strong>Pontos de atenção</strong><ul>@for (motivo of avaliacao.ressalvas; track motivo) { <li>{{ motivo }}</li> }</ul></div> }
+            <details><summary>Critérios atendidos</summary><ul>@for (criterio of avaliacao.criteriosAtendidos; track criterio) { <li>{{ criterio }}</li> }</ul></details>
+          </div>
+        </section>
+      }
+      @if (configuracao(); as configuracao) {
+        <section class="resumo-configuracao" aria-labelledby="titulo-resumo">
+          <div>
+            <p class="rotulo">Configuração analisada</p>
+            <h3 id="titulo-resumo">{{ configuracao.material }}</h3>
+          </div>
+          <ul>
+            <li><strong>{{ exibirNumero(configuracao.comprimento) }} × {{ exibirNumero(configuracao.altura) }} m</strong><span>Dimensões</span></li>
+            <li><strong>{{ exibirNumero(configuracao.espessura) }} m</strong><span>Espessura</span></li>
+            <li><strong>{{ exibirNumero(configuracao.portas) }}</strong><span>Portas</span></li>
+            <li><strong>{{ exibirNumero(configuracao.janelas) }}</strong><span>Janelas</span></li>
+          </ul>
+        </section>
+      }
+
+      <div class="grade-indicadores">
+        <article><span>Área bruta</span><strong>{{ exibirNumero(resultado.areaBruta) }} m²</strong></article>
+        <article class="indicador-destaque"><span>{{ resultado.casaAraucaria ? 'Área líquida do envelope' : 'Área líquida' }}</span><strong>{{ exibirNumero(resultado.areaLiquida) }} m²</strong></article>
+        <article><span>Aberturas</span><strong>{{ exibirNumero(resultado.areaAberturas) }} m²</strong></article>
+        @if (!resultado.casaAraucaria) { <article><span>Volume</span><strong>{{ volumeEmLitros(resultado.volume) }} L</strong></article> }
+      </div>
+
+      @if (resultado.distribuicaoEstrutural; as distribuicao) {
+        @if (distribuicao.quantidadePaineis > 1) {
+          <section class="resumo-distribuicao" aria-labelledby="titulo-distribuicao">
+            <div><p class="rotulo">Organização estrutural preliminar</p><h3 id="titulo-distribuicao">Parede dividida em {{ exibirNumero(distribuicao.quantidadePaineis) }} painéis</h3></div>
+            <div class="indicadores-distribuicao">
+              @if (distribuicao.quantidadePilares > 0) { <span><strong>{{ exibirNumero(distribuicao.quantidadePilares) }}</strong> pilares pré-dimensionados</span> }
+              <span><strong>{{ exibirNumero(distribuicao.comprimentoAlvo) }} m</strong> comprimento de referência</span>
+              <span><strong>{{ exibirNumero(distribuicao.comprimentoMinimoReferencia) }}–{{ exibirNumero(distribuicao.comprimentoMaximoReferencia) }} m</strong> faixa adotada</span>
+            </div>
+            <p>{{ distribuicao.memoriaCalculo }}</p>
+          </section>
+        }
+      }
+
+      @if (cena(); as cena) {
+        <app-caminho-cargas [cena]="cena" />
+      }
+
+      <div class="titulo-subsecao"><p class="rotulo">Parede</p><h3>Geometria, materiais e carga de vedação</h3></div>
+      <div class="grade-resultados">
+        <app-estimativa-materiais [estimativa]="resultado.estimativaMaterial"
+          [consolidacao]="resultado.consolidacaoMateriais" [memoriaAberturas]="resultado.memoriaCalculoAberturas" />
+      </div>
+
+
+      @if (resultado.distribuicaoEstrutural; as distribuicao) {
+        @if (distribuicao.quantidadePaineis === 1 && distribuicao.paineis[0].resultadoViga; as viga) {
+          <div class="titulo-subsecao"><p class="rotulo">Estrutura</p><h3>Elementos de concreto armado</h3></div>
+          <app-resultado-viga [viga]="viga" />
+          @if (distribuicao.pilares[0]?.resultadoPilar; as pilar) { <app-resultado-pilar [pilar]="pilar" /> }
+        }
+      }
+
+    } @else {
+      <div class="estado-vazio estado-resultados">
+        <span aria-hidden="true">03</span>
+        <h3>Pronto para analisar</h3>
+        <p>Preencha a configuração e selecione “Analisar parede” para ver os resultados.</p>
+      </div>
+    }
+  </section>
