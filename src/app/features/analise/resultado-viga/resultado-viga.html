@@ -17,12 +17,12 @@
     </div>
     @if (resultado.resistenciaFlexao; as resistencia) {
       <article class="resistencia-secao">
-        <h4>Flexão da seção — armadura inferior proposta</h4>
+        <h4>Carga solicitante e limite do perfil de referência</h4>
         @if (resistencia.estado === 'CALCULADO_COMPARAVEL') {
-          <p>Solicitação de cálculo: <strong>{{ exibirNumero(resistencia.momentoSolicitanteKNm!) }} kN·m</strong> · resistência calculada: <strong>{{ exibirNumero(resistencia.momentoResistenteKNm!) }} kN·m</strong>.</p>
-          <p>Armadura hipotética: {{ resistencia.quantidadeBarras }} barras Ø{{ exibirNumero(resistencia.diametroBarrasMm!) }} mm em {{ resistencia.camadas }} camada(s), {{ exibirNumero(resistencia.areaAcoMm2!) }} mm². Condição da seção para esse perfil: {{ resistencia.secaoAtende ? 'atendida' : 'não atendida' }}.</p>
+          <p>Carga solicitante equivalente: <strong>{{ exibirNumero(resistencia.cargaSolicitanteEquivalenteKN!) }} kN</strong> · limite de referência: <strong>{{ exibirNumero(resistencia.limiteCargaEquivalenteKN!) }} kN</strong>.</p>
+          <p>Para o perfil interno adotado, o limite {{ resistencia.secaoAtende ? 'cobre' : 'não cobre' }} a solicitação. É uma estimativa didática, não uma aprovação da viga construída.</p>
         } @else { <p>Comparação não calculada: {{ resistencia.limitacoes }}</p> }
-        <details><summary>Hipótese, memória e limites</summary><p>{{ resistencia.perfil }} · fcd={{ exibirNumero(resistencia.fcdMPa!) }} MPa · fyd={{ exibirNumero(resistencia.fydMPa!) }} MPa · As,min={{ exibirNumero(resistencia.areaMinimaMm2!) }} mm² · x={{ exibirNumero(resistencia.profundidadeLinhaNeutraMm!) }} mm · d={{ exibirNumero(resistencia.profundidadeEfetivaMm!) }} mm.</p><p>{{ resistencia.limitacoes }}</p><p><strong>Fontes:</strong> {{ resistencia.fonte }}</p></details>
+        <details><summary>Sobre este limite</summary><p>Perfil interno de referência {{ resistencia.perfil }}. A carga equivalente considera o modelo de viga biapoiada com carga distribuída.</p><p>{{ resistencia.limitacoes }}</p><p><strong>Fontes:</strong> {{ resistencia.fonte }}</p></details>
       </article>
     }
     <details class="detalhe-tecnico"><summary>Memória, fontes e limitações</summary><p>{{ resultado.memoriaCalculo }}</p><p><strong>Fontes:</strong> {{ resultado.fonte }}</p><p><strong>Limitações:</strong> {{ resultado.limitacoes }}</p></details>

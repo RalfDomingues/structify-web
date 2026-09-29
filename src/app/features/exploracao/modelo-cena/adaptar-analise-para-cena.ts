@@ -68,7 +68,11 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
       resultados: pilar ? criarResultadosPilar(pilar, pilarDistribuido.paineisConectados, pilarDistribuido.indice, analise) : [resultado(
         'Posição proposta', formatarDimensaoLinear(pilarDistribuido.posicaoLongitudinal), 'GEOMETRIA', 'NAO_VERIFICADO',
         `Painéis conectados: ${pilarDistribuido.paineisConectados.join(' e ')}.`, distribuicao?.memoriaCalculo ?? 'Apoio nas extremidades do painel.',
-        distribuicao?.fonte ?? 'Melo (2013).', distribuicao?.limitacoes ?? 'Pilar ainda não calculado.')],
+        distribuicao?.fonte ?? 'Melo (2013).', distribuicao?.limitacoes ?? 'Pilar ainda não calculado.'),
+      resultado('Carga e limite resistente', 'Dados insuficientes', 'VERIFICACAO', 'NAO_VERIFICADO',
+        'Apoio geométrico sem material e seção configurados.', 'Defina um pilar para obter o par numérico.',
+        distribuicao?.fonte ?? 'Modelo de distribuição estrutural.',
+        'Sem perfil resistente não há limite numérico fundamentado.')],
     });
     pilarDistribuido.paineisConectados.forEach((painel) => {
       if (vigas.length > 0) vinculos.adicionar(`viga-${painel}`, `pilar-${pilarDistribuido.indice}`, 'transfere reação');

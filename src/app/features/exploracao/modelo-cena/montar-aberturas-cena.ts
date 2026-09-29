@@ -37,7 +37,10 @@ export function adicionarAberturasCena(elementos: ElementoCena[], vinculos: Cons
         { nome: 'Profundidade', metros: configuracao.espessura }), 'GEOMETRIA', 'NAO_SE_APLICA',
         `Centro em ${formatarDimensaoLinear(centroHorizontal)} e base em ${formatarDimensaoLinear(baseMetros)}.`,
         analise.memoriaCalculoAberturas, 'Geometria informada pelo usuário.',
-        'A carga é uma estimativa preliminar; consulte a limitação geral do produto para o alcance da análise.')],
+        'A carga é uma estimativa preliminar; consulte a limitação geral do produto para o alcance da análise.'),
+      resultado('Carga e limite resistente', 'Não se aplica', 'VERIFICACAO', 'NAO_SE_APLICA',
+        'A abertura é um vazio geométrico.', 'A carga e a resistência pertencem às vergas, contravergas e peças ao redor do vão.',
+        'Modelo de caminho de cargas do Structify.', 'A porta ou janela instalada não é dimensionada pelo modelo estrutural.')],
     });
     vinculos.adicionar(id, analise.casaAraucaria && quantidadePaineis === 1 ? 'painel-1'
       : quantidadePaineis === 1 ? 'parede'
@@ -84,6 +87,23 @@ export function adicionarElementosVaoCena(elementos: ElementoCena[], vinculos: C
             `Lado esquerdo do vão ${elemento.indiceAbertura}.`, elemento.solicitacao.memoriaCalculo, elemento.solicitacao.fonte, elemento.solicitacao.limitacao),
           resultado('Reação lateral direita', `${formatar(elemento.solicitacao.reacaoDireita ?? 0)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
             `Lado direito do vão ${elemento.indiceAbertura}.`, elemento.solicitacao.memoriaCalculo, elemento.solicitacao.fonte, elemento.solicitacao.limitacao),
+        ] : []),
+        ...(elemento.solicitacao?.limiteCarga?.estado === 'CALCULADO_COMPARAVEL'
+          && elemento.solicitacao.limiteCarga.cargaSolicitanteKN != null
+          && elemento.solicitacao.limiteCarga.limiteResistenteKN != null ? [
+          resultado('Carga solicitante de cálculo', `${formatar(elemento.solicitacao.limiteCarga.cargaSolicitanteKN)} kN`,
+            'SOLICITACAO', 'NAO_VERIFICADO', `Vão livre da verga ${elemento.indiceAbertura}.`,
+            'Peso próprio da peça e carga da alvenaria com seus coeficientes.', elemento.solicitacao.limiteCarga.fonte,
+            elemento.solicitacao.limiteCarga.limitacoes),
+          resultado('Limite de carga do perfil', `${formatar(elemento.solicitacao.limiteCarga.limiteResistenteKN)} kN`,
+            'VERIFICACAO', elemento.solicitacao.limiteCarga.capacidadeSuficiente ? 'ATENDIDO' : 'NAO_ATENDIDO',
+            'Perfil interno fixo da verga.', elemento.solicitacao.limiteCarga.perfil,
+            elemento.solicitacao.limiteCarga.fonte, elemento.solicitacao.limiteCarga.limitacoes),
+        ] : []),
+        ...(elemento.solicitacao?.limiteCarga?.estado === 'NAO_SE_APLICA' ? [
+          resultado('Limite resistente', 'Não se aplica ao apoio contínuo', 'VERIFICACAO', 'NAO_SE_APLICA',
+            'A contraverga distribui tensões sob a janela.', elemento.solicitacao.limiteCarga.perfil,
+            elemento.solicitacao.limiteCarga.fonte, elemento.solicitacao.limiteCarga.limitacoes),
         ] : []),
       ],
     });

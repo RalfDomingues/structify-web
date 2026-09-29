@@ -53,5 +53,10 @@ export function criarResultadosParede(configuracao: ConfiguracaoCena, analise: A
       confiabilidade: regra.confiabilidadeRegra,
       interpretacao: regra.interpretacao,
     })),
+    resultado('Limite resistente da vedação', 'Não se aplica', 'VERIFICACAO', 'NAO_SE_APLICA',
+      'A vedação entra no modelo como origem de peso.',
+      'O peso da vedação é transferido ao baldrame ou à viga; a parede não recebe cargas de outro elemento neste caminho.',
+      'Modelo de caminho de cargas do Structify.',
+      'Não representa ensaio ou resistência à compressão da alvenaria ou das tábuas.'),
   ];
 }

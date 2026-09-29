@@ -2,6 +2,10 @@
   <section class="resultado-pilar" aria-labelledby="titulo-resultado-pilar">
     <header><div><p class="rotulo">Pré-dimensionamento estrutural</p><h3 id="titulo-resultado-pilar">Pilar de concreto armado</h3></div></header>
     <div class="grade-indicadores-pilar">
+      @if (resultado.limiteCarga?.estado === 'CALCULADO_COMPARAVEL') {
+        <article><span>Carga solicitante</span><strong>{{ exibirNumero(resultado.limiteCarga.cargaSolicitanteKN!) }} kN</strong></article>
+        <article><span>Limite resistente do perfil</span><strong>{{ exibirNumero(resultado.limiteCarga.limiteResistenteKN!) }} kN</strong></article>
+      }
       <article><span>Seção inicial</span><strong>{{ exibirNumero(resultado.menorDimensao * 100) }} × {{ exibirNumero(resultado.maiorDimensao * 100) }} cm</strong></article>
       <article><span>Solicitação de cálculo N<sub>d</sub></span><strong>{{ exibirNumero(resultado.solicitacaoTotalDeCalculo) }} kN</strong></article>
       <article><span>Reação de cálculo recebida da viga</span><strong>{{ exibirNumero(resultado.solicitacaoVigaDeCalculo) }} kN</strong></article>

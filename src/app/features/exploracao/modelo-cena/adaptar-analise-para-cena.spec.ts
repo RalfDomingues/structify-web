@@ -12,6 +12,11 @@ describe('adaptarAnaliseParaCena', () => {
 				natureza: 'PERMANENTE', memoriaCalculo: 'Seção × peso específico.' }],
 			cargaLinearTotal: .052, cargaTotal: .208, momentoFletorMaximo: .104,
 			cortanteMaximo: .104, reacaoApoioA: .104, reacaoApoioB: .104,
+			resistenciaFlexao: { estado: 'CALCULADO_COMPARAVEL', perfil: 'PERFIL_INTERNO_PROPOSTO_C14',
+				moduloResistenteM3: .000256, resistenciaCalculoMPa: 4.9, momentoSolicitanteKNm: .14,
+				momentoResistenteKNm: 1.2544, indiceUtilizacao: .11, cargaSolicitanteEquivalenteKN: .28,
+				limiteCargaEquivalenteKN: 2.5088, secaoAtende: true, fonte: 'NBR 7190-1:2022.',
+				limitacoes: 'Flexão da seção C14.' },
 			estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'qL²/8.', fonte: 'Melo.', limitacoes: 'Sem resistência.' };
 		analise.casaAraucaria = {
 			paineis: [{ indice: 1, inicio: 0, fim: 4, inicioVedacao: .19, fimVedacao: 3.905, vedacao }],
@@ -26,6 +31,9 @@ describe('adaptarAnaliseParaCena', () => {
 			], volumeTotal: .2934, pesoProprioTotal: 1.582, memoriaCalculo: 'Peças independentes.',
 				fonte: 'Batista.', limitacoes: 'Hipótese.' },
 			solicitacoes: { baldrames: [viga], frechais: [viga], cargasAxiaisPilares: [1.1, 1.1],
+				limitesCargaPilares: [1, 2].map(() => ({ estado: 'CALCULADO_COMPARAVEL', cargaSolicitanteKN: 1.5,
+					limiteResistenteKN: 202.16, capacidadeSuficiente: true, perfil: 'PERFIL_INTERNO_C14_COMPRIMIDO',
+					fonte: 'NBR 7190-1:2022.', limitacoes: 'Compressão axial da seção.' })),
 				estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'Reações.', limitacoes: 'Sem resistência.' },
 			pisoSuperior: { area: 12, espessuraAssoalho: .025, profundidade: 3, volumeAssoalho: .3,
 				volumeBarrotes: .018, volumeTotal: .318, pesoAssoalhoPorArea: .135, sobrecargaUsoPorArea: 1.5,
@@ -48,6 +56,14 @@ describe('adaptarAnaliseParaCena', () => {
 		expect(cena.elementos.find((elemento) => elemento.id === 'painel-1')?.rotulo).toBe('Painel 1');
 		expect(cena.elementos.find((elemento) => elemento.id === 'piso-superior')?.resultados
 			.some((resultado) => resultado.rotulo.includes('concreto'))).toBe(false);
+		for (const id of ['baldrame-1', 'frechal-1', 'barrote-1']) {
+			expect(cena.elementos.find((elemento) => elemento.id === id)?.resultados.map((resultado) => resultado.rotulo))
+				.toEqual(expect.arrayContaining(['Carga solicitante equivalente', 'Limite de carga do perfil']));
+		}
+		expect(cena.elementos.find((elemento) => elemento.id === 'pilar-1')?.resultados.map((resultado) => resultado.rotulo))
+			.toEqual(expect.arrayContaining(['Carga solicitante do esteio', 'Limite da seção do perfil']));
+		expect(cena.elementos.find((elemento) => elemento.id === 'piso-superior')?.resultados.map((resultado) => resultado.rotulo))
+			.toEqual(expect.arrayContaining(['Carga solicitante de cálculo', 'Limite de carga do piso']));
 		const porta = cena.elementos.find((elemento) => elemento.id === 'porta-1')!;
 		expect(porta.posicao.y + porta.posicao.altura).toBeCloseTo(66, 6);
 		expect(cena.elementos.flatMap((elemento) => elemento.resultados)
@@ -198,6 +214,9 @@ describe('adaptarAnaliseParaCena', () => {
         aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.',
         solicitacao: { codigoRegra: 'VERGA-SOL-001', aplicavel: true, areaTributaria: 1.08, pesoPorArea: .7,
           cargaCaracteristicaTotal: .756, reacaoEsquerda: .378, reacaoDireita: .378,
+			limiteCarga: { estado: 'CALCULADO_COMPARAVEL', cargaSolicitanteKN: 1.5, limiteResistenteKN: 12,
+				capacidadeSuficiente: true, perfil: 'PERFIL_INTERNO_VERGA_C20_2X6.3_CA50',
+				fonte: 'NBR 6118; SINAPI.', limitacoes: 'Flexão simples.' },
           memoriaCalculo: 'P = 0,756 kN; R = P/2.', fonte: 'NBR 6120, Tabela 2.',
           hipotese: 'Faixa retangular acima do vão.', limitacao: 'Parcela já contada na parede.' } },
       { indiceAbertura: 1, tipoAbertura: 'JANELA', tipoElemento: 'CONTRAVERGA', inicioHorizontal: .6, fimHorizontal: 2.6,
@@ -205,6 +224,9 @@ describe('adaptarAnaliseParaCena', () => {
         aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.',
         solicitacao: { codigoRegra: 'CONTRAVERGA-SOL-001', aplicavel: true, areaTributaria: .2, pesoPorArea: 2.5,
           cargaCaracteristicaTotal: .5, reacaoEsquerda: null, reacaoDireita: null,
+			limiteCarga: { estado: 'NAO_SE_APLICA', cargaSolicitanteKN: .5, limiteResistenteKN: null,
+				capacidadeSuficiente: false, perfil: 'APOIO_CONTINUO_CONTRAVERGA',
+				fonte: 'SINAPI.', limitacoes: 'Apoio contínuo.' },
           memoriaCalculo: 'P = 2 × 0,1 × 0,1 × 25 = 0,5 kN; p = 2,5 kN/m².', fonte: 'NBR 6120.',
           hipotese: 'Apoio contínuo.', limitacao: 'Sem momentos ou cortantes.' } },
     ];
@@ -222,12 +244,13 @@ describe('adaptarAnaliseParaCena', () => {
       { origemId: 'verga-1', destinoId: 'parede', rotulo: 'distribui reações à alvenaria lateral' },
     ]));
     expect(cena.elementos.find((elemento) => elemento.id === 'verga-1')?.resultados.map((resultado) => resultado.rotulo))
-      .toEqual(expect.arrayContaining(['Carga da alvenaria acima do vão', 'Reação lateral esquerda', 'Reação lateral direita']));
+      .toEqual(expect.arrayContaining(['Carga solicitante de cálculo', 'Limite de carga do perfil',
+		'Carga da alvenaria acima do vão', 'Reação lateral esquerda', 'Reação lateral direita']));
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados[0].rastreabilidade.fonte)
       .toBe('SINAPI.');
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados.map((resultado) => resultado.rotulo))
       .toEqual(expect.arrayContaining(['Dimensões da peça', 'Volume geométrico da peça',
-        'Peso próprio da contraverga', 'Pressão média na base']));
+        'Peso próprio da contraverga', 'Pressão média na base', 'Limite resistente']));
     expect(cena.elementos.find((elemento) => elemento.id === 'verga-1')?.resultados
       .find((resultado) => resultado.rotulo === 'Consumo estimado da peça pré-moldada')?.valor).toBe('14,00 L');
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados
@@ -404,7 +427,55 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.find((elemento) => elemento.id === 'pilar-1')).toEqual(
       expect.objectContaining({ tipo: 'APOIO', rotulo: 'Apoio 1' }),
     );
+		expect(cena.elementos.find((elemento) => elemento.id === 'pilar-1')?.resultados)
+			.toEqual(expect.arrayContaining([expect.objectContaining({ rotulo: 'Carga e limite resistente',
+				valor: 'Dados insuficientes', estadoVerificacao: 'NAO_VERIFICADO' })]));
   });
+
+	it('deve apresentar os pares calculados de viga laje e pilar e os estados dos objetos sem capacidade', () => {
+		const analise = criarAnaliseCompleta();
+		const viga = analise.distribuicaoEstrutural!.paineis[0].resultadoViga!;
+		viga.resistenciaFlexao = { estado: 'CALCULADO_COMPARAVEL', perfil: 'PERFIL_CA50',
+			momentoSolicitanteKNm: 40, momentoResistenteKNm: 30, cargaSolicitanteEquivalenteKN: 40,
+			limiteCargaEquivalenteKN: 30, areaAcoMm2: 100, diametroBarrasMm: 8, quantidadeBarras: 2,
+			camadas: 1, profundidadeEfetivaMm: 360, fcdMPa: 17.86, fydMPa: 434.78,
+			areaMinimaMm2: 72, profundidadeLinhaNeutraMm: 20, secaoAtende: false,
+			fonte: 'NBR 6118.', limitacoes: 'Flexão simples.' };
+		viga.limiteCargaLaje = { estado: 'CALCULADO_COMPARAVEL', cargaSolicitanteKN: 18,
+			limiteResistenteKN: 27, capacidadeSuficiente: true, perfil: 'FAIXA_1M_CA50',
+			fonte: 'NBR 6118.', limitacoes: 'Faixa unidirecional.' };
+		analise.distribuicaoEstrutural!.pilares[0].resultadoPilar!.limiteCarga = {
+			estado: 'CALCULADO_COMPARAVEL', cargaSolicitanteKN: 32.2, limiteResistenteKN: 900,
+			capacidadeSuficiente: true, perfil: 'CONCRETO_CA50_2%', fonte: 'NBR 6118.',
+			limitacoes: 'Compressão axial.' };
+
+		const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 2.8, espessura: .09,
+			material: 'Bloco cerâmico', portas: 0, janelas: 1, areaLaje: 24,
+			comprimentoLaje: 8, larguraLaje: 3, espessuraLaje: .12,
+			aberturas: [{ tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1, centroHorizontal: 2, distanciaPiso: 1 }] }, analise);
+
+		expect(cena.elementos.find((e) => e.id === 'viga-1')?.resultados)
+			.toEqual(expect.arrayContaining([
+				expect.objectContaining({ rotulo: 'Carga solicitante equivalente', valor: '40,00 kN' }),
+				expect.objectContaining({ rotulo: 'Limite de carga do perfil', valor: '30,00 kN', estadoVerificacao: 'NAO_ATENDIDO' }),
+			]));
+		expect(cena.elementos.find((e) => e.id === 'laje')?.resultados)
+			.toEqual(expect.arrayContaining([
+				expect.objectContaining({ rotulo: 'Carga solicitante de cálculo', valor: '18,00 kN' }),
+				expect.objectContaining({ rotulo: 'Limite de carga da faixa', valor: '27,00 kN', estadoVerificacao: 'ATENDIDO' }),
+			]));
+		expect(cena.elementos.find((e) => e.id === 'pilar-1')?.resultados)
+			.toEqual(expect.arrayContaining([
+				expect.objectContaining({ rotulo: 'Carga solicitante', valor: '32,20 kN' }),
+				expect.objectContaining({ rotulo: 'Limite resistente do perfil', valor: '900,00 kN', estadoVerificacao: 'ATENDIDO' }),
+			]));
+		expect(cena.elementos.find((e) => e.id === 'parede')?.resultados)
+			.toEqual(expect.arrayContaining([expect.objectContaining({ rotulo: 'Limite resistente da vedação',
+				valor: 'Não se aplica', estadoVerificacao: 'NAO_SE_APLICA' })]));
+		expect(cena.elementos.find((e) => e.id === 'janela-1')?.resultados)
+			.toEqual(expect.arrayContaining([expect.objectContaining({ rotulo: 'Carga e limite resistente',
+				valor: 'Não se aplica', estadoVerificacao: 'NAO_SE_APLICA' })]));
+	});
 
   it('deve manter elementos e vinculos validos em uma parede completa de oitenta metros', () => {
     const analise = criarAnaliseCompleta();

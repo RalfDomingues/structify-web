@@ -23,7 +23,7 @@ describe('aplicarMatrizApresentacao', () => {
 
     aplicarMatrizApresentacao(elemento);
 
-    expect(elemento.resultados[0]).toEqual(expect.objectContaining({ ordem: 6, destaque: 'COMPLEMENTAR' }));
+    expect(elemento.resultados[0]).toEqual(expect.objectContaining({ ordem: 8, destaque: 'COMPLEMENTAR' }));
     expect(elemento.resultados[1]).toEqual(expect.objectContaining({ ordem: 5, destaque: 'PRINCIPAL' }));
   });
 
@@ -33,7 +33,7 @@ describe('aplicarMatrizApresentacao', () => {
       resultados: [resultado('Outro resultado', 'GEOMETRIA')],
     };
     aplicarMatrizApresentacao(elemento);
-    expect(elemento.resultados[0].ordem).toBe(4);
+    expect(elemento.resultados[0].ordem).toBe(5);
     expect(elemento.resultados[0].destaque).toBe('COMPLEMENTAR');
   });
 });

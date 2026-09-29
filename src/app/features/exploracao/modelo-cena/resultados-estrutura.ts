@@ -35,12 +35,24 @@ export function criarResultadosViga(viga: ResultadoViga, indice: number, analise
   ];
   if (viga.avisoCargaLaje) resultados.push(resultado('Aviso sobre a laje', viga.avisoCargaLaje, 'VERIFICACAO', viga.estadoVerificacaoEstrutural,
     'Dados informados para a laje.', 'Verificação de completude da entrada.', viga.fonte, viga.limitacoes));
+  if (viga.resistenciaFlexao?.estado === 'CALCULADO_COMPARAVEL'
+    && viga.resistenciaFlexao.cargaSolicitanteEquivalenteKN != null
+    && viga.resistenciaFlexao.limiteCargaEquivalenteKN != null) {
+    const resistencia = viga.resistenciaFlexao;
+    resultados.push(resultado('Carga solicitante equivalente', `${formatar(resistencia.cargaSolicitanteEquivalenteKN!)} kN`,
+      'SOLICITACAO', 'NAO_VERIFICADO', 'Carga total equivalente uniformemente distribuída no vão.',
+      `M_d convertido para força equivalente no vão de ${formatar(viga.vao)} m.`, resistencia.fonte, resistencia.limitacoes));
+    resultados.push(resultado('Limite de carga do perfil', `${formatar(resistencia.limiteCargaEquivalenteKN!)} kN`,
+      'VERIFICACAO', resistencia.secaoAtende ? 'ATENDIDO' : 'NAO_ATENDIDO',
+      'Limite do perfil interno de referência.', 'M_Rd convertido para força equivalente no mesmo vão.',
+      resistencia.fonte, resistencia.limitacoes));
+  }
   return resultados;
 }
 
 export function criarResultadosPilar(pilar: ResultadoPilar, paineis: number[], indice: number,
   analise: AnaliseGeometricaResponse): ResultadoCena[] {
-  return [
+  const resultados: ResultadoCena[] = [
     resultado('Dimensões do pilar', formatarDimensoes(
       { nome: 'Altura', metros: pilar.alturaLivre }, { nome: 'Largura', metros: pilar.menorDimensao },
       { nome: 'Profundidade', metros: pilar.maiorDimensao }), 'GEOMETRIA', pilar.estadoVerificacaoEstrutural,
@@ -59,4 +71,13 @@ export function criarResultadosPilar(pilar: ResultadoPilar, paineis: number[], i
     resultado('Solicitação total de cálculo', `${formatar(pilar.solicitacaoTotalDeCalculo)} kN`, 'SOLICITACAO', pilar.estadoVerificacaoEstrutural,
       'Reações das vigas conectadas e peso próprio.', pilar.memoriaCalculo, pilar.fonte, pilar.limitacoes),
   ];
+  if (pilar.limiteCarga?.estado === 'CALCULADO_COMPARAVEL'
+    && pilar.limiteCarga.cargaSolicitanteKN != null && pilar.limiteCarga.limiteResistenteKN != null) {
+    resultados.push(resultado('Carga solicitante', `${formatar(pilar.limiteCarga.cargaSolicitanteKN)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
+      `Pilar ${indice}; painéis ${paineis.join(' e ')}.`, 'Carga axial de cálculo.', pilar.limiteCarga.fonte, pilar.limiteCarga.limitacoes));
+    resultados.push(resultado('Limite resistente do perfil', `${formatar(pilar.limiteCarga.limiteResistenteKN)} kN`, 'VERIFICACAO',
+      pilar.limiteCarga.capacidadeSuficiente ? 'ATENDIDO' : 'NAO_ATENDIDO', 'Perfil interno de referência.',
+      pilar.limiteCarga.perfil, pilar.limiteCarga.fonte, pilar.limiteCarga.limitacoes));
+  }
+  return resultados;
 }

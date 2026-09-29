@@ -59,6 +59,19 @@ function criarElementoLaje(configuracao: ConfiguracaoCena, analise: AnaliseGeome
     resultado(parcela.descricao, `${formatar(parcela.valor)} ${parcela.unidade}`, 'SOLICITACAO',
       vigaReferencia.estadoVerificacaoEstrutural, 'Dimensões, espessura/carga e uso da laje.',
       parcela.memoriaCalculo, '', vigaReferencia.limitacoes)));
+  const limite = vigaReferencia.limiteCargaLaje;
+  if (limite?.estado === 'CALCULADO_COMPARAVEL'
+    && limite.cargaSolicitanteKN != null && limite.limiteResistenteKN != null) {
+    resultados.push(resultado('Carga solicitante de cálculo', `${formatar(limite.cargaSolicitanteKN)} kN`,
+      'SOLICITACAO', 'NAO_VERIFICADO', 'Faixa de 1 m da laje.',
+      'Carga de cálculo total sobre a faixa unidirecional de referência.', limite.fonte, limite.limitacoes));
+    resultados.push(resultado('Limite de carga da faixa', `${formatar(limite.limiteResistenteKN)} kN`,
+      'VERIFICACAO', limite.capacidadeSuficiente ? 'ATENDIDO' : 'NAO_ATENDIDO',
+      'Perfil interno de referência da faixa de 1 m.', limite.perfil, limite.fonte, limite.limitacoes));
+  } else if (limite?.estado === 'DADOS_INSUFICIENTES') {
+    resultados.push(resultado('Limite de carga da faixa', 'Dados insuficientes', 'VERIFICACAO',
+      'NAO_VERIFICADO', 'Faixa de 1 m da laje.', limite.perfil, limite.fonte, limite.limitacoes));
+  }
   return { id: 'laje', tipo: 'LAJE', rotulo: 'Laje',
     posicao: { x: 8, y: 2, largura: 84, altura: 12 }, resultados };
 }

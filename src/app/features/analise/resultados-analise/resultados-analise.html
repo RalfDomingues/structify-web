@@ -92,18 +92,18 @@
       }
 
       @if (resultado.casaAraucaria; as casa) {
-        <div class="titulo-subsecao"><p class="rotulo">Estrutura</p><h3>Peças de madeira — flexão da seção</h3></div>
-        <p class="texto-apoio">Estimativa para um perfil estrutural hipotético C14. O resultado descreve a seção sob as hipóteses informadas na memória; não confirma a classe da madeira instalada nem a segurança da peça completa.</p>
+        <div class="titulo-subsecao"><p class="rotulo">Estrutura</p><h3>Carga recebida e limite de referência — madeira</h3></div>
+        <p class="texto-apoio">Os limites são calculados para perfis internos didáticos e não representam ensaio da madeira instalada.</p>
         @for (viga of casa.solicitacoes.baldrames; track $index) {
           <article class="cartao-resultado">
             <h4>Baldrame {{ $index + 1 }}</h4>
             <p>Seção {{ exibirNumero(viga.largura) }} × {{ exibirNumero(viga.altura) }} m; vão {{ exibirNumero(viga.vao) }} m.</p>
             @if (viga.resistenciaFlexao; as resistencia) {
               @if (resistencia.estado === 'CALCULADO_COMPARAVEL') {
-                <p>Momento solicitante de cálculo: <strong>{{ exibirNumero(resistencia.momentoSolicitanteKNm!) }} kN·m</strong> · resistência à flexão da seção: <strong>{{ exibirNumero(resistencia.momentoResistenteKNm!) }} kN·m</strong>.</p>
-                <p>Condição para o perfil adotado: {{ resistencia.secaoAtende ? 'atendida' : 'não atendida' }}. Isso não verifica a peça completa.</p>
-              } @else { <p>Flexão da seção não comparável: {{ resistencia.limitacoes }}</p> }
-              <details><summary>Memória, perfil e limites</summary><p>{{ viga.memoriaCalculo }}</p><p>{{ resistencia.limitacoes }}</p><p><strong>Fontes:</strong> {{ resistencia.fonte }}</p></details>
+                <p>Carga solicitante equivalente: <strong>{{ exibirNumero(resistencia.cargaSolicitanteEquivalenteKN!) }} kN</strong> · limite de referência: <strong>{{ exibirNumero(resistencia.limiteCargaEquivalenteKN!) }} kN</strong>.</p>
+                <p>O limite {{ resistencia.secaoAtende ? 'cobre' : 'não cobre' }} a solicitação no perfil adotado.</p>
+              } @else { <p>Limite não comparável: {{ resistencia.limitacoes }}</p> }
+              <details><summary>Sobre este limite</summary><p>{{ viga.memoriaCalculo }}</p><p>{{ resistencia.limitacoes }}</p><p><strong>Fonte:</strong> {{ resistencia.fonte }}</p></details>
             }
           </article>
         }
@@ -113,11 +113,21 @@
             <p>Seção {{ exibirNumero(viga.largura) }} × {{ exibirNumero(viga.altura) }} m; vão {{ exibirNumero(viga.vao) }} m.</p>
             @if (viga.resistenciaFlexao; as resistencia) {
               @if (resistencia.estado === 'CALCULADO_COMPARAVEL') {
-                <p>Momento solicitante de cálculo: <strong>{{ exibirNumero(resistencia.momentoSolicitanteKNm!) }} kN·m</strong> · resistência à flexão da seção: <strong>{{ exibirNumero(resistencia.momentoResistenteKNm!) }} kN·m</strong>.</p>
-                <p>Condição para o perfil adotado: {{ resistencia.secaoAtende ? 'atendida' : 'não atendida' }}. Isso não verifica a peça completa.</p>
-              } @else { <p>Flexão da seção não comparável: {{ resistencia.limitacoes }}</p> }
-              <details><summary>Memória, perfil e limites</summary><p>{{ viga.memoriaCalculo }}</p><p>{{ resistencia.limitacoes }}</p><p><strong>Fontes:</strong> {{ resistencia.fonte }}</p></details>
+                <p>Carga solicitante equivalente: <strong>{{ exibirNumero(resistencia.cargaSolicitanteEquivalenteKN!) }} kN</strong> · limite de referência: <strong>{{ exibirNumero(resistencia.limiteCargaEquivalenteKN!) }} kN</strong>.</p>
+                <p>O limite {{ resistencia.secaoAtende ? 'cobre' : 'não cobre' }} a solicitação no perfil adotado.</p>
+              } @else { <p>Limite não comparável: {{ resistencia.limitacoes }}</p> }
+              <details><summary>Sobre este limite</summary><p>{{ viga.memoriaCalculo }}</p><p>{{ resistencia.limitacoes }}</p><p><strong>Fonte:</strong> {{ resistencia.fonte }}</p></details>
             }
+          </article>
+        }
+        @for (limite of casa.solicitacoes.limitesCargaPilares ?? []; track $index) {
+          <article class="cartao-resultado">
+            <h4>Esteio {{ $index + 1 }}</h4>
+            @if (limite.estado === 'CALCULADO_COMPARAVEL') {
+              <p>Carga solicitante: <strong>{{ exibirNumero(limite.cargaSolicitanteKN!) }} kN</strong> · limite da seção do perfil: <strong>{{ exibirNumero(limite.limiteResistenteKN!) }} kN</strong>.</p>
+              <p>O limite {{ limite.capacidadeSuficiente ? 'cobre' : 'não cobre' }} a solicitação no perfil adotado.</p>
+            } @else { <p>Limite não comparável: {{ limite.limitacoes }}</p> }
+            <details><summary>Sobre este limite</summary><p>{{ limite.limitacoes }}</p><p><strong>Fonte:</strong> {{ limite.fonte }}</p></details>
           </article>
         }
         @if (casa.pisoSuperior; as piso) {
@@ -125,9 +135,9 @@
             <article class="cartao-resultado">
               <h4>Barrote {{ barrote.indice }}</h4>
               @if (barrote.solicitacao.resistenciaFlexao; as resistencia) {
-                <p>Momento solicitante de cálculo: <strong>{{ exibirNumero(resistencia.momentoSolicitanteKNm!) }} kN·m</strong> · resistência à flexão da seção: <strong>{{ exibirNumero(resistencia.momentoResistenteKNm!) }} kN·m</strong>.</p>
-                <p>Condição para o perfil adotado: {{ resistencia.secaoAtende ? 'atendida' : 'não atendida' }}. Isso não verifica a peça completa.</p>
-                <details><summary>Memória, perfil e limites</summary><p>{{ barrote.solicitacao.memoriaCalculo }}</p><p>{{ resistencia.limitacoes }}</p><p><strong>Fontes:</strong> {{ resistencia.fonte }}</p></details>
+                <p>Carga solicitante equivalente: <strong>{{ exibirNumero(resistencia.cargaSolicitanteEquivalenteKN!) }} kN</strong> · limite de referência: <strong>{{ exibirNumero(resistencia.limiteCargaEquivalenteKN!) }} kN</strong>.</p>
+                <p>O limite {{ resistencia.secaoAtende ? 'cobre' : 'não cobre' }} a solicitação no perfil adotado.</p>
+                <details><summary>Sobre este limite</summary><p>{{ barrote.solicitacao.memoriaCalculo }}</p><p>{{ resistencia.limitacoes }}</p><p><strong>Fonte:</strong> {{ resistencia.fonte }}</p></details>
               }
             </article>
           }
