@@ -20,7 +20,7 @@
   }
 
   <details class="secao-objeto secao-laje" formGroupName="viga" [open]="lajeAberta()" (toggle)="alternar($event, 'LAJE')">
-    <summary class="cabecalho-secao-recolhivel"><div><h3 id="titulo-laje">{{ madeira() ? 'Laje/piso superior de madeira' : 'Dados da laje' }}</h3><p class="texto-apoio">{{ madeira() ? 'Opcional. O assoalho ocupa o comprimento da parede e os barrotes vencem a profundidade informada até um segundo apoio externo.' : 'Opcional. Informe as dimensões que você conhece; a carga só entra no cálculo quando também for fornecida.' }}</p></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
+    <summary class="cabecalho-secao-recolhivel"><div><h3 id="titulo-laje">{{ madeira() ? 'Laje' : 'Dados da laje' }}</h3><p class="texto-apoio">{{ madeira() ? 'Opcional. O assoalho ocupa o comprimento da parede e os barrotes vencem a profundidade informada até um segundo apoio externo.' : 'Opcional. Informe as dimensões que você conhece; a carga só entra no cálculo quando também for fornecida.' }}</p></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
     <div class="conteudo-secao-recolhivel">
       @if (madeira()) {
         <div class="grade-laje">

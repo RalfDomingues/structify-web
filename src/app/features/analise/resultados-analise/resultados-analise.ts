@@ -1,7 +1,7 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
-import type { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.models';
+import type { AnaliseGeometricaResponse, AvaliacaoConfiguracao } from '../../../core/api/analise-geometrica.models';
 import type { ConfiguracaoAnalisada } from '../formulario-analise/mapear-analise';
 import { ResultadoPilarComponent } from '../resultado-pilar/resultado-pilar';
 import { ResultadoVigaComponent } from '../resultado-viga/resultado-viga';
@@ -22,6 +22,28 @@ export class ResultadosAnaliseComponent {
   readonly resultado = input<AnaliseGeometricaResponse | null>(null);
   readonly configuracao = input<ConfiguracaoAnalisada | null>(null);
   readonly cena = input<CenaAnalise | null>(null);
+  protected readonly avaliacaoParaExibir = computed(() => {
+    const avaliacao = this.resultado()?.avaliacaoConfiguracao ?? null;
+    const falhasResistentes = (this.cena()?.elementos ?? []).flatMap((elemento) => {
+      const limite = elemento.resultados.find((resultado) =>
+        resultado.rotulo === 'Limite resistente' && resultado.estadoVerificacao === 'NAO_ATENDIDO');
+      if (!limite) return [];
+      const carga = elemento.resultados.find((resultado) =>
+        resultado.rotulo === 'Carga solicitante' || resultado.rotulo === 'Carga solicitante equivalente');
+      if (avaliacao?.impedimentos.some((impedimento) =>
+        impedimento.includes(carga?.valor ?? '') && impedimento.includes(limite.valor))) return [];
+      return [`${elemento.rotulo}: solicitação ${carga?.valor ?? 'acima do limite'} > limite resistente ${limite.valor}.`];
+    });
+    if (falhasResistentes.length === 0) return avaliacao;
+    return {
+      estado: 'CONFIGURACAO_INADEQUADA' as const,
+      titulo: 'Verificação com erros',
+      resumo: 'Há elementos cuja solicitação supera o limite resistente apresentado. Isso não representa aprovação estrutural.',
+      impedimentos: [...new Set([...(avaliacao?.impedimentos ?? []), ...falhasResistentes])],
+      ressalvas: avaliacao?.ressalvas ?? [],
+      criteriosAtendidos: avaliacao?.criteriosAtendidos ?? [],
+    } satisfies AvaliacaoConfiguracao;
+  });
 
   protected readonly exibirNumero = formatarNumeroResultado;
 

@@ -91,19 +91,32 @@ export function adicionarElementosVaoCena(elementos: ElementoCena[], vinculos: C
         ...(elemento.solicitacao?.limiteCarga?.estado === 'CALCULADO_COMPARAVEL'
           && elemento.solicitacao.limiteCarga.cargaSolicitanteKN != null
           && elemento.solicitacao.limiteCarga.limiteResistenteKN != null ? [
-          resultado('Carga solicitante de cálculo', `${formatar(elemento.solicitacao.limiteCarga.cargaSolicitanteKN)} kN`,
-            'SOLICITACAO', 'NAO_VERIFICADO', `Vão livre da verga ${elemento.indiceAbertura}.`,
-            'Peso próprio da peça e carga da alvenaria com seus coeficientes.', elemento.solicitacao.limiteCarga.fonte,
-            elemento.solicitacao.limiteCarga.limitacoes),
-          resultado('Limite de carga do perfil', `${formatar(elemento.solicitacao.limiteCarga.limiteResistenteKN)} kN`,
+          resultado('Carga solicitante', `${formatar(elemento.solicitacao.limiteCarga.cargaSolicitanteKN)} kN`,
+            'VERIFICACAO', 'NAO_VERIFICADO', elemento.tipoElemento === 'VERGA'
+              ? `Vão livre da verga ${elemento.indiceAbertura}.` : `Base contínua da contraverga ${elemento.indiceAbertura}.`,
+            elemento.tipoElemento === 'VERGA' ? 'Peso próprio da peça e carga da alvenaria com seus coeficientes.'
+              : 'Peso próprio característico distribuído uniformemente sobre a base contínua.', elemento.solicitacao.limiteCarga.fonte,
+            elemento.solicitacao.limiteCarga.limitacoes,
+            { interpretacao: elemento.tipoElemento === 'VERGA'
+              ? 'Força de cálculo total que solicita a verga, após os coeficientes. É comparada com o limite resistente apresentado junto dela.'
+              : 'Peso próprio característico da contraverga. É comparado com o limite característico de compressão uniforme da seção no apoio contínuo.' }),
+          resultado('Limite resistente', `${formatar(elemento.solicitacao.limiteCarga.limiteResistenteKN)} kN`,
             'VERIFICACAO', elemento.solicitacao.limiteCarga.capacidadeSuficiente ? 'ATENDIDO' : 'NAO_ATENDIDO',
-            'Perfil interno fixo da verga.', elemento.solicitacao.limiteCarga.perfil,
+            elemento.tipoElemento === 'VERGA' ? 'Perfil interno fixo da verga.' : 'Seção C20 sobre apoio contínuo.', elemento.solicitacao.limiteCarga.perfil,
             elemento.solicitacao.limiteCarga.fonte, elemento.solicitacao.limiteCarga.limitacoes),
         ] : []),
         ...(elemento.solicitacao?.limiteCarga?.estado === 'NAO_SE_APLICA' ? [
           resultado('Limite resistente', 'Não se aplica ao apoio contínuo', 'VERIFICACAO', 'NAO_SE_APLICA',
             'A contraverga distribui tensões sob a janela.', elemento.solicitacao.limiteCarga.perfil,
             elemento.solicitacao.limiteCarga.fonte, elemento.solicitacao.limiteCarga.limitacoes),
+        ] : []),
+        ...(elemento.solicitacao?.limiteCarga?.estado === 'DADOS_INSUFICIENTES' ? [
+          resultado('Limite resistente', 'Dados insuficientes', 'VERIFICACAO', 'NAO_VERIFICADO',
+            elemento.tipoElemento === 'CONTRAVERGA'
+              ? 'O peso próprio e a pressão na base não definem a capacidade funcional da contraverga.'
+              : 'A solicitação e o perfil resistente precisam estar completos.',
+            elemento.solicitacao.limiteCarga.perfil, elemento.solicitacao.limiteCarga.fonte,
+            elemento.solicitacao.limiteCarga.limitacoes),
         ] : []),
       ],
     });

@@ -23,8 +23,8 @@ describe('CaminhoCargasComponent', () => {
     expect(painel?.textContent).toContain('Regra ou memória');
     expect(painel?.querySelector('.resultado-principal')).toBeTruthy();
     expect(painel?.textContent).toContain('Não verificado quanto à capacidade resistente');
-    expect([...painel!.querySelectorAll('.grupo-resultados h5')].map((titulo) => titulo.textContent)).toEqual([
-      'Geometria', 'Quantitativos', 'Ações e solicitações',
+    expect([...painel!.querySelectorAll('.grupo-resultados summary.titulo-grupo-resultados')].map((titulo) => titulo.textContent)).toEqual([
+      'Geometria', 'Quantitativos', 'Cargas e efeitos na peça — abrir detalhes',
     ]);
     expect(painel?.textContent).not.toContain('Sem informação aplicável neste nível');
   });

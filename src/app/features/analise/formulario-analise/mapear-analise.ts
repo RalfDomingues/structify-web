@@ -58,6 +58,7 @@ export function mapearAnalise(
       cargaLajePorArea: viga.cargaLajePorArea ?? null,
       areaInfluenciaLaje: comprimentoLaje !== null && larguraLaje !== null
         ? comprimentoLaje * larguraLaje : null,
+      vaoLaje: larguraLaje,
       espessuraLaje,
       tipoUsoLaje: viga.tipoUsoLaje ?? null,
       sobrecargaPersonalizadaLaje: viga.tipoUsoLaje === 'PERSONALIZADO'

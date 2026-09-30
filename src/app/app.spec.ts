@@ -414,7 +414,7 @@ describe('App', () => {
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({
       viga: {
         largura: 0.12, fck: 25, cargaLajePorArea: 4,
-        areaInfluenciaLaje: 15, espessuraLaje: null, tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
+        areaInfluenciaLaje: 15, vaoLaje: 3, espessuraLaje: null, tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
     }));
   });
@@ -1403,7 +1403,7 @@ describe('App', () => {
 				expect(valor.viga.larguraLaje).toBe(3);
 				expect(valor.viga.espessuraLaje).toBe(2.5);
 			} else {
-				expect(valor.viga.largura).toBe(12);
+				expect(valor.viga.largura).toBe(36);
 				expect(valor.viga.cargaLajePorArea).toBe(4);
 			}
 		}
@@ -1416,7 +1416,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
       .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
-    const valoresEsperados = ['8', '2.8', '9', '19', '12', '', '4', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
+    const valoresEsperados = ['8', '2.8', '9', '19', '36', '', '4', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
 
     for (let clique = 0; clique < 3; clique++) {
       botao?.click();

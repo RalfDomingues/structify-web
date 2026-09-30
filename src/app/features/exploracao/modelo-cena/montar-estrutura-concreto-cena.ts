@@ -58,18 +58,20 @@ function criarElementoLaje(configuracao: ConfiguracaoCena, analise: AnaliseGeome
   resultados.push(...vigaReferencia.parcelasCarga.filter((parcela) => parcela.codigo.startsWith('LAJE_')).map((parcela) =>
     resultado(parcela.descricao, `${formatar(parcela.valor)} ${parcela.unidade}`, 'SOLICITACAO',
       vigaReferencia.estadoVerificacaoEstrutural, 'Dimensões, espessura/carga e uso da laje.',
-      parcela.memoriaCalculo, '', vigaReferencia.limitacoes)));
+      parcela.memoriaCalculo, '', vigaReferencia.limitacoes,
+      { interpretacao: 'Esta parcela está convertida em carga por metro de viga (kN/m). A comparação da laje usa outra referência: a força de cálculo sobre uma faixa de 1 m, em kN.' })));
   const limite = vigaReferencia.limiteCargaLaje;
   if (limite?.estado === 'CALCULADO_COMPARAVEL'
     && limite.cargaSolicitanteKN != null && limite.limiteResistenteKN != null) {
-    resultados.push(resultado('Carga solicitante de cálculo', `${formatar(limite.cargaSolicitanteKN)} kN`,
-      'SOLICITACAO', 'NAO_VERIFICADO', 'Faixa de 1 m da laje.',
-      'Carga de cálculo total sobre a faixa unidirecional de referência.', limite.fonte, limite.limitacoes));
-    resultados.push(resultado('Limite de carga da faixa', `${formatar(limite.limiteResistenteKN)} kN`,
+    resultados.push(resultado('Carga solicitante', `${formatar(limite.cargaSolicitanteKN)} kN`,
+      'VERIFICACAO', 'NAO_VERIFICADO', 'Faixa de 1 m da laje.',
+      'Carga de cálculo total sobre a faixa unidirecional de referência.', limite.fonte, limite.limitacoes,
+      { interpretacao: 'Força total de cálculo sobre a faixa de 1 m da laje, já com os coeficientes. Compare com o limite resistente logo abaixo; não some diretamente às cargas lineares da viga.' }));
+    resultados.push(resultado('Limite resistente', `${formatar(limite.limiteResistenteKN)} kN`,
       'VERIFICACAO', limite.capacidadeSuficiente ? 'ATENDIDO' : 'NAO_ATENDIDO',
       'Perfil interno de referência da faixa de 1 m.', limite.perfil, limite.fonte, limite.limitacoes));
   } else if (limite?.estado === 'DADOS_INSUFICIENTES') {
-    resultados.push(resultado('Limite de carga da faixa', 'Dados insuficientes', 'VERIFICACAO',
+    resultados.push(resultado('Limite resistente', 'Dados insuficientes', 'VERIFICACAO',
       'NAO_VERIFICADO', 'Faixa de 1 m da laje.', limite.perfil, limite.fonte, limite.limitacoes));
   }
   return { id: 'laje', tipo: 'LAJE', rotulo: 'Laje',

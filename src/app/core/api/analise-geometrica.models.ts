@@ -22,6 +22,7 @@ export interface VigaRequest {
   fck: number;
   cargaLajePorArea: number | null;
   areaInfluenciaLaje: number | null;
+  vaoLaje: number | null;
   espessuraLaje: number | null;
   tipoUsoLaje: string | null;
   sobrecargaPersonalizadaLaje: number | null;

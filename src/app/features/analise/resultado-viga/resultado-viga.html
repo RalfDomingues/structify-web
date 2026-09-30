@@ -15,16 +15,6 @@
         <article><span>{{ parcela.descricao }}</span><strong>{{ exibirNumero(parcela.valor) }} {{ parcela.unidade }}</strong><details><summary>O que significa e como foi calculado?</summary><p>{{ explicacaoParcelaCarga(parcela) }}</p><p><strong>Cálculo:</strong> {{ parcela.memoriaCalculo }}</p></details></article>
       }
     </div>
-    @if (resultado.resistenciaFlexao; as resistencia) {
-      <article class="resistencia-secao">
-        <h4>Carga solicitante e limite do perfil de referência</h4>
-        @if (resistencia.estado === 'CALCULADO_COMPARAVEL') {
-          <p>Carga solicitante equivalente: <strong>{{ exibirNumero(resistencia.cargaSolicitanteEquivalenteKN!) }} kN</strong> · limite de referência: <strong>{{ exibirNumero(resistencia.limiteCargaEquivalenteKN!) }} kN</strong>.</p>
-          <p>Para o perfil interno adotado, o limite {{ resistencia.secaoAtende ? 'cobre' : 'não cobre' }} a solicitação. É uma estimativa didática, não uma aprovação da viga construída.</p>
-        } @else { <p>Comparação não calculada: {{ resistencia.limitacoes }}</p> }
-        <details><summary>Sobre este limite</summary><p>Perfil interno de referência {{ resistencia.perfil }}. A carga equivalente considera o modelo de viga biapoiada com carga distribuída.</p><p>{{ resistencia.limitacoes }}</p><p><strong>Fontes:</strong> {{ resistencia.fonte }}</p></details>
-      </article>
-    }
     <details class="detalhe-tecnico"><summary>Memória, fontes e limitações</summary><p>{{ resultado.memoriaCalculo }}</p><p><strong>Fontes:</strong> {{ resultado.fonte }}</p><p><strong>Limitações:</strong> {{ resultado.limitacoes }}</p></details>
   </section>
 }

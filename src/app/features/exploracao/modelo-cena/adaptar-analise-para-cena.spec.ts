@@ -4,6 +4,12 @@ import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 describe('adaptarAnaliseParaCena', () => {
 	it('liga painel, baldrame, frechal, barrote e esteios sem converter o piso em concreto', () => {
 		const analise = criarAnaliseCompleta();
+		analise.resultadosRegrasTecnicas = [
+			{ ...analise.resultadosRegrasTecnicas[0], codigoRegra: 'CARGA_LINEAR_MADEIRA_001', valor: .229,
+				nome: 'Ação linear média do peso próprio da parede de madeira' },
+			{ ...analise.resultadosRegrasTecnicas[1], valor: 400,
+				elementoAnalisado: 'Tábua vertical de 2,5 cm, perfil interno C14, fc0,k = 16 MPa' },
+		];
 		const vedacao = { areaTabuas: 5.7, metrosMataJuntas: 38, volumeTabuas: .1425,
 			volumeMataJuntas: .02736, volumeTotal: .16986, pesoProprio: .916, cargaLinearMedia: .229,
 			memoriaCalculo: 'Inventário recortado.', fonte: 'Batista; IPT.', limitacoes: 'Preliminar.' };
@@ -58,12 +64,22 @@ describe('adaptarAnaliseParaCena', () => {
 			.some((resultado) => resultado.rotulo.includes('concreto'))).toBe(false);
 		for (const id of ['baldrame-1', 'frechal-1', 'barrote-1']) {
 			expect(cena.elementos.find((elemento) => elemento.id === id)?.resultados.map((resultado) => resultado.rotulo))
-				.toEqual(expect.arrayContaining(['Carga solicitante equivalente', 'Limite de carga do perfil']));
+				.toEqual(expect.arrayContaining(['Carga solicitante', 'Limite resistente']));
 		}
 		expect(cena.elementos.find((elemento) => elemento.id === 'pilar-1')?.resultados.map((resultado) => resultado.rotulo))
-			.toEqual(expect.arrayContaining(['Carga solicitante do esteio', 'Limite da seção do perfil']));
+			.toEqual(expect.arrayContaining(['Carga solicitante', 'Limite resistente']));
 		expect(cena.elementos.find((elemento) => elemento.id === 'piso-superior')?.resultados.map((resultado) => resultado.rotulo))
-			.toEqual(expect.arrayContaining(['Carga solicitante de cálculo', 'Limite de carga do piso']));
+			.toEqual(expect.arrayContaining(['Carga solicitante', 'Limite resistente']));
+		for (const id of ['painel-1', 'baldrame-1', 'frechal-1', 'pilar-1', 'barrote-1', 'piso-superior']) {
+			const solicitacoes = cena.elementos.find((elemento) => elemento.id === id)!.resultados
+				.filter((resultado) => resultado.natureza === 'SOLICITACAO');
+			expect(solicitacoes.length).toBeGreaterThan(0);
+			for (const solicitacao of solicitacoes) {
+				expect(solicitacao.valor).toMatch(/(?:kN\/m³|kN\/m²|kN\/m|kN·m|kN)$/);
+				expect(Boolean(solicitacao.interpretacao),
+					`${id}: ${solicitacao.rotulo} deve explicar tipo de grandeza e destino/uso`).toBe(true);
+			}
+		}
 		const porta = cena.elementos.find((elemento) => elemento.id === 'porta-1')!;
 		expect(porta.posicao.y + porta.posicao.altura).toBeCloseTo(66, 6);
 		expect(cena.elementos.flatMap((elemento) => elemento.resultados)
@@ -156,11 +172,11 @@ describe('adaptarAnaliseParaCena', () => {
 			.find((resultado) => resultado.rotulo === 'Dimensões da laje')?.valor)
 			.toBe('Altura 12 cm × Largura 3 m × Comprimento 8 m');
     const viga = cena.elementos.find((elemento) => elemento.id === 'viga-1')!;
-    expect(viga.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo).toBe('Carga total');
+    expect(viga.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')).toBeUndefined();
     expect([...viga.resultados].sort((a, b) => a.ordem - b.ordem)[0].rotulo).toBe('Dimensões da viga');
     const pilar = cena.elementos.find((elemento) => elemento.id === 'pilar-1')!;
     expect(pilar.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo)
-      .toBe('Solicitação total de cálculo');
+      .toBeUndefined();
     expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.resultados.map((resultado) => resultado.rotulo))
       .toEqual(expect.arrayContaining(['Dimensões da parede', 'Material estimado']));
     expect(viga.resultados.map((resultado) => resultado.rotulo))
@@ -224,8 +240,8 @@ describe('adaptarAnaliseParaCena', () => {
         aplicavel: true, cabeNaParede: true, estadoVerificacaoEstrutural: 'NAO_VERIFICADO', memoriaCalculo: 'L + 2t.', fonte: 'SINAPI.', limitacoes: 'Preliminar.',
         solicitacao: { codigoRegra: 'CONTRAVERGA-SOL-001', aplicavel: true, areaTributaria: .2, pesoPorArea: 2.5,
           cargaCaracteristicaTotal: .5, reacaoEsquerda: null, reacaoDireita: null,
-			limiteCarga: { estado: 'NAO_SE_APLICA', cargaSolicitanteKN: .5, limiteResistenteKN: null,
-				capacidadeSuficiente: false, perfil: 'APOIO_CONTINUO_CONTRAVERGA',
+			limiteCarga: { estado: 'DADOS_INSUFICIENTES', cargaSolicitanteKN: null, limiteResistenteKN: null,
+				capacidadeSuficiente: false, perfil: 'CONTRAVERGA_EM_APOIO_CONTINUO_SEM_MODELO_RESISTENTE',
 				fonte: 'SINAPI.', limitacoes: 'Apoio contínuo.' },
           memoriaCalculo: 'P = 2 × 0,1 × 0,1 × 25 = 0,5 kN; p = 2,5 kN/m².', fonte: 'NBR 6120.',
           hipotese: 'Apoio contínuo.', limitacao: 'Sem momentos ou cortantes.' } },
@@ -244,13 +260,15 @@ describe('adaptarAnaliseParaCena', () => {
       { origemId: 'verga-1', destinoId: 'parede', rotulo: 'distribui reações à alvenaria lateral' },
     ]));
     expect(cena.elementos.find((elemento) => elemento.id === 'verga-1')?.resultados.map((resultado) => resultado.rotulo))
-      .toEqual(expect.arrayContaining(['Carga solicitante de cálculo', 'Limite de carga do perfil',
+      .toEqual(expect.arrayContaining(['Carga solicitante', 'Limite resistente',
 		'Carga da alvenaria acima do vão', 'Reação lateral esquerda', 'Reação lateral direita']));
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados[0].rastreabilidade.fonte)
       .toBe('SINAPI.');
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados.map((resultado) => resultado.rotulo))
       .toEqual(expect.arrayContaining(['Dimensões da peça', 'Volume geométrico da peça',
         'Peso próprio da contraverga', 'Pressão média na base', 'Limite resistente']));
+		expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados
+			.find((resultado) => resultado.rotulo === 'Limite resistente')?.valor).toBe('Dados insuficientes');
     expect(cena.elementos.find((elemento) => elemento.id === 'verga-1')?.resultados
       .find((resultado) => resultado.rotulo === 'Consumo estimado da peça pré-moldada')?.valor).toBe('14,00 L');
     expect(cena.elementos.find((elemento) => elemento.id === 'contraverga-1')?.resultados
@@ -350,8 +368,8 @@ describe('adaptarAnaliseParaCena', () => {
     expect(cena.elementos.filter((elemento) => elemento.tipo === 'VIGA')).toHaveLength(2);
     expect(cena.elementos.filter((elemento) => elemento.tipo === 'PILAR')).toHaveLength(3);
     expect(cena.elementos.find((elemento) => elemento.id === 'pilar-2')?.resultados
-      .find((resultado) => resultado.rotulo === 'Solicitação total de cálculo')?.rastreabilidade.entrada)
-      .toContain('Reações das vigas conectadas');
+      .find((resultado) => resultado.rotulo === 'Carga recebida das vigas')?.rastreabilidade.entrada)
+      .toContain('Reações recebidas dos painéis');
     const posicoesPilares = cena.elementos.filter((elemento) => elemento.tipo === 'PILAR').map((elemento) => elemento.posicao);
     expect(posicoesPilares.map((posicao) => posicao.x)).toEqual([8, 49.0025, 90.005]);
     expect(posicoesPilares).toHaveLength(3);
@@ -456,22 +474,24 @@ describe('adaptarAnaliseParaCena', () => {
 
 		expect(cena.elementos.find((e) => e.id === 'viga-1')?.resultados)
 			.toEqual(expect.arrayContaining([
-				expect.objectContaining({ rotulo: 'Carga solicitante equivalente', valor: '40,00 kN' }),
-				expect.objectContaining({ rotulo: 'Limite de carga do perfil', valor: '30,00 kN', estadoVerificacao: 'NAO_ATENDIDO' }),
+        expect.objectContaining({ rotulo: 'Carga solicitante', valor: '40,00 kN' }),
+				expect.objectContaining({ rotulo: 'Limite resistente', valor: '30,00 kN', estadoVerificacao: 'NAO_ATENDIDO' }),
 			]));
 		expect(cena.elementos.find((e) => e.id === 'laje')?.resultados)
 			.toEqual(expect.arrayContaining([
-				expect.objectContaining({ rotulo: 'Carga solicitante de cálculo', valor: '18,00 kN' }),
-				expect.objectContaining({ rotulo: 'Limite de carga da faixa', valor: '27,00 kN', estadoVerificacao: 'ATENDIDO' }),
+				expect.objectContaining({ rotulo: 'Carga solicitante', valor: '18,00 kN' }),
+				expect.objectContaining({ rotulo: 'Limite resistente', valor: '27,00 kN', estadoVerificacao: 'ATENDIDO' }),
 			]));
 		expect(cena.elementos.find((e) => e.id === 'pilar-1')?.resultados)
 			.toEqual(expect.arrayContaining([
 				expect.objectContaining({ rotulo: 'Carga solicitante', valor: '32,20 kN' }),
-				expect.objectContaining({ rotulo: 'Limite resistente do perfil', valor: '900,00 kN', estadoVerificacao: 'ATENDIDO' }),
+				expect.objectContaining({ rotulo: 'Limite resistente', valor: '900,00 kN', estadoVerificacao: 'ATENDIDO' }),
 			]));
 		expect(cena.elementos.find((e) => e.id === 'parede')?.resultados)
-			.toEqual(expect.arrayContaining([expect.objectContaining({ rotulo: 'Limite resistente da vedação',
-				valor: 'Não se aplica', estadoVerificacao: 'NAO_SE_APLICA' })]));
+			.toEqual(expect.arrayContaining([
+				expect.objectContaining({ rotulo: 'Carga solicitante da vedação', valor: '24,00 kN' }),
+				expect.objectContaining({ rotulo: 'Limite resistente da vedação', valor: 'Dados insuficientes', estadoVerificacao: 'NAO_VERIFICADO' }),
+			]));
 		expect(cena.elementos.find((e) => e.id === 'janela-1')?.resultados)
 			.toEqual(expect.arrayContaining([expect.objectContaining({ rotulo: 'Carga e limite resistente',
 				valor: 'Não se aplica', estadoVerificacao: 'NAO_SE_APLICA' })]));
@@ -533,7 +553,26 @@ function criarAnaliseCompleta(): AnaliseGeometricaResponse {
     estimativaMaterial: { codigoMaterial: 'BLOCO_CERAMICO', nomeMaterial: 'Bloco cerâmico', quantidade: 250,
       unidade: 'un', percentualPerda: 5, memoriaCalculo: 'Área líquida × consumo.', aplicavel: true,
       motivoNaoAplicabilidade: '', aviso: '' },
-    resultadosRegrasTecnicas: [],
+    resultadosRegrasTecnicas: [{
+      codigoRegra: 'CARGA_LINEAR_PAREDE_001', nome: 'Ação linear preliminar da parede sobre eventual viga',
+      nivel: 'INFORMACAO', aplicavel: true, mensagem: 'Carga calculada.', valor: 3, unidade: 'kN/m',
+      memoriaCalculo: 'q = 3 kN/m.', fonte: 'NBR 6120.', limitacoes: 'Peso próprio sem revestimento.', versao: '1',
+      interpretacao: 'Ação permanente linear característica.', motivoAplicabilidade: 'Material coberto.',
+      referenciaAtualRelacionada: 'NBR 6120.', confiabilidadeRegra: 'REFERÊNCIA EXATA',
+      estadoVerificacaoEstrutural: 'NÃO VERIFICADO', grandeza: 'Ação permanente linear média',
+      elementoAnalisado: 'Parede como carga sobre eventual viga', trechoAtuacao: 'Comprimento total',
+      naturezaResultado: 'SOLICITAÇÃO',
+    }, {
+      codigoRegra: 'RESISTENCIA_PAREDE_001', nome: 'Resistência da vedação',
+	  nivel: 'ATENCAO', aplicavel: false, mensagem: 'Dados insuficientes.', valor: null, unidade: 'kN/m',
+	  memoriaCalculo: 'A resistência do bloco isolado não define a parede.', fonte: 'NBR 15270-1.',
+	  limitacoes: 'Sem limite numérico.', versao: '1.1',
+	  interpretacao: 'Não há limite compatível.', motivoAplicabilidade: 'Faltam dados do conjunto.',
+	  referenciaAtualRelacionada: 'NBR 15270-1.', confiabilidadeRegra: 'DADOS INSUFICIENTES',
+	  estadoVerificacaoEstrutural: 'NAO_VERIFICADO', grandeza: 'Capacidade resistente da vedação',
+	  elementoAnalisado: 'Parede de blocos cerâmicos', trechoAtuacao: 'Base da vedação',
+	  naturezaResultado: 'RESISTENCIA — DADOS INSUFICIENTES',
+    }],
     distribuicaoEstrutural: {
       codigoRegra: 'PAINEL-GEO-001', quantidadePaineis: 1, quantidadePilares: 1,
       comprimentoAlvo: 4.5, comprimentoMinimoReferencia: 3, comprimentoMaximoReferencia: 7,
