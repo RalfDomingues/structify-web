@@ -93,16 +93,17 @@ export function adicionarElementosVaoCena(elementos: ElementoCena[], vinculos: C
           && elemento.solicitacao.limiteCarga.limiteResistenteKN != null ? [
           resultado('Carga solicitante', `${formatar(elemento.solicitacao.limiteCarga.cargaSolicitanteKN)} kN`,
             'VERIFICACAO', 'NAO_VERIFICADO', elemento.tipoElemento === 'VERGA'
-              ? `Vão livre da verga ${elemento.indiceAbertura}.` : `Base contínua da contraverga ${elemento.indiceAbertura}.`,
+              ? `Vão livre da verga ${elemento.indiceAbertura}.` : `Vão hipotético da contraverga ${elemento.indiceAbertura}.`,
             elemento.tipoElemento === 'VERGA' ? 'Peso próprio da peça e carga da alvenaria com seus coeficientes.'
-              : 'Peso próprio característico distribuído uniformemente sobre a base contínua.', elemento.solicitacao.limiteCarga.fonte,
+              : 'Peso próprio de cálculo da parte que vence o vão livre, em hipótese biapoiada sem apoio inferior.', elemento.solicitacao.limiteCarga.fonte,
             elemento.solicitacao.limiteCarga.limitacoes,
             { interpretacao: elemento.tipoElemento === 'VERGA'
               ? 'Força de cálculo total que solicita a verga, após os coeficientes. É comparada com o limite resistente apresentado junto dela.'
-              : 'Peso próprio característico da contraverga. É comparado com o limite característico de compressão uniforme da seção no apoio contínuo.' }),
+              : 'Força de cálculo do peso próprio no vão hipotético. A comparação cobre apenas a flexão vertical da peça.' }),
           resultado('Limite resistente', `${formatar(elemento.solicitacao.limiteCarga.limiteResistenteKN)} kN`,
-            'VERIFICACAO', elemento.solicitacao.limiteCarga.capacidadeSuficiente ? 'ATENDIDO' : 'NAO_ATENDIDO',
-            elemento.tipoElemento === 'VERGA' ? 'Perfil interno fixo da verga.' : 'Seção C20 sobre apoio contínuo.', elemento.solicitacao.limiteCarga.perfil,
+            'VERIFICACAO', elemento.tipoElemento === 'CONTRAVERGA' ? 'NAO_VERIFICADO'
+              : elemento.solicitacao.limiteCarga.capacidadeSuficiente ? 'ATENDIDO' : 'NAO_ATENDIDO',
+            elemento.tipoElemento === 'VERGA' ? 'Perfil interno fixo da verga.' : 'Seção C20 no vão hipotético.', elemento.solicitacao.limiteCarga.perfil,
             elemento.solicitacao.limiteCarga.fonte, elemento.solicitacao.limiteCarga.limitacoes),
         ] : []),
         ...(elemento.solicitacao?.limiteCarga?.estado === 'NAO_SE_APLICA' ? [

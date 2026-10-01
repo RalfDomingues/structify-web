@@ -196,12 +196,13 @@ describe('App', () => {
     expect(campoEspessura.readOnly).toBe(false);
     expect(app.formularioDimensoes.controls.espessura.value).toBe(13);
     expect(app.formularioDimensoes.controls.unidadeEspessura.value).toBe('cm');
-    expect(compiled.textContent).toContain('A geometria e as regras serão analisadas com o valor informado');
+    expect(compiled.textContent).toContain('Blocos e argamassa usam a composição SINAPI');
 
     app.formularioDimensoes.patchValue({ codigoMaterial: 'TABUA_E_MATA_JUNTA', espessura: 15 });
     fixture.detectChanges();
 
-    expect(compiled.textContent).toContain('a composição fixa de madeira não dimensiona nem valida a espessura');
+    expect(compiled.textContent).toContain('A espessura informada representa a profundidade geométrica da parede');
+    expect(compiled.textContent).not.toContain('A espessura de referência deste modelo é 10 cm');
   });
 
   it('deve exibir o status quando a API estiver disponível', async () => {

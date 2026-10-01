@@ -233,12 +233,16 @@ export class App implements OnInit {
       return '';
     }
 
-    const espessuraNominalCentimetros = material.espessuraNominalMetros * 100;
     if (material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA') {
-      return `A espessura de referência deste modelo é ${espessuraNominalCentimetros} cm. O valor informado será usado na geometria, mas a composição fixa de madeira não dimensiona nem valida a espessura.`;
+      return '';
     }
 
-    return `A espessura nominal deste material é ${espessuraNominalCentimetros} cm. A geometria e as regras serão analisadas com o valor informado, mas o quantitativo SINAPI pode não ser aplicável.`;
+    const referencias = material.codigo === 'BLOCO_CERAMICO' ? [9, 11.5, 14] : [9, 14, 19];
+    const informadaCm = espessuraInformada * 100;
+    const referenciaCm = referencias.reduce((escolhida, candidata) =>
+      Math.abs(candidata - informadaCm) < Math.abs(escolhida - informadaCm) ? candidata : escolhida);
+    const categoriaVaoCm = [10, 15, 20].find((categoria) => categoria >= informadaCm) ?? 20;
+    return `Espessura informada: ${formatarNumeroResultado(informadaCm)} cm. Blocos e argamassa usam a composição SINAPI de ${formatarNumeroResultado(referenciaCm)} cm, a mais próxima para este material. Vergas e contravergas usam a categoria de ${formatarNumeroResultado(categoriaVaoCm)} cm. A geometria e a referência axial da parede usam a espessura informada.`;
   }
 
   protected get aberturas(): FormArray {

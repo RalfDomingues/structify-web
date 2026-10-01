@@ -25,7 +25,9 @@ export function criarResultadosParede(configuracao: ConfiguracaoCena, analise: A
   const regraResistencia = analise.resultadosRegrasTecnicas.find((regra) => regra.codigoRegra === 'RESISTENCIA_PAREDE_001');
   const cargaLinear = madeira?.cargaLinearMedia ?? regraCarga?.valor ?? null;
   const cargaTotal = cargaLinear == null ? null : cargaLinear * comprimento;
-  const limiteTotal = regraResistencia?.valor == null ? null : regraResistencia.valor * comprimento;
+  const limiteAxial = regraResistencia?.valor ?? null;
+  const solicitacaoAxial = cargaLinear == null ? null : cargaLinear * (limiteAxial == null ? 1 : 1.4);
+  const resistenciaBruta = regraResistencia?.confiabilidadeRegra === 'REFERENCIA BRUTA FORA DA FAIXA DE ESBELTEZ';
   return [
     resultado(painelIndividual ? 'Dimensões do painel' : 'Dimensões da parede', formatarDimensoes(
       { nome: 'Altura', metros: configuracao.altura }, { nome: 'Largura', metros: comprimento },
@@ -68,19 +70,28 @@ export function criarResultadosParede(configuracao: ConfiguracaoCena, analise: A
         regraCarga.fonte, regraCarga.limitacoes,
         { interpretacao: 'Força característica total do peso próprio transferida pela vedação às peças inferiores, apresentada como Gk sem majoração.' }),
     ] : []),
-    ...(cargaTotal != null && regraCarga ? [
-      resultado('Carga solicitante da vedação', `${formatar(cargaTotal)} kN`, 'VERIFICACAO', 'NAO_VERIFICADO',
-        `Base do trecho de ${formatar(comprimento)} m; combinação característica Gk, coeficiente 1,0.`,
-        `${formatar(cargaLinear ?? 0)} kN/m × ${formatar(comprimento)} m = ${formatar(cargaTotal)} kN.`,
+    ...(solicitacaoAxial != null && regraCarga ? [
+      resultado('Carga solicitante',
+        `${formatar(limiteAxial == null ? cargaTotal ?? 0 : solicitacaoAxial)} ${limiteAxial == null ? 'kN' : 'kN/m'}`,
+        'VERIFICACAO', 'NAO_VERIFICADO',
+        limiteAxial == null ? `Base do trecho de ${formatar(comprimento)} m; combinação característica Gk, coeficiente 1,0.`
+          : 'Faixa íntegra de referência de 1 m; combinação de cálculo do peso próprio.',
+        limiteAxial == null ? `${formatar(cargaLinear ?? 0)} kN/m × ${formatar(comprimento)} m = ${formatar(cargaTotal ?? 0)} kN.`
+          : `NEd = 1,40 × ${formatar(cargaLinear ?? 0)} = ${formatar(solicitacaoAxial)} kN/m.`,
         regraCarga.fonte, regraCarga.limitacoes,
-        { interpretacao: 'Peso próprio característico do trecho transmitido ao apoio inferior.' }),
+        { interpretacao: limiteAxial == null ? 'Peso próprio característico do trecho transmitido ao apoio inferior.'
+          : 'Solicitação axial majorada apenas do peso próprio da faixa uniforme de referência.' }),
     ] : []),
-    ...(cargaTotal != null && limiteTotal != null && regraResistencia ? [
-      resultado('Limite resistente da vedação', `${formatar(limiteTotal)} kN`, 'VERIFICACAO',
-        limiteTotal >= cargaTotal ? 'ATENDIDO' : 'NAO_ATENDIDO',
+    ...(solicitacaoAxial != null && limiteAxial != null && regraResistencia ? [
+      resultado(resistenciaBruta ? 'Resistência axial bruta de referência' : 'Resistência axial de cálculo preliminar',
+        `${formatar(limiteAxial)} kN/m`, 'VERIFICACAO', 'NAO_VERIFICADO',
         `Perfil interno: ${regraResistencia.elementoAnalisado}.`, regraResistencia.memoriaCalculo ?? regraResistencia.mensagem,
         regraResistencia.fonte, regraResistencia.limitacoes,
-        { interpretacao: 'Limite característico do perfil interno para o mesmo comprimento analisado. É uma comparação preliminar de seção, não aprovação estrutural completa da parede.' }),
+        { interpretacao: resistenciaBruta
+          ? 'Valor característico da seção bruta do perfil de referência. A esbeltez deste painel impede derivar resistência de cálculo pelo procedimento simplificado.'
+          : areaAberturas > 0
+            ? 'Valor calculado para uma faixa íntegra de 1 m; o caminho de carga em torno das aberturas exige análise própria.'
+            : 'Valor de cálculo axial de uma faixa íntegra de 1 m, baseado em perfil experimental de referência. A resistência do produto instalado e outros esforços ainda precisam ser conhecidos.' }),
     ] : [resultado('Limite resistente da vedação', 'Dados insuficientes', 'VERIFICACAO', 'NAO_VERIFICADO',
       'O peso próprio foi calculado, mas não há dados para formar uma capacidade resistente compatível da parede.',
       regraResistencia?.memoriaCalculo ?? 'Sem regra resistente aplicável.',
