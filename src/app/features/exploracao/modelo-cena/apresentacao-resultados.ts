@@ -1,7 +1,7 @@
 import { ElementoCena } from './modelo-cena';
 
 const ORDEM_RESULTADOS: Partial<Record<ElementoCena['tipo'], string[]>> = {
-  PAREDE: ['Dimensões da parede', 'Dimensões do painel', 'Material estimado', 'Ação linear preliminar da parede sobre eventual viga', 'Ação linear média do peso próprio da parede de madeira', 'Peso próprio total da vedação', 'Carga solicitante', 'Resistência axial de cálculo preliminar', 'Resistência axial bruta de referência', 'Limite resistente da vedação'],
+  PAREDE: ['Dimensões da parede', 'Dimensões do painel', 'Material estimado', 'Ação linear preliminar da parede sobre eventual viga', 'Ação linear média do peso próprio da parede de madeira', 'Peso próprio total da vedação', 'Carga solicitante', 'Limite resistente'],
   ABERTURA: ['Dimensões da abertura', 'Carga e limite resistente'],
   VERGA: ['Carga solicitante', 'Limite resistente', 'Dimensões da peça', 'Volume geométrico da peça', 'Consumo estimado da peça pré-moldada', 'Carga da alvenaria acima do vão', 'Reação lateral esquerda', 'Reação lateral direita'],
   CONTRAVERGA: ['Carga solicitante', 'Limite resistente', 'Dimensões da peça', 'Volume geométrico da peça', 'Consumo estimado da peça pré-moldada', 'Peso próprio da contraverga', 'Pressão média na base'],

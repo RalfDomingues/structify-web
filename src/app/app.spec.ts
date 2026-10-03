@@ -201,7 +201,7 @@ describe('App', () => {
     app.formularioDimensoes.patchValue({ codigoMaterial: 'TABUA_E_MATA_JUNTA', espessura: 15 });
     fixture.detectChanges();
 
-    expect(compiled.textContent).toContain('A espessura informada representa a profundidade geométrica da parede');
+    expect(compiled.textContent).toContain('A espessura informada ajusta proporcionalmente a bitola das peças');
     expect(compiled.textContent).not.toContain('A espessura de referência deste modelo é 10 cm');
   });
 

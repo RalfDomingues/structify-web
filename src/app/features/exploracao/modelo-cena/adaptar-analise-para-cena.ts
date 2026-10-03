@@ -14,6 +14,7 @@ import { adicionarAberturasCena, adicionarElementosVaoCena } from './montar-aber
 import { adicionarEstruturaConcretoCena } from './montar-estrutura-concreto-cena';
 import { adaptarCasaAraucariaParaCena } from './montar-casa-araucaria-cena';
 import { ConstrutorVinculosCena } from './construtor-vinculos-cena';
+import { alocarMaterialPaineis } from './alocar-material-paineis';
 
 export type { ConfiguracaoCena } from './configuracao-cena';
 
@@ -25,6 +26,8 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
   const distribuicao = analise.distribuicaoEstrutural;
   const quantidadePaineis = distribuicao?.quantidadePaineis ?? 1;
   const larguraPainel = 84 / quantidadePaineis;
+  const materiaisPorPainel = distribuicao && quantidadePaineis > 1
+    ? alocarMaterialPaineis(configuracao, analise, distribuicao.paineis) : [];
 
   for (let indice = 0; indice < quantidadePaineis; indice++) {
     const painel = distribuicao?.paineis[indice];
@@ -32,6 +35,8 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
       && (painel.inicioVedacao !== painel.inicio || painel.fimVedacao !== painel.fim);
     const inicioPainel = painel?.inicioVedacao ?? painel?.inicio ?? 0;
     const fimPainel = painel?.fimVedacao ?? painel?.fim ?? configuracao.comprimento;
+    const cargaAlvenariaPainel = painel?.resultadoViga?.parcelasCarga
+      .find((parcela) => parcela.codigo === 'PAREDE')?.valor;
     const xPainel = possuiRecorteEstrutural ? 8 + inicioPainel / configuracao.comprimento * 84 : 8 + indice * larguraPainel;
     const larguraPainelVisual = possuiRecorteEstrutural
       ? (fimPainel - inicioPainel) / configuracao.comprimento * 84 : larguraPainel - .35;
@@ -41,7 +46,7 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
       rotuloCurto: quantidadePaineis >= 8 ? `P${indice + 1}` : undefined,
       posicao: { x: xPainel, y: 18, largura: Math.max(.35, larguraPainelVisual), altura: 50 },
       resultados: montarResultadosParede(configuracao, analise, inicioPainel, fimPainel,
-        quantidadePaineis > 1, painel?.resultadoVedacaoMadeira),
+        quantidadePaineis > 1, painel?.resultadoVedacaoMadeira, materiaisPorPainel[indice], cargaAlvenariaPainel),
     });
   }
 
