@@ -29,7 +29,7 @@ import {
   validarConfiguracaoPilar,
   validarConfiguracaoViga,
 } from './features/analise/configuracao-estrutura/validar-configuracao-estrutura';
-import { criarFormularioAbertura, criarFormularioAnalise } from './features/analise/formulario-analise/formulario-analise';
+import { criarFormularioAbertura, criarFormularioAnalise, type ValoresFormularioAnalise } from './features/analise/formulario-analise/formulario-analise';
 import { criarCenarioDemonstracao, valoresFormularioLimpo } from './features/analise/formulario-analise/cenarios-formulario';
 import { ConfiguracaoAnalisada, mapearAnalise } from './features/analise/formulario-analise/mapear-analise';
 import {
@@ -56,6 +56,10 @@ import { adaptarAnaliseParaCena } from './features/exploracao/modelo-cena/adapta
 import { converterDeMetros, converterParaMetros } from './shared/unidades/comprimento';
 import { formatarNumeroResultado } from './shared/formatacao/numero-resultado';
 import { RespostaHealth, StatusApiService } from './core/api/status-api.service';
+import { PerfisLocaisComponent } from './perfis-locais';
+import { type ProjetoLocal } from './core/api/perfis-locais.service';
+
+type RascunhoAbertura = { tipo: TipoAbertura; [campo: string]: unknown };
 
 @Component({
   selector: 'app-root',
@@ -69,6 +73,7 @@ import { RespostaHealth, StatusApiService } from './core/api/status-api.service'
     FachadaPreviewComponent,
     ResultadosAnaliseComponent,
     RouterOutlet,
+    PerfisLocaisComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -79,6 +84,7 @@ export class App implements OnInit {
   private readonly statusApiService = inject(StatusApiService);
 
   protected readonly formularioDimensoes = criarFormularioAnalise(this.formBuilder);
+  private projetoAtivoId: string | null = null;
 
   protected readonly carregando = signal(false);
   protected readonly enviandoAnalise = signal(false);
@@ -103,6 +109,7 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     this.formularioDimensoes.valueChanges.subscribe(() => {
+      this.salvarRascunhoProjeto();
       if (!this.resultadoAnalise()) return;
       this.resultadoAnalise.set(null);
       this.configuracaoAnalisada.set(null);
@@ -137,6 +144,46 @@ export class App implements OnInit {
     }
     this.verificarApi();
     this.carregarMateriais();
+  }
+
+  protected selecionarProjeto(projeto: ProjetoLocal | null): void {
+    this.projetoAtivoId = projeto?.id ?? null;
+    if (!projeto) return;
+    const rascunho = this.lerRascunhoProjeto(projeto.id);
+    if (!rascunho) {
+      this.limparFormulario();
+      this.salvarRascunhoProjeto();
+      return;
+    }
+    this.formularioDimensoes.reset(rascunho.valores, { emitEvent: false });
+    this.aberturas.clear();
+    rascunho.aberturas.forEach(abertura => {
+      this.adicionarAbertura(abertura.tipo);
+      this.aberturas.at(this.aberturas.length - 1).patchValue(abertura, { emitEvent: false });
+    });
+    this.salvarRascunhoProjeto();
+    this.resultadoAnalise.set(null);
+    this.configuracaoAnalisada.set(null);
+    this.mensagemAnalise.set('Projeto carregado. Analise a parede para atualizar os resultados.');
+  }
+
+  private salvarRascunhoProjeto(): void {
+    if (!this.projetoAtivoId) return;
+    try {
+      globalThis.localStorage?.setItem(`structify.rascunho.${this.projetoAtivoId}`, JSON.stringify({
+        valores: this.formularioDimensoes.getRawValue(),
+        aberturas: this.aberturas.getRawValue(),
+      }));
+    } catch { /* O editor continua utilizável se o armazenamento local estiver indisponível. */ }
+  }
+
+  private lerRascunhoProjeto(id: string): { valores: ValoresFormularioAnalise; aberturas: RascunhoAbertura[] } | null {
+    try {
+      const texto = globalThis.localStorage?.getItem(`structify.rascunho.${id}`);
+      if (!texto) return null;
+      const rascunho = JSON.parse(texto) as { valores?: ValoresFormularioAnalise; aberturas?: RascunhoAbertura[] };
+      return rascunho.valores && Array.isArray(rascunho.aberturas) ? { valores: rascunho.valores, aberturas: rascunho.aberturas } : null;
+    } catch { return null; }
   }
 
   protected verificarApi(): void {

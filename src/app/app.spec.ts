@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { App } from './app';
 import { StatusApiService } from './core/api/status-api.service';
+import { PerfisLocaisService } from './core/api/perfis-locais.service';
 
 describe('App', () => {
   const seisPermutacoes = [
@@ -17,6 +19,13 @@ describe('App', () => {
 
   const statusApiServiceMock = {
     verificar: vi.fn(),
+  };
+  const perfisLocaisServiceMock = {
+    perfilAtualId: signal<string | null>(null),
+    listar: vi.fn().mockReturnValue(of([])),
+    criar: vi.fn(),
+    renomear: vi.fn(),
+    selecionar: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -134,6 +143,7 @@ describe('App', () => {
       providers: [
         { provide: AnaliseGeometricaService, useValue: analiseGeometricaServiceMock },
         { provide: StatusApiService, useValue: statusApiServiceMock },
+        { provide: PerfisLocaisService, useValue: perfisLocaisServiceMock },
       ],
     }).compileComponents();
   });

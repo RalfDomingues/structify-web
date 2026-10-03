@@ -38,6 +38,10 @@ Sem a variável, o valor padrão é `http://localhost:8080`. Como `config.js` é
 
 O health check consumido pelo frontend é `GET /api/health`.
 
+## Perfis locais
+
+O seletor no cabeçalho permite criar, renomear e alternar perfis sem senha, além de criar e selecionar vários projetos por perfil. Os projetos ficam persistidos na API; cada projeto mantém seu rascunho da parede neste navegador até a implementação do histórico de versões. Para usar, configure `LOCAL_PROFILES_ENABLED=true` no `.env` da API e reinicie o backend. Perfis locais servem somente para desenvolvimento.
+
 ## Cenário de demonstração
 
 1. Informe comprimento `4 m`, altura `3 m` e espessura `9 cm` para os materiais de alvenaria controlados.
