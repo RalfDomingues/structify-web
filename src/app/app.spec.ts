@@ -4,7 +4,6 @@ import { of, throwError } from 'rxjs';
 
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { App } from './app';
-import { StatusApiService } from './core/api/status-api.service';
 import { PerfisLocaisService } from './core/api/perfis-locais.service';
 
 describe('App', () => {
@@ -17,15 +16,14 @@ describe('App', () => {
     listarMateriais: vi.fn(),
   };
 
-  const statusApiServiceMock = {
-    verificar: vi.fn(),
-  };
   const perfisLocaisServiceMock = {
     perfilAtualId: signal<string | null>(null),
     listar: vi.fn().mockReturnValue(of([])),
     criar: vi.fn(),
     renomear: vi.fn(),
     selecionar: vi.fn(),
+    obterVersaoAtual: vi.fn(),
+    salvarVersao: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -131,18 +129,10 @@ describe('App', () => {
       ]),
     );
 
-    statusApiServiceMock.verificar.mockReturnValue(
-      of({
-        status: 'UP',
-        aplicacao: 'structify-api',
-      }),
-    );
-
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
         { provide: AnaliseGeometricaService, useValue: analiseGeometricaServiceMock },
-        { provide: StatusApiService, useValue: statusApiServiceMock },
         { provide: PerfisLocaisService, useValue: perfisLocaisServiceMock },
       ],
     }).compileComponents();
@@ -215,26 +205,38 @@ describe('App', () => {
     expect(compiled.textContent).not.toContain('A espessura de referência deste modelo é 10 cm');
   });
 
-  it('deve exibir o status quando a API estiver disponível', async () => {
+  it('deve salvar uma versao com os valores atuais do projeto', async () => {
+    const projeto = { id: 'projeto-id', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
+    perfisLocaisServiceMock.salvarVersao.mockReturnValue(of({}));
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(statusApiServiceMock.verificar).toHaveBeenCalled();
-    expect(compiled.textContent).toContain('Serviço disponível');
-    expect(compiled.querySelector('[aria-label="Atualizar status do serviço"]')).toBeTruthy();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 5 });
+    app.salvarProjeto({ projeto, recemCriado: false });
+    expect(perfisLocaisServiceMock.salvarVersao).toHaveBeenCalledWith(projeto, expect.objectContaining({
+      schemaVersion: 1,
+      valores: expect.objectContaining({ comprimento: 5 }),
+      aberturas: [],
+    }));
+    expect(app.estadoSalvarProjeto()).toBe('sucesso');
+    app.limparTemporizadorMensagemSalva();
   });
 
-  it('deve exibir erro quando a API estiver indisponível', async () => {
-    statusApiServiceMock.verificar.mockReturnValue(throwError(() => new Error('falha')));
-
+  it('deve restaurar a versao atual ao selecionar um projeto', async () => {
+    const projeto = { id: 'projeto-id', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Serviço indisponível');
+    const app = fixture.componentInstance as any;
+    const valores = app.formularioDimensoes.getRawValue();
+    perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
+      snapshot: { schemaVersion: 1, valores: { ...valores, comprimento: 5 }, aberturas: [] },
+    }));
+    app.selecionarProjeto(projeto);
+    expect(perfisLocaisServiceMock.obterVersaoAtual).toHaveBeenCalledWith(projeto);
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(5);
+    expect(app.mensagemAnalise()).toContain('Projeto carregado');
   });
 
   it('deve enviar dimensões e exibir área e volume calculados', async () => {

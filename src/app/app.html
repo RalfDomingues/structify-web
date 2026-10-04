@@ -3,16 +3,9 @@
     <span class="marca-simbolo" aria-hidden="true">S</span>
     <span>Structify</span>
   </a>
-  <div class="acoes-status">
-    <app-perfis-locais (projetoSelecionado)="selecionarProjeto($event)" />
-    <div class="status-resumido" [class.status-online]="apiDisponivel()">
-      <span class="indicador-status" aria-hidden="true"></span>
-      <span>{{ carregando() ? 'Verificando serviço' : apiDisponivel() ? 'Serviço disponível' : 'Serviço indisponível' }}</span>
-    </div>
-    <button class="botao-recarregar" type="button" (click)="verificarApi()" [disabled]="carregando()" aria-label="Atualizar status do serviço" title="Atualizar status">
-      ↻
-    </button>
-  </div>
+  <app-perfis-locais [estadoSalvar]="estadoSalvarProjeto()"
+    (projetoSelecionado)="selecionarProjeto($event)"
+    (salvarSolicitado)="salvarProjeto($event)" />
 </header>
 
 <main id="conteudo-principal" class="pagina-inicial">

@@ -55,9 +55,8 @@ import {
 import { adaptarAnaliseParaCena } from './features/exploracao/modelo-cena/adaptar-analise-para-cena';
 import { converterDeMetros, converterParaMetros } from './shared/unidades/comprimento';
 import { formatarNumeroResultado } from './shared/formatacao/numero-resultado';
-import { RespostaHealth, StatusApiService } from './core/api/status-api.service';
 import { PerfisLocaisComponent } from './perfis-locais';
-import { type ProjetoLocal } from './core/api/perfis-locais.service';
+import { PerfisLocaisService, type ProjetoLocal, type SnapshotProjeto } from './core/api/perfis-locais.service';
 
 type RascunhoAbertura = { tipo: TipoAbertura; [campo: string]: unknown };
 
@@ -81,26 +80,24 @@ type RascunhoAbertura = { tipo: TipoAbertura; [campo: string]: unknown };
 export class App implements OnInit {
   private readonly analiseGeometricaService = inject(AnaliseGeometricaService);
   private readonly formBuilder = inject(FormBuilder);
-  private readonly statusApiService = inject(StatusApiService);
+  private readonly perfisLocaisService = inject(PerfisLocaisService);
 
   protected readonly formularioDimensoes = criarFormularioAnalise(this.formBuilder);
   private projetoAtivoId: string | null = null;
+  protected readonly estadoSalvarProjeto = signal<'ocioso' | 'salvando' | 'sucesso' | 'erro'>('ocioso');
 
-  protected readonly carregando = signal(false);
   protected readonly enviandoAnalise = signal(false);
-  protected readonly mensagemErro = signal('Aguardando verificação.');
   protected readonly mensagemAnalise = signal('');
   protected readonly mensagemAberturas = signal('');
   protected readonly materiais = signal<MaterialDisponivel[]>([]);
   protected readonly mensagemMateriais = signal('');
-  protected readonly respostaHealth = signal<RespostaHealth | null>(null);
   protected readonly resultadoAnalise = signal<AnaliseGeometricaResponse | null>(null);
   protected readonly configuracaoAnalisada = signal<ConfiguracaoAnalisada | null>(null);
   protected readonly secaoAberturasAberta = signal(false);
   protected readonly secaoVigaAberta = signal(false);
   protected readonly secaoLajeAberta = signal(false);
   protected readonly secaoPilarAberta = signal(false);
-  protected readonly apiDisponivel = computed(() => this.respostaHealth()?.status === 'UP');
+  private temporizadorMensagemSalva: ReturnType<typeof setTimeout> | null = null;
   protected readonly cenaAnalise = computed(() => {
     const configuracao = this.configuracaoAnalisada();
     const resultado = this.resultadoAnalise();
@@ -142,21 +139,78 @@ export class App implements OnInit {
         this.aberturas.controls.forEach((_, indice) => this.revalidarPosicaoAbertura(indice));
       });
     }
-    this.verificarApi();
     this.carregarMateriais();
   }
 
   protected selecionarProjeto(projeto: ProjetoLocal | null): void {
+    this.limparTemporizadorMensagemSalva();
     this.projetoAtivoId = projeto?.id ?? null;
-    if (!projeto) return;
-    const rascunho = this.lerRascunhoProjeto(projeto.id);
-    if (!rascunho) {
+    this.estadoSalvarProjeto.set('ocioso');
+    if (!projeto) {
       this.limparFormulario();
-      this.salvarRascunhoProjeto();
       return;
     }
-    this.formularioDimensoes.reset(rascunho.valores, { emitEvent: false });
+    this.perfisLocaisService.obterVersaoAtual(projeto).subscribe({
+      next: versao => {
+        if (this.projetoAtivoId === projeto.id) this.restaurarSnapshot(versao.snapshot);
+      },
+      error: () => {
+        if (this.projetoAtivoId !== projeto.id) return;
+        const rascunho = this.lerRascunhoProjeto(projeto.id);
+        if (rascunho) this.restaurarRascunho(rascunho);
+        else {
+          this.limparFormulario();
+          this.salvarRascunhoProjeto();
+        }
+      },
+    });
+  }
+
+  protected salvarProjeto(solicitacao: { projeto: ProjetoLocal; recemCriado: boolean }): void {
+    this.limparTemporizadorMensagemSalva();
+    this.projetoAtivoId = solicitacao.projeto.id;
+    const valores = this.formularioDimensoes.getRawValue() as Record<string, unknown>;
+    delete valores['aberturas'];
+    const snapshot: SnapshotProjeto = {
+      schemaVersion: 1,
+      valores,
+      aberturas: this.aberturas.getRawValue() as Array<Record<string, unknown>>,
+    };
+    this.salvarRascunhoProjeto();
+    this.estadoSalvarProjeto.set('salvando');
+    this.perfisLocaisService.salvarVersao(solicitacao.projeto, snapshot).subscribe({
+      next: () => {
+        if (this.projetoAtivoId !== solicitacao.projeto.id) return;
+        this.salvarRascunhoProjeto();
+        this.estadoSalvarProjeto.set('sucesso');
+        this.temporizadorMensagemSalva = setTimeout(() => {
+          this.estadoSalvarProjeto.set('ocioso');
+          this.temporizadorMensagemSalva = null;
+        }, 3000);
+      },
+      error: () => {
+        if (this.projetoAtivoId === solicitacao.projeto.id) this.estadoSalvarProjeto.set('erro');
+      },
+    });
+  }
+
+  private limparTemporizadorMensagemSalva(): void {
+    if (this.temporizadorMensagemSalva !== null) {
+      clearTimeout(this.temporizadorMensagemSalva);
+      this.temporizadorMensagemSalva = null;
+    }
+  }
+
+  private restaurarSnapshot(snapshot: SnapshotProjeto): void {
+    this.restaurarRascunho({
+      valores: { ...snapshot.valores, aberturas: [] } as unknown as ValoresFormularioAnalise,
+      aberturas: snapshot.aberturas as RascunhoAbertura[],
+    });
+  }
+
+  private restaurarRascunho(rascunho: { valores: ValoresFormularioAnalise; aberturas: RascunhoAbertura[] }): void {
     this.aberturas.clear();
+    this.formularioDimensoes.reset({ ...rascunho.valores, aberturas: [] }, { emitEvent: false });
     rascunho.aberturas.forEach(abertura => {
       this.adicionarAbertura(abertura.tipo);
       this.aberturas.at(this.aberturas.length - 1).patchValue(abertura, { emitEvent: false });
@@ -184,23 +238,6 @@ export class App implements OnInit {
       const rascunho = JSON.parse(texto) as { valores?: ValoresFormularioAnalise; aberturas?: RascunhoAbertura[] };
       return rascunho.valores && Array.isArray(rascunho.aberturas) ? { valores: rascunho.valores, aberturas: rascunho.aberturas } : null;
     } catch { return null; }
-  }
-
-  protected verificarApi(): void {
-    this.carregando.set(true);
-    this.mensagemErro.set('');
-
-    this.statusApiService.verificar().subscribe({
-      next: (resposta) => {
-        this.respostaHealth.set(resposta);
-        this.carregando.set(false);
-      },
-      error: () => {
-        this.respostaHealth.set(null);
-        this.mensagemErro.set('API indisponível no momento.');
-        this.carregando.set(false);
-      },
-    });
   }
 
   protected analisarParede(): void {

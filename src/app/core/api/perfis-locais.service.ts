@@ -20,6 +20,23 @@ export interface ProjetoLocal {
   atualizadoEm: string;
 }
 
+export interface SnapshotProjeto {
+  schemaVersion: 1;
+  valores: Record<string, unknown>;
+  aberturas: Array<Record<string, unknown>>;
+}
+
+export interface VersaoProjeto {
+  id: string;
+  cenarioId: string;
+  numeroVersao: number;
+  versaoPaiId: string | null;
+  autorId: string;
+  formatoVersao: number;
+  snapshot: SnapshotProjeto;
+  criadoEm: string;
+}
+
 const CHAVE_PERFIL = 'structify.perfilLocalId';
 
 @Injectable({ providedIn: 'root' })
@@ -40,6 +57,10 @@ export class PerfisLocaisService {
     return this.http.put<PerfilLocal>(`${this.url}/${id}`, { nome });
   }
 
+  excluirPerfil(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}`);
+  }
+
   listarProjetos(perfilId: string): Observable<ProjetoLocal[]> {
     return this.http.get<ProjetoLocal[]>(`${this.url}/${perfilId}/projetos`);
   }
@@ -52,8 +73,24 @@ export class PerfisLocaisService {
     return this.http.put<ProjetoLocal>(`${this.url}/${perfilId}/projetos/${projetoId}`, { nome });
   }
 
+  excluirProjeto(perfilId: string, projetoId: string): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${perfilId}/projetos/${projetoId}`);
+  }
+
   arquivarProjeto(perfilId: string, projetoId: string): Observable<void> {
     return this.http.post<void>(`${this.url}/${perfilId}/projetos/${projetoId}/arquivar`, {});
+  }
+
+  salvarVersao(projeto: ProjetoLocal, snapshot: SnapshotProjeto): Observable<VersaoProjeto> {
+    return this.http.post<VersaoProjeto>(
+      `${this.url}/${projeto.usuarioId}/projetos/${projeto.id}/versoes`, { snapshot },
+    );
+  }
+
+  obterVersaoAtual(projeto: ProjetoLocal): Observable<VersaoProjeto> {
+    return this.http.get<VersaoProjeto>(
+      `${this.url}/${projeto.usuarioId}/projetos/${projeto.id}/versoes/atual`,
+    );
   }
 
   selecionar(id: string | null): void {

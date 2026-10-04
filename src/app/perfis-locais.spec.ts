@@ -15,11 +15,13 @@ describe('PerfisLocaisComponent', () => {
     criar: vi.fn(),
     renomear: vi.fn(),
     selecionar: vi.fn((id: string | null) => perfilAtualId.set(id)),
+    listarProjetos: vi.fn(),
   };
 
   beforeEach(async () => {
     perfilAtualId.set(null);
     service.listar.mockReturnValue(of([perfilAna, perfilBia]));
+    service.listarProjetos.mockReturnValue(of([]));
     await TestBed.configureTestingModule({
       imports: [PerfisLocaisComponent],
       providers: [{ provide: PerfisLocaisService, useValue: service }],
@@ -39,7 +41,8 @@ describe('PerfisLocaisComponent', () => {
     seletor.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     expect(service.selecionar).toHaveBeenCalledWith('bia-id');
-    expect(fixture.nativeElement.textContent).toContain('Perfil: Bia');
+    expect(fixture.nativeElement.querySelector('.botao-usuario')?.getAttribute('aria-label'))
+      .toBe('Dados do perfil Bia');
   });
 
   it('cria perfil e o seleciona', () => {
