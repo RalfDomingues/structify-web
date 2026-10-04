@@ -47,7 +47,7 @@ describe('App: persistência de projetos', () => {
     }), null);
     expect(app.estadoSalvarProjeto()).toBe('sucesso');
     expect(app.alteracoesNaoSalvas()).toBe(false);
-    app.limparTemporizadorMensagemSalva();
+    app.selecionarProjeto(null);
   });
 
   it('deve restaurar a versao atual ao selecionar um projeto', async () => {
@@ -84,7 +84,10 @@ describe('App: persistência de projetos', () => {
 
     expect(app.estadoSalvarProjeto()).toBe('erro');
     expect(app.mensagemAnalise()).toContain('dados incompatíveis');
-    expect(app.versaoBaseId).toBeNull();
+    perfisLocaisServiceMock.salvarVersao.mockReturnValue(of({ id: 'versao-1' }));
+    app.salvarProjeto({ projeto, recemCriado: false });
+    expect(perfisLocaisServiceMock.salvarVersao).toHaveBeenCalledWith(projeto, expect.anything(), null);
+    app.selecionarProjeto(null);
   });
 
   it('deve informar falha de carregamento sem recuperar rascunho como se o projeto estivesse vazio', async () => {

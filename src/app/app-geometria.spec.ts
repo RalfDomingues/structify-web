@@ -170,10 +170,10 @@ describe('App: geometria e visualização', () => {
     app.adicionarAbertura('JANELA');
     app.adicionarAbertura('JANELA');
 
-    const retangulos = app.obterRetangulosAberturas();
+    const retangulos = app.editorAberturas.obterRetangulosAberturas();
     expect(retangulos).toHaveLength(3);
     for (let indice = 0; indice < retangulos.length; indice++) {
-      expect(aberturaDentroDaParede(retangulos[indice], app.contextoGeometriaAberturas())).toBe(true);
+      expect(aberturaDentroDaParede(retangulos[indice], app.editorAberturas.contextoGeometriaAberturas())).toBe(true);
       for (let outro = indice + 1; outro < retangulos.length; outro++) {
         expect(retangulosSeInterceptam(retangulos[indice], retangulos[outro])).toBe(false);
       }
@@ -192,8 +192,8 @@ describe('App: geometria e visualização', () => {
     app.adicionarAbertura('PORTA');
     app.aberturas.at(1).patchValue({ largura: 0.8, altura: 2.1 });
 
-    const janela = app.obterRetangulosAberturas()[0];
-    const porta = app.obterRetangulosAberturas()[1];
+    const janela = app.editorAberturas.obterRetangulosAberturas()[0];
+    const porta = app.editorAberturas.obterRetangulosAberturas()[1];
     expect(retangulosSeInterceptam(janela, porta)).toBe(false);
     expect(app.mensagemConflitoAberturas()).toContain('zona técnica');
   });
@@ -209,7 +209,7 @@ describe('App: geometria e visualização', () => {
 
     app.definirPosicaoAbertura(0, 99, 99);
 
-    const retangulo = app.obterRetangulosAberturas()[0];
+    const retangulo = app.editorAberturas.obterRetangulosAberturas()[0];
     expect(retangulo.direita).toBeLessThanOrEqual(3.333);
     expect(retangulo.topo).toBeLessThanOrEqual(2.777);
     expect(app.mensagemConflitoAberturas()).toBe('');
@@ -622,5 +622,4 @@ describe('App: geometria e visualização', () => {
       'ultrapassa os limites',
     );
   });
-
 });
