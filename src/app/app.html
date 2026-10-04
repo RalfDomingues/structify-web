@@ -3,16 +3,46 @@
     <span class="marca-simbolo" aria-hidden="true">S</span>
     <span>Structify</span>
   </a>
-  <div class="acoes-status">
-    <div class="status-resumido" [class.status-online]="apiDisponivel()">
-      <span class="indicador-status" aria-hidden="true"></span>
-      <span>{{ carregando() ? 'Verificando serviço' : apiDisponivel() ? 'Serviço disponível' : 'Serviço indisponível' }}</span>
-    </div>
-    <button class="botao-recarregar" type="button" (click)="verificarApi()" [disabled]="carregando()" aria-label="Atualizar status do serviço" title="Atualizar status">
-      ↻
-    </button>
-  </div>
+  <app-perfis-locais [estadoSalvar]="estadoSalvarProjeto()" [alteracoesNaoSalvas]="alteracoesNaoSalvas()"
+    [versaoAtualId]="versaoAtualProjetoId()"
+    [arvoreVersoes]="historicoProjeto()" [mensagemHistorico]="mensagemHistorico()"
+    [projetoImportado]="projetoImportado()"
+    (projetoSelecionado)="selecionarProjeto($event)"
+    (versaoSelecionada)="abrirVersao($event)"
+    (salvarSolicitado)="salvarProjeto($event)"
+    (exportarSolicitado)="exportarVersaoAtual()"
+    (importarSolicitado)="importarArquivo($event)"
+    (descartarRascunhoSolicitado)="descartarRascunhoProjeto($event)" />
 </header>
+
+@if (modalImportacaoAberto()) {
+  <div class="fundo-modal-importacao" (click)="cancelarImportacaoAoClicarFora($event)">
+    <section class="modal-importacao" role="dialog" aria-modal="true" aria-labelledby="titulo-importar-projeto">
+      <header class="cabecalho-importacao">
+        <span class="icone-importacao" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 13v5.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V13"/></svg>
+        </span>
+        <div>
+          <p class="sobrelinha-importacao">Arquivo de projeto</p>
+          <h2 id="titulo-importar-projeto">Importar projeto</h2>
+        </div>
+      </header>
+      <p class="descricao-importacao">O conteúdo do arquivo será adicionado ao perfil atual como um projeto novo. Escolha um nome para identificá-lo.</p>
+      <form class="formulario-importacao" (ngSubmit)="confirmarImportacao()" novalidate>
+        <label for="nome-projeto-importado">Nome do projeto</label>
+        <input id="nome-projeto-importado" name="nomeProjetoImportado" [(ngModel)]="nomeProjetoImportado" maxlength="100" required autofocus />
+        <small>Esse nome será exibido na lista de projetos.</small>
+        @if (mensagemImportacao()) { <p class="erro-importacao" role="alert">{{ mensagemImportacao() }}</p> }
+        <div class="acoes-importacao">
+          <button type="button" class="botao-cancelar-importacao" (click)="modalImportacaoAberto.set(false)" [disabled]="importando()">Cancelar</button>
+          <button type="submit" class="botao-confirmar-importacao" [disabled]="importando() || !nomeProjetoImportado.trim()">
+            {{ importando() ? 'Importando…' : 'Importar projeto' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
 
 <main id="conteudo-principal" class="pagina-inicial">
   <section class="cabecalho-pagina" aria-labelledby="titulo-principal">
@@ -29,7 +59,7 @@
     </p>
   </section>
 
-  <form class="fluxo-analise" [formGroup]="formularioDimensoes" (ngSubmit)="analisarParede()">
+  <form class="fluxo-analise" [formGroup]="formularioDimensoes" (ngSubmit)="analisarParede()" novalidate>
     <section class="cartao etapa-configuracao" aria-labelledby="titulo-configuracao">
       <header class="cabecalho-cartao">
         <span class="numero-etapa" aria-hidden="true">01</span>
@@ -83,7 +113,7 @@
         <button mat-button type="button" (click)="limparFormulario()">Limpar</button>
       </div>
       @if (mensagemAnalise() && !resultadoAnalise()) {
-        <p class="mensagem" [class.mensagem-erro]="!mensagemAnalise().startsWith('Cenário')" role="status">{{ mensagemAnalise() }}</p>
+        <p class="mensagem" [class.mensagem-erro]="erroAnalise()" role="status">{{ mensagemAnalise() }}</p>
       }
       @if (mensagemMateriais()) {
         <p class="mensagem mensagem-erro" role="alert">{{ mensagemMateriais() }}</p>
@@ -96,7 +126,8 @@
       (alterarDimensoes)="aplicarAlteracaoDimensoes($event)" />
   </form>
 
-  <app-resultados-analise [enviando]="enviandoAnalise()" [mensagem]="mensagemAnalise()" [resultado]="resultadoAnalise()" [configuracao]="configuracaoAnalisada()" [cena]="cenaAnalise()" />
+  <app-resultados-analise [enviando]="enviandoAnalise()" [mensagem]="mensagemAnalise()"
+    [erroEntrada]="erroAnalise()" [resultado]="resultadoAnalise()" [configuracao]="configuracaoAnalisada()" [cena]="cenaAnalise()" />
 
 </main>
 

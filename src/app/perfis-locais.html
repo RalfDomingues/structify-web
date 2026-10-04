@@ -1,0 +1,164 @@
+    <div class="workspace-controls">
+      <div class="controle-perfil">
+        <button class="botao-usuario" type="button" (click)="aberto.set(!aberto())"
+          [attr.aria-expanded]="aberto()" aria-controls="painel-perfis"
+          [attr.aria-label]="'Dados do perfil ' + (perfilAtual()?.nome ?? 'local')"
+          [matTooltip]="perfilAtual()?.nome ?? 'Perfil local'">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20c.5-3.4 3.3-5.5 7.2-5.5s6.7 2.1 7.2 5.5"/></svg>
+        </button>
+        @if (aberto()) {
+          <div id="painel-perfis" class="painel-perfis">
+            <strong>Dados do perfil</strong>
+            <p>Perfis locais sem senha para este ambiente.</p>
+            @if (mensagem()) { <p class="mensagem-perfil" role="status">{{ mensagem() }}</p> }
+            @if (perfis().length) {
+              <label for="seletor-perfil">Perfil ativo</label>
+              <select id="seletor-perfil" [value]="perfilSelecionadoNoControle()" (change)="solicitarTrocaPerfil($event)">
+                @for (perfil of perfis(); track perfil.id) { <option [value]="perfil.id">{{ perfil.nome }}</option> }
+              </select>
+            }
+            <form (ngSubmit)="criar()" novalidate>
+              <label for="novo-perfil">Novo perfil</label>
+              <div class="linha-perfil">
+                <input id="novo-perfil" name="nomeNovo" [(ngModel)]="nomeNovo" maxlength="80" required />
+                <button type="submit" [disabled]="salvando() || !nomeNovo.trim()">Criar</button>
+              </div>
+            </form>
+            @if (perfilAtual()) {
+              <form (ngSubmit)="renomear()" novalidate>
+                <label for="renomear-perfil">Nome do perfil</label>
+                <div class="linha-perfil">
+                  <input id="renomear-perfil" name="nomeEditado" [(ngModel)]="nomeEditado" maxlength="80" required />
+                  <button type="submit" [disabled]="salvando() || !nomeEditado.trim()">Salvar</button>
+                </div>
+              </form>
+              <button class="botao-excluir" type="button" (click)="pedirExclusaoPerfil()" [disabled]="salvando()">
+                Excluir perfil
+              </button>
+            }
+          </div>
+        }
+      </div>
+      <div class="controle-projetos">
+        @if (alteracoesNaoSalvas()) { <span class="alteracoes-pendentes" role="status">Alterações não salvas</span> }
+        <div class="seletor-projeto">
+          <button class="botao-projeto-atual" type="button" (click)="alternarMenuProjetos()"
+            [disabled]="!perfilAtualId()" [attr.aria-expanded]="menuProjetosAberto()"
+            aria-controls="menu-projetos" aria-label="Selecionar projeto e consultar versões">
+            <span>{{ projetos().find(projeto => projeto.id === projetoAtualId())?.nome ?? 'Sem projeto' }}</span>
+            <span class="seta-menu" aria-hidden="true">{{ menuProjetosAberto() ? '▴' : '▾' }}</span>
+          </button>
+          @if (menuProjetosAberto()) {
+            <div id="menu-projetos" class="menu-projetos" role="menu" aria-label="Projetos e versões">
+              <strong class="titulo-menu-projetos">Projetos</strong>
+              <button class="item-menu-projeto" type="button" role="menuitem"
+                [class.selecionado]="!projetoAtualId()" (click)="selecionarProjeto(null)">
+                Sem projeto
+              </button>
+              @for (projeto of projetos(); track projeto.id) {
+                <button class="item-menu-projeto" type="button" role="menuitem"
+                  [class.selecionado]="projeto.id === projetoAtualId()" [attr.aria-current]="projeto.id === projetoAtualId() ? 'true' : null"
+                  (click)="selecionarProjeto(projeto.id)">
+                  <span>{{ projeto.nome }}</span>
+                  @if (projeto.id === projetoAtualId()) { <span aria-hidden="true">✓</span> }
+                </button>
+              }
+              @if (projetoAtualId()) {
+                <section class="submenu-versoes" aria-label="Versões do projeto selecionado">
+                  <strong class="titulo-menu-projetos">Versões de {{ projetos().find(projeto => projeto.id === projetoAtualId())?.nome }}</strong>
+                  @if (mensagemHistorico()) { <p class="mensagem-versoes" role="status">{{ mensagemHistorico() }}</p> }
+                  @if (arvoreVersoes().length) {
+                    <div class="arvore-versoes" role="tree" aria-label="Versões do projeto atual">
+                      @for (linha of arvoreVersoes(); track linha.versao.id) {
+                        <button class="item-versao" type="button" role="treeitem"
+                          [style.padding-left.rem]=".65"
+                          [attr.aria-current]="linha.versao.id === versaoAtualId() ? 'true' : null"
+                          (click)="selecionarVersao(linha)">
+                          <span>V{{ linha.versao.numeroVersao }} · {{ linha.versao.criadoEm | date:'dd/MM/yy' }}</span>
+                          <small>perfil {{ linha.versao.autorId.slice(0, 8) }}
+                            @if (linha.versao.id === versaoAtualId()) { · versão atual }
+                            @if (linha.versao.versaoPaiId) { · derivada de V{{ arvoreVersoes().find(item => item.versao.id === linha.versao.versaoPaiId)?.versao?.numeroVersao ?? '?' }} }
+                          </small>
+                        </button>
+                      }
+                    </div>
+                  } @else if (!mensagemHistorico()) {
+                    <p class="mensagem-versoes">Este projeto ainda não tem versões salvas.</p>
+                  }
+                </section>
+              }
+            </div>
+          }
+        </div>
+        <button class="botao-excluir-projeto" type="button" (click)="pedirExclusaoProjeto()"
+          [disabled]="!projetoAtualId() || salvando()" aria-label="Excluir projeto atual" matTooltip="Excluir projeto atual">
+          Excluir
+        </button>
+        <button class="botao-salvar" type="button" (click)="solicitarSalvamento()"
+          [disabled]="estadoSalvar() === 'salvando'">
+          {{ estadoSalvar() === 'salvando' ? 'Salvando…' : 'Salvar' }}
+        </button>
+        <button type="button" class="botao-intercambio" (click)="importacaoProjeto.click()"
+          [disabled]="!perfilAtualId() || salvando()" aria-label="Importar projeto">Importar</button>
+        <input #importacaoProjeto class="arquivo-projeto" type="file" accept="application/json,.json"
+          (change)="importarSolicitado.emit($event)" aria-label="Arquivo do projeto a importar" />
+        <button type="button" class="botao-intercambio" (click)="exportarSolicitado.emit()"
+          [disabled]="!projetoAtualId() || !versaoAtualId()" aria-label="Exportar projeto">Exportar</button>
+        @if (estadoSalvar() === 'sucesso') { <span class="estado-salvar" role="status">OK — projeto salvo.</span> }
+        @if (estadoSalvar() === 'erro') { <span class="estado-salvar erro" role="alert">Não foi possível salvar.</span> }
+        @if (estadoSalvar() === 'conflito') {
+          <div class="conflito-salvar" role="alert">
+            <p>O projeto mudou em outra edição. Seu rascunho local foi preservado.</p>
+            <div class="acoes-modal">
+              <button type="button" (click)="salvarCopia()">Salvar cópia</button>
+              <button type="button" (click)="descartarRascunho()">Usar versão salva</button>
+            </div>
+          </div>
+        }
+      </div>
+      @if (modalSalvarAberto()) {
+        <div class="fundo-modal" (click)="cancelarModal($event)">
+          <section class="modal-salvar" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-salvar">
+            <h2 id="titulo-modal-salvar">Salvar projeto</h2>
+            <p>Este projeto ainda não foi criado. Escolha um nome para salvá-lo.</p>
+            <form (ngSubmit)="confirmarNovoProjeto()" novalidate>
+              <label for="nome-do-projeto">Nome do projeto</label>
+              <input id="nome-do-projeto" name="nomeProjeto" [(ngModel)]="nomeProjeto" maxlength="100" required autofocus />
+              @if (mensagem()) { <p class="mensagem-perfil" role="alert">{{ mensagem() }}</p> }
+              <div class="acoes-modal">
+                <button type="button" class="botao-cancelar" (click)="modalSalvarAberto.set(false)">Cancelar</button>
+                <button type="submit" class="botao-salvar" [disabled]="salvando() || !nomeProjeto.trim()">{{ salvando() ? 'Salvando…' : 'Criar e salvar' }}</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      }
+      @if (confirmacaoExclusao()) {
+        <div class="fundo-modal" (click)="cancelarExclusao($event)">
+          <section class="modal-salvar" role="dialog" aria-modal="true" aria-labelledby="titulo-exclusao">
+            <h2 id="titulo-exclusao">Excluir {{ confirmacaoExclusao()?.tipo === 'perfil' ? 'perfil' : 'projeto' }}?</h2>
+            <p><strong>{{ confirmacaoExclusao()?.nome }}</strong> será removido das listas. Os dados e o histórico serão preservados.</p>
+            @if (mensagem()) { <p class="mensagem-perfil" role="alert">{{ mensagem() }}</p> }
+            <div class="acoes-modal">
+              <button type="button" class="botao-cancelar" (click)="confirmacaoExclusao.set(null)" [disabled]="salvando()">Cancelar</button>
+              <button type="button" class="botao-perigo" (click)="confirmarExclusao()" [disabled]="salvando()">
+                {{ salvando() ? 'Excluindo…' : 'Excluir' }}
+              </button>
+            </div>
+          </section>
+        </div>
+      }
+      @if (trocaPendente(); as troca) {
+        <div class="fundo-modal" (click)="cancelarTrocaAoClicarFora($event)">
+          <section class="modal-salvar" role="dialog" aria-modal="true" aria-labelledby="titulo-troca-projeto">
+            <h2 id="titulo-troca-projeto">Descartar alterações?</h2>
+            <p>As alterações deste desenho ainda não foram salvas no banco de dados.</p>
+            <p>Ao abrir <strong>{{ troca.nome }}</strong>, elas serão perdidas.</p>
+            <div class="acoes-modal">
+              <button type="button" class="botao-cancelar" (click)="cancelarTroca()">Continuar editando</button>
+              <button type="button" class="botao-perigo" (click)="confirmarTroca()">Descartar e abrir</button>
+            </div>
+          </section>
+        </div>
+      }
+    </div>

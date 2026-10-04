@@ -22,10 +22,17 @@ describe('ResultadosAnaliseComponent', () => {
 
   it('apresenta a orientação quando a configuração não pode ser analisada', () => {
     fixture.componentRef.setInput('mensagem', 'Informe dimensões válidas.');
+    fixture.componentRef.setInput('erroEntrada', true);
     fixture.detectChanges();
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(texto).toContain('Configuração inadequada');
     expect(texto).toContain('Informe dimensões válidas.');
+  });
+
+  it('não classifica um aviso de carregamento como configuração inadequada', () => {
+    fixture.componentRef.setInput('mensagem', 'Rascunho antigo recuperado.');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.avaliacao-inadequada')).toBeNull();
   });
 
 });

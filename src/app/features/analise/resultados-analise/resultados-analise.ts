@@ -19,6 +19,7 @@ import { EstimativaMateriaisComponent } from './estimativa-materiais';
 export class ResultadosAnaliseComponent {
   readonly enviando = input(false);
   readonly mensagem = input('');
+  readonly erroEntrada = input(false);
   readonly resultado = input<AnaliseGeometricaResponse | null>(null);
   readonly configuracao = input<ConfiguracaoAnalisada | null>(null);
   readonly cena = input<CenaAnalise | null>(null);
