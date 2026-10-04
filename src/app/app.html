@@ -3,7 +3,7 @@
     <span class="marca-simbolo" aria-hidden="true">S</span>
     <span>Structify</span>
   </a>
-  <app-perfis-locais [estadoSalvar]="estadoSalvarProjeto()"
+  <app-perfis-locais [estadoSalvar]="estadoSalvarProjeto()" [alteracoesNaoSalvas]="alteracoesNaoSalvas()"
     (projetoSelecionado)="selecionarProjeto($event)"
     (salvarSolicitado)="salvarProjeto($event)"
     (descartarRascunhoSolicitado)="descartarRascunhoProjeto($event)" />

@@ -214,6 +214,7 @@ describe('App', () => {
     await fixture.whenStable();
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 5 });
+    expect(app.alteracoesNaoSalvas()).toBe(true);
     app.salvarProjeto({ projeto, recemCriado: false });
     expect(perfisLocaisServiceMock.salvarVersao).toHaveBeenCalledWith(projeto, expect.objectContaining({
       schemaVersion: 1,
@@ -221,6 +222,7 @@ describe('App', () => {
       aberturas: [],
     }), null);
     expect(app.estadoSalvarProjeto()).toBe('sucesso');
+    expect(app.alteracoesNaoSalvas()).toBe(false);
     app.limparTemporizadorMensagemSalva();
   });
 
@@ -231,13 +233,74 @@ describe('App', () => {
     await fixture.whenStable();
     const app = fixture.componentInstance as any;
     const valores = app.formularioDimensoes.getRawValue();
+    const { aberturas: _aberturas, ...valoresSnapshot } = valores;
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
-      snapshot: { schemaVersion: 1, valores: { ...valores, comprimento: 5 }, aberturas: [] },
+      snapshot: { schemaVersion: 1, valores: { ...valoresSnapshot, comprimento: 5 }, aberturas: [] },
     }));
     app.selecionarProjeto(projeto);
     expect(perfisLocaisServiceMock.obterVersaoAtual).toHaveBeenCalledWith(projeto);
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(5);
+    expect(app.alteracoesNaoSalvas()).toBe(false);
     expect(app.mensagemAnalise()).toContain('Projeto carregado');
+  });
+
+  it('deve recusar uma versao salva com material desconhecido', async () => {
+    const projeto = { id: 'projeto-invalido', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const { aberturas: _aberturas, ...valores } = app.formularioDimensoes.getRawValue();
+    perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
+      id: 'versao-invalida', snapshot: { schemaVersion: 1,
+        valores: { ...valores, codigoMaterial: 'MATERIAL_DESCONHECIDO' }, aberturas: [] },
+    }));
+
+    app.selecionarProjeto(projeto);
+
+    expect(app.estadoSalvarProjeto()).toBe('erro');
+    expect(app.mensagemAnalise()).toContain('dados incompatíveis');
+    expect(app.versaoBaseId).toBeNull();
+  });
+
+  it('deve informar falha de carregamento sem recuperar rascunho como se o projeto estivesse vazio', async () => {
+    const projeto = { id: 'projeto-indisponivel', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const valores = app.formularioDimensoes.getRawValue();
+    localStorage.setItem('structify.rascunho.projeto-indisponivel', JSON.stringify({
+      valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: 'versao-1',
+    }));
+    perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    app.selecionarProjeto(projeto);
+
+    expect(app.formularioDimensoes.controls.comprimento.value).toBeNull();
+    expect(app.estadoSalvarProjeto()).toBe('erro');
+    expect(app.alteracoesNaoSalvas()).toBe(false);
+    expect(app.mensagemAnalise()).toContain('Não foi possível carregar');
+    localStorage.removeItem('structify.rascunho.projeto-indisponivel');
+  });
+
+  it('deve recuperar rascunho quando o projeto ainda nao tem versao salva', async () => {
+    const projeto = { id: 'projeto-sem-versao', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const valores = app.formularioDimensoes.getRawValue();
+    localStorage.setItem('structify.rascunho.projeto-sem-versao', JSON.stringify({
+      valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: null,
+    }));
+    perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+
+    app.selecionarProjeto(projeto);
+
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(5);
+    expect(app.alteracoesNaoSalvas()).toBe(true);
+    localStorage.removeItem('structify.rascunho.projeto-sem-versao');
   });
 
   it('deve restaurar abertura pequena sem depender do espaco para uma nova abertura padrao', async () => {
@@ -247,13 +310,14 @@ describe('App', () => {
     await fixture.whenStable();
     const app = fixture.componentInstance as any;
     const valores = app.formularioDimensoes.getRawValue();
+    const { aberturas: _aberturas, ...valoresSnapshot } = valores;
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
       id: 'versao-abertura',
       snapshot: {
         schemaVersion: 1,
-        valores: { ...valores, comprimento: 0.4, altura: 2, espessura: 9 },
+        valores: { ...valoresSnapshot, comprimento: 0.4, altura: 2, espessura: 9 },
         aberturas: [{ tipo: 'JANELA', largura: 0.2, unidadeLargura: 'm', altura: 0.2,
-          unidadeAltura: 'm', quantidade: 1, centroHorizontal: 0.2, distanciaPiso: 1 }],
+          unidadeAltura: 'm', centroHorizontal: 0.2, distanciaPiso: 1, unidadeDistanciaPiso: 'm' }],
       },
     }));
 
@@ -273,17 +337,20 @@ describe('App', () => {
     localStorage.setItem('structify.rascunho.projeto-rascunho', JSON.stringify({
       valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: 'versao-1',
     }));
+    const { aberturas: _aberturas, ...valoresSnapshot } = valores;
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
-      id: 'versao-1', snapshot: { schemaVersion: 1, valores: { ...valores, comprimento: 4 }, aberturas: [] },
+      id: 'versao-1', snapshot: { schemaVersion: 1, valores: { ...valoresSnapshot, comprimento: 4 }, aberturas: [] },
     }));
 
     app.selecionarProjeto(projeto);
 
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(5);
     expect(app.mensagemAnalise()).toContain('Rascunho local recuperado');
+    expect(app.alteracoesNaoSalvas()).toBe(true);
     expect(JSON.parse(localStorage.getItem('structify.rascunho.projeto-rascunho')!).valores.comprimento).toBe(5);
     app.descartarRascunhoProjeto(projeto);
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(4);
+    expect(app.alteracoesNaoSalvas()).toBe(false);
     expect(localStorage.getItem('structify.rascunho.projeto-rascunho')).toBeNull();
   });
 
@@ -318,8 +385,9 @@ describe('App', () => {
     localStorage.setItem('structify.rascunho.projeto-conflito', JSON.stringify({
       valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: 'versao-1',
     }));
+    const { aberturas: _aberturas, ...valoresSnapshot } = valores;
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
-      id: 'versao-2', snapshot: { schemaVersion: 1, valores: { ...valores, comprimento: 6 }, aberturas: [] },
+      id: 'versao-2', snapshot: { schemaVersion: 1, valores: { ...valoresSnapshot, comprimento: 6 }, aberturas: [] },
     }));
     perfisLocaisServiceMock.salvarVersao.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
 

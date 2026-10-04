@@ -1,6 +1,7 @@
     .workspace-controls, .controle-projetos { display: flex; align-items: center; gap: .55rem; }
     .workspace-controls { position: relative; flex-direction: row-reverse; }
     .controle-projetos { flex-direction: row-reverse; }
+    .alteracoes-pendentes { color: #8c3a32; font-size: .8rem; white-space: nowrap; }
     .controle-perfil { position: relative; }
     .botao-usuario { display: grid; width: 2.65rem; height: 2.65rem; place-items: center;
       border: 1px solid #b8c4ca; border-radius: 50%; background: #fffdf8; color: #0c2f4a; cursor: pointer; }

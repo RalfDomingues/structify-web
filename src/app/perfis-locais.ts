@@ -23,6 +23,7 @@ export class PerfisLocaisComponent implements OnInit {
   readonly salvarSolicitado = output<{ projeto: ProjetoLocal; recemCriado: boolean }>();
   readonly descartarRascunhoSolicitado = output<ProjetoLocal>();
   readonly estadoSalvar = input<'ocioso' | 'salvando' | 'sucesso' | 'erro' | 'conflito'>('ocioso');
+  readonly alteracoesNaoSalvas = input(false);
   readonly modalSalvarAberto = signal(false);
   readonly confirmacaoExclusao = signal<{ tipo: 'perfil' | 'projeto'; id: string; nome: string } | null>(null);
   readonly perfilAtual = computed(() => this.perfis().find(p => p.id === this.perfilAtualId()) ?? null);
