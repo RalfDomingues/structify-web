@@ -54,7 +54,7 @@ describe('App', () => {
     await fixture.whenStable();
     const app = fixture.componentInstance as any;
     const compiled = fixture.nativeElement as HTMLElement;
-    const campoEspessura = compiled.querySelectorAll<HTMLInputElement>('input')[2];
+    const campoEspessura = compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input')[2];
 
     campoEspessura.value = '13';
     campoEspessura.dispatchEvent(new Event('input'));
@@ -113,7 +113,7 @@ describe('App', () => {
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const inputs = compiled.querySelectorAll<HTMLInputElement>('input');
+    const inputs = compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input');
     inputs[0].value = '4';
     inputs[0].dispatchEvent(new Event('input'));
     inputs[1].value = '3';
@@ -416,7 +416,7 @@ describe('App', () => {
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const inputs = compiled.querySelectorAll<HTMLInputElement>('input');
+    const inputs = compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input');
     inputs[0].value = '2';
     inputs[0].dispatchEvent(new Event('input'));
     inputs[1].value = '2';
@@ -551,7 +551,7 @@ describe('App', () => {
       botao?.click();
       fixture.detectChanges();
 
-      const valoresExibidos = Array.from(compiled.querySelectorAll<HTMLInputElement>('input'))
+      const valoresExibidos = Array.from(compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input'))
         .map((campo) => campo.value);
       expect(valoresExibidos).toEqual(valoresEsperados);
       expect(compiled.querySelector<HTMLDetailsElement>('.secao-pilar')?.open).toBe(true);

@@ -1,5 +1,5 @@
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
-import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, FormArray, FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterOutlet } from '@angular/router';
@@ -36,14 +36,19 @@ import { adaptarAnaliseParaCena } from './features/exploracao/modelo-cena/adapta
 import { converterParaMetros } from './shared/unidades/comprimento';
 import { formatarNumeroResultado } from './shared/formatacao/numero-resultado';
 import { PerfisLocaisComponent } from './perfis-locais';
-import { PerfisLocaisService, type ProjetoLocal } from './core/api/perfis-locais.service';
+import { PerfisLocaisService, type ProjetoLocal, type VersaoProjeto, type SnapshotProjeto } from './core/api/perfis-locais.service';
 import { ProjetosEditor, type ConteudoProjeto } from './features/analise/persistencia/projetos-editor';
+import { validarSnapshotProjeto } from './features/analise/persistencia/validar-snapshot-projeto';
 import { EditorAberturas } from './features/analise/geometria-aberturas/editor-aberturas';
+
+interface LinhaVersaoArvore { versao: VersaoProjeto; nivel: number; }
+interface DocumentoImportacao { snapshot: SnapshotProjeto; numeroVersao?: number; nomeProjeto?: string; }
 
 @Component({
   selector: 'app-root',
   imports: [
     MatButtonModule,
+    FormsModule,
     MatProgressSpinnerModule,
     ReactiveFormsModule,
     ConfiguracaoParedeComponent,
@@ -85,12 +90,24 @@ export class App implements OnInit {
   protected readonly secaoAberturasAberta = this.editorAberturas.secaoAberturasAberta;
   private readonly projetos = new ProjetosEditor(
     this.perfisLocaisService, this.formularioDimensoes, () => this.revisaoFormulario,
-    conteudo => this.restaurarRascunho(conteudo),
+    (conteudo, recalcular) => this.restaurarRascunho(conteudo, recalcular),
     texto => { this.erroAnalise.set(false); this.mensagemAnalise.set(texto); },
     () => this.limparFormulario(),
+    () => this.atualizarHistorico(),
   );
   protected readonly estadoSalvarProjeto = this.projetos.estadoSalvar;
   protected readonly alteracoesNaoSalvas = this.projetos.alteracoesNaoSalvas;
+  protected readonly projetoAtual = signal<ProjetoLocal | null>(null);
+  protected readonly projetoImportado = signal<ProjetoLocal | null>(null);
+  protected readonly versoesProjeto = signal<VersaoProjeto[]>([]);
+  protected readonly versaoAtualProjetoId = signal<string | null>(null);
+  protected readonly mensagemHistorico = signal('');
+  protected readonly historicoProjeto = computed(() => this.construirArvoreVersoes(this.versoesProjeto()));
+  protected readonly modalImportacaoAberto = signal(false);
+  protected readonly importando = signal(false);
+  protected readonly mensagemImportacao = signal('');
+  protected nomeProjetoImportado = '';
+  private readonly documentoImportacao = signal<DocumentoImportacao | null>(null);
   protected readonly cenaAnalise = computed(() => {
     const configuracao = this.configuracaoAnalisada();
     const resultado = this.resultadoAnalise();
@@ -147,6 +164,10 @@ export class App implements OnInit {
   }
 
   protected selecionarProjeto(projeto: ProjetoLocal | null): void {
+    this.projetoAtual.set(projeto);
+    this.versoesProjeto.set([]);
+    this.versaoAtualProjetoId.set(null);
+    this.mensagemHistorico.set('');
     this.revisaoFormulario++;
     this.sequenciaAnalise++;
     this.enviandoAnalise.set(false);
@@ -161,6 +182,112 @@ export class App implements OnInit {
     if (projeto)
       this.formularioDimensoes.reset(valoresFormularioLimpo(this.materiais()[0]?.codigo ?? ''), { emitEvent: false });
     this.projetos.selecionar(projeto);
+    if (projeto) this.atualizarHistorico();
+  }
+
+  protected abrirVersao(versao: VersaoProjeto): void {
+    if (this.alteracoesNaoSalvas() && !globalThis.confirm('Há alterações não salvas. Descartar e abrir esta versão?')) return;
+    this.versaoAtualProjetoId.set(versao.id);
+    this.projetos.carregarVersao(versao);
+  }
+
+  private atualizarHistorico(): void {
+    const projeto = this.projetoAtual();
+    if (!projeto) return;
+    this.perfisLocaisService.listarVersoes(projeto).subscribe({
+      next: versoes => { if (this.projetoAtual()?.id === projeto.id) this.versoesProjeto.set(versoes); },
+      error: () => this.mensagemHistorico.set('Não foi possível atualizar o histórico deste projeto.'),
+    });
+    this.perfisLocaisService.obterVersaoAtual(projeto).subscribe({
+      next: versao => { if (this.projetoAtual()?.id === projeto.id) this.versaoAtualProjetoId.set(versao.id); },
+      error: () => this.versaoAtualProjetoId.set(null),
+    });
+  }
+
+  protected exportarVersaoAtual(): void {
+    const versao = this.versoesProjeto().find(item => item.id === this.versaoAtualProjetoId());
+    const projeto = this.projetoAtual();
+    if (!versao || !projeto) return;
+    const arquivo = { schemaVersion: 1, nomeProjeto: projeto.nome, criadoEm: versao.criadoEm,
+      numeroVersao: versao.numeroVersao, versaoPaiId: versao.versaoPaiId, snapshot: versao.snapshot };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(arquivo, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a'); link.href = url;
+    const nomeArquivo = projeto.nome.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() || 'projeto';
+    link.download = `${nomeArquivo}-v${versao.numeroVersao}.json`;
+    link.click(); URL.revokeObjectURL(url);
+  }
+
+  private construirArvoreVersoes(versoes: VersaoProjeto[]): LinhaVersaoArvore[] {
+    return [...versoes]
+      .sort((a, b) => b.numeroVersao - a.numeroVersao)
+      .map(versao => ({ versao, nivel: 0 }));
+  }
+
+  protected importarArquivo(evento: Event): void {
+    const arquivo = (evento.target as HTMLInputElement).files?.[0];
+    (evento.target as HTMLInputElement).value = '';
+    if (!arquivo || arquivo.size > 1_000_000) { this.mensagemHistorico.set('Selecione um JSON válido de até 1 MB.'); return; }
+    arquivo.text().then(texto => {
+      const documento: unknown = JSON.parse(texto);
+      if (!documento || typeof documento !== 'object') throw new Error('invalid');
+      const raiz = documento as Record<string, unknown>;
+      const snapshotBruto = raiz['snapshot'] as Record<string, unknown> | undefined;
+      const valoresBrutos = snapshotBruto?.['valores'] as Record<string, unknown> | undefined;
+      if (raiz['schemaVersion'] !== 1 || !snapshotBruto || !valoresBrutos) throw new Error('invalid');
+      const codigoMaterial = valoresBrutos['codigoMaterial'];
+      if (typeof codigoMaterial !== 'string' || !this.materiais().some(material => material.codigo === codigoMaterial)) {
+        const materialAtual = this.formularioDimensoes.controls.codigoMaterial.value || this.materiais()[0]?.codigo;
+        if (!materialAtual || !globalThis.confirm(`O material do arquivo não está disponível. Importar usando ${materialAtual}?`)) {
+          this.mensagemHistorico.set('Importação cancelada. Escolha um material disponível e tente novamente.');
+          return;
+        }
+        valoresBrutos['codigoMaterial'] = materialAtual;
+      }
+      if (!this.validarDocumentoImportado(documento)) throw new Error('invalid');
+      this.documentoImportacao.set(documento);
+      this.nomeProjetoImportado = documento.nomeProjeto?.trim()
+        || `Projeto importado${documento.numeroVersao ? ` da V${documento.numeroVersao}` : ''}`;
+      this.mensagemImportacao.set('');
+      this.modalImportacaoAberto.set(true);
+    }).catch(() => this.mensagemHistorico.set('O arquivo JSON é inválido ou incompatível.'));
+  }
+
+  protected confirmarImportacao(): void {
+    const documento = this.documentoImportacao();
+    const perfilId = this.perfisLocaisService.perfilAtualId();
+    const nome = this.nomeProjetoImportado.trim();
+    if (!documento || !perfilId || !nome || this.importando()) return;
+    this.importando.set(true);
+    this.mensagemImportacao.set('');
+    this.perfisLocaisService.criarProjeto(perfilId, nome).subscribe({
+      next: projeto => this.perfisLocaisService.salvarVersao(projeto, documento.snapshot, null).subscribe({
+        next: () => {
+          this.importando.set(false);
+          this.modalImportacaoAberto.set(false);
+          this.documentoImportacao.set(null);
+          this.projetoImportado.set(projeto);
+          this.mensagemHistorico.set(`Projeto “${projeto.nome}” importado.`);
+        },
+        error: () => this.perfisLocaisService.arquivarProjeto(perfilId, projeto.id).subscribe({
+          complete: () => { this.importando.set(false); this.mensagemImportacao.set('A API recusou os dados do arquivo. Revise o arquivo e tente novamente.'); },
+          error: () => { this.importando.set(false); this.mensagemImportacao.set('A API recusou os dados e não foi possível arquivar o projeto incompleto.'); },
+        }),
+      }),
+      error: () => { this.importando.set(false); this.mensagemImportacao.set('Não foi possível criar o projeto. Confira se o nome já existe.'); },
+    });
+  }
+
+  protected cancelarImportacaoAoClicarFora(evento: MouseEvent): void {
+    if (evento.target === evento.currentTarget && !this.importando()) this.modalImportacaoAberto.set(false);
+  }
+
+  private validarDocumentoImportado(valor: unknown): valor is { schemaVersion: number; snapshot: SnapshotProjeto; numeroVersao?: number; nomeProjeto?: string } {
+    if (!valor || typeof valor !== 'object') return false;
+    const documento = valor as Record<string, unknown>;
+    const snapshot = documento['snapshot'] as SnapshotProjeto | undefined;
+    return documento['schemaVersion'] === 1 && !!snapshot && snapshot.schemaVersion === 1
+      && validarSnapshotProjeto(snapshot) && snapshot.aberturas.length <= 100
+      && (documento['nomeProjeto'] === undefined || typeof documento['nomeProjeto'] === 'string');
   }
 
   protected descartarRascunhoProjeto(projeto: ProjetoLocal): void {
@@ -171,7 +298,7 @@ export class App implements OnInit {
     this.projetos.salvar(solicitacao);
   }
 
-  private restaurarRascunho(rascunho: ConteudoProjeto): void {
+  private restaurarRascunho(rascunho: ConteudoProjeto, recalcular: boolean): void {
     this.aberturas.clear({ emitEvent: false });
     this.formularioDimensoes.reset({ ...rascunho.valores, aberturas: [] }, { emitEvent: false });
     rascunho.aberturas.forEach(abertura => {
@@ -192,6 +319,7 @@ export class App implements OnInit {
     this.configuracaoAnalisada.set(null);
     this.mensagemAnalise.set('');
     this.erroAnalise.set(false);
+    if (recalcular) this.analisarParede();
   }
 
   protected analisarParede(): void {

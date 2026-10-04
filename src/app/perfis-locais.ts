@@ -1,12 +1,15 @@
-import { Component, ElementRef, HostListener, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { PerfilLocal, PerfisLocaisService, ProjetoLocal } from './core/api/perfis-locais.service';
+import { PerfilLocal, PerfisLocaisService, ProjetoLocal, VersaoProjeto } from './core/api/perfis-locais.service';
+
+export interface LinhaVersaoArvore { versao: VersaoProjeto; nivel: number; }
 
 @Component({
   selector: 'app-perfis-locais',
-  imports: [FormsModule, MatTooltipModule],
+  imports: [DatePipe, FormsModule, MatTooltipModule],
   templateUrl: './perfis-locais.html',
   styleUrl: './perfis-locais.scss',
 })
@@ -16,13 +19,22 @@ export class PerfisLocaisComponent implements OnInit {
   readonly perfilAtualId = this.service.perfilAtualId;
   readonly perfis = signal<PerfilLocal[]>([]);
   readonly aberto = signal(false);
+  readonly menuProjetosAberto = signal(false);
   readonly salvando = signal(false);
   readonly mensagem = signal('');
   readonly projetos = signal<ProjetoLocal[]>([]);
   readonly projetoAtualId = signal<string | null>(null);
+  readonly perfilSelecionadoNoControle = signal('');
   readonly projetoSelecionado = output<ProjetoLocal | null>();
+  readonly versaoSelecionada = output<VersaoProjeto>();
   readonly salvarSolicitado = output<{ projeto: ProjetoLocal; recemCriado: boolean }>();
   readonly descartarRascunhoSolicitado = output<ProjetoLocal>();
+  readonly exportarSolicitado = output<void>();
+  readonly importarSolicitado = output<Event>();
+  readonly versaoAtualId = input<string | null>(null);
+  readonly arvoreVersoes = input<LinhaVersaoArvore[]>([]);
+  readonly mensagemHistorico = input('');
+  readonly projetoImportado = input<ProjetoLocal | null>(null);
   readonly estadoSalvar = input<'ocioso' | 'salvando' | 'sucesso' | 'erro' | 'conflito'>('ocioso');
   readonly alteracoesNaoSalvas = input(false);
   readonly modalSalvarAberto = signal(false);
@@ -33,6 +45,15 @@ export class PerfisLocaisComponent implements OnInit {
   nomeEditado = '';
   nomeProjeto = '';
 
+  constructor() {
+    effect(() => {
+      const projeto = this.projetoImportado();
+      if (!projeto || this.projetos().some(atual => atual.id === projeto.id)) return;
+      this.projetos.update(projetos => [...projetos, projeto].sort((a, b) => a.nome.localeCompare(b.nome)));
+      this.definirProjetoSelecionado(projeto);
+    });
+  }
+
   @HostListener('document:pointerdown', ['$event'])
   fecharAoClicarFora(evento: PointerEvent): void {
     const alvo = evento.target as Node;
@@ -41,6 +62,11 @@ export class PerfisLocaisComponent implements OnInit {
     if (this.aberto() && !painel?.contains(alvo) && !botao?.contains(alvo)) {
       this.aberto.set(false);
     }
+    const menuProjetos = this.elemento.nativeElement.querySelector('.menu-projetos');
+    const botaoProjeto = this.elemento.nativeElement.querySelector('.botao-projeto-atual');
+    if (this.menuProjetosAberto() && !menuProjetos?.contains(alvo) && !botaoProjeto?.contains(alvo)) {
+      this.menuProjetosAberto.set(false);
+    }
   }
 
   @HostListener('document:keydown.escape')
@@ -48,6 +74,7 @@ export class PerfisLocaisComponent implements OnInit {
     if (this.trocaPendente()) this.cancelarTroca();
     else if (this.confirmacaoExclusao()) this.confirmacaoExclusao.set(null);
     else if (this.modalSalvarAberto()) this.modalSalvarAberto.set(false);
+    else if (this.menuProjetosAberto()) this.menuProjetosAberto.set(false);
     else this.aberto.set(false);
   }
 
@@ -64,6 +91,7 @@ export class PerfisLocaisComponent implements OnInit {
 
   selecionar(id: string | null): void {
     this.service.selecionar(id);
+    this.perfilSelecionadoNoControle.set(id ?? '');
     this.nomeEditado = this.perfis().find(p => p.id === id)?.nome ?? '';
     this.mensagem.set('');
     this.projetoAtualId.set(null);
@@ -87,9 +115,14 @@ export class PerfisLocaisComponent implements OnInit {
   solicitarTrocaPerfil(evento: Event): void {
     const seletor = evento.target as HTMLSelectElement;
     const id = seletor.value || null;
-    seletor.value = this.perfilAtualId() ?? '';
-    if (id === this.perfilAtualId()) return;
+    const perfilAtualId = this.perfilAtualId();
+    if (id === perfilAtualId) {
+      this.perfilSelecionadoNoControle.set(id ?? '');
+      return;
+    }
     if (this.alteracoesNaoSalvas()) {
+      this.perfilSelecionadoNoControle.set(perfilAtualId ?? '');
+      seletor.value = perfilAtualId ?? '';
       this.trocaPendente.set({ tipo: 'perfil', id, nome: this.perfis().find(perfil => perfil.id === id)?.nome ?? 'outro perfil' });
       return;
     }
@@ -113,16 +146,27 @@ export class PerfisLocaisComponent implements OnInit {
     this.definirProjetoSelecionado(this.projetos().find(projeto => projeto.id === id) ?? null);
   }
 
+  alternarMenuProjetos(): void { this.menuProjetosAberto.update(aberto => !aberto); }
+
+  selecionarVersao(linha: LinhaVersaoArvore): void {
+    this.menuProjetosAberto.set(false);
+    this.versaoSelecionada.emit(linha.versao);
+  }
+
   confirmarTroca(): void {
     const troca = this.trocaPendente();
     if (!troca) return;
     this.trocaPendente.set(null);
     if (troca.tipo === 'perfil') this.selecionar(troca.id);
-    else this.definirProjetoSelecionado(this.projetos().find(projeto => projeto.id === troca.id) ?? null);
+    else {
+      this.definirProjetoSelecionado(this.projetos().find(projeto => projeto.id === troca.id) ?? null);
+    }
   }
 
   cancelarTroca(): void {
+    const troca = this.trocaPendente();
     this.trocaPendente.set(null);
+    if (troca?.tipo === 'perfil') this.perfilSelecionadoNoControle.set(this.perfilAtualId() ?? '');
   }
 
   cancelarTrocaAoClicarFora(evento: MouseEvent): void {

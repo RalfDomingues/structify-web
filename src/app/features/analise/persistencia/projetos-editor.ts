@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { FormularioAnalise, ValoresFormularioAnalise } from '../formulario-analise/formulario-analise';
-import { PerfisLocaisService, ProjetoLocal, SnapshotProjeto } from '../../../core/api/perfis-locais.service';
+import { PerfisLocaisService, ProjetoLocal, SnapshotProjeto, VersaoProjeto } from '../../../core/api/perfis-locais.service';
 import { lerRascunhoProjeto, removerRascunhoProjeto, rascunhoIgualAoSnapshot, RascunhoAbertura } from './rascunhos-projeto';
 import { validarSnapshotProjeto } from './validar-snapshot-projeto';
 
@@ -17,20 +17,23 @@ export class ProjetosEditor {
   private versaoBaseId: string | null = null;
   private sequenciaCarregamento = 0;
   private temporizadorMensagemSalva: ReturnType<typeof setTimeout> | null = null;
+  private projetoSelecionado: ProjetoLocal | null = null;
 
   constructor(
     private readonly service: PerfisLocaisService,
     private readonly formulario: FormularioAnalise,
     private readonly obterRevisao: () => number,
-    private readonly restaurar: (conteudo: ConteudoProjeto) => void,
+    private readonly restaurar: (conteudo: ConteudoProjeto, recalcular: boolean) => void,
     private readonly mensagem: (texto: string) => void,
     private readonly limpar: () => void,
+    private readonly salvo: () => void = () => {},
   ) {}
 
   selecionar(projeto: ProjetoLocal | null): void {
     this.limparTemporizador();
     const carregamento = ++this.sequenciaCarregamento;
     this.projetoAtivoId = projeto?.id ?? null;
+    this.projetoSelecionado = projeto;
     this.versaoBaseId = null;
     this.estadoSalvar.set('ocioso');
     this.alteracoesNaoSalvas.set(false);
@@ -51,7 +54,7 @@ export class ProjetosEditor {
         this.versaoBaseId = versao.id;
         const rascunhoAntigo = lerRascunhoProjeto(projeto.id);
         if (rascunhoAntigo && !rascunhoIgualAoSnapshot(rascunhoAntigo, versao.snapshot)) {
-          this.restaurar(rascunhoAntigo);
+          this.restaurar(rascunhoAntigo, false);
           this.alteracoesNaoSalvas.set(true);
           this.mensagem('Rascunho antigo do navegador recuperado. Salve o projeto para gravá-lo no banco de dados.');
           if (rascunhoAntigo.versaoBaseId !== versao.id) {
@@ -62,7 +65,7 @@ export class ProjetosEditor {
           this.restaurar({
             valores: { ...versao.snapshot.valores, aberturas: [] } as unknown as ValoresFormularioAnalise,
             aberturas: versao.snapshot.aberturas as RascunhoAbertura[],
-          });
+          }, true);
           removerRascunhoProjeto(projeto.id);
           this.alteracoesNaoSalvas.set(false);
         }
@@ -76,11 +79,28 @@ export class ProjetosEditor {
         }
         const rascunhoAntigo = lerRascunhoProjeto(projeto.id);
         if (rascunhoAntigo) {
-          this.restaurar(rascunhoAntigo);
+          this.restaurar(rascunhoAntigo, false);
           this.alteracoesNaoSalvas.set(true);
           this.mensagem('Rascunho antigo do navegador recuperado. Salve o projeto para gravá-lo no banco de dados.');
         }
       },
+    });
+  }
+
+  carregarVersao(versao: VersaoProjeto): void {
+    const projeto = this.projetoSelecionado;
+    if (!projeto || projeto.id !== versao.cenarioId || !validarSnapshotProjeto(versao.snapshot)) return;
+    this.service.selecionarVersao(projeto, versao.id).subscribe({
+      next: selecionada => {
+        if (this.projetoAtivoId !== projeto.id) return;
+        this.versaoBaseId = selecionada.id;
+        this.restaurar({ valores: { ...selecionada.snapshot.valores, aberturas: [] } as unknown as ValoresFormularioAnalise,
+          aberturas: selecionada.snapshot.aberturas as RascunhoAbertura[] }, true);
+        removerRascunhoProjeto(projeto.id);
+        this.alteracoesNaoSalvas.set(false);
+        this.estadoSalvar.set('ocioso');
+      },
+      error: () => this.mensagem('Não foi possível abrir esta versão salva.'),
     });
   }
 
@@ -113,6 +133,7 @@ export class ProjetosEditor {
           this.alteracoesNaoSalvas.set(false);
         }
         this.estadoSalvar.set('sucesso');
+        this.salvo();
         this.temporizadorMensagemSalva = setTimeout(() => {
           this.estadoSalvar.set('ocioso');
           this.temporizadorMensagemSalva = null;

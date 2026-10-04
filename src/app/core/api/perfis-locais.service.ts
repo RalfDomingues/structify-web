@@ -105,4 +105,14 @@ export class PerfisLocaisService {
     try { return globalThis.localStorage?.getItem(CHAVE_PERFIL) ?? null; }
     catch { return null; }
   }
+
+  listarVersoes(projeto: ProjetoLocal): Observable<VersaoProjeto[]> {
+    return this.http.get<VersaoProjeto[]>(`${this.url}/${projeto.usuarioId}/projetos/${projeto.id}/versoes`);
+  }
+
+  selecionarVersao(projeto: ProjetoLocal, versaoId: string): Observable<VersaoProjeto> {
+    return this.http.put<VersaoProjeto>(
+      `${this.url}/${projeto.usuarioId}/projetos/${projeto.id}/versoes/${versaoId}/atual`, {},
+    );
+  }
 }

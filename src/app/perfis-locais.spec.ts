@@ -113,27 +113,29 @@ describe('PerfisLocaisComponent', () => {
     fixture.detectChanges();
     fixture.componentRef.setInput('alteracoesNaoSalvas', true);
     fixture.detectChanges();
+    fixture.componentInstance.selecionarProjeto('projeto-1');
+    fixture.detectChanges();
     const selecoes: Array<string | null> = [];
     fixture.componentInstance.projetoSelecionado.subscribe(projeto => selecoes.push(projeto?.id ?? null));
-    const seletor = fixture.nativeElement.querySelector('#seletor-projeto') as HTMLSelectElement;
-    seletor.value = 'projeto-2';
-    seletor.dispatchEvent(new Event('change'));
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.botao-projeto-atual')?.click();
+    fixture.detectChanges();
+    const projetosMenu = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.item-menu-projeto'));
+    projetosMenu.find(botao => botao.textContent?.includes('Segundo'))?.click();
     fixture.detectChanges();
 
     expect(fixture.componentInstance.trocaPendente()?.id).toBe('projeto-2');
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]')?.textContent).toContain('Descartar alterações?');
     expect(fixture.componentInstance.projetoAtualId()).toBe('projeto-1');
-    expect(seletor.value).toBe('projeto-1');
     expect(selecoes).toEqual([]);
 
     fixture.componentInstance.cancelarTroca();
     fixture.detectChanges();
     expect(fixture.componentInstance.projetoAtualId()).toBe('projeto-1');
-    expect(seletor.value).toBe('projeto-1');
     expect(selecoes).toEqual([]);
 
-    seletor.value = 'projeto-2';
-    seletor.dispatchEvent(new Event('change'));
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.item-menu-projeto'))
+      .find(botao => botao.textContent?.includes('Segundo'))?.click();
+    fixture.detectChanges();
     fixture.componentInstance.confirmarTroca();
     fixture.detectChanges();
     expect(fixture.componentInstance.projetoAtualId()).toBe('projeto-2');
@@ -148,10 +150,11 @@ describe('PerfisLocaisComponent', () => {
     fixture.detectChanges();
     const seletor = fixture.nativeElement.querySelector('#seletor-perfil') as HTMLSelectElement;
     seletor.value = 'bia-id';
-    seletor.dispatchEvent(new Event('change'));
+    seletor.dispatchEvent(new Event('change', { bubbles: true }));
     fixture.detectChanges();
 
     expect(perfilAtualId()).toBe('ana-id');
+    expect(fixture.componentInstance.perfilSelecionadoNoControle()).toBe('ana-id');
     expect(seletor.value).toBe('ana-id');
     expect(fixture.componentInstance.trocaPendente()?.tipo).toBe('perfil');
     fixture.componentInstance.cancelarTroca();

@@ -13,7 +13,7 @@
             @if (mensagem()) { <p class="mensagem-perfil" role="status">{{ mensagem() }}</p> }
             @if (perfis().length) {
               <label for="seletor-perfil">Perfil ativo</label>
-              <select id="seletor-perfil" [value]="perfilAtualId() ?? ''" (change)="solicitarTrocaPerfil($event)">
+              <select id="seletor-perfil" [value]="perfilSelecionadoNoControle()" (change)="solicitarTrocaPerfil($event)">
                 @for (perfil of perfis(); track perfil.id) { <option [value]="perfil.id">{{ perfil.nome }}</option> }
               </select>
             }
@@ -41,12 +41,55 @@
       </div>
       <div class="controle-projetos">
         @if (alteracoesNaoSalvas()) { <span class="alteracoes-pendentes" role="status">Alterações não salvas</span> }
-        <label class="sr-only" for="seletor-projeto">Projeto</label>
-        <select id="seletor-projeto" [value]="projetoAtualId() ?? ''" (change)="solicitarTrocaProjeto($event)"
-          [disabled]="!perfilAtualId()" aria-label="Projeto atual">
-          <option value="">Sem projeto</option>
-          @for (projeto of projetos(); track projeto.id) { <option [value]="projeto.id">{{ projeto.nome }}</option> }
-        </select>
+        <div class="seletor-projeto">
+          <button class="botao-projeto-atual" type="button" (click)="alternarMenuProjetos()"
+            [disabled]="!perfilAtualId()" [attr.aria-expanded]="menuProjetosAberto()"
+            aria-controls="menu-projetos" aria-label="Selecionar projeto e consultar versões">
+            <span>{{ projetos().find(projeto => projeto.id === projetoAtualId())?.nome ?? 'Sem projeto' }}</span>
+            <span class="seta-menu" aria-hidden="true">{{ menuProjetosAberto() ? '▴' : '▾' }}</span>
+          </button>
+          @if (menuProjetosAberto()) {
+            <div id="menu-projetos" class="menu-projetos" role="menu" aria-label="Projetos e versões">
+              <strong class="titulo-menu-projetos">Projetos</strong>
+              <button class="item-menu-projeto" type="button" role="menuitem"
+                [class.selecionado]="!projetoAtualId()" (click)="selecionarProjeto(null)">
+                Sem projeto
+              </button>
+              @for (projeto of projetos(); track projeto.id) {
+                <button class="item-menu-projeto" type="button" role="menuitem"
+                  [class.selecionado]="projeto.id === projetoAtualId()" [attr.aria-current]="projeto.id === projetoAtualId() ? 'true' : null"
+                  (click)="selecionarProjeto(projeto.id)">
+                  <span>{{ projeto.nome }}</span>
+                  @if (projeto.id === projetoAtualId()) { <span aria-hidden="true">✓</span> }
+                </button>
+              }
+              @if (projetoAtualId()) {
+                <section class="submenu-versoes" aria-label="Versões do projeto selecionado">
+                  <strong class="titulo-menu-projetos">Versões de {{ projetos().find(projeto => projeto.id === projetoAtualId())?.nome }}</strong>
+                  @if (mensagemHistorico()) { <p class="mensagem-versoes" role="status">{{ mensagemHistorico() }}</p> }
+                  @if (arvoreVersoes().length) {
+                    <div class="arvore-versoes" role="tree" aria-label="Versões do projeto atual">
+                      @for (linha of arvoreVersoes(); track linha.versao.id) {
+                        <button class="item-versao" type="button" role="treeitem"
+                          [style.padding-left.rem]=".65"
+                          [attr.aria-current]="linha.versao.id === versaoAtualId() ? 'true' : null"
+                          (click)="selecionarVersao(linha)">
+                          <span>V{{ linha.versao.numeroVersao }} · {{ linha.versao.criadoEm | date:'dd/MM/yy' }}</span>
+                          <small>perfil {{ linha.versao.autorId.slice(0, 8) }}
+                            @if (linha.versao.id === versaoAtualId()) { · versão atual }
+                            @if (linha.versao.versaoPaiId) { · derivada de V{{ arvoreVersoes().find(item => item.versao.id === linha.versao.versaoPaiId)?.versao?.numeroVersao ?? '?' }} }
+                          </small>
+                        </button>
+                      }
+                    </div>
+                  } @else if (!mensagemHistorico()) {
+                    <p class="mensagem-versoes">Este projeto ainda não tem versões salvas.</p>
+                  }
+                </section>
+              }
+            </div>
+          }
+        </div>
         <button class="botao-excluir-projeto" type="button" (click)="pedirExclusaoProjeto()"
           [disabled]="!projetoAtualId() || salvando()" aria-label="Excluir projeto atual" matTooltip="Excluir projeto atual">
           Excluir
@@ -55,6 +98,12 @@
           [disabled]="estadoSalvar() === 'salvando'">
           {{ estadoSalvar() === 'salvando' ? 'Salvando…' : 'Salvar' }}
         </button>
+        <button type="button" class="botao-intercambio" (click)="importacaoProjeto.click()"
+          [disabled]="!perfilAtualId() || salvando()" aria-label="Importar projeto">Importar</button>
+        <input #importacaoProjeto class="arquivo-projeto" type="file" accept="application/json,.json"
+          (change)="importarSolicitado.emit($event)" aria-label="Arquivo do projeto a importar" />
+        <button type="button" class="botao-intercambio" (click)="exportarSolicitado.emit()"
+          [disabled]="!projetoAtualId() || !versaoAtualId()" aria-label="Exportar projeto">Exportar</button>
         @if (estadoSalvar() === 'sucesso') { <span class="estado-salvar" role="status">OK — projeto salvo.</span> }
         @if (estadoSalvar() === 'erro') { <span class="estado-salvar erro" role="alert">Não foi possível salvar.</span> }
         @if (estadoSalvar() === 'conflito') {

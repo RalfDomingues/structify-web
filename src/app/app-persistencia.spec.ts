@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 
 import { App } from './app';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
@@ -15,6 +15,7 @@ describe('App: persistência de projetos', () => {
     renomear: vi.fn(),
     selecionar: vi.fn(),
     obterVersaoAtual: vi.fn(),
+    listarVersoes: vi.fn().mockReturnValue(of([])),
     salvarVersao: vi.fn(),
   };
 
@@ -29,6 +30,23 @@ describe('App: persistência de projetos', () => {
   });
 
   afterEach(() => vi.clearAllMocks());
+
+  it('ordena as versões de forma decrescente sem recuo e preserva os ramos', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const versao = (numeroVersao: number, versaoPaiId: string | null) => ({
+      id: `v${numeroVersao}`, cenarioId: 'projeto-id', numeroVersao, versaoPaiId,
+      autorId: 'perfil-id', formatoVersao: 1, snapshot: {}, criadoEm: '',
+    });
+    app.versoesProjeto.set([
+      versao(1, null), versao(2, 'v1'), versao(3, 'v2'), versao(4, 'v3'), versao(5, 'v2'),
+    ]);
+
+    expect(app.historicoProjeto().map((linha: { versao: { numeroVersao: number }; nivel: number }) =>
+      [linha.versao.numeroVersao, linha.nivel])).toEqual([[5, 0], [4, 0], [3, 0], [2, 0], [1, 0]]);
+  });
 
   it('deve salvar uma versao com os valores atuais do projeto', async () => {
     const projeto = { id: 'projeto-id', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
@@ -70,9 +88,9 @@ describe('App: persistência de projetos', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.avaliacao-inadequada')).toBeNull();
   });
 
-  it('deve carregar viga, laje, pilar e aberturas da versao salva sem executar analise', async () => {
+  it('deve restaurar todos os campos salvos e solicitar nova analise ao abrir a versao', async () => {
     const projeto = { id: 'projeto-completo', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
-    const analisar = vi.fn();
+    const analisar = vi.fn().mockReturnValue(NEVER);
     TestBed.inject(AnaliseGeometricaService).analisar = analisar;
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -112,7 +130,7 @@ describe('App: persistência de projetos', () => {
     expect(tela.querySelector<HTMLDetailsElement>('.secao-laje')?.open).toBe(true);
     expect(tela.querySelector<HTMLDetailsElement>('.secao-pilar')?.open).toBe(true);
     expect(app.alteracoesNaoSalvas()).toBe(false);
-    expect(analisar).not.toHaveBeenCalled();
+    expect(analisar).toHaveBeenCalledOnce();
     expect(tela.querySelector('.avaliacao-inadequada')).toBeNull();
     perfisLocaisServiceMock.salvarVersao.mockReturnValue(of({ id: 'versao-seguinte' }));
     app.salvarProjeto({ projeto, recemCriado: false });

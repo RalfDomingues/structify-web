@@ -28,11 +28,37 @@
     .botao-perigo { min-height: 2.65rem; padding: .5rem .9rem; border: 0; border-radius: .45rem;
       background: #8c3a32; color: white; font: inherit; font-weight: 700; cursor: pointer; }
     .botao-perigo:disabled { opacity: .55; cursor: wait; }
-    .controle-projetos select { width: min(15rem, 33vw); min-width: 8rem; height: 2.65rem; padding: 0 .65rem;
-      border: 1px solid #b8c4ca; border-radius: .45rem; background: #fffdf8; color: #17242c; font: inherit; }
+    .seletor-projeto { position: relative; }
+    .botao-projeto-atual { display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+      box-sizing: border-box; width: min(15rem, 33vw); min-width: 8rem; height: 2.65rem; padding: 0 .65rem;
+      border: 1px solid #b8c4ca; border-radius: .45rem; background: #fffdf8; color: #17242c; font: inherit; cursor: pointer; }
+    .botao-projeto-atual > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .botao-projeto-atual:hover, .botao-projeto-atual[aria-expanded="true"] { background: #eaf1f4; }
+    .botao-projeto-atual:disabled { opacity: .5; cursor: default; }
+    .seta-menu { color: #52636b; font-size: .75rem; }
+    .menu-projetos { position: absolute; top: calc(100% + .45rem); right: 0; z-index: 30;
+      box-sizing: border-box; width: min(23rem, calc(100vw - 1.5rem)); max-height: min(70vh, 34rem); overflow: auto;
+      padding: .6rem; border: 1px solid #d9d5ca; border-radius: .65rem; background: #fffdf8;
+      box-shadow: 0 .75rem 2rem #17242c24; color: #17242c; }
+    .titulo-menu-projetos { display: block; padding: .35rem .55rem; color: #52636b; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+    .item-menu-projeto, .item-versao { display: flex; box-sizing: border-box; width: 100%; flex-direction: column; align-items: flex-start;
+      gap: .15rem; padding: .5rem .65rem; border: 0; border-radius: .4rem; background: transparent; color: #17242c;
+      font: inherit; text-align: left; cursor: pointer; }
+    .item-menu-projeto { flex-direction: row; justify-content: space-between; }
+    .item-menu-projeto:hover, .item-versao:hover { background: #eaf1f4; }
+    .item-menu-projeto.selecionado, .item-versao[aria-current="true"] { color: #0c2f4a; font-weight: 700; }
+    .submenu-versoes { margin-top: .45rem; padding-top: .4rem; border-top: 1px solid #e3e0d7; }
+    .arvore-versoes { display: grid; gap: .1rem; }
+    .item-versao { font-size: .8rem; }
+    .item-versao small { color: #52636b; font-size: .7rem; font-weight: 400; }
+    .mensagem-versoes { margin: .3rem .55rem .5rem; color: #5b6870; font-size: .78rem; line-height: 1.4; }
     .botao-salvar, .botao-cancelar { min-height: 2.65rem; padding: .5rem .9rem; border: 0; border-radius: .45rem;
       background: #154a72; color: white; font: inherit; font-weight: 700; cursor: pointer; }
     .botao-salvar:disabled { opacity: .55; cursor: wait; }
+    .botao-intercambio { min-height: 2.65rem; padding: .5rem .75rem; border: 1px solid #b8c4ca;
+      border-radius: .45rem; background: #fffdf8; color: #154a72; font: inherit; font-weight: 700; cursor: pointer; }
+    .botao-intercambio:disabled { opacity: .5; cursor: default; }
+    .arquivo-projeto { display: none; }
     .botao-cancelar { border: 1px solid #b8c4ca; background: #fffdf8; color: #0c2f4a; }
     .estado-salvar { position: absolute; top: calc(100% + .15rem); right: 0; z-index: 5;
       padding: .45rem .7rem; border: 1px solid #b6d7ca; border-radius: .45rem;
