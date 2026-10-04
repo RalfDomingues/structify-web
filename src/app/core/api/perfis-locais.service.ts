@@ -81,9 +81,9 @@ export class PerfisLocaisService {
     return this.http.post<void>(`${this.url}/${perfilId}/projetos/${projetoId}/arquivar`, {});
   }
 
-  salvarVersao(projeto: ProjetoLocal, snapshot: SnapshotProjeto): Observable<VersaoProjeto> {
+  salvarVersao(projeto: ProjetoLocal, snapshot: SnapshotProjeto, versaoBaseId: string | null): Observable<VersaoProjeto> {
     return this.http.post<VersaoProjeto>(
-      `${this.url}/${projeto.usuarioId}/projetos/${projeto.id}/versoes`, { snapshot },
+      `${this.url}/${projeto.usuarioId}/projetos/${projeto.id}/versoes`, { snapshot, versaoBaseId },
     );
   }
 

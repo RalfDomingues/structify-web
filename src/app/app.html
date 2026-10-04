@@ -5,7 +5,8 @@
   </a>
   <app-perfis-locais [estadoSalvar]="estadoSalvarProjeto()"
     (projetoSelecionado)="selecionarProjeto($event)"
-    (salvarSolicitado)="salvarProjeto($event)" />
+    (salvarSolicitado)="salvarProjeto($event)"
+    (descartarRascunhoSolicitado)="descartarRascunhoProjeto($event)" />
 </header>
 
 <main id="conteudo-principal" class="pagina-inicial">

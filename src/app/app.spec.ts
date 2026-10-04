@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { App } from './app';
@@ -207,7 +208,7 @@ describe('App', () => {
 
   it('deve salvar uma versao com os valores atuais do projeto', async () => {
     const projeto = { id: 'projeto-id', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
-    perfisLocaisServiceMock.salvarVersao.mockReturnValue(of({}));
+    perfisLocaisServiceMock.salvarVersao.mockReturnValue(of({ id: 'versao-1' }));
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -218,7 +219,7 @@ describe('App', () => {
       schemaVersion: 1,
       valores: expect.objectContaining({ comprimento: 5 }),
       aberturas: [],
-    }));
+    }), null);
     expect(app.estadoSalvarProjeto()).toBe('sucesso');
     app.limparTemporizadorMensagemSalva();
   });
@@ -237,6 +238,132 @@ describe('App', () => {
     expect(perfisLocaisServiceMock.obterVersaoAtual).toHaveBeenCalledWith(projeto);
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(5);
     expect(app.mensagemAnalise()).toContain('Projeto carregado');
+  });
+
+  it('deve restaurar abertura pequena sem depender do espaco para uma nova abertura padrao', async () => {
+    const projeto = { id: 'projeto-abertura', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const valores = app.formularioDimensoes.getRawValue();
+    perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
+      id: 'versao-abertura',
+      snapshot: {
+        schemaVersion: 1,
+        valores: { ...valores, comprimento: 0.4, altura: 2, espessura: 9 },
+        aberturas: [{ tipo: 'JANELA', largura: 0.2, unidadeLargura: 'm', altura: 0.2,
+          unidadeAltura: 'm', quantidade: 1, centroHorizontal: 0.2, distanciaPiso: 1 }],
+      },
+    }));
+
+    app.selecionarProjeto(projeto);
+
+    expect(app.aberturas.length).toBe(1);
+    expect(app.aberturas.at(0).get('largura').value).toBe(0.2);
+  });
+
+  it('deve recuperar rascunho divergente sem sobrescreve-lo com a versao salva', async () => {
+    const projeto = { id: 'projeto-rascunho', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const valores = app.formularioDimensoes.getRawValue();
+    localStorage.setItem('structify.rascunho.projeto-rascunho', JSON.stringify({
+      valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: 'versao-1',
+    }));
+    perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
+      id: 'versao-1', snapshot: { schemaVersion: 1, valores: { ...valores, comprimento: 4 }, aberturas: [] },
+    }));
+
+    app.selecionarProjeto(projeto);
+
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(5);
+    expect(app.mensagemAnalise()).toContain('Rascunho local recuperado');
+    expect(JSON.parse(localStorage.getItem('structify.rascunho.projeto-rascunho')!).valores.comprimento).toBe(5);
+    app.descartarRascunhoProjeto(projeto);
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(4);
+    expect(localStorage.getItem('structify.rascunho.projeto-rascunho')).toBeNull();
+  });
+
+  it('deve reconhecer rascunho igual mesmo com chaves JSON em ordem diferente', async () => {
+    const projeto = { id: 'projeto-igual', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const valores = app.formularioDimensoes.getRawValue();
+    const valoresSnapshot = Object.fromEntries(Object.entries(valores).filter(([chave]) => chave !== 'aberturas').reverse());
+    localStorage.setItem('structify.rascunho.projeto-igual', JSON.stringify({
+      valores, aberturas: [], versaoBaseId: 'versao-1',
+    }));
+    perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
+      id: 'versao-1', snapshot: { schemaVersion: 1, valores: valoresSnapshot, aberturas: [] },
+    }));
+
+    app.selecionarProjeto(projeto);
+
+    expect(app.estadoSalvarProjeto()).toBe('ocioso');
+    expect(localStorage.getItem('structify.rascunho.projeto-igual')).toBeNull();
+  });
+
+  it('deve manter a base antiga quando o projeto mudou antes da recuperacao do rascunho', async () => {
+    const projeto = { id: 'projeto-conflito', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const valores = app.formularioDimensoes.getRawValue();
+    localStorage.setItem('structify.rascunho.projeto-conflito', JSON.stringify({
+      valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: 'versao-1',
+    }));
+    perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
+      id: 'versao-2', snapshot: { schemaVersion: 1, valores: { ...valores, comprimento: 6 }, aberturas: [] },
+    }));
+    perfisLocaisServiceMock.salvarVersao.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    app.selecionarProjeto(projeto);
+    expect(app.estadoSalvarProjeto()).toBe('conflito');
+    app.salvarProjeto({ projeto, recemCriado: false });
+    expect(perfisLocaisServiceMock.salvarVersao).toHaveBeenCalledWith(projeto, expect.anything(), 'versao-1');
+    expect(app.estadoSalvarProjeto()).toBe('conflito');
+    localStorage.removeItem('structify.rascunho.projeto-conflito');
+  });
+
+  it('deve ignorar resposta da analise iniciada antes de uma edicao', async () => {
+    const resposta = new Subject<any>();
+    analiseGeometricaServiceMock.analisar.mockReturnValue(resposta.asObservable());
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.analisarParede();
+    app.formularioDimensoes.patchValue({ comprimento: 5 });
+    resposta.next({ area: 12 });
+
+    expect(app.resultadoAnalise()).toBeNull();
+    expect(app.enviandoAnalise()).toBe(false);
+  });
+
+  it('deve manter o resultado da analise mais recente quando respostas chegam fora de ordem', async () => {
+    const primeira = new Subject<any>();
+    const segunda = new Subject<any>();
+    analiseGeometricaServiceMock.analisar
+      .mockReturnValueOnce(primeira.asObservable())
+      .mockReturnValueOnce(segunda.asObservable());
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.analisarParede();
+    app.analisarParede();
+    segunda.next({ area: 12 });
+    primeira.next({ area: 99 });
+
+    expect(app.resultadoAnalise().area).toBe(12);
   });
 
   it('deve enviar dimensões e exibir área e volume calculados', async () => {

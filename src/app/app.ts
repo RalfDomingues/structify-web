@@ -3,6 +3,7 @@ import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule } from '@a
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterOutlet } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import {
   AberturaRequest,
@@ -59,6 +60,7 @@ import { PerfisLocaisComponent } from './perfis-locais';
 import { PerfisLocaisService, type ProjetoLocal, type SnapshotProjeto } from './core/api/perfis-locais.service';
 
 type RascunhoAbertura = { tipo: TipoAbertura; [campo: string]: unknown };
+type RascunhoProjeto = { valores: ValoresFormularioAnalise; aberturas: RascunhoAbertura[]; versaoBaseId: string | null };
 
 @Component({
   selector: 'app-root',
@@ -84,7 +86,10 @@ export class App implements OnInit {
 
   protected readonly formularioDimensoes = criarFormularioAnalise(this.formBuilder);
   private projetoAtivoId: string | null = null;
-  protected readonly estadoSalvarProjeto = signal<'ocioso' | 'salvando' | 'sucesso' | 'erro'>('ocioso');
+  private versaoBaseId: string | null = null;
+  private revisaoFormulario = 0;
+  private sequenciaAnalise = 0;
+  protected readonly estadoSalvarProjeto = signal<'ocioso' | 'salvando' | 'sucesso' | 'erro' | 'conflito'>('ocioso');
 
   protected readonly enviandoAnalise = signal(false);
   protected readonly mensagemAnalise = signal('');
@@ -106,7 +111,10 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     this.formularioDimensoes.valueChanges.subscribe(() => {
+      this.revisaoFormulario++;
+      this.sequenciaAnalise++;
       this.salvarRascunhoProjeto();
+      this.enviandoAnalise.set(false);
       if (!this.resultadoAnalise()) return;
       this.resultadoAnalise.set(null);
       this.configuracaoAnalisada.set(null);
@@ -144,30 +152,53 @@ export class App implements OnInit {
 
   protected selecionarProjeto(projeto: ProjetoLocal | null): void {
     this.limparTemporizadorMensagemSalva();
+    this.revisaoFormulario++;
+    this.sequenciaAnalise++;
     this.projetoAtivoId = projeto?.id ?? null;
+    this.versaoBaseId = null;
     this.estadoSalvarProjeto.set('ocioso');
+    this.enviandoAnalise.set(false);
+    this.resultadoAnalise.set(null);
+    this.configuracaoAnalisada.set(null);
     if (!projeto) {
       this.limparFormulario();
       return;
     }
     this.perfisLocaisService.obterVersaoAtual(projeto).subscribe({
       next: versao => {
-        if (this.projetoAtivoId === projeto.id) this.restaurarSnapshot(versao.snapshot);
+        if (this.projetoAtivoId !== projeto.id) return;
+        this.versaoBaseId = versao.id;
+        const rascunho = this.lerRascunhoProjeto(projeto.id);
+        if (rascunho && !this.rascunhoIgualAoSnapshot(rascunho, versao.snapshot)) {
+          this.restaurarRascunho(rascunho);
+          this.mensagemAnalise.set('Rascunho local recuperado. Analise novamente antes de usar os resultados.');
+          if (rascunho.versaoBaseId !== versao.id) {
+            this.versaoBaseId = rascunho.versaoBaseId;
+            this.estadoSalvarProjeto.set('conflito');
+          }
+        } else {
+          this.restaurarSnapshot(versao.snapshot);
+          this.removerRascunhoProjeto();
+        }
       },
       error: () => {
         if (this.projetoAtivoId !== projeto.id) return;
         const rascunho = this.lerRascunhoProjeto(projeto.id);
         if (rascunho) this.restaurarRascunho(rascunho);
-        else {
-          this.limparFormulario();
-          this.salvarRascunhoProjeto();
-        }
+        else this.limparFormulario();
       },
     });
   }
 
+  protected descartarRascunhoProjeto(projeto: ProjetoLocal): void {
+    if (this.projetoAtivoId !== projeto.id) return;
+    this.removerRascunhoProjeto();
+    this.selecionarProjeto(projeto);
+  }
+
   protected salvarProjeto(solicitacao: { projeto: ProjetoLocal; recemCriado: boolean }): void {
     this.limparTemporizadorMensagemSalva();
+    if (this.projetoAtivoId !== solicitacao.projeto.id) this.versaoBaseId = null;
     this.projetoAtivoId = solicitacao.projeto.id;
     const valores = this.formularioDimensoes.getRawValue() as Record<string, unknown>;
     delete valores['aberturas'];
@@ -176,20 +207,25 @@ export class App implements OnInit {
       valores,
       aberturas: this.aberturas.getRawValue() as Array<Record<string, unknown>>,
     };
+    const revisaoSalva = this.revisaoFormulario;
+    const versaoBaseId = this.versaoBaseId;
     this.salvarRascunhoProjeto();
     this.estadoSalvarProjeto.set('salvando');
-    this.perfisLocaisService.salvarVersao(solicitacao.projeto, snapshot).subscribe({
-      next: () => {
+    this.perfisLocaisService.salvarVersao(solicitacao.projeto, snapshot, versaoBaseId).subscribe({
+      next: versao => {
         if (this.projetoAtivoId !== solicitacao.projeto.id) return;
-        this.salvarRascunhoProjeto();
+        this.versaoBaseId = versao.id;
+        if (this.revisaoFormulario === revisaoSalva) this.removerRascunhoProjeto();
+        else this.salvarRascunhoProjeto();
         this.estadoSalvarProjeto.set('sucesso');
         this.temporizadorMensagemSalva = setTimeout(() => {
           this.estadoSalvarProjeto.set('ocioso');
           this.temporizadorMensagemSalva = null;
         }, 3000);
       },
-      error: () => {
-        if (this.projetoAtivoId === solicitacao.projeto.id) this.estadoSalvarProjeto.set('erro');
+      error: (erro: unknown) => {
+        if (this.projetoAtivoId === solicitacao.projeto.id)
+          this.estadoSalvarProjeto.set(erro instanceof HttpErrorResponse && erro.status === 409 ? 'conflito' : 'erro');
       },
     });
   }
@@ -209,13 +245,15 @@ export class App implements OnInit {
   }
 
   private restaurarRascunho(rascunho: { valores: ValoresFormularioAnalise; aberturas: RascunhoAbertura[] }): void {
-    this.aberturas.clear();
+    this.aberturas.clear({ emitEvent: false });
     this.formularioDimensoes.reset({ ...rascunho.valores, aberturas: [] }, { emitEvent: false });
     rascunho.aberturas.forEach(abertura => {
-      this.adicionarAbertura(abertura.tipo);
-      this.aberturas.at(this.aberturas.length - 1).patchValue(abertura, { emitEvent: false });
+      const controle = this.criarAbertura(abertura.tipo);
+      controle.patchValue(abertura, { emitEvent: false });
+      this.aberturas.push(controle, { emitEvent: false });
+      this.registrarControleAbertura(controle);
     });
-    this.salvarRascunhoProjeto();
+    this.revisaoFormulario++;
     this.resultadoAnalise.set(null);
     this.configuracaoAnalisada.set(null);
     this.mensagemAnalise.set('Projeto carregado. Analise a parede para atualizar os resultados.');
@@ -227,17 +265,42 @@ export class App implements OnInit {
       globalThis.localStorage?.setItem(`structify.rascunho.${this.projetoAtivoId}`, JSON.stringify({
         valores: this.formularioDimensoes.getRawValue(),
         aberturas: this.aberturas.getRawValue(),
+        versaoBaseId: this.versaoBaseId,
       }));
     } catch { /* O editor continua utilizável se o armazenamento local estiver indisponível. */ }
   }
 
-  private lerRascunhoProjeto(id: string): { valores: ValoresFormularioAnalise; aberturas: RascunhoAbertura[] } | null {
+  private lerRascunhoProjeto(id: string): RascunhoProjeto | null {
     try {
       const texto = globalThis.localStorage?.getItem(`structify.rascunho.${id}`);
       if (!texto) return null;
-      const rascunho = JSON.parse(texto) as { valores?: ValoresFormularioAnalise; aberturas?: RascunhoAbertura[] };
-      return rascunho.valores && Array.isArray(rascunho.aberturas) ? { valores: rascunho.valores, aberturas: rascunho.aberturas } : null;
+      const rascunho = JSON.parse(texto) as Partial<RascunhoProjeto>;
+      return rascunho.valores && Array.isArray(rascunho.aberturas)
+        ? { valores: rascunho.valores, aberturas: rascunho.aberturas, versaoBaseId: rascunho.versaoBaseId ?? null }
+        : null;
     } catch { return null; }
+  }
+
+  private removerRascunhoProjeto(): void {
+    if (!this.projetoAtivoId) return;
+    try { globalThis.localStorage?.removeItem(`structify.rascunho.${this.projetoAtivoId}`); }
+    catch { /* O armazenamento local pode estar indisponível. */ }
+  }
+
+  private rascunhoIgualAoSnapshot(rascunho: RascunhoProjeto, snapshot: SnapshotProjeto): boolean {
+    const valores = { ...rascunho.valores } as Record<string, unknown>;
+    delete valores['aberturas'];
+    return JSON.stringify(this.ordenarParaComparacao({ valores, aberturas: rascunho.aberturas })) ===
+      JSON.stringify(this.ordenarParaComparacao({ valores: snapshot.valores, aberturas: snapshot.aberturas }));
+  }
+
+  private ordenarParaComparacao(valor: unknown): unknown {
+    if (Array.isArray(valor)) return valor.map(parte => this.ordenarParaComparacao(parte));
+    if (valor !== null && typeof valor === 'object') {
+      return Object.fromEntries(Object.entries(valor).sort(([a], [b]) => a.localeCompare(b))
+        .map(([chave, parte]) => [chave, this.ordenarParaComparacao(parte)]));
+    }
+    return valor;
   }
 
   protected analisarParede(): void {
@@ -286,16 +349,20 @@ export class App implements OnInit {
     const { configuracao, request } = mapearAnalise(
       dimensoes, aberturas, this.nomeMaterialSelecionado(), this.estruturaDeMadeiraSelecionada(),
     );
+    const revisaoAnalisada = this.revisaoFormulario;
+    const requisicaoAnalisada = ++this.sequenciaAnalise;
 
     this.analiseGeometricaService
       .analisar(request)
       .subscribe({
         next: (resultado) => {
+          if (revisaoAnalisada !== this.revisaoFormulario || requisicaoAnalisada !== this.sequenciaAnalise) return;
           this.resultadoAnalise.set(resultado);
           this.configuracaoAnalisada.set(configuracao);
           this.enviandoAnalise.set(false);
         },
         error: (erro) => {
+          if (revisaoAnalisada !== this.revisaoFormulario || requisicaoAnalisada !== this.sequenciaAnalise) return;
           this.mensagemAnalise.set(mapearErroAnalise(erro));
           this.enviandoAnalise.set(false);
         },
@@ -355,12 +422,16 @@ export class App implements OnInit {
       distanciaPiso: tipo === 'JANELA' && posicaoInicial ? this.arredondarMedida(posicaoInicial.base) : null,
     }, { emitEvent: false });
     this.aberturas.push(controle);
+    this.registrarControleAbertura(controle);
+    this.revalidarPosicaoAbertura(this.aberturas.controls.indexOf(controle));
+    this.mensagemAberturas.set('');
+  }
+
+  private registrarControleAbertura(controle: ReturnType<App['criarAbertura']>): void {
     for (const campo of ['tipo', 'largura', 'unidadeLargura', 'altura', 'unidadeAltura'] as const) {
       const campoAbertura: AbstractControl = controle.controls[campo];
       campoAbertura.valueChanges.subscribe(() => this.revalidarPosicaoAbertura(this.aberturas.controls.indexOf(controle)));
     }
-    this.revalidarPosicaoAbertura(this.aberturas.controls.indexOf(controle));
-    this.mensagemAberturas.set('');
   }
 
   protected inserirAberturaNaPosicao(evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }): void {
