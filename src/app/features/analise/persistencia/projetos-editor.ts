@@ -2,10 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { FormularioAnalise, ValoresFormularioAnalise } from '../formulario-analise/formulario-analise';
 import { PerfisLocaisService, ProjetoLocal, SnapshotProjeto } from '../../../core/api/perfis-locais.service';
-import {
-  gravarRascunhoProjeto, lerRascunhoProjeto, removerRascunhoProjeto, rascunhoIgualAoSnapshot,
-  RascunhoAbertura,
-} from './rascunhos-projeto';
+import { lerRascunhoProjeto, removerRascunhoProjeto, rascunhoIgualAoSnapshot, RascunhoAbertura } from './rascunhos-projeto';
 import { validarSnapshotProjeto } from './validar-snapshot-projeto';
 
 export interface ConteudoProjeto {
@@ -18,6 +15,7 @@ export class ProjetosEditor {
   readonly alteracoesNaoSalvas = signal(false);
   projetoAtivoId: string | null = null;
   private versaoBaseId: string | null = null;
+  private sequenciaCarregamento = 0;
   private temporizadorMensagemSalva: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -31,6 +29,7 @@ export class ProjetosEditor {
 
   selecionar(projeto: ProjetoLocal | null): void {
     this.limparTemporizador();
+    const carregamento = ++this.sequenciaCarregamento;
     this.projetoAtivoId = projeto?.id ?? null;
     this.versaoBaseId = null;
     this.estadoSalvar.set('ocioso');
@@ -43,20 +42,20 @@ export class ProjetosEditor {
     this.formulario.controls.aberturas.clear({ emitEvent: false });
     this.service.obterVersaoAtual(projeto).subscribe({
       next: versao => {
-        if (this.projetoAtivoId !== projeto.id) return;
+        if (this.projetoAtivoId !== projeto.id || carregamento !== this.sequenciaCarregamento) return;
         if (!validarSnapshotProjeto(versao.snapshot)) {
           this.estadoSalvar.set('erro');
           this.mensagem('A versão salva contém dados incompatíveis e não foi carregada.');
           return;
         }
         this.versaoBaseId = versao.id;
-        const rascunho = lerRascunhoProjeto(projeto.id);
-        if (rascunho && !rascunhoIgualAoSnapshot(rascunho, versao.snapshot)) {
-          this.restaurar(rascunho);
+        const rascunhoAntigo = lerRascunhoProjeto(projeto.id);
+        if (rascunhoAntigo && !rascunhoIgualAoSnapshot(rascunhoAntigo, versao.snapshot)) {
+          this.restaurar(rascunhoAntigo);
           this.alteracoesNaoSalvas.set(true);
-          this.mensagem('Rascunho local recuperado. Analise novamente antes de usar os resultados.');
-          if (rascunho.versaoBaseId !== versao.id) {
-            this.versaoBaseId = rascunho.versaoBaseId;
+          this.mensagem('Rascunho antigo do navegador recuperado. Salve o projeto para gravá-lo no banco de dados.');
+          if (rascunhoAntigo.versaoBaseId !== versao.id) {
+            this.versaoBaseId = rascunhoAntigo.versaoBaseId;
             this.estadoSalvar.set('conflito');
           }
         } else {
@@ -69,16 +68,17 @@ export class ProjetosEditor {
         }
       },
       error: (erro: unknown) => {
-        if (this.projetoAtivoId !== projeto.id) return;
+        if (this.projetoAtivoId !== projeto.id || carregamento !== this.sequenciaCarregamento) return;
         if (!(erro instanceof HttpErrorResponse) || erro.status !== 404) {
           this.estadoSalvar.set('erro');
           this.mensagem('Não foi possível carregar a versão salva deste projeto.');
           return;
         }
-        const rascunho = lerRascunhoProjeto(projeto.id);
-        if (rascunho) {
-          this.restaurar(rascunho);
+        const rascunhoAntigo = lerRascunhoProjeto(projeto.id);
+        if (rascunhoAntigo) {
+          this.restaurar(rascunhoAntigo);
           this.alteracoesNaoSalvas.set(true);
+          this.mensagem('Rascunho antigo do navegador recuperado. Salve o projeto para gravá-lo no banco de dados.');
         }
       },
     });
@@ -103,7 +103,6 @@ export class ProjetosEditor {
     };
     const revisaoSalva = this.obterRevisao();
     const versaoBaseId = this.versaoBaseId;
-    this.salvarRascunho();
     this.estadoSalvar.set('salvando');
     this.service.salvarVersao(solicitacao.projeto, snapshot, versaoBaseId).subscribe({
       next: versao => {
@@ -112,7 +111,7 @@ export class ProjetosEditor {
         if (this.obterRevisao() === revisaoSalva) {
           removerRascunhoProjeto(solicitacao.projeto.id);
           this.alteracoesNaoSalvas.set(false);
-        } else this.salvarRascunho();
+        }
         this.estadoSalvar.set('sucesso');
         this.temporizadorMensagemSalva = setTimeout(() => {
           this.estadoSalvar.set('ocioso');
@@ -123,15 +122,6 @@ export class ProjetosEditor {
         if (this.projetoAtivoId === solicitacao.projeto.id)
           this.estadoSalvar.set(erro instanceof HttpErrorResponse && erro.status === 409 ? 'conflito' : 'erro');
       },
-    });
-  }
-
-  salvarRascunho(): void {
-    if (!this.projetoAtivoId) return;
-    gravarRascunhoProjeto(this.projetoAtivoId, {
-      valores: this.formulario.getRawValue(),
-      aberturas: this.formulario.controls.aberturas.getRawValue() as RascunhoAbertura[],
-      versaoBaseId: this.versaoBaseId,
     });
   }
 

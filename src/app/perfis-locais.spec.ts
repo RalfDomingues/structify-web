@@ -45,6 +45,17 @@ describe('PerfisLocaisComponent', () => {
       .toBe('Dados do perfil Bia');
   });
 
+  it('usa validacao da interface nos formularios de perfil e projeto', () => {
+    const fixture = TestBed.createComponent(PerfisLocaisComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.aberto.set(true);
+    fixture.componentInstance.modalSalvarAberto.set(true);
+    fixture.detectChanges();
+    const formularios = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('form'));
+    expect(formularios).toHaveLength(3);
+    expect(formularios.every(formulario => formulario.noValidate)).toBe(true);
+  });
+
   it('cria perfil e o seleciona', () => {
     service.criar.mockReturnValue(of(perfilBia));
     service.listar.mockReturnValue(of([perfilAna]));
@@ -90,5 +101,62 @@ describe('PerfisLocaisComponent', () => {
 
     expect(componente.projetos().map(projeto => projeto.id)).toEqual(['projeto-bia']);
     expect(componente.projetoAtualId()).toBe('projeto-bia');
+  });
+
+  it('mantem o projeto atual quando a troca descartaria alteracoes nao salvas', () => {
+    const projetos = [
+      { id: 'projeto-1', usuarioId: 'ana-id', nome: 'Primeiro', arquivado: false, criadoEm: '', atualizadoEm: '' },
+      { id: 'projeto-2', usuarioId: 'ana-id', nome: 'Segundo', arquivado: false, criadoEm: '', atualizadoEm: '' },
+    ];
+    service.listarProjetos.mockReturnValue(of(projetos));
+    const fixture = TestBed.createComponent(PerfisLocaisComponent);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('alteracoesNaoSalvas', true);
+    fixture.detectChanges();
+    const selecoes: Array<string | null> = [];
+    fixture.componentInstance.projetoSelecionado.subscribe(projeto => selecoes.push(projeto?.id ?? null));
+    const seletor = fixture.nativeElement.querySelector('#seletor-projeto') as HTMLSelectElement;
+    seletor.value = 'projeto-2';
+    seletor.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.trocaPendente()?.id).toBe('projeto-2');
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]')?.textContent).toContain('Descartar alterações?');
+    expect(fixture.componentInstance.projetoAtualId()).toBe('projeto-1');
+    expect(seletor.value).toBe('projeto-1');
+    expect(selecoes).toEqual([]);
+
+    fixture.componentInstance.cancelarTroca();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.projetoAtualId()).toBe('projeto-1');
+    expect(seletor.value).toBe('projeto-1');
+    expect(selecoes).toEqual([]);
+
+    seletor.value = 'projeto-2';
+    seletor.dispatchEvent(new Event('change'));
+    fixture.componentInstance.confirmarTroca();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.projetoAtualId()).toBe('projeto-2');
+    expect(selecoes).toEqual(['projeto-2']);
+  });
+
+  it('mantem o perfil atual quando a troca é cancelada', () => {
+    const fixture = TestBed.createComponent(PerfisLocaisComponent);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('alteracoesNaoSalvas', true);
+    fixture.componentInstance.aberto.set(true);
+    fixture.detectChanges();
+    const seletor = fixture.nativeElement.querySelector('#seletor-perfil') as HTMLSelectElement;
+    seletor.value = 'bia-id';
+    seletor.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(perfilAtualId()).toBe('ana-id');
+    expect(seletor.value).toBe('ana-id');
+    expect(fixture.componentInstance.trocaPendente()?.tipo).toBe('perfil');
+    fixture.componentInstance.cancelarTroca();
+    fixture.detectChanges();
+    expect(perfilAtualId()).toBe('ana-id');
+    expect(service.selecionar).not.toHaveBeenCalledWith('bia-id');
   });
 });

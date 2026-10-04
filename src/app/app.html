@@ -24,7 +24,7 @@
     </p>
   </section>
 
-  <form class="fluxo-analise" [formGroup]="formularioDimensoes" (ngSubmit)="analisarParede()">
+  <form class="fluxo-analise" [formGroup]="formularioDimensoes" (ngSubmit)="analisarParede()" novalidate>
     <section class="cartao etapa-configuracao" aria-labelledby="titulo-configuracao">
       <header class="cabecalho-cartao">
         <span class="numero-etapa" aria-hidden="true">01</span>
@@ -78,7 +78,7 @@
         <button mat-button type="button" (click)="limparFormulario()">Limpar</button>
       </div>
       @if (mensagemAnalise() && !resultadoAnalise()) {
-        <p class="mensagem" [class.mensagem-erro]="!mensagemAnalise().startsWith('Cenário')" role="status">{{ mensagemAnalise() }}</p>
+        <p class="mensagem" [class.mensagem-erro]="erroAnalise()" role="status">{{ mensagemAnalise() }}</p>
       }
       @if (mensagemMateriais()) {
         <p class="mensagem mensagem-erro" role="alert">{{ mensagemMateriais() }}</p>
@@ -91,7 +91,8 @@
       (alterarDimensoes)="aplicarAlteracaoDimensoes($event)" />
   </form>
 
-  <app-resultados-analise [enviando]="enviandoAnalise()" [mensagem]="mensagemAnalise()" [resultado]="resultadoAnalise()" [configuracao]="configuracaoAnalisada()" [cena]="cenaAnalise()" />
+  <app-resultados-analise [enviando]="enviandoAnalise()" [mensagem]="mensagemAnalise()"
+    [erroEntrada]="erroAnalise()" [resultado]="resultadoAnalise()" [configuracao]="configuracaoAnalisada()" [cena]="cenaAnalise()" />
 
 </main>
 

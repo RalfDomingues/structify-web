@@ -10,11 +10,6 @@ export type RascunhoProjeto = {
   versaoBaseId: string | null;
 };
 
-export function gravarRascunhoProjeto(id: string, rascunho: RascunhoProjeto): void {
-  try { globalThis.localStorage?.setItem(chave(id), JSON.stringify(rascunho)); }
-  catch { /* O editor continua utilizável se o armazenamento local estiver indisponível. */ }
-}
-
 export function lerRascunhoProjeto(id: string): RascunhoProjeto | null {
   try {
     const texto = globalThis.localStorage?.getItem(chave(id));

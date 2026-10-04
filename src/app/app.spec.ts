@@ -23,6 +23,7 @@ describe('App', () => {
     expect(compiled.querySelector('h1')?.textContent).toContain('Configure. Visualize. Compreenda.');
     expect(compiled.textContent).toContain('Uso educacional e preliminar');
     expect(compiled.textContent).toContain('Análise preliminar de paredes');
+    expect(compiled.querySelector<HTMLFormElement>('.fluxo-analise')?.noValidate).toBe(true);
   });
 
   it('deve iniciar seções opcionais fechadas e abri-las ao carregar o cenário', async () => {

@@ -4,7 +4,7 @@ import { Subject, throwError } from 'rxjs';
 
 import { PerfisLocaisService, ProjetoLocal } from '../../../core/api/perfis-locais.service';
 import { criarFormularioAnalise } from '../formulario-analise/formulario-analise';
-import { lerRascunhoProjeto, removerRascunhoProjeto } from './rascunhos-projeto';
+import { removerRascunhoProjeto } from './rascunhos-projeto';
 import { ProjetosEditor } from './projetos-editor';
 
 describe('ProjetosEditor', () => {
@@ -34,7 +34,8 @@ describe('ProjetosEditor', () => {
     resposta.next({ id: 'versao-1' });
 
     expect(editor.alteracoesNaoSalvas()).toBe(true);
-    expect(lerRascunhoProjeto(projeto.id)?.valores.comprimento).toBe(6);
+    expect(formulario.controls.comprimento.value).toBe(6);
+    expect(localStorage.getItem(`structify.rascunho.${projeto.id}`)).toBeNull();
     expect(service.salvarVersao).toHaveBeenCalledWith(projeto, expect.objectContaining({
       valores: expect.objectContaining({ comprimento: 5 }),
     }), null);

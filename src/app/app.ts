@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -68,6 +68,7 @@ export class App implements OnInit {
 
   protected readonly enviandoAnalise = signal(false);
   protected readonly mensagemAnalise = signal('');
+  protected readonly erroAnalise = signal(false);
   protected readonly materiais = signal<MaterialDisponivel[]>([]);
   protected readonly mensagemMateriais = signal('');
   protected readonly resultadoAnalise = signal<AnaliseGeometricaResponse | null>(null);
@@ -85,7 +86,7 @@ export class App implements OnInit {
   private readonly projetos = new ProjetosEditor(
     this.perfisLocaisService, this.formularioDimensoes, () => this.revisaoFormulario,
     conteudo => this.restaurarRascunho(conteudo),
-    texto => this.mensagemAnalise.set(texto),
+    texto => { this.erroAnalise.set(false); this.mensagemAnalise.set(texto); },
     () => this.limparFormulario(),
   );
   protected readonly estadoSalvarProjeto = this.projetos.estadoSalvar;
@@ -96,12 +97,19 @@ export class App implements OnInit {
     return configuracao && resultado ? adaptarAnaliseParaCena(configuracao, resultado) : null;
   });
 
+  @HostListener('window:beforeunload', ['$event'])
+  protegerAlteracoesNaoSalvas(evento: BeforeUnloadEvent): void {
+    if (!this.alteracoesNaoSalvas()) return;
+    evento.preventDefault();
+    evento.returnValue = '';
+  }
+
   ngOnInit(): void {
     this.formularioDimensoes.valueChanges.subscribe(() => {
       this.revisaoFormulario++;
       this.sequenciaAnalise++;
+      this.erroAnalise.set(false);
       this.alteracoesNaoSalvas.set(true);
-      this.projetos.salvarRascunho();
       this.enviandoAnalise.set(false);
       if (!this.resultadoAnalise()) return;
       this.resultadoAnalise.set(null);
@@ -145,6 +153,11 @@ export class App implements OnInit {
     this.resultadoAnalise.set(null);
     this.configuracaoAnalisada.set(null);
     this.mensagemAnalise.set('');
+    this.erroAnalise.set(false);
+    this.secaoAberturasAberta.set(false);
+    this.secaoVigaAberta.set(false);
+    this.secaoLajeAberta.set(false);
+    this.secaoPilarAberta.set(false);
     if (projeto)
       this.formularioDimensoes.reset(valoresFormularioLimpo(this.materiais()[0]?.codigo ?? ''), { emitEvent: false });
     this.projetos.selecionar(projeto);
@@ -168,12 +181,22 @@ export class App implements OnInit {
       this.editorAberturas.registrarControleAbertura(controle);
     });
     this.revisaoFormulario++;
+    this.sequenciaAnalise++;
+    this.secaoAberturasAberta.set(rascunho.aberturas.length > 0);
+    const viga = rascunho.valores.viga;
+    this.secaoVigaAberta.set(viga.largura !== null || viga.fck !== null || viga.cargaAdicionalLinear !== null);
+    this.secaoLajeAberta.set(viga.comprimentoLaje !== null || viga.larguraLaje !== null
+      || viga.espessuraLaje !== null || viga.tipoUsoLaje !== null);
+    this.secaoPilarAberta.set(rascunho.valores.pilar.incluir === true);
     this.resultadoAnalise.set(null);
     this.configuracaoAnalisada.set(null);
-    this.mensagemAnalise.set('Projeto carregado. Analise a parede para atualizar os resultados.');
+    this.mensagemAnalise.set('');
+    this.erroAnalise.set(false);
   }
 
   protected analisarParede(): void {
+    this.erroAnalise.set(true);
+    this.mensagemAnalise.set('');
     const conflitoAberturas = this.mensagemConflitoAberturas();
     if (conflitoAberturas) {
       this.mensagemAnalise.set(conflitoAberturas);

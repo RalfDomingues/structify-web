@@ -8,7 +8,7 @@
       </div>
     </header>
 
-    @if (!enviando() && !resultado() && mensagem() && !mensagem().startsWith('Cenário') && !mensagem().startsWith('A configuração')) {
+    @if (!enviando() && !resultado() && mensagem() && erroEntrada()) {
       <section class="avaliacao-configuracao avaliacao-inadequada" aria-labelledby="titulo-avaliacao-entrada" role="alert">
         <span class="indicador-avaliacao" aria-hidden="true"></span>
         <div>

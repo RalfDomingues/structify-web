@@ -65,7 +65,64 @@ describe('App: persistência de projetos', () => {
     expect(perfisLocaisServiceMock.obterVersaoAtual).toHaveBeenCalledWith(projeto);
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(5);
     expect(app.alteracoesNaoSalvas()).toBe(false);
-    expect(app.mensagemAnalise()).toContain('Projeto carregado');
+    expect(app.mensagemAnalise()).toBe('');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.avaliacao-inadequada')).toBeNull();
+  });
+
+  it('deve carregar viga, laje, pilar e aberturas da versao salva sem executar analise', async () => {
+    const projeto = { id: 'projeto-completo', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
+    const analisar = vi.fn();
+    TestBed.inject(AnaliseGeometricaService).analisar = analisar;
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const { aberturas: _aberturas, ...valores } = app.formularioDimensoes.getRawValue();
+    perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
+      id: 'versao-completa', snapshot: {
+        schemaVersion: 1,
+        valores: {
+          ...valores, comprimento: 8, altura: 2.8, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
+          viga: { ...valores.viga, largura: 30, fck: 25, comprimentoLaje: 4, larguraLaje: 3,
+            espessuraLaje: 10, tipoUsoLaje: 'RESIDENCIAL_GERAL' },
+          pilar: { ...valores.pilar, incluir: true, alturaLivre: 2.8, menorDimensao: 19 },
+        },
+        aberturas: [{ tipo: 'JANELA', largura: 1.2, unidadeLargura: 'm', altura: 1.1,
+          unidadeAltura: 'm', centroHorizontal: 2, distanciaPiso: 0.9, unidadeDistanciaPiso: 'm' }],
+      },
+    }));
+
+    app.selecionarProjeto(projeto);
+    fixture.detectChanges();
+
+    expect(app.formularioDimensoes.controls.viga.getRawValue()).toEqual(expect.objectContaining({
+      largura: 30, fck: 25, comprimentoLaje: 4, larguraLaje: 3, espessuraLaje: 10,
+    }));
+    expect(app.formularioDimensoes.controls.pilar.getRawValue()).toEqual(expect.objectContaining({
+      incluir: true, alturaLivre: 2.8, menorDimensao: 19,
+    }));
+    expect(app.aberturas.getRawValue()).toEqual([expect.objectContaining({ largura: 1.2, centroHorizontal: 2 })]);
+    expect(app.secaoVigaAberta()).toBe(true);
+    expect(app.secaoLajeAberta()).toBe(true);
+    expect(app.secaoPilarAberta()).toBe(true);
+    expect(app.secaoAberturasAberta()).toBe(true);
+    const tela = fixture.nativeElement as HTMLElement;
+    expect(tela.querySelector<HTMLDetailsElement>('.secao-viga')?.open).toBe(true);
+    expect(tela.querySelector<HTMLDetailsElement>('.secao-laje')?.open).toBe(true);
+    expect(tela.querySelector<HTMLDetailsElement>('.secao-pilar')?.open).toBe(true);
+    expect(app.alteracoesNaoSalvas()).toBe(false);
+    expect(analisar).not.toHaveBeenCalled();
+    expect(tela.querySelector('.avaliacao-inadequada')).toBeNull();
+    perfisLocaisServiceMock.salvarVersao.mockReturnValue(of({ id: 'versao-seguinte' }));
+    app.salvarProjeto({ projeto, recemCriado: false });
+    expect(perfisLocaisServiceMock.salvarVersao).toHaveBeenCalledWith(projeto, expect.objectContaining({
+      valores: expect.objectContaining({
+        viga: expect.objectContaining({ largura: 30, espessuraLaje: 10 }),
+        pilar: expect.objectContaining({ incluir: true, alturaLivre: 2.8 }),
+      }),
+      aberturas: [expect.objectContaining({ largura: 1.2, centroHorizontal: 2 })],
+    }), 'versao-completa');
   });
 
   it('deve recusar uma versao salva com material desconhecido', async () => {
@@ -172,7 +229,7 @@ describe('App: persistência de projetos', () => {
     app.selecionarProjeto(projeto);
 
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(5);
-    expect(app.mensagemAnalise()).toContain('Rascunho local recuperado');
+    expect(app.mensagemAnalise()).toContain('Rascunho antigo do navegador recuperado');
     expect(app.alteracoesNaoSalvas()).toBe(true);
     expect(JSON.parse(localStorage.getItem('structify.rascunho.projeto-rascunho')!).valores.comprimento).toBe(5);
     app.descartarRascunhoProjeto(projeto);

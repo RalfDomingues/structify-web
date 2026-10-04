@@ -1,11 +1,12 @@
 import { Component, ElementRef, HostListener, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { PerfilLocal, PerfisLocaisService, ProjetoLocal } from './core/api/perfis-locais.service';
 
 @Component({
   selector: 'app-perfis-locais',
-  imports: [FormsModule],
+  imports: [FormsModule, MatTooltipModule],
   templateUrl: './perfis-locais.html',
   styleUrl: './perfis-locais.scss',
 })
@@ -26,6 +27,7 @@ export class PerfisLocaisComponent implements OnInit {
   readonly alteracoesNaoSalvas = input(false);
   readonly modalSalvarAberto = signal(false);
   readonly confirmacaoExclusao = signal<{ tipo: 'perfil' | 'projeto'; id: string; nome: string } | null>(null);
+  readonly trocaPendente = signal<{ tipo: 'perfil' | 'projeto'; id: string | null; nome: string } | null>(null);
   readonly perfilAtual = computed(() => this.perfis().find(p => p.id === this.perfilAtualId()) ?? null);
   nomeNovo = '';
   nomeEditado = '';
@@ -43,7 +45,8 @@ export class PerfisLocaisComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   fecharComEscape(): void {
-    if (this.confirmacaoExclusao()) this.confirmacaoExclusao.set(null);
+    if (this.trocaPendente()) this.cancelarTroca();
+    else if (this.confirmacaoExclusao()) this.confirmacaoExclusao.set(null);
     else if (this.modalSalvarAberto()) this.modalSalvarAberto.set(false);
     else this.aberto.set(false);
   }
@@ -81,8 +84,49 @@ export class PerfisLocaisComponent implements OnInit {
     });
   }
 
-  selecionarProjeto(id: string): void {
+  solicitarTrocaPerfil(evento: Event): void {
+    const seletor = evento.target as HTMLSelectElement;
+    const id = seletor.value || null;
+    seletor.value = this.perfilAtualId() ?? '';
+    if (id === this.perfilAtualId()) return;
+    if (this.alteracoesNaoSalvas()) {
+      this.trocaPendente.set({ tipo: 'perfil', id, nome: this.perfis().find(perfil => perfil.id === id)?.nome ?? 'outro perfil' });
+      return;
+    }
+    this.selecionar(id);
+  }
+
+  solicitarTrocaProjeto(evento: Event): void {
+    const seletor = evento.target as HTMLSelectElement;
+    const id = seletor.value || null;
+    seletor.value = this.projetoAtualId() ?? '';
+    this.selecionarProjeto(id);
+  }
+
+  selecionarProjeto(id: string | null): void {
+    if (id === this.projetoAtualId()) return;
+    if (this.alteracoesNaoSalvas()) {
+      this.trocaPendente.set({ tipo: 'projeto', id,
+        nome: this.projetos().find(projeto => projeto.id === id)?.nome ?? 'Sem projeto' });
+      return;
+    }
     this.definirProjetoSelecionado(this.projetos().find(projeto => projeto.id === id) ?? null);
+  }
+
+  confirmarTroca(): void {
+    const troca = this.trocaPendente();
+    if (!troca) return;
+    this.trocaPendente.set(null);
+    if (troca.tipo === 'perfil') this.selecionar(troca.id);
+    else this.definirProjetoSelecionado(this.projetos().find(projeto => projeto.id === troca.id) ?? null);
+  }
+
+  cancelarTroca(): void {
+    this.trocaPendente.set(null);
+  }
+
+  cancelarTrocaAoClicarFora(evento: MouseEvent): void {
+    if (evento.target === evento.currentTarget) this.cancelarTroca();
   }
 
   solicitarSalvamento(): void {
