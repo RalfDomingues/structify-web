@@ -34,16 +34,11 @@ import { criarFormularioAbertura, criarFormularioAnalise, type ValoresFormulario
 import { criarCenarioDemonstracao, valoresFormularioLimpo } from './features/analise/formulario-analise/cenarios-formulario';
 import { ConfiguracaoAnalisada, mapearAnalise } from './features/analise/formulario-analise/mapear-analise';
 import {
-  aberturaDentroDaParede,
-  aberturasEntramEmConflito as verificarConflitoEntreAberturas,
-  afastamentoOperacionalAplicavel,
   criarRetanguloAbertura,
   procurarRegiaoLivre as buscarRegiaoLivre,
-  reservarElementosLocais,
-  reservaConflitaComFaixas,
-  retangulosSeInterceptam as verificarIntersecaoRetangulos,
   type RetanguloAbertura,
 } from './features/analise/geometria-aberturas/geometria-aberturas';
+import { mensagemConflitoAberturas } from './features/analise/geometria-aberturas/mensagem-conflito-aberturas';
 import {
   criarContextoGeometriaAberturas,
   dimensoesReservaAbertura,
@@ -529,31 +524,9 @@ export class App implements OnInit {
   }
 
   protected mensagemConflitoAberturas(): string {
-    const aberturas = this.obterRetangulosAberturas();
-
-    for (const abertura of aberturas) {
-      if (abertura.largura <= 0 || abertura.altura <= 0) continue;
-      if (this.reservaConflitaComPilar(abertura)) {
-        return `Abertura ${abertura.indice + 1} deve preservar 5 cm entre sua zona técnica e a seção física do pilar.`;
-      }
-      if (!this.retanguloDentroDaParede(abertura)) {
-        const reserva = this.retanguloReservaElementosLocais(abertura);
-        if (this.lajeConfigurada() && reserva.topo > this.alturaUtilAberturasMetros() + 0.000001) {
-          return `Abertura ${abertura.indice + 1} e sua zona técnica atravessam a faixa ocupada pela laje.`;
-        }
-        return `Abertura ${abertura.indice + 1} ultrapassa os limites da parede com a zona técnica aplicável.`;
-      }
-    }
-
-    for (let indice = 0; indice < aberturas.length; indice++) {
-      for (let outroIndice = indice + 1; outroIndice < aberturas.length; outroIndice++) {
-        if (this.aberturasEntramEmConflito(aberturas[indice], aberturas[outroIndice])) {
-          return `Conflito de espaço: as aberturas ${indice + 1} e ${outroIndice + 1} devem preservar também as zonas de verga e contraverga.`;
-        }
-      }
-    }
-
-    return '';
+    return mensagemConflitoAberturas(
+      this.obterRetangulosAberturas(), this.contextoGeometriaAberturas(), this.lajeConfigurada(),
+    );
   }
 
   protected proporcaoVisualParede(): string {
@@ -827,10 +800,6 @@ export class App implements OnInit {
     return criarRetanguloAbertura(indice, abertura, centro, base);
   }
 
-  private retanguloDentroDaParede(retangulo: RetanguloAbertura): boolean {
-    return aberturaDentroDaParede(retangulo, this.contextoGeometriaAberturas());
-  }
-
   private centroAberturaMetros(indice: number): number {
     return this.aberturas.at(indice).get('centroHorizontal')?.value ?? this.centroVisualPadrao(indice);
   }
@@ -869,31 +838,6 @@ export class App implements OnInit {
         abertura.tipo === 'PORTA' ? 0 : this.baseAberturaMetros(indice, { ...abertura, ...dimensoes }),
       );
     });
-  }
-
-  private retangulosSeInterceptam(primeiro: RetanguloAbertura, segundo: RetanguloAbertura): boolean {
-    return verificarIntersecaoRetangulos(primeiro, segundo, this.afastamentoEntreReservas(primeiro, segundo));
-  }
-
-  private aberturasEntramEmConflito(primeira: RetanguloAbertura, segunda: RetanguloAbertura): boolean {
-    return verificarConflitoEntreAberturas(primeira, segunda, !this.estruturaDeMadeiraSelecionada());
-  }
-
-  private afastamentoOperacionalAplicavel(abertura: Pick<RetanguloAbertura, 'largura'>): number {
-    return afastamentoOperacionalAplicavel(abertura, !this.estruturaDeMadeiraSelecionada());
-  }
-
-  private afastamentoEntreReservas(primeira: Pick<RetanguloAbertura, 'largura'>, segunda: Pick<RetanguloAbertura, 'largura'>): number {
-    return this.afastamentoOperacionalAplicavel(primeira) === 0 && this.afastamentoOperacionalAplicavel(segunda) === 0
-      ? 0 : 0.05;
-  }
-
-  private retanguloReservaElementosLocais(abertura: RetanguloAbertura): RetanguloAbertura {
-    return reservarElementosLocais(abertura, !this.estruturaDeMadeiraSelecionada());
-  }
-
-  private reservaConflitaComPilar(abertura: RetanguloAbertura): boolean {
-    return reservaConflitaComFaixas(abertura, this.contextoGeometriaAberturas());
   }
 
   private contextoGeometriaAberturas() {
