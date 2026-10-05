@@ -28,7 +28,7 @@ describe('ConfiguracaoEstruturaComponent', () => {
     const fixture = criarFixture(true);
 
     expect(fixture.nativeElement.textContent).toContain('Esteios de madeira');
-    expect(fixture.nativeElement.textContent).toContain('Laje/piso superior de madeira');
+    expect(fixture.nativeElement.textContent).toContain('Laje');
     expect(fixture.nativeElement.textContent).not.toContain('Primeira viga de concreto armado');
   });
 

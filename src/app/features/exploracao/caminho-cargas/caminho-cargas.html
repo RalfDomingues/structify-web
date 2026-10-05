@@ -23,19 +23,20 @@
         @for (grupo of gruposResultados; track grupo.id) {
           @if (resultadosDoGrupo(elemento.resultados, grupo.id); as resultadosGrupo) {
             @if (resultadosGrupo.length > 0) {
-              <section class="grupo-resultados" [attr.data-grupo]="grupo.id">
-                <h5>{{ grupo.rotulo }}</h5>
+              <details class="grupo-resultados" [attr.data-grupo]="grupo.id" [open]="grupo.id !== 'ACOES_SOLICITACOES'">
+                <summary class="titulo-grupo-resultados">{{ grupo.id === 'ACOES_SOLICITACOES' ? 'Cargas e efeitos na peça — abrir detalhes' : grupo.rotulo }}</summary>
                 @for (resultado of resultadosGrupo; track resultado.rotulo) {
                   <article [class.resultado-principal]="resultado.destaque === 'PRINCIPAL'">
-                    <div class="cabecalho-resultado"><span>{{ nomeNatureza(resultado.natureza) }}</span><strong>{{ resultado.rotulo }}</strong></div>
+                    <div class="cabecalho-resultado"><strong>{{ resultado.rotulo }}</strong></div>
                     <p class="valor">{{ resultado.valor }}</p>
-                    @if (resultado.interpretacao) { <p>{{ resultado.interpretacao }}</p> }
                     <details><summary>Ver detalhes e memória</summary>
+                      @if (resultado.interpretacao) { <p><strong>Como interpretar:</strong> {{ resultado.interpretacao }}</p> }
+                      @if (resultado.grupo === 'ACOES_SOLICITACOES') { <p><strong>Unidades:</strong> kN/m é carga distribuída por metro; kN é uma força total ou reação no apoio; kN·m mede o efeito de flexão. São grandezas diferentes e não devem ser somadas diretamente.</p> }
                       <dl><dt>Identificação</dt><dd>{{ elemento.rotulo }} · {{ resultado.rotulo }}</dd><dt>Resultado</dt><dd>{{ resultado.valor }}</dd><dt>Entrada</dt><dd>{{ resultado.rastreabilidade.entrada }}</dd><dt>Regra ou memória</dt><dd>{{ resultado.rastreabilidade.regra }}</dd>@if (resultado.aplicabilidade) { <dt>Aplicabilidade</dt><dd>{{ resultado.aplicabilidade }}</dd> }@if (resultado.confiabilidade) { <dt>Confiabilidade</dt><dd>{{ resultado.confiabilidade }}</dd> }<dt>Fonte</dt><dd>{{ fonteParaExibicao(resultado.rastreabilidade.fonte) }}</dd><dt>Hipótese</dt><dd>{{ resultado.rastreabilidade.hipotese || 'Nenhuma hipótese específica além das entradas e da regra apresentadas.' }}</dd><dt>Limitação</dt><dd>{{ resultado.rastreabilidade.limitacao }}</dd>@if (resultado.estadoVerificacao !== 'NAO_SE_APLICA') { <dt>Verificação</dt><dd>{{ nomeEstado(resultado.estadoVerificacao) }}</dd> }</dl>
                     </details>
                   </article>
                 }
-              </section>
+              </details>
             }
           }
         }

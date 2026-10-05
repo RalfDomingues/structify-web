@@ -8,10 +8,10 @@ import { CenaAnalise, GrupoResultadoCena, ResultadoCena } from '../modelo-cena/m
 })
 export class CaminhoCargasComponent {
   protected readonly gruposResultados: Array<{ id: GrupoResultadoCena; rotulo: string }> = [
+    { id: 'VERIFICACAO', rotulo: 'Comparação com limite' },
     { id: 'GEOMETRIA', rotulo: 'Geometria' },
     { id: 'QUANTITATIVOS', rotulo: 'Quantitativos' },
-    { id: 'ACOES_SOLICITACOES', rotulo: 'Ações e solicitações' },
-    { id: 'VERIFICACAO', rotulo: 'Verificação' },
+    { id: 'ACOES_SOLICITACOES', rotulo: 'Cargas e efeitos na peça' },
   ];
   readonly cena = input.required<CenaAnalise>();
   protected readonly elementoSelecionadoId = signal('');
@@ -20,9 +20,6 @@ export class CaminhoCargasComponent {
       ?? this.cena().elementos[0],
   );
   protected selecionar(id: string): void { this.elementoSelecionadoId.set(id); }
-  protected nomeNatureza(natureza: string): string {
-    return ({ GEOMETRIA: 'Geometria', QUANTITATIVO: 'Estimativa', SOLICITACAO: 'Solicitação', VERIFICACAO: 'Verificação' } as Record<string, string>)[natureza] ?? natureza;
-  }
   protected resultadosOrdenados(resultados: ResultadoCena[]): ResultadoCena[] {
     return [...resultados].sort((a, b) => a.ordem - b.ordem);
   }

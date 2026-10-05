@@ -22,6 +22,7 @@ export interface VigaRequest {
   fck: number;
   cargaLajePorArea: number | null;
   areaInfluenciaLaje: number | null;
+  vaoLaje: number | null;
   espessuraLaje: number | null;
   tipoUsoLaje: string | null;
   sobrecargaPersonalizadaLaje: number | null;
@@ -64,7 +65,7 @@ export interface ResultadoCasaAraucaria {
     larguraSecao: number; alturaOuProfundidadeSecao: number; volume: number; pesoProprio: number }>;
     volumeTotal: number; pesoProprioTotal: number; memoriaCalculo: string; fonte: string; limitacoes: string };
   solicitacoes: { baldrames: ResultadoVigaMadeira[]; frechais: ResultadoVigaMadeira[];
-    cargasAxiaisPilares: number[]; estadoVerificacaoEstrutural: string;
+    cargasAxiaisPilares: number[]; limitesCargaPilares?: LimiteCarga[]; estadoVerificacaoEstrutural: string;
     memoriaCalculo: string; limitacoes: string };
   pisoSuperior: ResultadoPisoMadeira | null;
   volumeVedacao: number; volumeTotalMadeira: number;
@@ -72,11 +73,18 @@ export interface ResultadoCasaAraucaria {
 }
 
 export interface ResultadoVigaMadeira {
-  vao: number; largura: number; altura: number; cargaLinearPesoProprio: number;
+  vao: number; vaoAcoes?: number; largura: number; altura: number; cargaLinearPesoProprio: number;
   parcelasCarga: Array<{ codigo: string; descricao: string; valorLinear: number;
     natureza: string; memoriaCalculo: string }>;
   cargaLinearTotal: number; cargaTotal: number; momentoFletorMaximo: number;
   cortanteMaximo: number; reacaoApoioA: number; reacaoApoioB: number;
+  momentoPermanenteCaracteristico?: number; momentoVariavelCaracteristico?: number;
+  reacaoPermanenteCaracteristica?: number; reacaoVariavelCaracteristica?: number;
+  resistenciaFlexao?: { estado: string; perfil: string; moduloResistenteM3: number | null;
+    resistenciaCalculoMPa: number | null; momentoSolicitanteKNm: number | null;
+    momentoResistenteKNm: number | null; indiceUtilizacao: number | null;
+    cargaSolicitanteEquivalenteKN: number | null; limiteCargaEquivalenteKN: number | null;
+    secaoAtende: boolean; fonte: string; limitacoes: string };
   estadoVerificacaoEstrutural: string; memoriaCalculo: string; fonte: string; limitacoes: string;
 }
 
@@ -88,6 +96,8 @@ export interface ResultadoPisoMadeira {
     indicePainel: number; volume: number; solicitacao: ResultadoVigaMadeira;
     reacaoApoioExterno: number }>;
   reacoesNoFrechalPorPainel: number[]; estadoVerificacaoEstrutural: string;
+  reacoesPermanentesNoFrechalPorPainel?: number[];
+  reacoesVariaveisNoFrechalPorPainel?: number[];
   memoriaCalculo: string; fonte: string; limitacoes: string;
 }
 
@@ -131,6 +141,7 @@ export interface SolicitacaoElementoVao {
   codigoRegra: string; aplicavel: boolean;
   areaTributaria: number | null; pesoPorArea: number | null;
   cargaCaracteristicaTotal: number | null; reacaoEsquerda: number | null; reacaoDireita: number | null;
+  limiteCarga?: LimiteCarga | null;
   memoriaCalculo: string; fonte: string; hipotese: string; limitacao: string;
 }
 
@@ -177,9 +188,10 @@ export interface ResultadoPilar {
   codigoRegra: string; alturaLivre: number; posicao: string; menorDimensao: number; maiorDimensao: number;
   areaTeorica: number; areaAdotada: number; coeficienteCorrecaoPosicao: number; coeficienteAdicionalGammaN: number;
   solicitacaoVigaDeCalculo: number; pesoProprioPilarCaracteristico: number; solicitacaoTotalDeCalculo: number;
-  parcelasSolicitacao: ParcelaSolicitacaoPilar[]; estadoVerificacaoEstrutural: string;
+  parcelasSolicitacao: ParcelaSolicitacaoPilar[]; limiteCarga?: LimiteCarga | null; estadoVerificacaoEstrutural: string;
   memoriaCalculo: string; fonte: string; limitacoes: string;
 }
+export interface LimiteCarga { estado: string; cargaSolicitanteKN: number | null; limiteResistenteKN: number | null; capacidadeSuficiente: boolean; perfil: string; fonte: string; limitacoes: string; }
 export interface ParcelaSolicitacaoPilar { codigo: string; descricao: string; valorCaracteristico: number; coeficientePonderacao: number; valorDeCalculo: number; unidade: string; }
 
 export interface ResultadoViga {
@@ -201,6 +213,14 @@ export interface ResultadoViga {
   memoriaCalculo: string;
   fonte: string;
   limitacoes: string;
+  resistenciaFlexao?: {
+    estado: string; perfil: string; momentoSolicitanteKNm: number | null; momentoResistenteKNm: number | null;
+    cargaSolicitanteEquivalenteKN: number | null; limiteCargaEquivalenteKN: number | null;
+    areaAcoMm2: number | null; diametroBarrasMm: number | null; quantidadeBarras: number | null;
+    camadas: number | null; profundidadeEfetivaMm: number | null; fcdMPa: number | null; fydMPa: number | null;
+    areaMinimaMm2: number | null; profundidadeLinhaNeutraMm: number | null; secaoAtende: boolean; fonte: string; limitacoes: string;
+  };
+  limiteCargaLaje?: LimiteCarga | null;
 }
 
 export interface ParcelaCargaViga {

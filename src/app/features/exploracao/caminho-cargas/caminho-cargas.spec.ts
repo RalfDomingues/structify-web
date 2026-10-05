@@ -23,8 +23,8 @@ describe('CaminhoCargasComponent', () => {
     expect(painel?.textContent).toContain('Regra ou memória');
     expect(painel?.querySelector('.resultado-principal')).toBeTruthy();
     expect(painel?.textContent).toContain('Não verificado quanto à capacidade resistente');
-    expect([...painel!.querySelectorAll('.grupo-resultados h5')].map((titulo) => titulo.textContent)).toEqual([
-      'Geometria', 'Quantitativos', 'Ações e solicitações',
+    expect([...painel!.querySelectorAll('.grupo-resultados summary.titulo-grupo-resultados')].map((titulo) => titulo.textContent)).toEqual([
+      'Geometria', 'Quantitativos', 'Cargas e efeitos na peça — abrir detalhes',
     ]);
     expect(painel?.textContent).not.toContain('Sem informação aplicável neste nível');
   });
@@ -41,6 +41,44 @@ describe('CaminhoCargasComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Transferência simplificada para as vigas');
     expect((fixture.nativeElement as HTMLElement).querySelector('.painel-rastreabilidade')?.textContent)
       .toContain('Sem referência externa específica para este resultado geométrico');
+  });
+
+  it('deve manter visíveis os limites das hipóteses sem apresentar aprovação estrutural', () => {
+    const fixture = TestBed.createComponent(CaminhoCargasComponent);
+    const casos = [
+      { id: 'alvenaria', rotulo: 'Parede de alvenaria', confiabilidade: 'Referência bruta fora da faixa de esbeltez',
+        limitacao: 'Perfil de referência; produto real, excentricidade e aberturas não foram verificados.' },
+      { id: 'madeira', rotulo: 'Vedação de tábuas', confiabilidade: 'Modelo teórico condicional',
+        limitacao: 'Vínculos ainda não foram comprovados; não é resistência de cálculo.' },
+      { id: 'contraverga', rotulo: 'Contraverga', confiabilidade: 'Vão hipotético com apoio contínuo inferior',
+        limitacao: 'Ação do caixilho e fissuração não foram verificadas.' },
+    ];
+    const cena: CenaAnalise = {
+      elementos: casos.map((caso) => ({
+        id: caso.id, tipo: caso.id === 'contraverga' ? 'CONTRAVERGA' : 'PAREDE', rotulo: caso.rotulo,
+        posicao: { x: 5, y: 5, largura: 40, altura: 20 },
+        resultados: [{ rotulo: 'Limite resistente', valor: '10 kN/m', natureza: 'VERIFICACAO',
+          grupo: 'VERIFICACAO', estadoVerificacao: 'NAO_VERIFICADO', ordem: 1, destaque: 'PRINCIPAL',
+          confiabilidade: caso.confiabilidade, interpretacao: 'Estimativa preliminar sob hipóteses explícitas.',
+          rastreabilidade: { entrada: 'Geometria informada.', regra: 'Modelo preliminar do elemento.',
+            fonte: 'Referência técnica registrada.', hipotese: caso.confiabilidade, limitacao: caso.limitacao } }],
+      })),
+      vinculos: [], parcelasCarga: [], elementoInicialSelecionadoId: 'alvenaria',
+    };
+    fixture.componentRef.setInput('cena', cena);
+    fixture.detectChanges();
+
+    for (const caso of casos) {
+      const botao = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[data-id="${caso.id}"]`)!;
+      botao.click();
+      fixture.detectChanges();
+      const painel = (fixture.nativeElement as HTMLElement).querySelector('.painel-rastreabilidade')!;
+      painel.querySelector('article details summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.detectChanges();
+      expect(painel.textContent).toContain('Não verificado quanto à capacidade resistente');
+      expect(painel.textContent).toContain(caso.confiabilidade);
+      expect(painel.textContent).toContain(caso.limitacao);
+    }
   });
 });
 

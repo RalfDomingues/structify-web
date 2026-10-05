@@ -8,7 +8,7 @@
       </div>
     </header>
 
-    @if (!enviando() && !resultado() && mensagem() && !mensagem().startsWith('Cenário') && !mensagem().startsWith('A configuração')) {
+    @if (!enviando() && !resultado() && mensagem() && erroEntrada()) {
       <section class="avaliacao-configuracao avaliacao-inadequada" aria-labelledby="titulo-avaliacao-entrada" role="alert">
         <span class="indicador-avaliacao" aria-hidden="true"></span>
         <div>
@@ -26,7 +26,7 @@
         <p>Calculando áreas, materiais e resultados técnicos…</p>
       </div>
     } @else if (resultado(); as resultado) {
-      @if (resultado.avaliacaoConfiguracao; as avaliacao) {
+      @if (avaliacaoParaExibir(); as avaliacao) {
         <section class="avaliacao-configuracao" [class.avaliacao-inadequada]="avaliacao.estado === 'CONFIGURACAO_INADEQUADA'" [class.avaliacao-ressalvas]="avaliacao.estado === 'CONFIGURACAO_COM_RESSALVAS'" [class.avaliacao-coerente]="avaliacao.estado === 'CONFIGURACAO_COERENTE'" aria-labelledby="titulo-avaliacao">
           <span class="indicador-avaliacao" aria-hidden="true"></span>
           <div><p class="rotulo">Leitura da configuração</p><h3 id="titulo-avaliacao">{{ avaliacao.titulo }}</h3><p>{{ avaliacao.resumo }}</p>
@@ -90,6 +90,7 @@
           @if (distribuicao.pilares[0]?.resultadoPilar; as pilar) { <app-resultado-pilar [pilar]="pilar" /> }
         }
       }
+
 
     } @else {
       <div class="estado-vazio estado-resultados">

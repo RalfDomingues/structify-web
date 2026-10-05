@@ -33,7 +33,7 @@
 .painel-rastreabilidade { box-sizing: border-box; max-height: 30rem; min-width: 0; overflow: auto; padding: 1rem; border-radius: .75rem; background: white; box-shadow: 0 5px 20px #273a3312; }
 .orientacao-painel { margin: .35rem 0 .8rem; color: #66756f; font-size: .78rem; }
 .grupo-resultados { padding: .75rem 0; border-top: 1px solid #e2e7e5; }
-.grupo-resultados h5 { margin: 0 0 .35rem; color: #42534d; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+.titulo-grupo-resultados { margin: 0 0 .35rem; color: #42534d; font-size: .78rem; font-weight: 750; cursor: pointer; }
 .painel-rastreabilidade article { padding: .55rem 0; }
 .painel-rastreabilidade article + article { border-top: 1px solid #edf0ef; }
 .cabecalho-resultado { display: flex; gap: .5rem; align-items: center; }

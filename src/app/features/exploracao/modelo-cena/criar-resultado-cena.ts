@@ -4,12 +4,13 @@ import { GrupoResultadoCena, ResultadoCena } from './modelo-cena';
 
 export function criarResultadoCena(rotulo: string, valor: string, natureza: ResultadoCena['natureza'], estadoVerificacao: string,
   entrada: string, regra: string, fonte: string, limitacao: string,
-  apresentacao: { ordem?: number; destaque?: ResultadoCena['destaque']; hipotese?: string } = {}): ResultadoCena {
+  apresentacao: { ordem?: number; destaque?: ResultadoCena['destaque']; hipotese?: string; interpretacao?: string } = {}): ResultadoCena {
   return {
     rotulo, valor, natureza, estadoVerificacao, grupo: grupoDoResultado(natureza),
     ordem: apresentacao.ordem ?? 100,
     destaque: apresentacao.destaque ?? 'COMPLEMENTAR',
     rastreabilidade: { entrada, regra, fonte, hipotese: apresentacao.hipotese ?? '', limitacao },
+    interpretacao: apresentacao.interpretacao,
   };
 }
 
