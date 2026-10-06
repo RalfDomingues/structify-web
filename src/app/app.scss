@@ -51,7 +51,7 @@
 }
 
 .pagina-inicial {
-  width: min(100% - 2rem, 82rem);
+  width: min(100% - clamp(1.5rem, 2.5vw, 3rem), 110rem);
   margin: 0 auto;
   padding: clamp(2rem, 5vw, 4.5rem) 0 3rem;
 }
@@ -112,7 +112,7 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 
 .fluxo-analise {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 0.65fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 1.25rem;
   align-items: start;
 }
@@ -296,10 +296,6 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 
 .mensagem-erro { border-left: 0.22rem solid #ad443a; background: #fbeae7; color: #762920; }
 
-.area-visualizacao { display:grid; min-height:22rem; place-items:center; padding:1.25rem; overflow:hidden; border-radius:.55rem; background:linear-gradient(#e7f0f2 0 78%,#d8c8a8 78%); }
-
-.parede-visual { position:relative; width:min(100%,32rem); max-height:24rem; border:.32rem solid #805b46; background-color:#c99768; background-image:linear-gradient(90deg,rgba(91,54,31,.27) .08rem,transparent .08rem),linear-gradient(rgba(255,255,255,.18) .08rem,transparent .08rem); background-size:2.4rem 100%,100% 1.2rem; box-shadow:0 1rem 1.8rem rgba(20,38,48,.18); }
-
 .parede-visual:not(.parede-madeira) { border-color: #8d7768; background-color: #cbb091; background-image: linear-gradient(90deg, rgba(255,255,255,.38) 0.1rem, transparent 0.1rem), linear-gradient(rgba(91,70,57,.25) 0.1rem, transparent 0.1rem); background-size: 3.8rem 1.7rem, 100% 1.7rem; }
 .parede-visual.parede-concreto { border-color: #626c70; background-color: #aab1b4; background-size: 4.6rem 2rem, 100% 2rem; }
 
@@ -322,11 +318,18 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem s
 .botao-ajuda { position: absolute; top: -0.42rem; z-index: 3; width: 1.05rem; height: 1.05rem; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: var(--fundo-cartao); color: var(--azul); font: 750 0.62rem/1 sans-serif; }
 .ajuda-sobrecarga { left: 11.65rem; }
 .ajuda-no-rotulo { display: inline-grid; place-items: center; width: 0.9rem; height: 0.9rem; margin-left: 0.18rem; border: 1px solid currentColor; border-radius: 50%; color: var(--azul); font: 750 0.56rem/1 sans-serif; vertical-align: middle; }
+@media (max-width: 1700px) {
+  .linha-abertura { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .acao-remover { justify-self: start; }
+}
+
+@media (max-width: 1250px) {
+  .grade-dimensoes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 1050px) {
   .fluxo-analise { grid-template-columns: 1fr; }
   .etapa-visualizacao { position: static; }
-  .linha-abertura { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .acao-remover { justify-self: start; }
 }
 
 @media (max-width: 760px) {
@@ -338,7 +341,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem s
 }
 
 @media (max-width: 430px) {
-  .pagina-inicial { width: min(100% - 1rem, 82rem); padding-top: 1.25rem; }
+  .pagina-inicial { width: calc(100% - 1rem); padding-top: 1.25rem; }
   .barra-superior { padding-inline: 0.75rem; }
   .etapa-configuracao, .etapa-visualizacao { padding: 1rem; }
   .campo-medida { grid-template-columns: minmax(0, 1fr) 7.1rem; }

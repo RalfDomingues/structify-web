@@ -4,6 +4,15 @@
     <div><p class="rotulo">Visualização</p><h2 id="titulo-visualizacao">Parede configurada</h2></div>
   </header>
   @if (modelo().visualizacaoValida) {
+    <div class="alternador-vistas" role="group" aria-label="Modo de visualização">
+      <button type="button" [attr.aria-pressed]="!modo3d()" (click)="modo3d.set(false)">Editar em 2D</button>
+      <button type="button" [attr.aria-pressed]="modo3d()" (click)="modo3d.set(true)">Editar em 3D</button>
+    </div>
+    @if (modo3d()) {
+      @defer (when modo3d()) {
+        <app-editor-fachada-3d [modelo]="modelo()" [preverPosicaoAbertura]="preverPosicaoAbertura()" [podeInserirAberturaNoPonto]="podeInserirAberturaNoPonto()" (inserirAbertura)="inserirAbertura.emit($event)" (excluirAbertura)="excluirAbertura.emit($event)" (posicionarAbertura)="posicionarAbertura.emit($event)" (alterarDimensoes)="alterarDimensoes.emit($event)" />
+      } @placeholder { <div class="estado-vazio" role="status">Preparando o editor tridimensional…</div> }
+    } @else {
     <div class="area-visualizacao">
       <div #paredeVisual class="parede-visual" [class.parede-madeira]="modelo().paredeMadeira" [class.parede-concreto]="modelo().paredeConcreto" [class.redimensionando]="redimensionando() === 'parede'" [style.aspect-ratio]="modelo().proporcaoParede" role="group" tabindex="0" aria-label="Representação proporcional editável da parede e de suas aberturas. Abra o menu de contexto para inserir uma abertura." (contextmenu)="abrirMenuParede($event, paredeVisual)" (keydown)="acionarMenuPeloTeclado($event, 'PAREDE', paredeVisual)" (pointerdown)="menuContexto.set(null)">
         @for (pilar of modelo().pilares; track pilar.indice) {
@@ -28,6 +37,7 @@
       </div>
     </div>
     <div class="legenda-visualizacao"><span>{{ modelo().nomeMaterial }}</span><span>Espessura: {{ modelo().espessura }}</span>@if (modelo().vigaConfigurada) { <span>Viga informada</span> }@if (modelo().lajeConfigurada) { <span>{{ modelo().paredeMadeira ? 'Piso superior informado' : 'Laje informada' }}</span> }@if (modelo().pilarConfigurado) { <span>{{ modelo().paredeMadeira ? 'Esteios distribuídos pela geometria' : 'Pilares distribuídos pela geometria' }}</span> }</div>
+    }
   } @else { <div class="estado-vazio"><span aria-hidden="true">▱</span><p>Informe comprimento e altura para gerar a prévia proporcional.</p></div> }
-  <p class="nota-visualizacao">{{ modelo().paredeMadeira ? 'As faixas cinza representam esteios e a laje de madeira. As aberturas não podem ocupar os esteios. Arraste portas horizontalmente e janelas em qualquer direção. Não é desenho executivo.' : 'O quadro tracejado mostra a extensão real reservada para o vão, a verga e, nas janelas, a contraverga. As faixas cinza representam pilares e a laje dentro das dimensões totais da parede; as aberturas não podem ocupar essas regiões. Arraste portas horizontalmente e janelas em qualquer direção. Não é desenho executivo.' }}</p>
+  @if (!modo3d()) { <p class="nota-visualizacao">{{ modelo().paredeMadeira ? 'As faixas cinza representam esteios e a laje de madeira. As aberturas não podem ocupar os esteios. Arraste portas horizontalmente e janelas em qualquer direção. Não é desenho executivo.' : 'O quadro tracejado mostra a extensão real reservada para o vão, a verga e, nas janelas, a contraverga. As faixas cinza representam pilares e a laje dentro das dimensões totais da parede; as aberturas não podem ocupar essas regiões. Arraste portas horizontalmente e janelas em qualquer direção. Não é desenho executivo.' }}</p> }
 </section>

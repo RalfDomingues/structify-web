@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { AberturaRequest, TipoAbertura } from '../../../core/api/analise-geometrica.models';
 import { FormularioAnalise, criarFormularioAbertura } from '../formulario-analise/formulario-analise';
 import { converterDeMetros, converterParaMetros } from '../../../shared/unidades/comprimento';
-import { criarRetanguloAbertura, procurarRegiaoLivre as buscarRegiaoLivre, RetanguloAbertura } from './geometria-aberturas';
+import { criarRetanguloAbertura, procurarRegiaoLivre as buscarRegiaoLivre, RetanguloAbertura, PosicaoAberturaLimitada } from './geometria-aberturas';
 import {
   criarContextoGeometriaAberturas, dimensoesReservaAbertura, mapearAberturasDoFormulario,
   proporDimensoesRelativas, proporPosicaoAbertura, proporRevalidacaoAbertura, validarInsercaoAbertura,
@@ -60,24 +60,35 @@ export class EditorAberturas {
   }
 
   inserirAberturaNaPosicao(evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }): void {
+    this.secaoAberturasAberta.set(true);
     const { tipo, centroHorizontal, centroVertical } = evento;
     const abertura: AberturaRequest = { tipo, largura: 0.6, altura: 0.6, quantidade: 1, centroHorizontal: 0, distanciaPiso: 0 };
-    const base = tipo === 'PORTA' ? 0 : centroVertical - abertura.altura / 2;
-    const candidato = this.criarRetangulo(this.aberturas.length, abertura, centroHorizontal, base);
-    const valido = validarInsercaoAbertura(
-      candidato, this.obterRetangulosAberturas(), this.contextoGeometriaAberturas(),
-    );
-    if (!valido) {
+    const centro = this.arredondarMedida(centroHorizontal);
+    const base = tipo === 'PORTA' ? 0 : this.arredondarMedida(centroVertical - abertura.altura / 2);
+    if (!this.podeInserirAberturaNoPonto(evento)) {
       this.mensagemAberturas.set(`Não há espaço para inserir ${tipo === 'PORTA' ? 'a porta' : 'a janela'} na posição escolhida.`);
       return;
     }
-    this.adicionarAbertura(tipo);
-    const indice = this.aberturas.length - 1;
-    const controle = this.aberturas.at(indice);
+    const controle = this.criarAbertura(tipo);
     controle.patchValue({
-      centroHorizontal: this.arredondarMedida(centroHorizontal),
-      distanciaPiso: tipo === 'JANELA' ? this.arredondarMedida(base) : 0,
-    });
+      largura: abertura.largura,
+      altura: abertura.altura,
+      centroHorizontal: centro,
+      distanciaPiso: base,
+    }, { emitEvent: false });
+    this.aberturas.push(controle);
+    this.registrarControleAbertura(controle);
+    this.mensagemAberturas.set('');
+  }
+
+  podeInserirAberturaNoPonto(evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }): boolean {
+    const abertura: AberturaRequest = { tipo: evento.tipo, largura: 0.6, altura: 0.6, quantidade: 1, centroHorizontal: 0, distanciaPiso: 0 };
+    const centro = this.arredondarMedida(evento.centroHorizontal);
+    const base = evento.tipo === 'PORTA' ? 0 : this.arredondarMedida(evento.centroVertical - abertura.altura / 2);
+    return validarInsercaoAbertura(
+      this.criarRetangulo(this.aberturas.length, abertura, centro, base),
+      this.obterRetangulosAberturas(), this.contextoGeometriaAberturas(),
+    );
   }
 
   removerAbertura(indice: number): void {
@@ -143,13 +154,22 @@ export class EditorAberturas {
 
   arredondarMedida(valor: number): number { return Number(valor.toFixed(3)); }
 
+  preverPosicaoAbertura(indice: number, centroPretendido: number, basePretendida: number): PosicaoAberturaLimitada | null {
+    const abertura = this.obterAberturasRequest()[indice];
+    if (!abertura) return null;
+    return proporPosicaoAbertura(indice, abertura, centroPretendido, basePretendida,
+      this.obterRetangulosAberturas(), this.contextoGeometriaAberturas());
+  }
+
   definirPosicaoAbertura(indice: number, centroPretendido: number, basePretendida: number): void {
     const aberturas = this.obterAberturasRequest();
     const abertura = aberturas[indice];
     if (!abertura) return;
-    const posicao = proporPosicaoAbertura(indice, abertura, centroPretendido, basePretendida,
-      this.obterRetangulosAberturas(), this.contextoGeometriaAberturas());
-    if (!posicao) return;
+    const posicao = this.preverPosicaoAbertura(indice, centroPretendido, basePretendida);
+    if (!posicao) {
+      this.mensagemAberturas.set('A abertura não pode ocupar essa posição. Ajuste a posição ou as dimensões.');
+      return;
+    }
     const { centro, base, centroMinimo, centroMaximo, baseMinima, baseMaxima } = posicao;
 
     const controle = this.aberturas.at(indice);
@@ -161,6 +181,7 @@ export class EditorAberturas {
       const baseSegura = Math.min(baseMaxima, Math.max(baseMinima, this.arredondarMedida(base)));
       controle.get('distanciaPiso')?.setValue(converterDeMetros(baseSegura, unidade));
     }
+    this.mensagemAberturas.set('');
   }
 
   revalidarPosicaoAbertura(indice: number): void {

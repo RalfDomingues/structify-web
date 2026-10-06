@@ -7,7 +7,7 @@ describe('App: configuração da estrutura', () => {
   beforeEach(prepararAppTeste);
   afterEach(() => vi.clearAllMocks());
 
-  it('deve converter as dimensões da viga e calcular a área informada da laje', async () => {
+  it('deve usar o comprimento da parede como comprimento automático da laje', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -26,9 +26,31 @@ describe('App: configuração da estrutura', () => {
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({
       viga: {
         largura: 0.12, fck: 25, cargaLajePorArea: 4,
-        areaInfluenciaLaje: 15, vaoLaje: 3, espessuraLaje: null, tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
+        areaInfluenciaLaje: 12, vaoLaje: 3, espessuraLaje: null, tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
     }));
+  });
+
+  it('deve sincronizar a laje quando o comprimento ou a unidade da parede mudar', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const formulario = app.formularioDimensoes;
+
+    formulario.patchValue({
+      comprimento: 800,
+      unidadeComprimento: 'cm',
+      codigoMaterial: 'BLOCO_CERAMICO',
+      viga: { larguraLaje: 3, unidadeLarguraLaje: 'm' },
+    });
+    expect(formulario.controls.viga.controls.comprimentoLaje.value).toBe(8);
+    expect(formulario.controls.viga.controls.unidadeComprimentoLaje.value).toBe('m');
+
+    formulario.controls.comprimento.setValue(600);
+    expect(formulario.controls.viga.controls.comprimentoLaje.value).toBe(6);
+    formulario.controls.viga.controls.larguraLaje.setValue(null);
+    expect(formulario.controls.viga.controls.comprimentoLaje.value).toBeNull();
   });
 
 	it('deve enviar estrutura e piso de madeira sem campos de concreto', async () => {
@@ -66,7 +88,7 @@ describe('App: configuração da estrutura', () => {
 		}));
 	});
 
-  it('deve orientar o usuário quando as dimensões da laje estiverem incompletas', async () => {
+  it('deve ignorar o comprimento legado da laje sem profundidade', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -78,8 +100,7 @@ describe('App: configuração da estrutura', () => {
 
     app.analisarParede();
 
-    expect(analiseGeometricaServiceMock.analisar).not.toHaveBeenCalled();
-    expect(app.mensagemAnalise()).toContain('largura da laje também precisa ser informada');
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({ viga: null }));
   });
 
   it('deve adotar C25 quando a largura da viga for informada sem concreto', async () => {
@@ -112,7 +133,7 @@ describe('App: configuração da estrutura', () => {
     app.analisarParede();
 
     expect(analiseGeometricaServiceMock.analisar).not.toHaveBeenCalled();
-    expect(app.mensagemAnalise()).toContain('informe também seu comprimento e sua largura');
+    expect(app.mensagemAnalise()).toContain('informe sua profundidade');
   });
 
   it('deve remover somente os dados da viga e aceitar a análise da parede', async () => {

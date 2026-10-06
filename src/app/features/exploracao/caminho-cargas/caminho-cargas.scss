@@ -2,6 +2,11 @@
 .explorador > header { display: flex; justify-content: space-between; gap: 2rem; align-items: end; }
 .explorador h3, .explorador h4 { margin: .2rem 0; }
 .explorador header > p { max-width: 32rem; color: #52625d; }
+.seletor-vista { display:flex; flex-shrink:0; gap:.25rem; padding:.2rem; border:1px solid #d6dedb; border-radius:.55rem; background:white; }
+.seletor-vista button { border:0; border-radius:.35rem; padding:.4rem .75rem; background:transparent; color:#42534d; font:inherit; cursor:pointer; }
+.seletor-vista button.ativa { background:#173c35; color:white; }
+.seletor-vista button:disabled { color:#87938e; cursor:not-allowed; }
+.carregando-3d { display:grid; min-height:30rem; place-items:center; border-radius:.75rem; background:#e8f1ee; color:#42534d; }
 .conteudo-explorador { display: grid; grid-template-columns: minmax(20rem, 1.2fr) minmax(18rem, .8fr); gap: 1rem; align-items: start; margin-top: 1rem; }
 .projecao { position: relative; height: 30rem; min-width: 0; border-radius: .75rem; background: linear-gradient(#e8f1ee 0 18%, #f4efe6 18% 100%); overflow: hidden; }
 .elemento { position: absolute; border: 2px solid #53665f; background: #d8c6a8; color: #26332f; cursor: pointer; font: inherit; font-weight: 700; transition: .15s; }
@@ -42,4 +47,4 @@
 .painel-rastreabilidade dl { display: grid; grid-template-columns: 7rem 1fr; gap: .4rem; margin: .7rem 0 0; font-size: .85rem; }
 .painel-rastreabilidade dt { font-weight: 700; }
 .painel-rastreabilidade dd { margin: 0; }
-@media (max-width: 800px) { .conteudo-explorador { grid-template-columns: 1fr; } .projecao { height: 24rem; } .painel-rastreabilidade { max-height: 24rem; } .explorador > header { display: block; } }
+@media (max-width: 800px) { .conteudo-explorador { grid-template-columns: 1fr; } .projecao { height: 24rem; } .carregando-3d { min-height:24rem; } .painel-rastreabilidade { max-height: 24rem; } .explorador > header { display: flex; align-items:center; gap:.75rem; } }

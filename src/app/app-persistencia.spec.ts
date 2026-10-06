@@ -115,7 +115,7 @@ describe('App: persistência de projetos', () => {
     fixture.detectChanges();
 
     expect(app.formularioDimensoes.controls.viga.getRawValue()).toEqual(expect.objectContaining({
-      largura: 30, fck: 25, comprimentoLaje: 4, larguraLaje: 3, espessuraLaje: 10,
+      largura: 30, fck: 25, comprimentoLaje: 8, larguraLaje: 3, espessuraLaje: 10,
     }));
     expect(app.formularioDimensoes.controls.pilar.getRawValue()).toEqual(expect.objectContaining({
       incluir: true, alturaLivre: 2.8, menorDimensao: 19,
@@ -136,7 +136,7 @@ describe('App: persistência de projetos', () => {
     app.salvarProjeto({ projeto, recemCriado: false });
     expect(perfisLocaisServiceMock.salvarVersao).toHaveBeenCalledWith(projeto, expect.objectContaining({
       valores: expect.objectContaining({
-        viga: expect.objectContaining({ largura: 30, espessuraLaje: 10 }),
+        viga: expect.objectContaining({ largura: 30, comprimentoLaje: 8, espessuraLaje: 10 }),
         pilar: expect.objectContaining({ incluir: true, alturaLivre: 2.8 }),
       }),
       aberturas: [expect.objectContaining({ largura: 1.2, centroHorizontal: 2 })],

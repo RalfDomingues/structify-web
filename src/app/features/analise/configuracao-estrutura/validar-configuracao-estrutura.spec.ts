@@ -10,12 +10,20 @@ describe('validacoes da configuracao estrutural', () => {
     return formulario;
   }
 
-  it('deve exigir as duas dimensoes horizontais da laje de concreto', () => {
+  it('deve ignorar o comprimento legado da laje que agora acompanha a parede', () => {
     const formulario = valoresValidos();
     formulario.controls.viga.patchValue({ comprimentoLaje: 4 });
 
     expect(validarConfiguracaoLaje(formulario.getRawValue(), false))
-      .toContain('largura da laje também precisa ser informada');
+      .toBe('');
+  });
+
+  it('deve exigir profundidade quando a laje tem espessura ou carga configurada', () => {
+    const formulario = valoresValidos();
+    formulario.controls.viga.patchValue({ espessuraLaje: 10 });
+
+    expect(validarConfiguracaoLaje(formulario.getRawValue(), false))
+      .toContain('profundidade para dentro da fachada');
   });
 
   it('deve exigir profundidade e espessura do piso de madeira em conjunto', () => {

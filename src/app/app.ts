@@ -88,6 +88,10 @@ export class App implements OnInit {
   );
   protected readonly mensagemAberturas = this.editorAberturas.mensagemAberturas;
   protected readonly secaoAberturasAberta = this.editorAberturas.secaoAberturasAberta;
+  protected readonly preverPosicaoAbertura = (indice: number, centro: number, base: number) =>
+    this.editorAberturas.preverPosicaoAbertura(indice, centro, base);
+  protected readonly podeInserirAberturaNoPonto = (evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }) =>
+    this.editorAberturas.podeInserirAberturaNoPonto(evento);
   private readonly projetos = new ProjetosEditor(
     this.perfisLocaisService, this.formularioDimensoes, () => this.revisaoFormulario,
     (conteudo, recalcular) => this.restaurarRascunho(conteudo, recalcular),
@@ -136,16 +140,21 @@ export class App implements OnInit {
     for (const campo of ['comprimento', 'unidadeComprimento', 'altura', 'unidadeAltura'] as const) {
       const controle: AbstractControl = this.formularioDimensoes.controls[campo];
       controle.valueChanges.subscribe(() => {
+        if (campo === 'comprimento' || campo === 'unidadeComprimento') this.sincronizarComprimentoLaje();
         this.aberturas.controls.forEach((_, indice) => this.editorAberturas.revalidarPosicaoAbertura(indice));
       });
     }
     this.formularioDimensoes.controls.codigoMaterial.valueChanges.subscribe(() => {
-			if (this.paredeDeMadeiraSelecionada()) {
-				this.formularioDimensoes.controls.viga.reset({ unidadeLargura: 'cm',
-					unidadeComprimentoLaje: 'm', unidadeLarguraLaje: 'm', unidadeEspessuraLaje: 'cm' },
-					{ emitEvent: false });
-				this.formularioDimensoes.controls.pilar.patchValue({ incluir: false }, { emitEvent: false });
-			}
+      if (this.paredeDeMadeiraSelecionada()) {
+        this.formularioDimensoes.controls.viga.reset({
+          unidadeLargura: 'cm',
+          unidadeComprimentoLaje: 'm',
+          unidadeLarguraLaje: 'm',
+          unidadeEspessuraLaje: 'cm',
+        }, { emitEvent: false });
+        this.formularioDimensoes.controls.pilar.patchValue({ incluir: false }, { emitEvent: false });
+      }
+      this.sincronizarComprimentoLaje();
       this.aberturas.controls.forEach((_, indice) => this.editorAberturas.revalidarPosicaoAbertura(indice));
     });
     for (const campo of ['incluir', 'menorDimensao', 'unidadeMenorDimensao'] as const) {
@@ -157,9 +166,11 @@ export class App implements OnInit {
     for (const campo of ['comprimentoLaje', 'larguraLaje', 'espessuraLaje', 'unidadeEspessuraLaje'] as const) {
       const controle: AbstractControl = this.formularioDimensoes.controls.viga.controls[campo];
       controle.valueChanges.subscribe(() => {
+        if (campo === 'larguraLaje') this.sincronizarComprimentoLaje();
         this.aberturas.controls.forEach((_, indice) => this.editorAberturas.revalidarPosicaoAbertura(indice));
       });
     }
+    this.sincronizarComprimentoLaje();
     this.carregarMateriais();
   }
 
@@ -301,6 +312,7 @@ export class App implements OnInit {
   private restaurarRascunho(rascunho: ConteudoProjeto, recalcular: boolean): void {
     this.aberturas.clear({ emitEvent: false });
     this.formularioDimensoes.reset({ ...rascunho.valores, aberturas: [] }, { emitEvent: false });
+    this.sincronizarComprimentoLaje();
     rascunho.aberturas.forEach(abertura => {
       const controle = this.editorAberturas.criarAbertura(abertura.tipo);
       controle.patchValue(abertura, { emitEvent: false });
@@ -312,8 +324,8 @@ export class App implements OnInit {
     this.secaoAberturasAberta.set(rascunho.aberturas.length > 0);
     const viga = rascunho.valores.viga;
     this.secaoVigaAberta.set(viga.largura !== null || viga.fck !== null || viga.cargaAdicionalLinear !== null);
-    this.secaoLajeAberta.set(viga.comprimentoLaje !== null || viga.larguraLaje !== null
-      || viga.espessuraLaje !== null || viga.tipoUsoLaje !== null);
+    this.secaoLajeAberta.set(viga.larguraLaje !== null || viga.espessuraLaje !== null
+      || viga.cargaLajePorArea !== null || viga.tipoUsoLaje !== null);
     this.secaoPilarAberta.set(rascunho.valores.pilar.incluir === true);
     this.resultadoAnalise.set(null);
     this.configuracaoAnalisada.set(null);
@@ -323,6 +335,7 @@ export class App implements OnInit {
   }
 
   protected analisarParede(): void {
+    this.sincronizarComprimentoLaje();
     this.erroAnalise.set(true);
     this.mensagemAnalise.set('');
     const conflitoAberturas = this.mensagemConflitoAberturas();
@@ -546,10 +559,21 @@ export class App implements OnInit {
     const laje = this.formularioDimensoes.controls.viga.getRawValue();
 		if (this.estruturaDeMadeiraSelecionada()) return laje.larguraLaje != null && laje.espessuraLaje != null
 			&& !this.mensagemConfiguracaoLaje();
-    return laje.comprimentoLaje != null
-      && laje.larguraLaje != null
+    return laje.larguraLaje != null
       && laje.espessuraLaje != null
       && !this.mensagemConfiguracaoLaje();
+  }
+
+  private sincronizarComprimentoLaje(): void {
+    if (this.estruturaDeMadeiraSelecionada()) return;
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const viga = this.formularioDimensoes.controls.viga;
+    const comprimento = viga.controls.larguraLaje.value == null || dimensoes.comprimento == null
+      ? null : converterParaMetros(dimensoes.comprimento, dimensoes.unidadeComprimento ?? 'm');
+    if (viga.controls.comprimentoLaje.value !== comprimento)
+      viga.controls.comprimentoLaje.setValue(comprimento, { emitEvent: false });
+    if (viga.controls.unidadeComprimentoLaje.value !== 'm')
+      viga.controls.unidadeComprimentoLaje.setValue('m', { emitEvent: false });
   }
 
   protected alturaLajePercentual(): string {
@@ -619,6 +643,7 @@ export class App implements OnInit {
   }
 
   protected modeloFachadaPreview(): ModeloFachadaPreview {
+    const geometriaEstrutural = this.formularioDimensoes.controls.viga.getRawValue();
     const aberturas = this.aberturasParaVisualizacao().map((abertura) => ({
       ...abertura,
       identificacao: this.identificacaoAbertura(abertura.indiceControle),
@@ -627,6 +652,8 @@ export class App implements OnInit {
     }));
 
     return {
+      contextoProjeto: `${this.projetoAtual()?.id ?? 'novo'}:${this.versaoAtualProjetoId() ?? 'rascunho'}`,
+      avisoEdicao: this.mensagemAberturas(),
       visualizacaoValida: this.visualizacaoParedeValida(),
       paredeMadeira: this.paredeDeMadeiraSelecionada(),
       paredeConcreto: this.paredeDeConcretoSelecionada(),
@@ -641,6 +668,13 @@ export class App implements OnInit {
       espessura: this.espessuraInformada(),
       comprimentoParede: this.comprimentoParedeMetros(),
       alturaParede: this.alturaParedeMetros(),
+      espessuraMetros: converterParaMetros(
+        this.formularioDimensoes.controls.espessura.value ?? 15,
+        this.formularioDimensoes.controls.unidadeEspessura.value ?? 'cm',
+      ),
+      larguraVigaMetros: geometriaEstrutural.largura == null ? 0 : converterParaMetros(geometriaEstrutural.largura, geometriaEstrutural.unidadeLargura ?? 'cm'),
+      profundidadeLajeMetros: geometriaEstrutural.larguraLaje == null ? 0 : converterParaMetros(geometriaEstrutural.larguraLaje, geometriaEstrutural.unidadeLarguraLaje ?? 'm'),
+      espessuraLajeMetros: geometriaEstrutural.espessuraLaje == null ? 0 : converterParaMetros(geometriaEstrutural.espessuraLaje, geometriaEstrutural.unidadeEspessuraLaje ?? 'cm'),
     };
   }
 

@@ -13,6 +13,10 @@ describe('projetar fachada', () => {
     expect(Number.parseFloat(abertura.estilo['bottom'])).toBeCloseTo(100 / 3);
     expect(Number.parseFloat(abertura.estiloZonaReserva['width'])).toBeGreaterThan(25);
     expect(Number.parseFloat(abertura.estiloZonaReserva['height'])).toBeGreaterThan(100 / 3);
+    expect(abertura.reservaElementosLocais?.esquerda).toBeCloseTo(1.1);
+    expect(abertura.reservaElementosLocais?.base).toBeCloseTo(.9);
+    expect(abertura.reservaElementosLocais?.largura).toBeCloseTo(1.8);
+    expect(abertura.reservaElementosLocais?.altura).toBeCloseTo(1.2);
   });
 
   it('não amplia a reserva local de aberturas da parede de madeira', () => {
@@ -22,6 +26,16 @@ describe('projetar fachada', () => {
     }], 3, 3, false);
 
     expect(abertura.estiloZonaReserva).toEqual(abertura.estilo);
+    expect(abertura.reservaElementosLocais).toBeNull();
+  });
+
+  it('não desenha a reserva local quando a abertura excede o limite aplicável', () => {
+    const [abertura] = projetarAberturasFachada([{
+      tipo: 'JANELA', largura: 1.6, altura: 1, quantidade: 1,
+      centroHorizontal: 2, distanciaPiso: 1, indiceControle: 0,
+    }], 4, 3, true);
+
+    expect(abertura.reservaElementosLocais).toBeNull();
   });
 
   it('projeta faixas estruturais preservando posição e largura', () => {

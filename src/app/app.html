@@ -121,6 +121,8 @@
     </section>
 
     <app-fachada-preview class="etapa-visualizacao" [modelo]="modeloFachadaPreview()"
+      [preverPosicaoAbertura]="preverPosicaoAbertura"
+      [podeInserirAberturaNoPonto]="podeInserirAberturaNoPonto"
       (inserirAbertura)="inserirAberturaNaPosicao($event)" (excluirAbertura)="removerAbertura($event)"
       (posicionarAbertura)="definirPosicaoAbertura($event.indice, $event.centro, $event.base)"
       (alterarDimensoes)="aplicarAlteracaoDimensoes($event)" />

@@ -56,6 +56,21 @@ describe('App: geometria e visualização', () => {
     expect(compiled.textContent).toContain('Bloco de concreto');
   });
 
+  it('reflete uma abertura criada no desenho no formulário e no modelo visual', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9 });
+
+    app.inserirAberturaNaPosicao({ tipo: 'JANELA', centroHorizontal: 2, centroVertical: 1.5 });
+    fixture.detectChanges();
+
+    expect(app.aberturas.length).toBe(1);
+    expect(app.modeloFachadaPreview().aberturas[0]).toMatchObject({ centroHorizontal: 2, distanciaPiso: 1.2 });
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.linha-abertura')).toHaveLength(1);
+  });
+
   it('deve preservar o valor digitado e apenas invalidar abertura maior que a parede', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -561,7 +576,7 @@ describe('App: geometria e visualização', () => {
     app.formularioDimensoes.patchValue({
       comprimento: 8,
       altura: 3,
-      viga: { comprimentoLaje: 5, larguraLaje: 3, espessuraLaje: 15, unidadeEspessuraLaje: 'cm' },
+      viga: { larguraLaje: 3, espessuraLaje: 15, unidadeEspessuraLaje: 'cm' },
     });
     fixture.detectChanges();
 
@@ -583,7 +598,7 @@ describe('App: geometria e visualização', () => {
     app.formularioDimensoes.patchValue({
       comprimento: 8,
       altura: 3,
-      viga: { comprimentoLaje: 5, larguraLaje: 3, espessuraLaje: 20, unidadeEspessuraLaje: 'cm' },
+      viga: { larguraLaje: 3, espessuraLaje: 20, unidadeEspessuraLaje: 'cm' },
     });
     app.adicionarAbertura('JANELA');
     app.aberturas.at(0).patchValue({ largura: 1, altura: 1, centroHorizontal: 2, distanciaPiso: 1.75 });

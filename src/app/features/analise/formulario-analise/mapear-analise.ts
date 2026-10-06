@@ -24,16 +24,16 @@ export function mapearAnalise(
 ): { configuracao: ConfiguracaoAnalisada; request: AnaliseGeometricaRequest } {
   const viga = dimensoes.viga;
   const pilar = dimensoes.pilar;
-  const comprimentoLaje = viga.comprimentoLaje == null ? null
-    : converterParaMetros(viga.comprimentoLaje, viga.unidadeComprimentoLaje ?? 'm');
+  const comprimentoParede = converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm');
   const larguraLaje = viga.larguraLaje == null ? null
     : converterParaMetros(viga.larguraLaje, viga.unidadeLarguraLaje ?? 'm');
+  const comprimentoLaje = estruturaMadeira || larguraLaje == null ? null : comprimentoParede;
   const espessuraLaje = viga.espessuraLaje == null ? null
     : converterParaMetros(viga.espessuraLaje, viga.unidadeEspessuraLaje ?? 'cm');
   const possuiViga = viga.largura != null || viga.fck != null;
   const possuiPilar = pilar.incluir === true;
   const configuracao: ConfiguracaoAnalisada = {
-    comprimento: converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm'),
+    comprimento: comprimentoParede,
     altura: converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
     espessura: converterParaMetros(dimensoes.espessura ?? 0, dimensoes.unidadeEspessura ?? 'cm'),
     material: nomeMaterial,

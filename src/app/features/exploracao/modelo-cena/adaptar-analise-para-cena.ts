@@ -45,6 +45,9 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
       rotulo: quantidadePaineis === 1 ? configuracao.material : `Painel ${indice + 1} · ${formatar(painel?.comprimento ?? configuracao.comprimento)} m`,
       rotuloCurto: quantidadePaineis >= 8 ? `P${indice + 1}` : undefined,
       posicao: { x: xPainel, y: 18, largura: Math.max(.35, larguraPainelVisual), altura: 50 },
+      geometriaEspacial: { x: inicioPainel, y: 0,
+        z: -configuracao.espessura / 2, comprimento: fimPainel - inicioPainel,
+        altura: configuracao.altura, profundidade: configuracao.espessura, esquematica: false },
       resultados: montarResultadosParede(configuracao, analise, inicioPainel, fimPainel,
         quantidadePaineis > 1, painel?.resultadoVedacaoMadeira, materiaisPorPainel[indice], cargaAlvenariaPainel),
     });
@@ -61,15 +64,25 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
   const pilares = distribuicao?.pilares ?? [];
   pilares.forEach((pilarDistribuido) => {
     const pilar = pilarDistribuido.resultadoPilar;
+    const dimensaoLongitudinalPilar = pilarDistribuido.dimensaoLongitudinal ?? pilar?.maiorDimensao ?? .15;
     const inicioPilar = pilarDistribuido.inicioHorizontal
-      ?? Math.max(0, pilarDistribuido.posicaoLongitudinal - (pilarDistribuido.dimensaoLongitudinal ?? .15) / 2);
+      ?? Math.max(0, pilarDistribuido.posicaoLongitudinal - dimensaoLongitudinalPilar / 2);
     const fimPilar = pilarDistribuido.fimHorizontal
-      ?? Math.min(configuracao.comprimento, pilarDistribuido.posicaoLongitudinal + (pilarDistribuido.dimensaoLongitudinal ?? .15) / 2);
+      ?? Math.min(configuracao.comprimento, pilarDistribuido.posicaoLongitudinal + dimensaoLongitudinalPilar / 2);
+    const inicioPilar3d = pilarDistribuido.inicioHorizontal ?? pilarDistribuido.posicaoLongitudinal - dimensaoLongitudinalPilar / 2;
+    const comprimentoPilar3d = pilarDistribuido.inicioHorizontal != null && pilarDistribuido.fimHorizontal != null
+      ? pilarDistribuido.fimHorizontal - pilarDistribuido.inicioHorizontal : dimensaoLongitudinalPilar;
     elementos.push({ id: `pilar-${pilarDistribuido.indice}`, tipo: pilar ? 'PILAR' : 'APOIO',
       rotulo: pilar ? `Pilar ${pilarDistribuido.indice}` : `Apoio ${pilarDistribuido.indice}`,
       rotuloCurto: quantidadePaineis >= 8 ? `${pilar ? 'Pi' : 'A'}${pilarDistribuido.indice}` : undefined,
       posicao: { x: 8 + inicioPilar / configuracao.comprimento * 84, y: 18,
         largura: Math.max(.8, (fimPilar - inicioPilar) / configuracao.comprimento * 84), altura: 50 },
+      geometriaEspacial: pilar ? { x: inicioPilar3d, y: 0, z: -pilar.maiorDimensao / 2,
+        comprimento: Math.max(0.08, comprimentoPilar3d), altura: pilar.alturaLivre,
+        profundidade: pilar.menorDimensao, esquematica: false }
+        : { x: inicioPilar, y: 0, z: -configuracao.espessura / 2,
+          comprimento: Math.max(0.12, fimPilar - inicioPilar), altura: 0.12,
+          profundidade: 0.12, esquematica: true },
       resultados: pilar ? criarResultadosPilar(pilar, pilarDistribuido.paineisConectados, pilarDistribuido.indice, analise) : [resultado(
         'Posição proposta', formatarDimensaoLinear(pilarDistribuido.posicaoLongitudinal), 'GEOMETRIA', 'NAO_VERIFICADO',
         `Painéis conectados: ${pilarDistribuido.paineisConectados.join(' e ')}.`, distribuicao?.memoriaCalculo ?? 'Apoio nas extremidades do painel.',

@@ -1,10 +1,15 @@
 <section class="explorador" aria-labelledby="titulo-caminho-cargas">
   <header>
     <div><p class="rotulo">Transformação técnica</p><h3 id="titulo-caminho-cargas">Caminho de cargas da análise</h3></div>
-    <p>Selecione um elemento para relacionar entradas, resultados e limites.</p>
+    <div class="seletor-vista" role="group" aria-label="Vista do caminho de cargas">
+      <button type="button" [class.ativa]="vista() === '2D'" [attr.aria-pressed]="vista() === '2D'" (click)="selecionarVista('2D')">2D</button>
+      <button type="button" [class.ativa]="vista() === '3D'" [attr.aria-pressed]="vista() === '3D'"
+        [disabled]="!vista3dDisponivel()" (click)="selecionarVista('3D')">3D</button>
+    </div>
   </header>
   <div class="conteudo-explorador">
-    <div class="projecao" role="group" aria-label="Projeção esquemática do caminho de cargas">
+    @if (vista() === '2D') {
+    <div class="projecao" role="group" aria-label="Projeção esquemática 2D do caminho de cargas">
       @for (elemento of cena().elementos; track elemento.id) {
         <button type="button" class="elemento" [class.selecionado]="elementoSelecionado()?.id === elemento.id"
           [attr.data-tipo]="elemento.tipo" [attr.data-id]="elemento.id" [attr.aria-label]="elemento.rotulo" [style.left.%]="elemento.posicao.x" [style.top.%]="elemento.posicao.y"
@@ -16,6 +21,14 @@
         </button>
       }
     </div>
+    } @else {
+      @defer (when vista() === '3D') {
+        <app-vista-cargas-3d [cena]="cena()" [configuracao]="configuracao()" [elementoSelecionadoId]="idSelecionadoEfetivo()"
+          (selecionarElemento)="selecionar($event)" />
+      } @placeholder {
+        <div class="carregando-3d" role="status">Carregando visualização 3D…</div>
+      }
+    }
     @if (elementoSelecionado(); as elemento) {
       <aside class="painel-rastreabilidade" aria-live="polite">
         <p class="rotulo">Elemento selecionado</p><h4>{{ elemento.rotulo }}</h4>
