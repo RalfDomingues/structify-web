@@ -4,12 +4,13 @@
 .secao-objeto > summary::-webkit-details-marker { display: none; }
 .cabecalho-secao-recolhivel { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .cabecalho-secao-recolhivel h3 { margin-bottom: .2rem; }
+.titulo-com-ajuda-secao { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
 .indicador-expansao { color: var(--azul); font-size: 1.5rem; }
 .secao-objeto[open] > summary .indicador-expansao { transform: rotate(180deg); }
 .conteudo-secao-recolhivel { padding-top: 1rem; }
 .texto-apoio { margin-bottom: 0; color: var(--texto-suave); font-size: .88rem; line-height: 1.5; }
 .grade-viga, .grade-laje { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; margin-top: .9rem; }
-.secao-pilar .grade-viga { row-gap: 1.15rem; margin-bottom: 1.5rem; }
+.secao-pilar .grade-viga { row-gap: 1.15rem; margin-bottom: .25rem; }
 .campo-medida { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem; gap: .45rem; }
 .campo-medida mat-form-field { min-width: 0; }
 .campo-carga-laje { grid-column: 1 / -1; }
@@ -20,6 +21,7 @@
 .botao-ajuda { width: 1.45rem; height: 1.45rem; padding: 0; background: transparent; }
 .campo-com-ajuda { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .45rem; }
 .acao-remover { margin-top: .5rem; color: #92352d; }
+.secao-laje .acao-remover { margin-top: 1.1rem; }
 .mensagem { margin: .8rem 0 0; padding: .75rem .9rem; border-radius: .45rem; font-size: .88rem; font-weight: 650; }
 .mensagem-alerta { border-left: .22rem solid #b98719; background: var(--alerta-fundo); color: var(--alerta); }
 @media (max-width: 760px) { .grade-viga, .grade-laje { grid-template-columns: 1fr; } }

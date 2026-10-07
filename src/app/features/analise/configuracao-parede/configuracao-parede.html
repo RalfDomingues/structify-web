@@ -4,7 +4,7 @@
     <mat-select formControlName="codigoMaterial" aria-label="Sistema construtivo e material">
       @for (material of materiais(); track material.codigo) {
         <mat-option [value]="material.codigo">
-          {{ material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA' ? 'Madeira — ' : 'Alvenaria — ' }}{{ material.nome }}
+          {{ material.codigo === 'TABUA_E_MATA_JUNTA' ? 'Madeira — tábuas e mata-juntas' : 'Alvenaria — ' + material.nome }}
         </mat-option>
       }
     </mat-select>
@@ -47,7 +47,7 @@
     </div>
     <div class="campo-medida">
       <mat-form-field appearance="outline">
-        <mat-label>Espessura da parede</mat-label>
+        <mat-label>Espessura</mat-label>
         <input matInput type="number" min="0.1" step="0.1" formControlName="espessura" />
         @if (formulario().controls.espessura.touched && formulario().controls.espessura.invalid) {
           <mat-error>{{ mensagemCampo('espessura') }}</mat-error>

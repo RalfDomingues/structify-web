@@ -45,12 +45,14 @@ describe('CaminhoCargasComponent', () => {
     expect(painel?.textContent).toContain('Viga biapoiada');
     expect(painel?.textContent).toContain('Momento máximo');
     expect(painel?.textContent).toContain('Melo (2013)');
-    expect(painel?.textContent).toContain('Hipótese');
+    expect(painel?.textContent).not.toContain('Hipótese');
+    expect(painel?.textContent).not.toContain('As informações seguem a mesma ordem');
     expect(painel?.textContent).toContain('Viga biapoiada');
     expect(painel?.textContent).toContain('Identificação');
     expect(painel?.textContent).toContain('Regra ou memória');
     expect(painel?.querySelector('.resultado-principal')).toBeTruthy();
-    expect(painel?.textContent).toContain('Não verificado quanto à capacidade resistente');
+    expect(painel?.textContent).not.toContain('Verificação');
+    expect(painel?.textContent).not.toContain('Não verificado quanto à capacidade resistente');
     expect([...painel!.querySelectorAll('.grupo-resultados summary.titulo-grupo-resultados')].map((titulo) => titulo.textContent)).toEqual([
       'Geometria', 'Quantitativos', 'Cargas e efeitos na peça — abrir detalhes',
     ]);
@@ -72,7 +74,7 @@ describe('CaminhoCargasComponent', () => {
       .toContain('Sem referência externa específica para este resultado geométrico');
   });
 
-  it('deve manter visíveis os limites das hipóteses sem apresentar aprovação estrutural', () => {
+  it('deve ocultar os campos de hipótese e verificação em todos os elementos', () => {
     const fixture = TestBed.createComponent(CaminhoCargasComponent);
     const casos = [
       { id: 'alvenaria', rotulo: 'Parede de alvenaria', confiabilidade: 'Referência bruta fora da faixa de esbeltez',
@@ -105,7 +107,9 @@ describe('CaminhoCargasComponent', () => {
       const painel = (fixture.nativeElement as HTMLElement).querySelector('.painel-rastreabilidade')!;
       painel.querySelector('article details summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       fixture.detectChanges();
-      expect(painel.textContent).toContain('Não verificado quanto à capacidade resistente');
+      expect(painel.textContent).not.toContain('Hipótese');
+      expect(painel.textContent).not.toContain('Verificação');
+      expect(painel.textContent).not.toContain('Não verificado quanto à capacidade resistente');
       expect(painel.textContent).toContain(caso.confiabilidade);
       expect(painel.textContent).toContain(caso.limitacao);
     }

@@ -21,7 +21,7 @@ describe('App', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('Configure. Visualize. Compreenda.');
-    expect(compiled.textContent).toContain('Uso educacional e preliminar');
+    expect(compiled.querySelector('.ajuda-pagina')).toBeNull();
     expect(compiled.textContent).toContain('Análise preliminar de paredes');
     expect(compiled.querySelector<HTMLFormElement>('.fluxo-analise')?.noValidate).toBe(true);
   });
@@ -532,7 +532,7 @@ describe('App', () => {
 				expect(valor.viga.larguraLaje).toBe(3);
 				expect(valor.viga.espessuraLaje).toBe(2.5);
 			} else {
-				expect(valor.viga.largura).toBe(45);
+				expect(valor.viga.largura).toBe(60);
 				expect(valor.viga.cargaLajePorArea).toBe(4);
 			}
 		}
@@ -545,7 +545,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
       .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
-    const valoresEsperados = ['8', '2.8', '9', '19', '45', '', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
+    const valoresEsperados = ['8', '2.8', '9', '19', '60', '', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
 
     for (let clique = 0; clique < 3; clique++) {
       botao?.click();

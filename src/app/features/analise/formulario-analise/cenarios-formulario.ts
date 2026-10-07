@@ -35,7 +35,7 @@ export function criarCenarioDemonstracao(codigoMaterial: string) {
       altura: 2.8, unidadeAltura: 'm' as const,
       espessura: madeira ? 10 : 9, unidadeEspessura: 'cm' as const, codigoMaterial,
       viga: {
-        largura: madeira ? null : 45, unidadeLargura: 'cm' as const, fck: madeira ? null : 25,
+        largura: madeira ? null : 60, unidadeLargura: 'cm' as const, fck: madeira ? null : 25,
         cargaLajePorArea: madeira ? null : 4, comprimentoLaje: madeira ? null : 8,
         unidadeComprimentoLaje: 'm' as const, larguraLaje: madeira ? 3 : 2,
         unidadeLarguraLaje: 'm' as const, espessuraLaje: madeira ? 2.5 : 10,

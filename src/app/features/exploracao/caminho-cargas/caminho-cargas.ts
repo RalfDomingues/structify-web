@@ -39,8 +39,4 @@ export class CaminhoCargasComponent {
     return /\b(?:ABNT|NBR|SINAPI|Melo|Rebello|Pinheiro|Giongo|Di Pietro)\b|\(\d{4}\)/i.test(fonte)
       ? fonte : 'Sem referência externa específica para este resultado geométrico.';
   }
-  protected nomeEstado(estado: string): string {
-    return ({ NAO_VERIFICADO: 'Não verificado quanto à capacidade resistente', ATENDIDO: 'Atendido',
-      NAO_ATENDIDO: 'Não atendido', NAO_SE_APLICA: 'Não se aplica' } as Record<string, string>)[estado] ?? estado;
-  }
 }
