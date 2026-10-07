@@ -69,9 +69,23 @@ type MenuContexto3d =
       <span
         >Arraste portas e janelas para mover. Use a alça no canto para redimensionar. Arraste o
         fundo para orbitar; botão direito na parede para inserir; Shift + arraste para mover a
-        vista; roda para zoom.</span
+        vista; roda para zoom. Selecione uma abertura na lista para mover com as setas ou excluir
+        com Delete.</span
       >
     </div>
+    @if (modelo().aberturas.length) {
+      <div class="lista-aberturas" role="group" aria-label="Aberturas da parede 3D" (keydown)="teclado($event)">
+        @for (abertura of modelo().aberturas; track abertura.indiceControle) {
+          <button
+            type="button"
+            [attr.aria-pressed]="aberturaSelecionada() === abertura.indiceControle"
+            (click)="selecionarAbertura(abertura.indiceControle)"
+          >
+            {{ abertura.identificacao }}
+          </button>
+        }
+      </div>
+    }
     <div
       class="palco"
       (keydown)="teclado($event)"
@@ -188,6 +202,17 @@ type MenuContexto3d =
         color: #52625d;
         font-size: 0.75rem;
         line-height: 1.35;
+      }
+      .lista-aberturas {
+        display: flex;
+        gap: 0.4rem;
+        overflow-x: auto;
+        padding: 0 0.1rem 0.65rem;
+      }
+      .lista-aberturas button[aria-pressed='true'] {
+        border-color: #173c35;
+        background: #173c35;
+        color: #fff;
       }
       .palco {
         position: relative;
@@ -379,6 +404,11 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   protected escolherFerramenta(tipo: TipoAbertura): void {
     this.ferramenta.set(this.ferramenta() === tipo ? null : tipo);
   }
+  protected selecionarAbertura(indice: number): void {
+    this.aberturaSelecionada.set(indice);
+    this.aplicarSelecao();
+    this.renderizar();
+  }
   protected aberturaAtiva(): ModeloFachadaPreview['aberturas'][number] | null {
     const indice = this.aberturaSelecionada();
     return indice === null
@@ -492,6 +522,13 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     if (event.key === 'Escape' && this.gesto) {
       event.preventDefault();
       this.cancelarGesto();
+      return;
+    }
+    if (event.key === 'Escape' && this.aberturaSelecionada() !== null) {
+      event.preventDefault();
+      this.aberturaSelecionada.set(null);
+      this.aplicarSelecao();
+      this.renderizar();
       return;
     }
     const i = this.aberturaSelecionada();

@@ -161,6 +161,7 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
   private readonly raycaster = new THREE.Raycaster();
   private readonly ponteiro = new THREE.Vector2();
   private pontoInicial: { x: number; y: number } | null = null;
+  private cameraConfigurada = false;
   private readonly malhasSelecionaveis: THREE.Object3D[] = [];
   protected falhaRenderizacao = false;
   protected elementosEspaciais(): ElementoCena[] {
@@ -271,7 +272,10 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       else if (elemento.tipo === 'ABERTURA') this.adicionarContornoAbertura(elemento, geometria);
       else this.adicionarVolume(elemento, geometria);
     }
-    this.posicionarCamera();
+    if (!this.cameraConfigurada) {
+      this.posicionarCamera();
+      this.cameraConfigurada = true;
+    }
     this.aplicarSelecao(untracked(() => this.elementoSelecionadoId()));
     this.renderizar();
   }

@@ -90,6 +90,27 @@ describe('FachadaPreviewComponent', () => {
     expect(emitirExclusao).toHaveBeenCalledWith(0);
   });
 
+  it('permite selecionar e mover uma abertura 3D pelo teclado sem usar o canvas', async () => {
+    const fixture = criarComponente();
+    const emitirPosicao = vi.spyOn(fixture.componentInstance.posicionarAbertura, 'emit');
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const botao = fixture.nativeElement.querySelector('.lista-aberturas button') as HTMLButtonElement;
+    botao.click();
+    fixture.detectChanges();
+    expect(botao.getAttribute('aria-pressed')).toBe('true');
+
+    botao.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(emitirPosicao).toHaveBeenCalledWith({ indice: 0, centro: 2.01, base: 0 });
+
+    botao.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(botao.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('deve emitir a intenção de mover uma abertura pelo teclado', () => {
     const fixture = criarComponente();
     const emitir = vi.spyOn(fixture.componentInstance.posicionarAbertura, 'emit');
