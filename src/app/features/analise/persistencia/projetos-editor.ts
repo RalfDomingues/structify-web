@@ -87,19 +87,30 @@ export class ProjetosEditor {
     });
   }
 
-  carregarVersao(versao: VersaoProjeto): void {
+  carregarVersao(versao: VersaoProjeto, aoCarregar: () => void = () => {}): void {
     const projeto = this.projetoSelecionado;
     if (!projeto || projeto.id !== versao.cenarioId || !validarSnapshotProjeto(versao.snapshot)) return;
+    const carregamento = ++this.sequenciaCarregamento;
     this.service.selecionarVersao(projeto, versao.id).subscribe({
       next: selecionada => {
-        if (this.projetoAtivoId !== projeto.id) return;
+        if (this.projetoAtivoId !== projeto.id || carregamento !== this.sequenciaCarregamento) return;
+        if (selecionada.id !== versao.id || selecionada.cenarioId !== projeto.id
+          || !validarSnapshotProjeto(selecionada.snapshot)) {
+          this.estadoSalvar.set('erro');
+          this.mensagem('A versão retornada contém dados incompatíveis e não foi carregada.');
+          return;
+        }
         this.versaoBaseId = selecionada.id;
         this.restaurarVersao(selecionada.snapshot);
         removerRascunhoProjeto(projeto.id);
         this.alteracoesNaoSalvas.set(false);
         this.estadoSalvar.set('ocioso');
+        aoCarregar();
       },
-      error: () => this.mensagem('Não foi possível abrir esta versão salva.'),
+      error: () => {
+        if (this.projetoAtivoId === projeto.id && carregamento === this.sequenciaCarregamento)
+          this.mensagem('Não foi possível abrir esta versão salva.');
+      },
     });
   }
 

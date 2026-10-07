@@ -210,8 +210,7 @@ export class App implements OnInit {
 
   protected abrirVersao(versao: VersaoProjeto): void {
     if (this.alteracoesNaoSalvas() && !globalThis.confirm('Há alterações não salvas. Descartar e abrir esta versão?')) return;
-    this.versaoAtualProjetoId.set(versao.id);
-    this.projetos.carregarVersao(versao);
+    this.projetos.carregarVersao(versao, () => this.versaoAtualProjetoId.set(versao.id));
   }
 
   private atualizarHistorico(): void {

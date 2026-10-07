@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder } from '@angular/forms';
-import { Subject, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
-import { PerfisLocaisService, ProjetoLocal } from '../../../core/api/perfis-locais.service';
+import { PerfisLocaisService, ProjetoLocal, VersaoProjeto } from '../../../core/api/perfis-locais.service';
+import { valoresFormularioLimpo } from '../formulario-analise/cenarios-formulario';
 import { criarFormularioAnalise } from '../formulario-analise/formulario-analise';
 import { removerRascunhoProjeto } from './rascunhos-projeto';
 import { ProjetosEditor } from './projetos-editor';
@@ -52,5 +53,60 @@ describe('ProjetosEditor', () => {
     editor.salvar({ projeto, recemCriado: false });
 
     expect(editor.estadoSalvar()).toBe('conflito');
+  });
+
+  it('ignora resposta antiga ao abrir duas versões em sequência', () => {
+    const versao = (id: string, comprimento: number): VersaoProjeto => ({
+      id, cenarioId: projeto.id, numeroVersao: comprimento, versaoPaiId: null,
+      autorId: projeto.usuarioId, formatoVersao: 1, criadoEm: '',
+      snapshot: { schemaVersion: 1, valores: { ...valoresFormularioLimpo('BLOCO_CERAMICO'),
+        comprimento }, aberturas: [] },
+    });
+    const primeira = versao('primeira', 5);
+    const segunda = versao('segunda', 6);
+    const respostas = new Map([
+      [primeira.id, new Subject<VersaoProjeto>()],
+      [segunda.id, new Subject<VersaoProjeto>()],
+    ]);
+    const service = {
+      obterVersaoAtual: vi.fn().mockReturnValue(of(versao('base', 4))),
+      selecionarVersao: vi.fn().mockImplementation((_: ProjetoLocal, id: string) => respostas.get(id)!.asObservable()),
+    } as unknown as PerfisLocaisService;
+    const comprimentos: Array<number | null> = [];
+    const confirmadas: string[] = [];
+    const editor = new ProjetosEditor(service, criarFormularioAnalise(new FormBuilder()), () => 0,
+      conteudo => comprimentos.push(conteudo.valores.comprimento), () => {}, () => {});
+    editor.selecionar(projeto);
+    editor.carregarVersao(primeira, () => confirmadas.push('primeira'));
+    editor.carregarVersao(segunda, () => confirmadas.push('segunda'));
+    respostas.get('segunda')!.next(segunda);
+    respostas.get('primeira')!.next(primeira);
+
+    expect(comprimentos).toEqual([4, 6]);
+    expect(confirmadas).toEqual(['segunda']);
+  });
+
+  it('mantém a versão exibida quando a API retorna um snapshot incompatível', () => {
+    const base: VersaoProjeto = {
+      id: 'base', cenarioId: projeto.id, numeroVersao: 1, versaoPaiId: null,
+      autorId: projeto.usuarioId, formatoVersao: 1, criadoEm: '',
+      snapshot: { schemaVersion: 1, valores: valoresFormularioLimpo('BLOCO_CERAMICO'), aberturas: [] },
+    };
+    const service = {
+      obterVersaoAtual: vi.fn().mockReturnValue(of(base)),
+      selecionarVersao: vi.fn().mockReturnValue(of({ ...base, snapshot: { schemaVersion: 2, paredes: [] } })),
+    } as unknown as PerfisLocaisService;
+    const restaurar = vi.fn();
+    const mensagem = vi.fn();
+    const confirmar = vi.fn();
+    const editor = new ProjetosEditor(service, criarFormularioAnalise(new FormBuilder()), () => 0,
+      restaurar, mensagem, () => {});
+    editor.selecionar(projeto);
+    editor.carregarVersao(base, confirmar);
+
+    expect(restaurar).toHaveBeenCalledTimes(1);
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(editor.estadoSalvar()).toBe('erro');
+    expect(mensagem).toHaveBeenCalledWith(expect.stringContaining('incompatíveis'));
   });
 });
