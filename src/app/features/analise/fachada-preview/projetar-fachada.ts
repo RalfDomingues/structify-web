@@ -1,5 +1,5 @@
 import { AberturaRequest, TipoAbertura } from '../../../core/api/analise-geometrica.models';
-import { criarRetanguloAbertura, reservarElementosLocais } from '../geometria-aberturas/geometria-aberturas';
+import { criarRetanguloAbertura, elementosLocaisAplicaveis, reservarElementosLocais } from '../geometria-aberturas/geometria-aberturas';
 
 export interface AberturaPosicionada extends AberturaRequest {
   indiceControle: number;
@@ -12,6 +12,7 @@ export interface AberturaFachadaVisual {
   altura: number;
   centroHorizontal: number;
   distanciaPiso: number;
+  reservaElementosLocais: { esquerda: number; base: number; largura: number; altura: number } | null;
   estiloZonaReserva: Record<string, string>;
   estilo: Record<string, string>;
 }
@@ -33,6 +34,8 @@ export interface AberturaFachadaPreview extends AberturaFachadaVisual {
 }
 
 export interface ModeloFachadaPreview {
+  contextoProjeto: string;
+  avisoEdicao: string;
   visualizacaoValida: boolean;
   paredeMadeira: boolean;
   paredeConcreto: boolean;
@@ -47,6 +50,10 @@ export interface ModeloFachadaPreview {
   espessura: string;
   comprimentoParede: number;
   alturaParede: number;
+  espessuraMetros: number;
+  larguraVigaMetros: number;
+  profundidadeLajeMetros: number;
+  espessuraLajeMetros: number;
 }
 
 export function projetarAberturasFachada(
@@ -86,6 +93,9 @@ export function projetarAberturasFachada(
       altura: abertura.altura,
       centroHorizontal,
       distanciaPiso,
+      reservaElementosLocais: elementosLocaisAplicaveis(retangulo, alvenaria)
+        ? { esquerda: reserva.esquerda, base: reserva.base, largura: reserva.largura, altura: reserva.altura }
+        : null,
       estiloZonaReserva: {
         width: `${reserva.largura / comprimentoParede * 100}%`,
         height: `${reserva.altura / alturaParede * 100}%`,

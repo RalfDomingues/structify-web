@@ -32,6 +32,17 @@ describe('ConfiguracaoEstruturaComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Primeira viga de concreto armado');
   });
 
+  it('deve mostrar o comprimento integral da parede sem permitir editar o comprimento da laje', () => {
+    const fixture = criarFixture();
+    const formulario = fixture.componentInstance.formulario();
+    formulario.patchValue({ comprimento: 8, unidadeComprimento: 'm',
+      viga: { larguraLaje: 2, unidadeLarguraLaje: 'm', espessuraLaje: 10 } });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Comprimento da laje (igual à parede): 8 m');
+    expect((fixture.nativeElement as HTMLElement).querySelector('[formControlName="comprimentoLaje"]')).toBeNull();
+  });
+
   it('deve emitir a remocao da laje para o componente coordenador', () => {
     const fixture = criarFixture();
     const remover = vi.fn();

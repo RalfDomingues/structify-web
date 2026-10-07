@@ -21,10 +21,15 @@ export function adicionarEstruturaConcretoCena(elementos: ElementoCena[], vincul
   vigas.forEach((viga, indice) => {
     const vigaId = `viga-${indice + 1}`;
     const painelId = quantidadePaineis === 1 ? 'parede' : `painel-${indice + 1}`;
-    elementos.push({ id: vigaId, tipo: 'VIGA', rotulo: `Viga ${indice + 1}`,
+    const painelDaViga = analise.distribuicaoEstrutural?.paineis[indice];
+    const elementoViga: ElementoCena = { id: vigaId, tipo: 'VIGA', rotulo: `Viga ${indice + 1}`,
       rotuloCurto: quantidadePaineis >= 8 ? `V${indice + 1}` : undefined,
       posicao: { x: 8 + indice * larguraPainel, y: 70, largura: larguraPainel - .35, altura: 8 },
-      resultados: criarResultadosViga(viga, indice + 1, analise) });
+      geometriaEspacial: { x: painelDaViga?.inicio ?? indice * configuracao.comprimento / Math.max(1, quantidadePaineis),
+        y: -viga.alturaAdotada, z: -viga.largura / 2, comprimento: viga.vao,
+        altura: viga.alturaAdotada, profundidade: viga.largura, esquematica: false },
+      resultados: criarResultadosViga(viga, indice + 1, analise) };
+    elementos.push(elementoViga);
     vinculos.adicionar(painelId, vigaId, 'transfere peso');
     if (possuiLaje) vinculos.adicionar('laje', vigaId, 'transfere carga');
     parcelasCarga.push(...viga.parcelasCarga.map((parcela) => ({
@@ -40,14 +45,14 @@ export function adicionarEstruturaConcretoCena(elementos: ElementoCena[], vincul
 function criarElementoLaje(configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse,
   vigaReferencia: ResultadoViga): ElementoCena {
   const resultados: ResultadoCena[] = [];
-  if (configuracao.comprimentoLaje != null && configuracao.larguraLaje != null) resultados.push(resultado(
+  if (configuracao.larguraLaje != null) resultados.push(resultado(
     'Dimensões da laje', formatarDimensoes(
       { nome: 'Altura', metros: configuracao.espessuraLaje ?? 0 },
-      { nome: 'Largura', metros: configuracao.larguraLaje },
-      { nome: 'Comprimento', metros: configuracao.comprimentoLaje }),
-    'GEOMETRIA', 'NAO_SE_APLICA', 'Espessura × largura × comprimento informados para a laje.',
-    'Dimensões originais convertidas para metros; nenhuma lateral é reconstruída pela área.',
-    'Geometria informada pelo usuário.', 'Faixa de influência simplificada; não representa a geometria completa da laje.'));
+      { nome: 'Profundidade', metros: configuracao.larguraLaje },
+      { nome: 'Comprimento', metros: configuracao.comprimento }),
+    'GEOMETRIA', 'NAO_SE_APLICA', 'Espessura e profundidade informadas; comprimento igual ao da parede.',
+    'A laje acompanha toda a parede; a área usa o comprimento da parede vezes a profundidade informada.',
+    'Geometria informada pelo usuário e comprimento derivado da parede.', 'Representação esquemática, sem detalhamento executivo.'));
   if (configuracao.areaLaje != null && configuracao.espessuraLaje != null) resultados.push(resultado(
     'Volume geométrico de concreto', litros(configuracao.areaLaje * configuracao.espessuraLaje), 'QUANTITATIVO', 'NAO_SE_APLICA',
     `Área ${formatar(configuracao.areaLaje)} m² e espessura ${formatar(configuracao.espessuraLaje)} m.`,
@@ -74,6 +79,14 @@ function criarElementoLaje(configuracao: ConfiguracaoCena, analise: AnaliseGeome
     resultados.push(resultado('Limite resistente', 'Dados insuficientes', 'VERIFICACAO',
       'NAO_VERIFICADO', 'Faixa de 1 m da laje.', limite.perfil, limite.fonte, limite.limitacoes));
   }
+  const dimensoesCompletas = configuracao.comprimento > 0 && configuracao.larguraLaje != null
+    && configuracao.espessuraLaje != null;
   return { id: 'laje', tipo: 'LAJE', rotulo: 'Laje',
-    posicao: { x: 8, y: 2, largura: 84, altura: 12 }, resultados };
+    posicao: { x: 8, y: 2, largura: 84, altura: 12 },
+    ...(dimensoesCompletas ? { geometriaEspacial: {
+      x: 0,
+      y: configuracao.altura - configuracao.espessuraLaje!, z: -configuracao.espessura / 2 - configuracao.larguraLaje!,
+      comprimento: configuracao.comprimento, altura: configuracao.espessuraLaje!,
+      profundidade: configuracao.larguraLaje!, esquematica: true,
+    } } : {}), resultados };
 }

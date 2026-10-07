@@ -3,9 +3,37 @@ import { CenaAnalise } from '../modelo-cena/modelo-cena';
 import { CaminhoCargasComponent } from './caminho-cargas';
 
 describe('CaminhoCargasComponent', () => {
+  it('alterna a vista preservando o elemento e o painel compartilhado', async () => {
+    const fixture = TestBed.createComponent(CaminhoCargasComponent);
+    const cena = criarCena();
+    cena.elementos[0].geometriaEspacial = { x: 0, y: 0, z: -.045, comprimento: 8, altura: 2.8,
+      profundidade: .09, esquematica: false };
+    cena.elementos[1].geometriaEspacial = { x: 0, y: 2.8, z: -.06, comprimento: 8, altura: .36,
+      profundidade: .12, esquematica: false };
+    fixture.componentRef.setInput('cena', cena);
+    fixture.componentRef.setInput('configuracao', configuracaoDemo());
+    fixture.detectChanges();
+
+    const raiz = fixture.nativeElement as HTMLElement;
+    const botaoViga = raiz.querySelector<HTMLButtonElement>('[data-id="viga"]')!;
+    botaoViga.click(); fixture.detectChanges();
+    raiz.querySelector<HTMLButtonElement>('.seletor-vista button:nth-child(2)')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable(); fixture.detectChanges();
+
+    expect(raiz.querySelector('.seletor-vista button:nth-child(2)')?.getAttribute('aria-pressed')).toBe('true');
+    expect(raiz.querySelector('.painel-rastreabilidade h4')?.textContent).toContain('Viga biapoiada');
+    const botaoParede3d = [...raiz.querySelectorAll<HTMLButtonElement>('.lista-elementos-3d button')]
+      .find((botao) => botao.textContent?.includes('Parede'));
+    expect(botaoParede3d).toBeTruthy();
+    botaoParede3d!.click(); fixture.detectChanges();
+    expect(raiz.querySelector('.painel-rastreabilidade h4')?.textContent).toBe('Parede');
+  });
+
   it('deve trocar o painel de rastreabilidade ao selecionar um elemento', async () => {
     const fixture = TestBed.createComponent(CaminhoCargasComponent);
     fixture.componentRef.setInput('cena', criarCena());
+    fixture.componentRef.setInput('configuracao', configuracaoDemo());
     fixture.detectChanges();
 
     const botoes = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.elemento');
@@ -17,12 +45,14 @@ describe('CaminhoCargasComponent', () => {
     expect(painel?.textContent).toContain('Viga biapoiada');
     expect(painel?.textContent).toContain('Momento máximo');
     expect(painel?.textContent).toContain('Melo (2013)');
-    expect(painel?.textContent).toContain('Hipótese');
+    expect(painel?.textContent).not.toContain('Hipótese');
+    expect(painel?.textContent).not.toContain('As informações seguem a mesma ordem');
     expect(painel?.textContent).toContain('Viga biapoiada');
     expect(painel?.textContent).toContain('Identificação');
     expect(painel?.textContent).toContain('Regra ou memória');
     expect(painel?.querySelector('.resultado-principal')).toBeTruthy();
-    expect(painel?.textContent).toContain('Não verificado quanto à capacidade resistente');
+    expect(painel?.textContent).not.toContain('Verificação');
+    expect(painel?.textContent).not.toContain('Não verificado quanto à capacidade resistente');
     expect([...painel!.querySelectorAll('.grupo-resultados summary.titulo-grupo-resultados')].map((titulo) => titulo.textContent)).toEqual([
       'Geometria', 'Quantitativos', 'Cargas e efeitos na peça — abrir detalhes',
     ]);
@@ -36,6 +66,7 @@ describe('CaminhoCargasComponent', () => {
       ...cena.elementos[1].resultados[0].rastreabilidade, fonte: 'Transferência simplificada para as vigas.',
     } }];
     fixture.componentRef.setInput('cena', cena);
+    fixture.componentRef.setInput('configuracao', configuracaoDemo());
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Transferência simplificada para as vigas');
@@ -43,7 +74,7 @@ describe('CaminhoCargasComponent', () => {
       .toContain('Sem referência externa específica para este resultado geométrico');
   });
 
-  it('deve manter visíveis os limites das hipóteses sem apresentar aprovação estrutural', () => {
+  it('deve ocultar os campos de hipótese e verificação em todos os elementos', () => {
     const fixture = TestBed.createComponent(CaminhoCargasComponent);
     const casos = [
       { id: 'alvenaria', rotulo: 'Parede de alvenaria', confiabilidade: 'Referência bruta fora da faixa de esbeltez',
@@ -66,6 +97,7 @@ describe('CaminhoCargasComponent', () => {
       vinculos: [], parcelasCarga: [], elementoInicialSelecionadoId: 'alvenaria',
     };
     fixture.componentRef.setInput('cena', cena);
+    fixture.componentRef.setInput('configuracao', configuracaoDemo());
     fixture.detectChanges();
 
     for (const caso of casos) {
@@ -75,7 +107,9 @@ describe('CaminhoCargasComponent', () => {
       const painel = (fixture.nativeElement as HTMLElement).querySelector('.painel-rastreabilidade')!;
       painel.querySelector('article details summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       fixture.detectChanges();
-      expect(painel.textContent).toContain('Não verificado quanto à capacidade resistente');
+      expect(painel.textContent).not.toContain('Hipótese');
+      expect(painel.textContent).not.toContain('Verificação');
+      expect(painel.textContent).not.toContain('Não verificado quanto à capacidade resistente');
       expect(painel.textContent).toContain(caso.confiabilidade);
       expect(painel.textContent).toContain(caso.limitacao);
     }
@@ -97,4 +131,9 @@ function criarCena(): CenaAnalise {
     vinculos: [{ origemId: 'parede', destinoId: 'viga', rotulo: 'transfere peso' }],
     parcelasCarga: [], elementoInicialSelecionadoId: 'parede',
   };
+}
+
+function configuracaoDemo() {
+  return { comprimento: 8, altura: 2.8, espessura: .09, material: 'Bloco cerâmico', portas: 1, janelas: 2,
+    aberturas: [], comprimentoLaje: 4, larguraLaje: 2, espessuraLaje: .1 };
 }

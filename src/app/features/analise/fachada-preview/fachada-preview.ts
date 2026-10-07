@@ -1,6 +1,7 @@
 import { Component, input, output, signal } from '@angular/core';
 
 import { TipoAbertura } from '../../../core/api/analise-geometrica.models';
+import { EditorFachada3dComponent } from './editor-fachada-3d';
 import type { ModeloFachadaPreview } from './projetar-fachada';
 
 type MenuContextoFachada =
@@ -12,11 +13,15 @@ export interface DimensoesPretendidas { alvo: 'PAREDE' | 'ABERTURA'; indice: num
 
 @Component({
   selector: 'app-fachada-preview',
+  imports: [EditorFachada3dComponent],
   templateUrl: './fachada-preview.html',
   styleUrl: './fachada-preview.scss',
 })
 export class FachadaPreviewComponent {
   readonly modelo = input.required<ModeloFachadaPreview>();
+  readonly preverPosicaoAbertura = input.required<(indice: number, centro: number, base: number) => { centro: number; base: number } | null>();
+  readonly podeInserirAberturaNoPonto = input.required<(evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }) => boolean>();
+  readonly modo3d = signal(false);
 
   readonly inserirAbertura = output<{ tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }>();
   readonly excluirAbertura = output<number>();

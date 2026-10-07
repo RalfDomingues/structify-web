@@ -31,12 +31,23 @@ export interface ResultadoCena {
   interpretacao?: string;
 }
 
+export interface GeometriaEspacialCena {
+  x: number;
+  y: number;
+  z: number;
+  comprimento: number;
+  altura: number;
+  profundidade: number;
+  esquematica: boolean;
+}
+
 export interface ElementoCena {
   id: string;
   tipo: TipoElementoCena;
   rotulo: string;
   rotuloCurto?: string;
   posicao: PosicaoLogicaCena;
+  geometriaEspacial?: GeometriaEspacialCena;
   posicaoRotulo?: { x: number; y: number; externo: boolean };
   resultados: ResultadoCena[];
 }

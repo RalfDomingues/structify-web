@@ -23,7 +23,8 @@ describe('cenarios do formulario', () => {
     const cenario = criarCenarioDemonstracao('BLOCO_CONCRETO');
 
     expect(cenario.valores.viga).toMatchObject({
-      largura: 36, fck: 25, cargaLajePorArea: 4, comprimentoLaje: 4, larguraLaje: 2, espessuraLaje: 10,
+      largura: 60, fck: 25, cargaLajePorArea: 4, comprimentoLaje: 8, larguraLaje: 2, espessuraLaje: 10,
     });
+    expect(cenario.valores.pilar.menorDimensao).toBe(19);
   });
 });

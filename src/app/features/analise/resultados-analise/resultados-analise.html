@@ -73,7 +73,7 @@
       }
 
       @if (cena(); as cena) {
-        <app-caminho-cargas [cena]="cena" />
+        @if (configuracao(); as configuracao) { <app-caminho-cargas [cena]="cena" [configuracao]="configuracao" /> }
       }
 
       <div class="titulo-subsecao"><p class="rotulo">Parede</p><h3>Geometria, materiais e carga de vedação</h3></div>

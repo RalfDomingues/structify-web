@@ -12,16 +12,13 @@ export function validarConfiguracaoLaje(valores: ValoresFormularioAnalise, madei
       return 'Informe a sobrecarga personalizada do piso superior.';
     return '';
   }
-  const possuiComprimento = laje.comprimentoLaje != null;
   const possuiLargura = laje.larguraLaje != null;
   const possuiCarga = laje.cargaLajePorArea != null;
   const possuiEspessura = laje.espessuraLaje != null;
   const possuiUso = laje.tipoUsoLaje != null;
-  if (possuiComprimento && !possuiLargura) return 'A largura da laje também precisa ser informada porque o comprimento foi preenchido.';
-  if (possuiLargura && !possuiComprimento) return 'O comprimento da laje também precisa ser informado porque a largura foi preenchida.';
-  if (possuiCarga && (!possuiComprimento || !possuiLargura)) return 'Para usar a carga da laje no cálculo, informe também seu comprimento e sua largura.';
-  if ((possuiEspessura || possuiUso) && (!possuiComprimento || !possuiLargura)) return 'Para calcular a laje, informe também o comprimento e a largura do trecho apoiado na viga.';
-  if ((possuiComprimento || possuiLargura) && !possuiEspessura && !possuiCarga) return 'Informe a espessura da laje ou uma carga conhecida; caso contrário, apague as dimensões da laje.';
+  if (possuiCarga && !possuiLargura) return 'Para usar a carga da laje no cálculo, informe sua profundidade.';
+  if ((possuiEspessura || possuiUso) && !possuiLargura) return 'Para calcular a laje, informe a profundidade para dentro da fachada.';
+  if (possuiLargura && !possuiEspessura && !possuiCarga) return 'Informe a espessura da laje ou uma carga conhecida; caso contrário, apague as dimensões da laje.';
   const alturaParede = converterParaMetros(valores.altura ?? 0, valores.unidadeAltura ?? 'm');
   const espessuraLaje = converterParaMetros(laje.espessuraLaje ?? 0, laje.unidadeEspessuraLaje ?? 'cm');
   if (possuiEspessura && espessuraLaje > alturaParede) return 'A espessura da laje deve caber dentro da altura total da parede.';

@@ -4,6 +4,30 @@ import { criarResultadosParede } from './resultados-parede';
 import { alocarMaterialPaineis } from './alocar-material-paineis';
 
 describe('adaptarAnaliseParaCena', () => {
+	it('adiciona geometria espacial da parede, do vazio, da viga, do pilar e da faixa de laje sem alterar resultados', () => {
+		const analise = criarAnaliseCompleta();
+		const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 2.8, espessura: .09,
+			material: 'Bloco cerâmico', portas: 1, janelas: 1, areaLaje: 8,
+			comprimentoLaje: 4, larguraLaje: 2, espessuraLaje: .1,
+			aberturas: [
+				{ tipo: 'PORTA', largura: .9, altura: 2.1, quantidade: 1, centroHorizontal: 4.7 },
+				{ tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1, centroHorizontal: 2, distanciaPiso: .9 },
+			] }, analise);
+		const geometria = (id: string) => cena.elementos.find((elemento) => elemento.id === id)?.geometriaEspacial;
+
+		expect(geometria('parede')).toEqual({ x: 0, y: 0, z: -.045, comprimento: 8, altura: 2.8, profundidade: .09, esquematica: false });
+		expect(geometria('porta-1')).toEqual({ x: 4.25, y: 0, z: -.045, comprimento: .9, altura: 2.1, profundidade: .09, esquematica: false });
+		expect(geometria('janela-2')).toEqual({ x: 1.4, y: .9, z: -.045, comprimento: 1.2, altura: 1, profundidade: .09, esquematica: false });
+		expect(geometria('viga-1')).toMatchObject({ x: 0, y: -.8, comprimento: 8, altura: .8, profundidade: .12, esquematica: false });
+		expect(geometria('pilar-1')).toMatchObject({ y: 0, altura: 2.8, profundidade: .19, esquematica: false });
+  expect(geometria('laje')).toMatchObject({ x: 0, z: -.045 - 2,
+    comprimento: 8, altura: .1, profundidade: 2, esquematica: true });
+  expect(geometria('laje')?.y).toBeCloseTo(2.7);
+		expect(cena.elementos.find((elemento) => elemento.id === 'laje')?.posicao)
+			.toEqual({ x: 8, y: 2, largura: 84, altura: 12 });
+		expect(cena.elementos.find((elemento) => elemento.id === 'porta-1')?.resultados[0].valor).toContain('90 cm');
+	});
+
 	it.each([
 		['MODELO TEORICO CONDICIONAL', 7.705, true],
 		['REFERENCIA BRUTA FORA DA FAIXA DE ESBELTEZ', 79.9474, false],
@@ -353,7 +377,7 @@ describe('adaptarAnaliseParaCena', () => {
       .toEqual(expect.arrayContaining(['Cortante máximo', 'Reação no apoio A', 'Reação no apoio B']));
 		expect(cena.elementos.find((elemento) => elemento.id === 'laje')?.resultados
 			.find((resultado) => resultado.rotulo === 'Dimensões da laje')?.valor)
-			.toBe('Altura 12 cm × Largura 3 m × Comprimento 8 m');
+			.toBe('Altura 12 cm × Profundidade 3 m × Comprimento 8 m');
     const viga = cena.elementos.find((elemento) => elemento.id === 'viga-1')!;
     expect(viga.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')).toBeUndefined();
     expect([...viga.resultados].sort((a, b) => a.ordem - b.ordem)[0].rotulo).toBe('Dimensões da viga');
