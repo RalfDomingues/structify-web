@@ -325,6 +325,11 @@ export class App implements OnInit {
   }
 
   protected salvarProjeto(solicitacao: { projeto: ProjetoLocal; recemCriado: boolean }): void {
+    if (this.casa() && !validarSnapshotProjeto(this.criarSnapshotAtual())) {
+      this.mensagemCasa.set('A casa precisa manter quatro paredes conectadas e dimensões positivas antes de salvar.');
+      return;
+    }
+    this.mensagemCasa.set('');
     this.projetos.salvar(solicitacao);
   }
 
@@ -352,6 +357,7 @@ export class App implements OnInit {
     const parede = casa?.paredes.find(item => item.id === id);
     if (!casa || !parede || id === casa.paredeAtivaId) return;
     this.casa.set({ ...casa, paredeAtivaId: id });
+    this.alteracoesNaoSalvas.set(true);
     this.restaurarRascunho({ valores: { ...parede.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
       aberturas: parede.aberturas as ConteudoProjeto['aberturas'] }, true);
   }
@@ -573,6 +579,14 @@ export class App implements OnInit {
     this.secaoPilarAberta.set(false);
   }
 
+  protected limparPeloUsuario(): void {
+    if (this.casa() && !globalThis.confirm('Descartar as quatro paredes e limpar o formulário?')) return;
+    this.casa.set(null);
+    this.mensagemCasa.set('');
+    this.profundidadeCasa = null;
+    this.limparFormulario();
+  }
+
   protected carregarCenarioDemonstracao(): void {
     const selecionado = this.formularioDimensoes.controls.codigoMaterial.value;
     const codigoMaterial = ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'].includes(selecionado ?? '')
@@ -736,7 +750,7 @@ export class App implements OnInit {
     }));
 
     return {
-      contextoProjeto: `${this.projetoAtual()?.id ?? 'novo'}:${this.versaoAtualProjetoId() ?? 'rascunho'}`,
+      contextoProjeto: `${this.projetoAtual()?.id ?? 'novo'}:${this.versaoAtualProjetoId() ?? 'rascunho'}:${this.casa()?.paredeAtivaId ?? 'parede-unica'}`,
       avisoEdicao: this.mensagemAberturas(),
       visualizacaoValida: this.visualizacaoParedeValida(),
       paredeMadeira: this.paredeDeMadeiraSelecionada(),

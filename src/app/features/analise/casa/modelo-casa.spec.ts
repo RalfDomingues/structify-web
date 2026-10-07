@@ -52,4 +52,14 @@ describe('modelo retangular da casa', () => {
     expect(visiveis[1].centro).toBeCloseTo(5.4333, 3);
     expect(visiveis[1].base).toBeCloseTo(0.8);
   });
+
+  it('centraliza janela automática na altura útil abaixo da laje', () => {
+    const casa = criarCasaRetangular({ ...parede,
+      valores: { ...parede.valores, viga: { larguraLaje: 2, espessuraLaje: 10,
+        unidadeEspessuraLaje: 'cm' } },
+      aberturas: [{ tipo: 'JANELA', largura: 1, altura: 1.2,
+        centroHorizontal: 4, distanciaPiso: null }],
+    }, 6);
+    expect(aberturasVisiveisDaParede(casa.paredes[0])[0].base).toBeCloseTo(0.75);
+  });
 });

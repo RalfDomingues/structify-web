@@ -118,7 +118,7 @@
           {{ enviandoAnalise() ? 'Analisando…' : 'Analisar parede' }}
         </button>
         <button mat-stroked-button type="button" (click)="carregarCenarioDemonstracao()">Carregar fachada de exemplo</button>
-        <button mat-button type="button" (click)="limparFormulario()">Limpar</button>
+        <button mat-button type="button" (click)="limparPeloUsuario()">{{ casa() ? 'Descartar casa e limpar' : 'Limpar' }}</button>
       </div>
       @if (mensagemAnalise() && !resultadoAnalise()) {
         <p class="mensagem" [class.mensagem-erro]="erroAnalise()" role="status">{{ mensagemAnalise() }}</p>

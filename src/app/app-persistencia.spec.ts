@@ -81,8 +81,12 @@ describe('App: persistência de projetos', () => {
     app.profundidadeCasa = 6;
     app.criarCasa();
     expect(app.casa().paredes).toHaveLength(4);
+    const contextoFrente = app.modeloFachadaPreview().contextoProjeto;
+    app.alteracoesNaoSalvas.set(false);
     app.selecionarParedeCasa('direita');
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(6);
+    expect(app.alteracoesNaoSalvas()).toBe(true);
+    expect(app.modeloFachadaPreview().contextoProjeto).not.toBe(contextoFrente);
     app.formularioDimensoes.controls.codigoMaterial.setValue('BLOCO_CONCRETO');
     perfisLocaisServiceMock.salvarVersao.mockReturnValue(of({ id: 'versao-casa' }));
     app.salvarProjeto({ projeto, recemCriado: false });
@@ -113,6 +117,43 @@ describe('App: persistência de projetos', () => {
       schemaVersion: 1, valores: { comprimento: 8 }, aberturas: [],
     });
     app.selecionarProjeto(null);
+  });
+
+  it('cancela ou confirma a limpeza da casa sem afetar o modo de parede única', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 9,
+      codigoMaterial: 'BLOCO_CERAMICO' });
+    app.profundidadeCasa = 6;
+    app.criarCasa();
+    const confirmar = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
+    app.limparPeloUsuario();
+    expect(app.casa()?.paredes).toHaveLength(4);
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(8);
+    confirmar.mockReturnValue(true);
+    app.limparPeloUsuario();
+    expect(app.casa()).toBeNull();
+    expect(app.formularioDimensoes.controls.comprimento.value).toBeNull();
+    expect(app.criarSnapshotAtual().schemaVersion).toBe(1);
+    confirmar.mockRestore();
+  });
+
+  it('impede salvar casa enquanto uma parede deixa o retângulo inválido', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 9,
+      codigoMaterial: 'BLOCO_CERAMICO' });
+    app.profundidadeCasa = 6;
+    app.criarCasa();
+    app.formularioDimensoes.controls.comprimento.setValue(null);
+    app.salvarProjeto({ projeto: { id: 'casa-invalida' }, recemCriado: false });
+    expect(perfisLocaisServiceMock.salvarVersao).not.toHaveBeenCalled();
+    expect(app.mensagemCasa()).toContain('dimensões positivas');
+    expect(app.casa()?.paredes).toHaveLength(4);
   });
 
   it('deve restaurar a versao atual ao selecionar um projeto', async () => {

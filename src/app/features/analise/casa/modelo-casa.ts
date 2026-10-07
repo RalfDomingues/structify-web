@@ -1,5 +1,6 @@
 import type { ParedeCasaProjeto, SnapshotCasaProjeto, SnapshotParedeProjeto } from '../../../core/api/perfis-locais.service';
 import { converterDeMetros, converterParaMetros, type UnidadeComprimento } from '../../../shared/unidades/comprimento';
+import { criarContextoGeometriaAberturas } from '../geometria-aberturas/operacoes-aberturas';
 
 const IDS = ['frente', 'direita', 'fundos', 'esquerda'] as const;
 
@@ -71,9 +72,21 @@ export function aberturasVisiveisDaParede(parede: ParedeCasaProjeto): Array<{
   largura: number; altura: number; centro: number; base: number;
 }> {
   const comprimento = comprimentoMetros(parede);
-  const alturaParede = typeof parede.valores['altura'] === 'number'
-    ? converterParaMetros(parede.valores['altura'],
-      parede.valores['unidadeAltura'] as UnidadeComprimento) : 0;
+  const viga = parede.valores['viga'] as Record<string, unknown> | undefined;
+  const pilar = parede.valores['pilar'] as Record<string, unknown> | undefined;
+  const alturaUtil = criarContextoGeometriaAberturas({
+    comprimento: parede.valores['comprimento'] as number | null,
+    unidadeComprimento: parede.valores['unidadeComprimento'] as UnidadeComprimento,
+    altura: parede.valores['altura'] as number | null,
+    unidadeAltura: parede.valores['unidadeAltura'] as UnidadeComprimento,
+    lajeConfigurada: viga?.['larguraLaje'] != null && viga?.['espessuraLaje'] != null,
+    espessuraLaje: viga?.['espessuraLaje'] as number | null ?? null,
+    unidadeEspessuraLaje: viga?.['unidadeEspessuraLaje'] as UnidadeComprimento ?? 'cm',
+    madeira: parede.valores['codigoMaterial'] === 'TABUA_E_MATA_JUNTA',
+    pilarConfigurado: pilar?.['incluir'] === true,
+    menorDimensaoPilar: pilar?.['menorDimensao'] as number | null ?? null,
+    unidadeMenorDimensaoPilar: pilar?.['unidadeMenorDimensao'] as UnidadeComprimento ?? 'cm',
+  }).alturaUtil;
   const medidas = parede.aberturas.map(abertura => {
     const medir = (campo: string, unidade: string): number => {
       const valor = abertura[campo];
@@ -94,7 +107,7 @@ export function aberturasVisiveisDaParede(parede: ParedeCasaProjeto): Array<{
     const base = abertura['tipo'] === 'PORTA' ? 0 : typeof distancia === 'number'
       ? converterParaMetros(distancia,
         (abertura['unidadeDistanciaPiso'] ?? 'm') as UnidadeComprimento)
-      : Math.max(0, (alturaParede - altura) / 2);
+      : Math.max(0, (alturaUtil - altura) / 2);
     return { largura, altura, centro, base };
   });
 }

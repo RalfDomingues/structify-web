@@ -1,4 +1,5 @@
-import type { SnapshotProjeto } from '../../../core/api/perfis-locais.service';
+import type { ParedeCasaProjeto, SnapshotProjeto } from '../../../core/api/perfis-locais.service';
+import { converterParaMetros, type UnidadeComprimento } from '../../../shared/unidades/comprimento';
 
 type TipoCampo = 'numero' | 'unidade' | 'material' | 'booleano' | 'uso' | 'natureza' | 'abertura' | 'viga' | 'pilar';
 
@@ -44,7 +45,32 @@ export function validarSnapshotProjeto(valor: unknown): valor is SnapshotProjeto
       || !validarConfiguracaoParede(entrada)) return false;
     ids.add(entrada['id']);
     return true;
-  }) && ids.has(valor['paredeAtivaId']);
+  }) && ids.has(valor['paredeAtivaId']) && validarRetangulo(valor['paredes'] as ParedeCasaProjeto[]);
+}
+
+function validarRetangulo(paredes: ParedeCasaProjeto[]): boolean {
+  const lados = Object.fromEntries(paredes.map(parede => [parede.id, parede])) as Record<string, ParedeCasaProjeto>;
+  const frente = lados['frente'];
+  const direita = lados['direita'];
+  const fundos = lados['fundos'];
+  const esquerda = lados['esquerda'];
+  if (!frente || !direita || !fundos || !esquerda
+    || frente.orientacao !== 0 || direita.orientacao !== 90
+    || fundos.orientacao !== 180 || esquerda.orientacao !== 270) return false;
+  const comprimento = (parede: ParedeCasaProjeto): number => {
+    const valor = parede.valores['comprimento'];
+    return typeof valor === 'number'
+      ? converterParaMetros(valor, parede.valores['unidadeComprimento'] as UnidadeComprimento) : NaN;
+  };
+  const largura = comprimento(frente);
+  const profundidade = comprimento(direita);
+  const igual = (a: number, b: number) => Math.abs(a - b) <= 1e-6;
+  return Number.isFinite(largura) && largura > 0 && Number.isFinite(profundidade) && profundidade > 0
+    && igual(comprimento(fundos), largura) && igual(comprimento(esquerda), profundidade)
+    && igual(frente.origemX, 0) && igual(frente.origemZ, 0)
+    && igual(direita.origemX, largura) && igual(direita.origemZ, 0)
+    && igual(fundos.origemX, largura) && igual(fundos.origemZ, profundidade)
+    && igual(esquerda.origemX, 0) && igual(esquerda.origemZ, profundidade);
 }
 
 function validarConfiguracaoParede(valor: Record<string, unknown>): boolean {
