@@ -36,10 +36,13 @@ import { adaptarAnaliseParaCena } from './features/exploracao/modelo-cena/adapta
 import { converterParaMetros } from './shared/unidades/comprimento';
 import { formatarNumeroResultado } from './shared/formatacao/numero-resultado';
 import { PerfisLocaisComponent } from './perfis-locais';
-import { PerfisLocaisService, type ProjetoLocal, type VersaoProjeto, type SnapshotProjeto } from './core/api/perfis-locais.service';
+import { PerfisLocaisService, type ProjetoLocal, type VersaoProjeto, type SnapshotProjeto,
+  type SnapshotParedeProjeto, type SnapshotCasaProjeto, type ParedeCasaProjeto } from './core/api/perfis-locais.service';
 import { ProjetosEditor, type ConteudoProjeto } from './features/analise/persistencia/projetos-editor';
 import { validarSnapshotProjeto } from './features/analise/persistencia/validar-snapshot-projeto';
 import { EditorAberturas } from './features/analise/geometria-aberturas/editor-aberturas';
+import { criarCasaRetangular, atualizarParedeCasa } from './features/analise/casa/modelo-casa';
+import { VistaCasa3dComponent } from './features/analise/casa/vista-casa-3d';
 
 interface LinhaVersaoArvore { versao: VersaoProjeto; nivel: number; }
 interface DocumentoImportacao { snapshot: SnapshotProjeto; numeroVersao?: number; nomeProjeto?: string; }
@@ -58,6 +61,7 @@ interface DocumentoImportacao { snapshot: SnapshotProjeto; numeroVersao?: number
     ResultadosAnaliseComponent,
     RouterOutlet,
     PerfisLocaisComponent,
+    VistaCasa3dComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -98,10 +102,15 @@ export class App implements OnInit {
     texto => { this.erroAnalise.set(false); this.mensagemAnalise.set(texto); },
     () => this.limparFormulario(),
     () => this.atualizarHistorico(),
+    () => this.criarSnapshotAtual(),
+    (snapshot, recalcular) => this.restaurarSnapshotProjeto(snapshot, recalcular),
   );
   protected readonly estadoSalvarProjeto = this.projetos.estadoSalvar;
   protected readonly alteracoesNaoSalvas = this.projetos.alteracoesNaoSalvas;
   protected readonly projetoAtual = signal<ProjetoLocal | null>(null);
+  protected readonly casa = signal<SnapshotCasaProjeto | null>(null);
+  protected profundidadeCasa: number | null = null;
+  protected readonly mensagemCasa = signal('');
   protected readonly projetoImportado = signal<ProjetoLocal | null>(null);
   protected readonly versoesProjeto = signal<VersaoProjeto[]>([]);
   protected readonly versaoAtualProjetoId = signal<string | null>(null);
@@ -127,6 +136,7 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     this.formularioDimensoes.valueChanges.subscribe(() => {
+      this.sincronizarParedeAtiva();
       this.revisaoFormulario++;
       this.sequenciaAnalise++;
       this.erroAnalise.set(false);
@@ -176,6 +186,8 @@ export class App implements OnInit {
 
   protected selecionarProjeto(projeto: ProjetoLocal | null): void {
     this.projetoAtual.set(projeto);
+    this.casa.set(null);
+    this.mensagemCasa.set('');
     this.versoesProjeto.set([]);
     this.versaoAtualProjetoId.set(null);
     this.mensagemHistorico.set('');
@@ -244,17 +256,22 @@ export class App implements OnInit {
       const raiz = documento as Record<string, unknown>;
       const snapshotBruto = raiz['snapshot'] as Record<string, unknown> | undefined;
       const valoresBrutos = snapshotBruto?.['valores'] as Record<string, unknown> | undefined;
-      if (raiz['schemaVersion'] !== 1 || !snapshotBruto || !valoresBrutos) throw new Error('invalid');
-      const codigoMaterial = valoresBrutos['codigoMaterial'];
-      if (typeof codigoMaterial !== 'string' || !this.materiais().some(material => material.codigo === codigoMaterial)) {
-        const materialAtual = this.formularioDimensoes.controls.codigoMaterial.value || this.materiais()[0]?.codigo;
-        if (!materialAtual || !globalThis.confirm(`O material do arquivo não está disponível. Importar usando ${materialAtual}?`)) {
-          this.mensagemHistorico.set('Importação cancelada. Escolha um material disponível e tente novamente.');
-          return;
+      if (raiz['schemaVersion'] !== 1 || !snapshotBruto) throw new Error('invalid');
+      if (snapshotBruto['schemaVersion'] === 1 && valoresBrutos) {
+        const codigoMaterial = valoresBrutos['codigoMaterial'];
+        if (typeof codigoMaterial !== 'string' || !this.materiais().some(material => material.codigo === codigoMaterial)) {
+          const materialAtual = this.formularioDimensoes.controls.codigoMaterial.value || this.materiais()[0]?.codigo;
+          if (!materialAtual || !globalThis.confirm(`O material do arquivo não está disponível. Importar usando ${materialAtual}?`)) {
+            this.mensagemHistorico.set('Importação cancelada. Escolha um material disponível e tente novamente.');
+            return;
+          }
+          valoresBrutos['codigoMaterial'] = materialAtual;
         }
-        valoresBrutos['codigoMaterial'] = materialAtual;
       }
       if (!this.validarDocumentoImportado(documento)) throw new Error('invalid');
+      if (documento.snapshot.schemaVersion === 2 && documento.snapshot.paredes.some(parede =>
+        !this.materiais().some(material => material.codigo === parede.valores['codigoMaterial'])))
+        throw new Error('material indisponível');
       this.documentoImportacao.set(documento);
       this.nomeProjetoImportado = documento.nomeProjeto?.trim()
         || `Projeto importado${documento.numeroVersao ? ` da V${documento.numeroVersao}` : ''}`;
@@ -296,8 +313,10 @@ export class App implements OnInit {
     if (!valor || typeof valor !== 'object') return false;
     const documento = valor as Record<string, unknown>;
     const snapshot = documento['snapshot'] as SnapshotProjeto | undefined;
-    return documento['schemaVersion'] === 1 && !!snapshot && snapshot.schemaVersion === 1
-      && validarSnapshotProjeto(snapshot) && snapshot.aberturas.length <= 100
+    return documento['schemaVersion'] === 1 && !!snapshot
+      && validarSnapshotProjeto(snapshot)
+      && (snapshot.schemaVersion === 1 ? snapshot.aberturas.length <= 100
+        : snapshot.paredes.every(parede => parede.aberturas.length <= 100))
       && (documento['nomeProjeto'] === undefined || typeof documento['nomeProjeto'] === 'string');
   }
 
@@ -307,6 +326,71 @@ export class App implements OnInit {
 
   protected salvarProjeto(solicitacao: { projeto: ProjetoLocal; recemCriado: boolean }): void {
     this.projetos.salvar(solicitacao);
+  }
+
+  protected criarCasa(): void {
+    if (this.casa()) return;
+    if (this.profundidadeCasa === null || !Number.isFinite(this.profundidadeCasa)
+      || this.profundidadeCasa <= 0 || this.formularioDimensoes.invalid) {
+      this.formularioDimensoes.markAllAsTouched();
+      this.mensagemCasa.set('Informe uma parede válida e uma profundidade positiva para criar a casa.');
+      return;
+    }
+    try {
+      this.casa.set(criarCasaRetangular(this.snapshotParedeAtual(), this.profundidadeCasa));
+      this.revisaoFormulario++;
+      this.alteracoesNaoSalvas.set(true);
+      this.mensagemCasa.set('Quatro paredes criadas. Selecione uma parede para editar e salve o projeto.');
+    } catch (erro) {
+      this.mensagemCasa.set(erro instanceof Error ? erro.message : 'Não foi possível criar a casa.');
+    }
+  }
+
+  protected selecionarParedeCasa(id: string): void {
+    this.sincronizarParedeAtiva();
+    const casa = this.casa();
+    const parede = casa?.paredes.find(item => item.id === id);
+    if (!casa || !parede || id === casa.paredeAtivaId) return;
+    this.casa.set({ ...casa, paredeAtivaId: id });
+    this.restaurarRascunho({ valores: { ...parede.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+      aberturas: parede.aberturas as ConteudoProjeto['aberturas'] }, true);
+  }
+
+  private snapshotParedeAtual(): SnapshotParedeProjeto {
+    const valores = this.formularioDimensoes.getRawValue() as Record<string, unknown>;
+    delete valores['aberturas'];
+    return { schemaVersion: 1, valores,
+      aberturas: this.formularioDimensoes.controls.aberturas.getRawValue() as Array<Record<string, unknown>> };
+  }
+
+  private sincronizarParedeAtiva(): void {
+    const casa = this.casa();
+    if (!casa) return;
+    const atual = casa.paredes.find(parede => parede.id === casa.paredeAtivaId);
+    if (!atual) return;
+    const conteudo = this.snapshotParedeAtual();
+    const parede: ParedeCasaProjeto = { ...atual, valores: conteudo.valores,
+      aberturas: conteudo.aberturas };
+    this.casa.set(atualizarParedeCasa(casa, parede));
+  }
+
+  private criarSnapshotAtual(): SnapshotProjeto {
+    this.sincronizarParedeAtiva();
+    return this.casa() ?? this.snapshotParedeAtual();
+  }
+
+  private restaurarSnapshotProjeto(snapshot: SnapshotProjeto, recalcular: boolean): void {
+    if (snapshot.schemaVersion === 1) {
+      this.casa.set(null);
+      this.restaurarRascunho({ valores: { ...snapshot.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+        aberturas: snapshot.aberturas as ConteudoProjeto['aberturas'] }, recalcular);
+      return;
+    }
+    this.casa.set(snapshot);
+    const parede = snapshot.paredes.find(item => item.id === snapshot.paredeAtivaId)!;
+    this.profundidadeCasa = snapshot.paredes.find(item => item.id === 'fundos')?.origemZ ?? null;
+    this.restaurarRascunho({ valores: { ...parede.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+      aberturas: parede.aberturas as ConteudoProjeto['aberturas'] }, recalcular);
   }
 
   private restaurarRascunho(rascunho: ConteudoProjeto, recalcular: boolean): void {

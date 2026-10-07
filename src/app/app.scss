@@ -334,3 +334,32 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem s
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+.etapa-casa {
+  margin: 1rem 0;
+}
+
+.criar-casa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+
+  input {
+    width: 7rem;
+    padding: 0.45rem;
+    border: 1px solid #aab9b3;
+    border-radius: 0.4rem;
+    font: inherit;
+  }
+
+  button {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #173c35;
+    border-radius: 0.4rem;
+    background: #173c35;
+    color: white;
+    font: inherit;
+    cursor: pointer;
+  }
+}

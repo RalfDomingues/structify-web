@@ -27,6 +27,8 @@ export class ProjetosEditor {
     private readonly mensagem: (texto: string) => void,
     private readonly limpar: () => void,
     private readonly salvo: () => void = () => {},
+    private readonly criarSnapshot?: () => SnapshotProjeto,
+    private readonly restaurarSnapshot?: (snapshot: SnapshotProjeto, recalcular: boolean) => void,
   ) {}
 
   selecionar(projeto: ProjetoLocal | null): void {
@@ -53,7 +55,8 @@ export class ProjetosEditor {
         }
         this.versaoBaseId = versao.id;
         const rascunhoAntigo = lerRascunhoProjeto(projeto.id);
-        if (rascunhoAntigo && !rascunhoIgualAoSnapshot(rascunhoAntigo, versao.snapshot)) {
+        if (versao.snapshot.schemaVersion === 1 && rascunhoAntigo
+          && !rascunhoIgualAoSnapshot(rascunhoAntigo, versao.snapshot)) {
           this.restaurar(rascunhoAntigo, false);
           this.alteracoesNaoSalvas.set(true);
           this.mensagem('Rascunho antigo do navegador recuperado. Salve o projeto para gravá-lo no banco de dados.');
@@ -62,10 +65,7 @@ export class ProjetosEditor {
             this.estadoSalvar.set('conflito');
           }
         } else {
-          this.restaurar({
-            valores: { ...versao.snapshot.valores, aberturas: [] } as unknown as ValoresFormularioAnalise,
-            aberturas: versao.snapshot.aberturas as RascunhoAbertura[],
-          }, true);
+          this.restaurarVersao(versao.snapshot);
           removerRascunhoProjeto(projeto.id);
           this.alteracoesNaoSalvas.set(false);
         }
@@ -94,8 +94,7 @@ export class ProjetosEditor {
       next: selecionada => {
         if (this.projetoAtivoId !== projeto.id) return;
         this.versaoBaseId = selecionada.id;
-        this.restaurar({ valores: { ...selecionada.snapshot.valores, aberturas: [] } as unknown as ValoresFormularioAnalise,
-          aberturas: selecionada.snapshot.aberturas as RascunhoAbertura[] }, true);
+        this.restaurarVersao(selecionada.snapshot);
         removerRascunhoProjeto(projeto.id);
         this.alteracoesNaoSalvas.set(false);
         this.estadoSalvar.set('ocioso');
@@ -114,13 +113,7 @@ export class ProjetosEditor {
     this.limparTemporizador();
     if (this.projetoAtivoId !== solicitacao.projeto.id) this.versaoBaseId = null;
     this.projetoAtivoId = solicitacao.projeto.id;
-    const valores = this.formulario.getRawValue() as Record<string, unknown>;
-    delete valores['aberturas'];
-    const snapshot: SnapshotProjeto = {
-      schemaVersion: 1,
-      valores,
-      aberturas: this.formulario.controls.aberturas.getRawValue() as Array<Record<string, unknown>>,
-    };
+    const snapshot = this.criarSnapshot?.() ?? this.snapshotParedeAtual();
     const revisaoSalva = this.obterRevisao();
     const versaoBaseId = this.versaoBaseId;
     this.estadoSalvar.set('salvando');
@@ -150,6 +143,22 @@ export class ProjetosEditor {
     if (this.temporizadorMensagemSalva !== null) {
       clearTimeout(this.temporizadorMensagemSalva);
       this.temporizadorMensagemSalva = null;
+    }
+  }
+
+  private snapshotParedeAtual(): SnapshotProjeto {
+    const valores = this.formulario.getRawValue() as Record<string, unknown>;
+    delete valores['aberturas'];
+    return { schemaVersion: 1, valores,
+      aberturas: this.formulario.controls.aberturas.getRawValue() as Array<Record<string, unknown>> };
+  }
+
+  private restaurarVersao(snapshot: SnapshotProjeto): void {
+    if (this.restaurarSnapshot) {
+      this.restaurarSnapshot(snapshot, true);
+    } else if (snapshot.schemaVersion === 1) {
+      this.restaurar({ valores: { ...snapshot.valores, aberturas: [] } as unknown as ValoresFormularioAnalise,
+        aberturas: snapshot.aberturas as RascunhoAbertura[] }, true);
     }
   }
 }

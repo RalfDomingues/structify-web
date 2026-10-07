@@ -68,6 +68,53 @@ describe('App: persistência de projetos', () => {
     app.selecionarProjeto(null);
   });
 
+  it('salva e reabre quatro paredes sem alterar o fluxo de projeto de parede única', async () => {
+    const projeto = { id: 'projeto-casa', usuarioId: 'perfil-id', nome: 'Casa',
+      arquivado: false, criadoEm: '', atualizadoEm: '' };
+    TestBed.inject(AnaliseGeometricaService).analisar = vi.fn().mockReturnValue(NEVER);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 9,
+      codigoMaterial: 'BLOCO_CERAMICO' });
+    app.profundidadeCasa = 6;
+    app.criarCasa();
+    expect(app.casa().paredes).toHaveLength(4);
+    app.selecionarParedeCasa('direita');
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(6);
+    app.formularioDimensoes.controls.codigoMaterial.setValue('BLOCO_CONCRETO');
+    perfisLocaisServiceMock.salvarVersao.mockReturnValue(of({ id: 'versao-casa' }));
+    app.salvarProjeto({ projeto, recemCriado: false });
+
+    const snapshot = perfisLocaisServiceMock.salvarVersao.mock.calls.at(-1)![1];
+    expect(snapshot).toMatchObject({ schemaVersion: 2, paredeAtivaId: 'direita',
+      paredes: [
+        { id: 'frente', origemX: 0, origemZ: 0, orientacao: 0 },
+        { id: 'direita', origemX: 8, origemZ: 0, orientacao: 90,
+          valores: { comprimento: 6, codigoMaterial: 'BLOCO_CONCRETO' } },
+        { id: 'fundos', origemX: 8, origemZ: 6, orientacao: 180 },
+        { id: 'esquerda', origemX: 0, origemZ: 6, orientacao: 270 },
+      ] });
+    app.selecionarProjeto(null);
+    perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({ id: 'versao-casa', snapshot }));
+    app.selecionarProjeto(projeto);
+    expect(app.casa().paredeAtivaId).toBe('direita');
+    expect(app.formularioDimensoes.controls.codigoMaterial.value).toBe('BLOCO_CONCRETO');
+    expect(app.alteracoesNaoSalvas()).toBe(false);
+
+    const versaoParede = { schemaVersion: 1, valores: snapshot.paredes[0].valores,
+      aberturas: snapshot.paredes[0].aberturas };
+    app.restaurarSnapshotProjeto(versaoParede, false);
+    expect(app.casa()).toBeNull();
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(8);
+    app.salvarProjeto({ projeto, recemCriado: false });
+    expect(perfisLocaisServiceMock.salvarVersao.mock.calls.at(-1)![1]).toMatchObject({
+      schemaVersion: 1, valores: { comprimento: 8 }, aberturas: [],
+    });
+    app.selecionarProjeto(null);
+  });
+
   it('deve restaurar a versao atual ao selecionar um projeto', async () => {
     const projeto = { id: 'projeto-id', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
     const fixture = TestBed.createComponent(App);

@@ -31,6 +31,7 @@ export function removerRascunhoProjeto(id: string): void {
 }
 
 export function rascunhoIgualAoSnapshot(rascunho: RascunhoProjeto, snapshot: SnapshotProjeto): boolean {
+  if (snapshot.schemaVersion !== 1) return false;
   const valores = { ...rascunho.valores } as Record<string, unknown>;
   delete valores['aberturas'];
   return JSON.stringify(ordenar({ valores, aberturas: rascunho.aberturas })) ===

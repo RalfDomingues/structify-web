@@ -25,10 +25,35 @@ const abertura: Record<string, TipoCampo> = {
 };
 
 export function validarSnapshotProjeto(valor: unknown): valor is SnapshotProjeto {
-  if (!objeto(valor) || !mesmasChaves(valor, ['schemaVersion', 'valores', 'aberturas'])
-    || valor['schemaVersion'] !== 1 || !Array.isArray(valor['aberturas'])) return false;
-  return validarCampos(valor['valores'], parede)
+  if (!objeto(valor)) return false;
+  if (valor['schemaVersion'] === 1) {
+    return mesmasChaves(valor, ['schemaVersion', 'valores', 'aberturas'])
+      && validarConfiguracaoParede(valor);
+  }
+  if (valor['schemaVersion'] !== 2 || !mesmasChaves(valor, ['schemaVersion', 'paredeAtivaId', 'paredes'])
+    || !Array.isArray(valor['paredes']) || valor['paredes'].length !== 4
+    || typeof valor['paredeAtivaId'] !== 'string') return false;
+  const ids = new Set<string>();
+  return valor['paredes'].every((entrada: unknown) => {
+    if (!objeto(entrada) || !mesmasChaves(entrada,
+      ['id', 'origemX', 'origemZ', 'orientacao', 'valores', 'aberturas'])
+      || typeof entrada['id'] !== 'string' || !entrada['id'].trim()
+      || entrada['id'].length > 64 || ids.has(entrada['id'])
+      || !coordenada(entrada['origemX']) || !coordenada(entrada['origemZ'])
+      || ![0, 90, 180, 270].includes(entrada['orientacao'] as number)
+      || !validarConfiguracaoParede(entrada)) return false;
+    ids.add(entrada['id']);
+    return true;
+  }) && ids.has(valor['paredeAtivaId']);
+}
+
+function validarConfiguracaoParede(valor: Record<string, unknown>): boolean {
+  return validarCampos(valor['valores'], parede) && Array.isArray(valor['aberturas'])
     && valor['aberturas'].every((entrada: unknown) => validarCampos(entrada, abertura));
+}
+
+function coordenada(valor: unknown): boolean {
+  return typeof valor === 'number' && Number.isFinite(valor) && Math.abs(valor) <= 1_000_000_000;
 }
 
 function validarCampos(valor: unknown, campos: Record<string, TipoCampo>): boolean {

@@ -20,11 +20,28 @@ export interface ProjetoLocal {
   atualizadoEm: string;
 }
 
-export interface SnapshotProjeto {
+export interface SnapshotParedeProjeto {
   schemaVersion: 1;
   valores: Record<string, unknown>;
   aberturas: Array<Record<string, unknown>>;
 }
+
+export interface ParedeCasaProjeto {
+  id: string;
+  origemX: number;
+  origemZ: number;
+  orientacao: 0 | 90 | 180 | 270;
+  valores: Record<string, unknown>;
+  aberturas: Array<Record<string, unknown>>;
+}
+
+export interface SnapshotCasaProjeto {
+  schemaVersion: 2;
+  paredeAtivaId: string;
+  paredes: ParedeCasaProjeto[];
+}
+
+export type SnapshotProjeto = SnapshotParedeProjeto | SnapshotCasaProjeto;
 
 export interface VersaoProjeto {
   id: string;
