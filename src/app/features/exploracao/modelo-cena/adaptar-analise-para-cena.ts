@@ -77,7 +77,7 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
       rotuloCurto: quantidadePaineis >= 8 ? `${pilar ? 'Pi' : 'A'}${pilarDistribuido.indice}` : undefined,
       posicao: { x: 8 + inicioPilar / configuracao.comprimento * 84, y: 18,
         largura: Math.max(.8, (fimPilar - inicioPilar) / configuracao.comprimento * 84), altura: 50 },
-      geometriaEspacial: pilar ? { x: inicioPilar3d, y: 0, z: -pilar.maiorDimensao / 2,
+      geometriaEspacial: pilar ? { x: inicioPilar3d, y: 0, z: -pilar.menorDimensao / 2,
         comprimento: Math.max(0.08, comprimentoPilar3d), altura: pilar.alturaLivre,
         profundidade: pilar.menorDimensao, esquematica: false }
         : { x: inicioPilar, y: 0, z: -configuracao.espessura / 2,

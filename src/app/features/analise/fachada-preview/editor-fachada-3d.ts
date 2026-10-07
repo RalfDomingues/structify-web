@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TipoAbertura } from '../../../core/api/analise-geometrica.models';
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import {
@@ -122,10 +123,7 @@ type MenuContexto3d =
       }
     </div>
     <div class="rodape">
-      <span
-        >{{ modelo().nomeMaterial }} · Parede {{ modelo().comprimentoParede }} ×
-        {{ modelo().alturaParede }} m</span
-      ><span class="dica">Arraste para orbitar · Shift + arraste para mover · roda para zoom</span
+      <span class="dica">Arraste para orbitar · Shift + arraste para mover · roda para zoom</span
       ><button type="button" (click)="reenquadrar()">Reenquadrar</button>
     </div>`,
   styles: [
@@ -837,7 +835,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.scene.add(this.grupoModelo);
     const textura = m.paredeConcreto ? undefined : this.criarTexturaParede(m.paredeMadeira, L, H);
     const parede = new THREE.Mesh(
-      this.criarGeometriaParede(m.aberturas),
+      this.criarGeometriaParede(m.aberturas, m.pilares),
       new THREE.MeshStandardMaterial({
         map: textura,
         color: m.paredeConcreto ? 0xadb6b9 : 0xffffff,
@@ -935,7 +933,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       const left = (parseFloat(p.estilo['left']) / 100) * L,
         w = (parseFloat(p.estilo['width']) / 100) * L;
       const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(w, H, t * 1.03),
+        new THREE.BoxGeometry(w, H, t),
         new THREE.MeshStandardMaterial({ color: 0x596970, roughness: 0.8 }),
       );
       mesh.position.set(left + w / 2, H / 2, 0);
@@ -961,7 +959,9 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         new THREE.BoxGeometry(L, ep, depth),
         new THREE.MeshStandardMaterial({ color: 0x9aaba6, roughness: 0.82 }),
       );
-      mesh.position.set(L / 2, H - ep / 2, t / 2 - depth / 2);
+      // Mantém a laje encostada à face posterior da parede, sem atravessar
+      // seu volume. A profundidade continua integral e segue para trás.
+      mesh.position.set(L / 2, H - ep / 2, -t / 2 - depth / 2);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.grupoModelo.add(mesh);
@@ -974,34 +974,65 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.posicionarCamera();
     this.atualizarTamanho();
   }
-  private criarGeometriaParede(aberturas: AberturaGeometrica[]): THREE.ExtrudeGeometry {
+  private criarGeometriaParede(
+    aberturas: AberturaGeometrica[],
+    pilares: ModeloFachadaPreview['pilares'],
+  ): THREE.BufferGeometry {
     const m = this.modelo();
-    const forma = new THREE.Shape();
-    forma.moveTo(0, 0);
-    forma.lineTo(m.comprimentoParede, 0);
-    forma.lineTo(m.comprimentoParede, m.alturaParede);
-    forma.lineTo(0, m.alturaParede);
-    forma.closePath();
-    for (const a of aberturas) {
-      const largura = Math.min(Math.max(0.015, a.largura), m.comprimentoParede);
-      const altura = Math.min(Math.max(0.015, a.altura), m.alturaParede);
-      const x = Math.min(
-        Math.max(0, a.centroHorizontal - largura / 2),
-        m.comprimentoParede - largura,
-      );
-      const y = Math.min(Math.max(0, a.distanciaPiso), m.alturaParede - altura);
-      const furo = new THREE.Path();
-      furo.moveTo(x, y);
-      furo.lineTo(x, y + altura);
-      furo.lineTo(x + largura, y + altura);
-      furo.lineTo(x + largura, y);
-      furo.closePath();
-      forma.holes.push(furo);
+    const faixasPilares = pilares
+      .map((pilar) => {
+        const inicio = (parseFloat(pilar.estilo['left']) / 100) * m.comprimentoParede;
+        const largura = (parseFloat(pilar.estilo['width']) / 100) * m.comprimentoParede;
+        return {
+          inicio: Math.max(0, inicio),
+          fim: Math.min(m.comprimentoParede, inicio + largura),
+        };
+      })
+      .sort((a, b) => a.inicio - b.inicio);
+    const trechosParede: { inicio: number; fim: number }[] = [];
+    let cursor = 0;
+    for (const faixa of faixasPilares) {
+      if (faixa.inicio > cursor) trechosParede.push({ inicio: cursor, fim: faixa.inicio });
+      cursor = Math.max(cursor, faixa.fim);
     }
-    return new THREE.ExtrudeGeometry(forma, {
-      depth: Math.max(0.08, m.espessuraMetros),
-      bevelEnabled: false,
+    if (cursor < m.comprimentoParede)
+      trechosParede.push({ inicio: cursor, fim: m.comprimentoParede });
+
+    const geometrias = trechosParede.map(({ inicio, fim }) => {
+      const forma = new THREE.Shape();
+      const larguraTrecho = fim - inicio;
+      forma.moveTo(0, 0);
+      forma.lineTo(larguraTrecho, 0);
+      forma.lineTo(larguraTrecho, m.alturaParede);
+      forma.lineTo(0, m.alturaParede);
+      forma.closePath();
+      for (const a of aberturas) {
+        const largura = Math.min(Math.max(0.015, a.largura), m.comprimentoParede);
+        const altura = Math.min(Math.max(0.015, a.altura), m.alturaParede);
+        const x = Math.min(
+          Math.max(0, a.centroHorizontal - largura / 2),
+          m.comprimentoParede - largura,
+        );
+        if (x < inicio || x + largura > fim) continue;
+        const y = Math.min(Math.max(0, a.distanciaPiso), m.alturaParede - altura);
+        const furo = new THREE.Path();
+        furo.moveTo(x - inicio, y);
+        furo.lineTo(x - inicio, y + altura);
+        furo.lineTo(x - inicio + largura, y + altura);
+        furo.lineTo(x - inicio + largura, y);
+        furo.closePath();
+        forma.holes.push(furo);
+      }
+      return new THREE.ExtrudeGeometry(forma, {
+        depth: Math.max(0.08, m.espessuraMetros),
+        bevelEnabled: false,
+      }).translate(inicio, 0, 0);
     });
+    if (geometrias.length === 0) return new THREE.BufferGeometry();
+    if (geometrias.length === 1) return geometrias[0];
+    const geometriaParede = mergeGeometries(geometrias);
+    geometrias.forEach((geometria) => geometria.dispose());
+    return geometriaParede ?? new THREE.BufferGeometry();
   }
 
   private atualizarGeometriaTemporaria(): void {
@@ -1016,7 +1047,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       return { ...abertura, largura: alteracao.largura, altura: alteracao.altura };
     });
     const anterior = this.paredeMalha.geometry;
-    this.paredeMalha.geometry = this.criarGeometriaParede(aberturas);
+    this.paredeMalha.geometry = this.criarGeometriaParede(aberturas, this.modelo().pilares);
     anterior.dispose();
   }
 

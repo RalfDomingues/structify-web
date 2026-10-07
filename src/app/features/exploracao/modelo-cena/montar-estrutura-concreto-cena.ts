@@ -85,7 +85,7 @@ function criarElementoLaje(configuracao: ConfiguracaoCena, analise: AnaliseGeome
     posicao: { x: 8, y: 2, largura: 84, altura: 12 },
     ...(dimensoesCompletas ? { geometriaEspacial: {
       x: 0,
-      y: configuracao.altura - configuracao.espessuraLaje!, z: configuracao.espessura / 2 - configuracao.larguraLaje!,
+      y: configuracao.altura - configuracao.espessuraLaje!, z: -configuracao.espessura / 2 - configuracao.larguraLaje!,
       comprimento: configuracao.comprimento, altura: configuracao.espessuraLaje!,
       profundidade: configuracao.larguraLaje!, esquematica: true,
     } } : {}), resultados };

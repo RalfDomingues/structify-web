@@ -20,7 +20,7 @@ describe('adaptarAnaliseParaCena', () => {
 		expect(geometria('janela-2')).toEqual({ x: 1.4, y: .9, z: -.045, comprimento: 1.2, altura: 1, profundidade: .09, esquematica: false });
 		expect(geometria('viga-1')).toMatchObject({ x: 0, y: -.8, comprimento: 8, altura: .8, profundidade: .12, esquematica: false });
 		expect(geometria('pilar-1')).toMatchObject({ y: 0, altura: 2.8, profundidade: .19, esquematica: false });
-  expect(geometria('laje')).toMatchObject({ x: 0, z: .045 - 2,
+  expect(geometria('laje')).toMatchObject({ x: 0, z: -.045 - 2,
     comprimento: 8, altura: .1, profundidade: 2, esquematica: true });
   expect(geometria('laje')?.y).toBeCloseTo(2.7);
 		expect(cena.elementos.find((elemento) => elemento.id === 'laje')?.posicao)

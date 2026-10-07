@@ -28,7 +28,8 @@ import type { CenaAnalise, ElementoCena, GeometriaEspacialCena } from '../modelo
       <div
         class="lista-elementos-3d"
         role="group"
-        aria-label="Selecionar elemento da cena 3D"
+        aria-label="Elementos da cena 3D; lista rolável horizontalmente"
+        tabindex="0"
         (pointerdown)="$event.stopPropagation()"
         (pointerup)="$event.stopPropagation()"
       >
@@ -82,14 +83,33 @@ import type { CenaAnalise, ElementoCena, GeometriaEspacialCena } from '../modelo
       .lista-elementos-3d {
         position: absolute;
         top: 0.65rem;
+        left: 0.65rem;
         right: 0.65rem;
         display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
         gap: 0.3rem;
-        max-width: 55%;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 0.15rem 0.1rem 0.45rem;
+        overscroll-behavior-inline: contain;
+        scrollbar-color: #70867c #ffffffd9;
+        scrollbar-width: thin;
+      }
+      .lista-elementos-3d::-webkit-scrollbar {
+        height: 0.45rem;
+      }
+      .lista-elementos-3d::-webkit-scrollbar-thumb {
+        border-radius: 1rem;
+        background: #70867c;
+      }
+      .lista-elementos-3d:focus-visible {
+        outline: 2px solid #147d64;
+        outline-offset: -2px;
       }
       .lista-elementos-3d button {
+        flex: 0 0 auto;
+        white-space: nowrap;
         border: 1px solid #70867c;
         border-radius: 0.35rem;
         padding: 0.25rem 0.45rem;
@@ -146,7 +166,7 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
   protected elementosEspaciais(): ElementoCena[] {
     return this.cena().elementos.filter(
       (elemento) => !!elemento.geometriaEspacial && valida(elemento.geometriaEspacial),
-    );
+    ).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR', { numeric: true, sensitivity: 'base' }));
   }
   private readonly reconstruir = effect(() => {
     this.cena();
@@ -283,24 +303,29 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       if (!vazio) continue;
       const inicioFuro = Math.max(vazio.x, geometria.x);
       const fimFuro = Math.min(vazio.x + vazio.comprimento, geometria.x + geometria.comprimento);
-      if (fimFuro <= inicioFuro) continue;
+      const baseFuro = Math.max(vazio.y, geometria.y);
+      const topoFuro = Math.min(vazio.y + vazio.altura, geometria.y + geometria.altura);
+      if (fimFuro <= inicioFuro || topoFuro <= baseFuro) continue;
       const furo = new THREE.Path();
       const xEsquerda = inicioFuro - geometria.x;
       const xDireita = fimFuro - geometria.x;
-      const topo = vazio.y + vazio.altura;
-      furo.moveTo(xEsquerda, vazio.y);
-      furo.lineTo(xEsquerda, topo);
-      furo.lineTo(xDireita, topo);
-      furo.lineTo(xDireita, vazio.y);
+      const baseLocal = baseFuro - geometria.y;
+      const topoLocal = topoFuro - geometria.y;
+      furo.moveTo(xEsquerda, baseLocal);
+      furo.lineTo(xEsquerda, topoLocal);
+      furo.lineTo(xDireita, topoLocal);
+      furo.lineTo(xDireita, baseLocal);
       furo.closePath();
       forma.holes.push(furo);
     }
+    const madeira = cenarioMadeira(this.configuracao().material);
+    const corBase = madeira ? 0xb17b4c : 0xcdbb9d;
     const malha = new THREE.Mesh(
       new THREE.ExtrudeGeometry(forma, { depth: geometria.profundidade, bevelEnabled: false }),
-      new THREE.MeshStandardMaterial({ color: 0xcdbb9d, roughness: 0.85, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ color: corBase, roughness: madeira ? 0.92 : 0.85, side: THREE.DoubleSide }),
     );
     malha.position.set(geometria.x, geometria.y, geometria.z);
-    this.registrarMalha(elemento, malha, 0xcdbb9d);
+    this.registrarMalha(elemento, malha, corBase);
   }
 
   private adicionarContornoAbertura(
@@ -308,50 +333,70 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
     geometria: GeometriaEspacialCena,
   ): void {
     if (!this.scene) return;
-    const forma = new THREE.Shape();
-    forma.moveTo(0, 0);
-    forma.lineTo(geometria.comprimento, 0);
-    forma.lineTo(geometria.comprimento, geometria.altura);
-    forma.lineTo(0, geometria.altura);
-    forma.closePath();
-    const quadro = new THREE.Mesh(
-      new THREE.ShapeGeometry(forma),
-      new THREE.MeshBasicMaterial({
-        color: 0x4b91ad,
-        transparent: true,
-        opacity: 0.28,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      }),
-    );
-    quadro.position.set(geometria.x, geometria.y, geometria.z - 0.003);
-    this.registrarMalha(elemento, quadro, 0x4b91ad);
-    const caixaContorno = new THREE.BoxGeometry(
-      geometria.comprimento,
-      geometria.altura,
-      geometria.profundidade,
-    );
-    const contorno = new THREE.LineSegments(
-      new THREE.EdgesGeometry(caixaContorno),
-      new THREE.LineBasicMaterial({ color: 0x315764 }),
-    );
-    caixaContorno.dispose();
-    contorno.position.set(
-      geometria.x + geometria.comprimento / 2,
-      geometria.y + geometria.altura / 2,
-      geometria.z + geometria.profundidade / 2,
-    );
-    this.scene.add(contorno);
+    const janela = elemento.id.startsWith('janela-');
+    const larguraAro = Math.min(0.075, geometria.comprimento * 0.12, geometria.altura * 0.08);
+    const profundidadeAro = Math.min(0.07, geometria.profundidade * 0.65);
+    const profundidadePainel = Math.max(0.012, Math.min(0.04, geometria.profundidade * 0.45));
+    const centroZ = geometria.z + geometria.profundidade / 2;
+    const adicionarPeca = (largura: number, altura: number, profundidade: number,
+      x: number, y: number, z: number, cor: number, rugosidade = 0.72): THREE.Mesh => {
+      const peca = new THREE.Mesh(new THREE.BoxGeometry(largura, altura, profundidade),
+        new THREE.MeshStandardMaterial({ color: cor, roughness: rugosidade,
+          transparent: janela && cor === 0x8bcddd, opacity: janela && cor === 0x8bcddd ? 0.72 : 1 }));
+      peca.position.set(x, y, z);
+      peca.castShadow = true;
+      this.scene!.add(peca);
+      return peca;
+    };
+    const corAro = cenarioMadeira(this.configuracao().material) ? 0x70482d : 0xf0e4d0;
+    const larguraInterior = Math.max(0.01, geometria.comprimento - larguraAro * 2);
+    const alturaInterior = Math.max(0.01, geometria.altura - larguraAro * 2);
+    const base = geometria.y + geometria.altura / 2;
+    const aroEsquerdo = adicionarPeca(larguraAro, geometria.altura, profundidadeAro,
+      geometria.x + larguraAro / 2, base, centroZ, corAro);
+    const aroDireito = adicionarPeca(larguraAro, geometria.altura, profundidadeAro,
+      geometria.x + geometria.comprimento - larguraAro / 2, base, centroZ, corAro);
+    const aroSuperior = adicionarPeca(larguraInterior, larguraAro, profundidadeAro,
+      geometria.x + geometria.comprimento / 2, geometria.y + geometria.altura - larguraAro / 2, centroZ, corAro);
+    [aroEsquerdo, aroDireito, aroSuperior].forEach((peca) => { peca.userData['decorativa'] = true; });
+    let painel: THREE.Mesh;
+    if (janela) {
+      const aroInferior = adicionarPeca(larguraInterior, larguraAro, profundidadeAro,
+        geometria.x + geometria.comprimento / 2, geometria.y + larguraAro / 2, centroZ, corAro);
+      aroInferior.userData['decorativa'] = true;
+      painel = adicionarPeca(larguraInterior, alturaInterior, profundidadePainel,
+        geometria.x + geometria.comprimento / 2, base, centroZ, 0x8bcddd, 0.2);
+      const montante = adicionarPeca(Math.max(0.018, larguraAro * 0.55), alturaInterior, profundidadePainel * 1.2,
+        geometria.x + geometria.comprimento / 2, base, centroZ + profundidadePainel / 2, corAro);
+      const travessa = adicionarPeca(larguraInterior, Math.max(0.018, larguraAro * 0.55), profundidadePainel * 1.2,
+        geometria.x + geometria.comprimento / 2, base, centroZ + profundidadePainel / 2, corAro);
+      montante.userData['decorativa'] = true;
+      travessa.userData['decorativa'] = true;
+    } else {
+      painel = adicionarPeca(larguraInterior, alturaInterior, profundidadePainel,
+        geometria.x + geometria.comprimento / 2, base, centroZ, 0x79533f);
+      const puxador = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.018, larguraAro * 0.48), 12, 8),
+        new THREE.MeshStandardMaterial({ color: 0xd7c18b, metalness: 0.72, roughness: 0.28 }));
+      puxador.position.set(geometria.x + geometria.comprimento * 0.8, base, centroZ + profundidadePainel / 2);
+      this.scene.add(puxador);
+    }
+    this.registrarMalha(elemento, painel, janela ? 0x8bcddd : 0x79533f);
   }
 
   private adicionarVolume(elemento: ElementoCena, geometria: GeometriaEspacialCena): void {
-    const corBase = corElemento(elemento, false);
+    const madeira = cenarioMadeira(this.configuracao().material);
+    const corBase = corElemento(elemento, false, madeira);
+    const corrigirContatoParedeViga = elemento.tipo === 'VIGA' && !madeira;
     const material = new THREE.MeshStandardMaterial({
       color: corBase,
       roughness: 0.75,
       transparent: geometria.esquematica,
       opacity: geometria.esquematica ? 0.68 : 1,
       depthWrite: !geometria.esquematica,
+      // Desempata as faces coplanares no encontro entre a base da parede e o topo da viga.
+      polygonOffset: corrigirContatoParedeViga,
+      polygonOffsetFactor: corrigirContatoParedeViga ? -1 : 0,
+      polygonOffsetUnits: corrigirContatoParedeViga ? -1 : 0,
     });
     const malha = new THREE.Mesh(
       new THREE.BoxGeometry(geometria.comprimento, geometria.altura, geometria.profundidade),
@@ -379,7 +424,7 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
     const comprimento = configuracao.comprimento || 1;
     const altura = configuracao.altura || 1;
     const profundidade = Math.max(configuracao.espessura, configuracao.larguraLaje ?? 0, 0.5);
-    const alvo = new THREE.Vector3(comprimento / 2, altura / 2, profundidade / 4);
+    const alvo = new THREE.Vector3(comprimento / 2, altura / 2, -profundidade / 4);
     this.controls.target.copy(alvo);
     this.camera.position.set(
       comprimento * 0.15,
@@ -425,8 +470,13 @@ function valida(geometria: GeometriaEspacialCena): boolean {
   );
 }
 
-function corElemento(elemento: ElementoCena, selecionado: boolean): number {
+function corElemento(elemento: ElementoCena, selecionado: boolean, madeira: boolean): number {
   if (selecionado) return 0x147d64;
+  if (madeira) {
+    if (elemento.tipo === 'PILAR') return 0x765032;
+    if (elemento.tipo === 'VIGA') return 0x90613b;
+    if (elemento.tipo === 'LAJE') return 0xc89a64;
+  }
   switch (elemento.tipo) {
     case 'VERGA':
     case 'CONTRAVERGA':
@@ -442,4 +492,8 @@ function corElemento(elemento: ElementoCena, selecionado: boolean): number {
     default:
       return 0x9b744d;
   }
+}
+
+function cenarioMadeira(material: string): boolean {
+  return /madeira|arauc[aá]ria|t[aá]bua/i.test(material);
 }

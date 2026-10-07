@@ -15,11 +15,21 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 	const vinculos = new ConstrutorVinculosCena();
 	const parcelasCarga: CenaAnalise['parcelasCarga'] = [];
 	const escala = (x: number) => 8 + x / configuracao.comprimento * 84;
+	const baldrameReferencia = casa.inventarioEstrutura.pecas.find((peca) => peca.tipo === 'BALDRAME');
+	const frechalReferencia = casa.inventarioEstrutura.pecas.find((peca) => peca.tipo === 'FRECHAL');
+	const alturaBaldrame = baldrameReferencia?.alturaOuProfundidadeSecao ?? 0;
+	const alturaFrechal = frechalReferencia?.alturaOuProfundidadeSecao ?? 0;
 	for (const painel of casa.paineis) {
 		const id = `painel-${painel.indice}`;
 		elementos.push({ id, tipo: 'PAREDE', rotulo: `Painel ${painel.indice}`,
 			posicao: { x: escala(painel.inicioVedacao), y: 20,
 				largura: Math.max(.5, (painel.fimVedacao - painel.inicioVedacao) / configuracao.comprimento * 84), altura: 46 },
+			geometriaEspacial: {
+				x: painel.inicioVedacao, y: alturaBaldrame, z: -configuracao.espessura / 2,
+				comprimento: painel.fimVedacao - painel.inicioVedacao,
+				altura: Math.max(.01, configuracao.altura - alturaBaldrame - alturaFrechal),
+				profundidade: configuracao.espessura, esquematica: false,
+			},
 			resultados: montarResultadosParede(configuracao, analise, painel.inicioVedacao, painel.fimVedacao,
 				true, painel.vedacao) });
 		vinculos.adicionar(id, `baldrame-${painel.indice}`, 'peso da vedação');
@@ -41,6 +51,24 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 				: peca.indice === casa.paineis.length + 1 ? escala(configuracao.comprimento - peca.larguraSecao)
 					: escala(peca.inicioHorizontal) - largura / 2
 			: escala(peca.inicioHorizontal);
+		const geometriaEspacial = peca.tipo === 'PILAR'
+			? {
+				x: peca.indice === 1 ? peca.inicioHorizontal
+					: peca.indice === casa.paineis.length + 1 ? peca.inicioHorizontal - peca.larguraSecao
+						: peca.inicioHorizontal - peca.larguraSecao / 2,
+				y: 0, z: -peca.alturaOuProfundidadeSecao / 2,
+				comprimento: peca.larguraSecao, altura: peca.altura,
+				profundidade: peca.alturaOuProfundidadeSecao, esquematica: false,
+			}
+			: {
+				x: casa.paineis[peca.indice - 1]?.inicioVedacao ?? peca.inicioHorizontal,
+				y: peca.tipo === 'BALDRAME' ? 0 : configuracao.altura - peca.alturaOuProfundidadeSecao,
+				z: -peca.larguraSecao / 2,
+				comprimento: (casa.paineis[peca.indice - 1]?.fimVedacao ?? peca.fimHorizontal)
+					- (casa.paineis[peca.indice - 1]?.inicioVedacao ?? peca.inicioHorizontal),
+				altura: peca.alturaOuProfundidadeSecao, profundidade: peca.larguraSecao,
+				esquematica: false,
+			};
 		const resultados: ResultadoCena[] = [
 			resultado('Dimensões da peça', formatarDimensoes(
 				{ nome: 'Altura', metros: peca.tipo === 'PILAR' ? peca.altura : peca.alturaOuProfundidadeSecao },
@@ -104,7 +132,7 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 		}
 		elementos.push({ id, tipo, rotulo: `${peca.tipo === 'PILAR' ? 'Esteio' : peca.tipo === 'BALDRAME' ? 'Baldrame' : 'Frechal'} ${peca.indice}`,
 			posicao: { x, y: peca.tipo === 'PILAR' ? 20 : peca.tipo === 'BALDRAME' ? 66 : 15,
-				largura: Math.max(.7, largura), altura: peca.tipo === 'PILAR' ? 46 : 4 }, resultados });
+				largura: Math.max(.7, largura), altura: peca.tipo === 'PILAR' ? 46 : 4 }, geometriaEspacial, resultados });
 		if (calculo) {
 			vinculos.adicionar(id, `pilar-${peca.indice}`, 'reação no apoio A');
 			vinculos.adicionar(id, `pilar-${peca.indice + 1}`, 'reação no apoio B');
@@ -120,7 +148,12 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 		const cargaPiso = limitesBarrotes.reduce((total, resistencia) => total + resistencia!.cargaSolicitanteEquivalenteKN!, 0);
 		const limitePiso = limitesBarrotes.reduce((total, resistencia) => total + resistencia!.limiteCargaEquivalenteKN!, 0);
 		elementos.push({ id: 'piso-superior', tipo: 'LAJE', rotulo: 'Laje', rotuloCurto: 'Laje',
-			posicao: { x: 8, y: 1, largura: 84, altura: 8 }, resultados: [
+			posicao: { x: 8, y: 1, largura: 84, altura: 8 },
+			geometriaEspacial: {
+				x: 0, y: configuracao.altura, z: -configuracao.espessura / 2 - piso.profundidade,
+				comprimento: configuracao.comprimento, altura: piso.espessuraAssoalho,
+				profundidade: piso.profundidade, esquematica: false,
+			}, resultados: [
 			resultado('Dimensões da laje', formatarDimensoes(
 				{ nome: 'Altura', metros: piso.espessuraAssoalho }, { nome: 'Largura', metros: piso.profundidade },
 				{ nome: 'Comprimento', metros: piso.area / piso.profundidade }), 'GEOMETRIA', 'NAO_SE_APLICA',
@@ -147,7 +180,14 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 			const id = `barrote-${barrote.indice}`;
 			const solicitacao = barrote.solicitacao;
 			elementos.push({ id, tipo: 'VIGA', rotulo: `Barrote superior ${barrote.indice}`,
-				posicao: { x: escala(barrote.posicaoHorizontal) - 1.1, y: 10, largura: 2.2, altura: 5 }, resultados: [
+				posicao: { x: escala(barrote.posicaoHorizontal) - 1.1, y: 10, largura: 2.2, altura: 5 },
+				geometriaEspacial: {
+					x: barrote.posicaoHorizontal - solicitacao.largura / 2,
+					y: configuracao.altura - solicitacao.altura,
+					z: -configuracao.espessura / 2 - solicitacao.vao,
+					comprimento: solicitacao.largura, altura: solicitacao.altura,
+					profundidade: solicitacao.vao, esquematica: true,
+				}, resultados: [
 					resultado('Dimensões do barrote', formatarDimensoes(
 						{ nome: 'Altura', metros: solicitacao.altura }, { nome: 'Largura', metros: solicitacao.largura },
 						{ nome: 'Comprimento', metros: solicitacao.vao }),
