@@ -15,7 +15,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TipoAbertura } from '../../../core/api/analise-geometrica.models';
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import { limitarRetanguloNaFace, projetarParedePerpendicular } from './geometria-parede-adicional';
+import { coordenadaFaceParede, limitarRetanguloNaFace, posicionarRetanguloForaDasReservas,
+  projetarParedePerpendicular } from './geometria-parede-adicional';
+import { AFASTAMENTO_OPERACIONAL_ABERTURAS } from '../geometria-aberturas/geometria-aberturas';
 import {
   arrastouComBotaoDireito,
   moverAbertura3d,
@@ -25,6 +27,7 @@ import {
 type Acao =
   | { tipo: 'PAREDE' }
   | { tipo: 'VIGA' }
+  | { tipo: 'PILAR' }
   | { tipo: 'PAREDE_ADICIONAL'; id: number }
   | { tipo: 'ABERTURA'; indice: number }
   | { tipo: 'REDIMENSIONAR_PAREDE' }
@@ -101,9 +104,10 @@ type MenuContexto3d =
       </label>
     } @else if (adicionandoParede()) {
       <p class="orientacao-parede" role="status">
-        Clique na face da parede ou viga para criar uma prévia amarela 2D. Arraste a prévia até o lugar
+        Clique na face da parede, viga ou pilar para criar uma prévia amarela 2D. Arraste a prévia até o lugar
         desejado e solte; depois use <strong>Confirmar retângulo</strong> para definir o comprimento. A face define
-        o lado. Use <strong>Parar posicionamento</strong> para manter a prévia e confirmar depois.
+        o lado. A prévia respeita as faixas reservadas ao redor de portas e janelas da parede original.
+        Use <strong>Parar posicionamento</strong> para manter a prévia e confirmar depois.
         Pressione Escape ou <strong>Descartar prévia</strong> para removê-la.
       </p>
     } @else if (inicioParede()) {
@@ -111,6 +115,9 @@ type MenuContexto3d =
         Prévia amarela mantida. Use <strong>Continuar posicionamento</strong> para movê-la,
         <strong>Confirmar retângulo</strong> para definir o comprimento ou <strong>Descartar prévia</strong> para removê-la.
       </p>
+    }
+    @if (avisoPosicionamento()) {
+      <p class="orientacao-parede" role="status">{{ avisoPosicionamento() }}</p>
     }
     @if (paredeSelecionada(); as parede) {
       <div class="orientacao-parede" role="group" aria-label="Dimensões da parede selecionada">
@@ -420,6 +427,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   protected readonly inicioParede = signal(false);
   protected readonly etapaProfundidade = signal(false);
   protected readonly comprimentoPrevia = signal(0.5);
+  protected readonly avisoPosicionamento = signal('');
   protected readonly paredeSelecionada = signal<ParedeAdicionalProjeto | null>(null);
   protected readonly aberturaSelecionada = signal<number | null>(null);
   protected readonly arrastando = signal(false);
@@ -448,7 +456,11 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   private deslocamentoParede = new THREE.Vector3();
   private gestoParede: { eixo: 'X' | 'Z'; inicio: THREE.Vector3; fim: THREE.Vector3;
     comprimento: number; altura: number; espessura: number; normal: THREE.Vector3;
-    sentido: -1 | 1; limiteMin: number; limiteMax: number } | null = null;
+    sentido: -1 | 1; limiteMin: number; limiteMax: number;
+    reservas: { inicio: number; fim: number }[];
+    pilares: { inicio: number; fim: number }[];
+    profundidadeFace: number;
+    sobreParedeOriginal: boolean } | null = null;
   private grupoModelo?: THREE.Group;
   private paredeMalha?: THREE.Mesh;
   private geometriaTemporariaPendente = false;
@@ -482,6 +494,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.ferramenta.set(this.ferramenta() === tipo ? null : tipo);
   }
   protected alternarAdicionarParede(): void {
+    this.avisoPosicionamento.set('');
     if (this.adicionandoParede()) {
       this.adicionandoParede.set(false);
       this.arrastandoPreviaParede = false;
@@ -497,6 +510,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     return this.gestoParede ? 'Continuar posicionamento' : 'Adicionar parede';
   }
   protected descartarPreviaParede(): void {
+    this.avisoPosicionamento.set('');
     this.inicioParede.set(false);
     this.etapaProfundidade.set(false);
     this.arrastandoPreviaParede = false;
@@ -729,7 +743,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       const acaoParede = hitParede?.object.userData['acao'] as Acao | undefined;
       if (hitParede?.object.userData['previaParede'] === true
         || acaoParede?.tipo === 'PAREDE' || acaoParede?.tipo === 'PAREDE_ADICIONAL'
-        || acaoParede?.tipo === 'VIGA') {
+        || acaoParede?.tipo === 'VIGA' || acaoParede?.tipo === 'PILAR') {
         event.preventDefault();
         event.stopImmediatePropagation();
       }
@@ -1027,7 +1041,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     const hit = this.intersecarHit(event);
     const acao = hit?.object.userData['acao'] as Acao | undefined;
     if (!hit || !acao || (acao.tipo !== 'PAREDE' && acao.tipo !== 'PAREDE_ADICIONAL'
-      && acao.tipo !== 'VIGA')) return;
+      && acao.tipo !== 'VIGA' && acao.tipo !== 'PILAR')) return;
     if (!hit.face) return;
     hit.object.updateWorldMatrix(true, false);
     const normal = hit.face.normal.clone()
@@ -1039,13 +1053,49 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     const eixo: 'X' | 'Z' = Math.abs(normal.x) > Math.abs(normal.z) ? 'X' : 'Z';
     const limites = new THREE.Box3().setFromObject(hit.object);
     const espessura = Math.max(0.05, this.modelo().espessuraMetros);
-    const limiteMin = eixo === 'X' ? limites.min.z : limites.min.x;
-    const limiteMax = eixo === 'X' ? limites.max.z : limites.max.x;
+    let limiteMin = eixo === 'X' ? limites.min.z : limites.min.x;
+    let limiteMax = eixo === 'X' ? limites.max.z : limites.max.x;
+    const sobreParedeOriginal = eixo === 'Z' && acao.tipo !== 'PAREDE_ADICIONAL';
+    const profundidadeFace = acao.tipo === 'VIGA'
+      ? Math.max(0.08, this.modelo().espessuraMetros, this.modelo().larguraVigaMetros)
+      : Math.max(0.08, this.modelo().espessuraMetros);
+    const pilares = sobreParedeOriginal ? this.faixasPilares() : [];
+    if (sobreParedeOriginal) {
+      // A malha da parede tem furos nos pilares; o trilho inclui a parede inteira.
+      limiteMin = 0;
+      limiteMax = this.modelo().comprimentoParede;
+      for (const faixa of pilares) {
+        if (faixa.fim - faixa.inicio >= espessura) continue;
+        const centroPilar = (faixa.inicio + faixa.fim) / 2;
+        if (faixa.inicio <= 0.001) limiteMin = Math.min(limiteMin, centroPilar - espessura / 2);
+        if (faixa.fim >= limiteMax - 0.001)
+          limiteMax = Math.max(limiteMax, centroPilar + espessura / 2);
+      }
+    } else if (acao.tipo === 'PILAR' && limiteMax - limiteMin < espessura) {
+      const centroPilar = (limiteMin + limiteMax) / 2;
+      limiteMin = centroPilar - espessura / 2;
+      limiteMax = centroPilar + espessura / 2;
+    }
+    const reservas = sobreParedeOriginal
+      ? this.faixasReservadasAberturas() : [];
     ancora.y = 0;
-    if (eixo === 'X') ancora.z = limitarRetanguloNaFace(ancora.z, espessura, limiteMin, limiteMax);
-    else ancora.x = limitarRetanguloNaFace(ancora.x, espessura, limiteMin, limiteMax);
+    const centro = posicionarRetanguloForaDasReservas(
+      eixo === 'X' ? ancora.z : this.centralizarNoPilarEstreito(ancora.x, espessura, pilares),
+      espessura, limiteMin, limiteMax, reservas);
+    if (centro === null) {
+      this.avisoPosicionamento.set('Não há espaço nesta face fora das áreas reservadas às aberturas. Escolha outra face.');
+      return;
+    }
+    this.avisoPosicionamento.set('');
+    if (eixo === 'X') ancora.z = centro;
+    else {
+      ancora.x = centro;
+      if (sobreParedeOriginal)
+        ancora.z = coordenadaFaceParede(profundidadeFace, normal.z);
+    }
     this.gestoParede = { eixo, inicio: ancora, fim: ancora.clone(), comprimento: 0.5,
-      altura: this.modelo().alturaParede, espessura, normal, sentido: 1, limiteMin, limiteMax };
+      altura: this.modelo().alturaParede, espessura, normal, sentido: 1,
+      limiteMin, limiteMax, reservas, pilares, profundidadeFace, sobreParedeOriginal };
     this.atualizarFimParede(this.gestoParede);
     this.comprimentoPrevia.set(this.gestoParede.comprimento);
     this.inicioParede.set(true);
@@ -1082,13 +1132,42 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       if (!ponto) return null;
       ponto.x = this.limitarNaFace(ponto.x - this.deslocamentoParede.x, gesto);
       ponto.y = 0;
-      ponto.z = gesto.inicio.z;
+      ponto.z = gesto.sobreParedeOriginal
+        ? coordenadaFaceParede(gesto.profundidadeFace, gesto.normal.z)
+        : gesto.inicio.z;
     }
     return ponto;
   }
   private limitarNaFace(valor: number, gesto: NonNullable<typeof this.gestoParede>): number {
+    if (gesto.sobreParedeOriginal) return posicionarRetanguloForaDasReservas(
+      this.centralizarNoPilarEstreito(this.ajustarCentimetro(valor), gesto.espessura, gesto.pilares),
+      gesto.espessura, gesto.limiteMin, gesto.limiteMax, gesto.reservas) ?? gesto.inicio.x;
     return limitarRetanguloNaFace(this.ajustarGrade(valor),
       gesto.espessura, gesto.limiteMin, gesto.limiteMax);
+  }
+  private centralizarNoPilarEstreito(valor: number, espessura: number,
+    pilares: { inicio: number; fim: number }[]): number {
+    const pilar = pilares.find(faixa => faixa.fim - faixa.inicio < espessura
+      && valor >= faixa.inicio && valor <= faixa.fim);
+    return pilar ? (pilar.inicio + pilar.fim) / 2 : valor;
+  }
+  private faixasPilares(): { inicio: number; fim: number }[] {
+    const comprimento = this.modelo().comprimentoParede;
+    return this.modelo().pilares.map(pilar => {
+      const inicio = parseFloat(pilar.estilo['left']) / 100 * comprimento;
+      const largura = parseFloat(pilar.estilo['width']) / 100 * comprimento;
+      return { inicio, fim: inicio + largura };
+    });
+  }
+  private faixasReservadasAberturas(): { inicio: number; fim: number }[] {
+    return this.modelo().aberturas.map(abertura => {
+      const reserva = abertura.reservaElementosLocais;
+      const margem = reserva ? 0 : AFASTAMENTO_OPERACIONAL_ABERTURAS;
+      const inicio = reserva?.esquerda ?? abertura.centroHorizontal - abertura.largura / 2;
+      const fim = reserva ? reserva.esquerda + reserva.largura
+        : abertura.centroHorizontal + abertura.largura / 2;
+      return { inicio: inicio - margem, fim: fim + margem };
+    });
   }
   private desenharPreviaParede(gesto: NonNullable<typeof this.gestoParede>): void {
     if (!this.scene) return;
@@ -1171,6 +1250,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   private ajustarGrade(valor: number): number { return Math.round(valor / 0.25) * 0.25; }
   private ajustarCentimetro(valor: number): number { return Math.round(valor * 100) / 100; }
   private cancelarAdicaoParede(): void {
+    this.avisoPosicionamento.set('');
     this.adicionandoParede.set(false);
     this.inicioParede.set(false);
     this.etapaProfundidade.set(false);
@@ -1358,13 +1438,18 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       grupo.add(corpo);
       this.objetosInterativos.push(corpo);
       this.paineisAberturas.set(a.indiceControle, corpo);
-      if (a.reservaElementosLocais) {
-        const reserva = a.reservaElementosLocais;
-        const x = reserva.esquerda - (a.centroHorizontal - a.largura / 2);
-        const y = reserva.base - a.distanciaPiso;
-        const x2 = x + reserva.largura;
-        const y2 = y + reserva.altura;
-        const z = 0.07;
+      const margem = AFASTAMENTO_OPERACIONAL_ABERTURAS;
+      const reserva = a.reservaElementosLocais ?? {
+        esquerda: a.centroHorizontal - a.largura / 2 - margem,
+        base: Math.max(0, a.distanciaPiso - (a.tipo === 'PORTA' ? 0 : margem)),
+        largura: a.largura + 2 * margem,
+        altura: a.altura + margem + (a.tipo === 'PORTA' ? 0 : margem),
+      };
+      const x = reserva.esquerda - (a.centroHorizontal - a.largura / 2);
+      const y = reserva.base - a.distanciaPiso;
+      const x2 = x + reserva.largura;
+      const y2 = y + reserva.altura;
+      for (const z of [0.012, -frente - t / 2 - 0.012]) {
         const contorno = new THREE.LineSegments(
           new THREE.BufferGeometry().setFromPoints([
             new THREE.Vector3(x, y, z),
@@ -1424,7 +1509,9 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       mesh.position.set(left + w / 2, H / 2, 0);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      mesh.userData['acao'] = { tipo: 'PILAR' } satisfies Acao;
       this.grupoModelo.add(mesh);
+      this.objetosInterativos.push(mesh);
     }
     if (m.vigaConfigurada) {
       const larguraInformada = Math.max(t, m.larguraVigaMetros);
