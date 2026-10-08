@@ -26,4 +26,16 @@ describe('validação dos snapshots de casa e parede única', () => {
     expect(validarSnapshotProjeto(alterar(1, { orientacao: 180 }))).toBe(false);
     expect(validarSnapshotProjeto(alterar(3, { id: 'outro' }))).toBe(false);
   });
+
+  it('aceita paredes livres ortogonais e recusa geometria diagonal ou espessura inválida', () => {
+    const livre = { ...parede, schemaVersion: 3, paredesAdicionais: [{
+      id: 1, eixo: 'Z', inicioX: 1, inicioZ: 0, fimX: 5, fimZ: 0,
+      baseY: 0, altura: 2.8, espessura: 0.15, sentido: 1,
+    }] };
+    expect(validarSnapshotProjeto(livre)).toBe(true);
+    expect(validarSnapshotProjeto({ ...livre, paredesAdicionais: [
+      { ...livre.paredesAdicionais[0], fimZ: 1 }] })).toBe(false);
+    expect(validarSnapshotProjeto({ ...livre, paredesAdicionais: [
+      { ...livre.paredesAdicionais[0], espessura: 0 }] })).toBe(false);
+  });
 });

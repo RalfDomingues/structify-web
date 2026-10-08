@@ -55,19 +55,6 @@
     </div>
   </section>
 
-  @if (casa()) {
-    <section class="cartao etapa-casa" aria-labelledby="titulo-casa">
-      <header class="cabecalho-cartao">
-        <span class="numero-etapa" aria-hidden="true">⌂</span>
-        <div><p class="rotulo">Modelo espacial</p><h2 id="titulo-casa">Casa de quatro paredes</h2></div>
-      </header>
-      @defer (when casa()) {
-        <app-vista-casa-3d [casa]="casa()!" (selecionarParede)="selecionarParedeCasa($event)" />
-      } @placeholder { <p role="status">Preparando o modelo da casa…</p> }
-      @if (mensagemCasa()) { <p role="status">{{ mensagemCasa() }}</p> }
-    </section>
-  }
-
   <form class="fluxo-analise" [formGroup]="formularioDimensoes" (ngSubmit)="analisarParede()" novalidate>
     <section class="cartao etapa-configuracao" aria-labelledby="titulo-configuracao">
       <header class="cabecalho-cartao">
@@ -117,7 +104,7 @@
         <button mat-flat-button type="submit" [disabled]="enviandoAnalise()">
           {{ enviandoAnalise() ? 'Analisando…' : 'Analisar parede' }}
         </button>
-        <button mat-stroked-button type="button" (click)="carregarCenarioDemonstracao()">Carregar fachada de exemplo</button>
+        <button mat-stroked-button type="button" (click)="carregarCenarioDemonstracao()">Carregar fachada de exemplo (1 parede)</button>
         <button mat-button type="button" (click)="limparPeloUsuario()">{{ casa() ? 'Descartar casa e limpar' : 'Limpar' }}</button>
       </div>
       @if (mensagemAnalise() && !resultadoAnalise()) {
@@ -129,6 +116,7 @@
     </section>
 
     <app-fachada-preview class="etapa-visualizacao" [modelo]="modeloFachadaPreview()"
+      [paredesAdicionais]="paredesAdicionais()" (paredesAdicionaisAlteradas)="atualizarParedesAdicionais($event)"
       [preverPosicaoAbertura]="preverPosicaoAbertura"
       [podeInserirAberturaNoPonto]="podeInserirAberturaNoPonto"
       (inserirAbertura)="inserirAberturaNaPosicao($event)" (excluirAbertura)="removerAbertura($event)"
@@ -138,21 +126,6 @@
 
   <app-resultados-analise [enviando]="enviandoAnalise()" [mensagem]="mensagemAnalise()"
     [erroEntrada]="erroAnalise()" [resultado]="resultadoAnalise()" [configuracao]="configuracaoAnalisada()" [cena]="cenaAnalise()" />
-
-  @if (!casa()) {
-    <details class="cartao etapa-casa">
-      <summary>Criar casa com quatro paredes</summary>
-      <p>Configure a primeira parede acima. Informe a profundidade para formar um retângulo com
-        quatro paredes; cada lado poderá ser editado e analisado individualmente.</p>
-      <div class="criar-casa">
-        <label for="profundidade-casa">Profundidade da casa (m)</label>
-        <input id="profundidade-casa" type="number" min="0.01" step="0.01"
-          [(ngModel)]="profundidadeCasa" />
-        <button type="button" (click)="criarCasa()">Criar quatro paredes</button>
-      </div>
-      @if (mensagemCasa()) { <p role="status">{{ mensagemCasa() }}</p> }
-    </details>
-  }
 
 </main>
 

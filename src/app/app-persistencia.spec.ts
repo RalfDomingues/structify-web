@@ -68,6 +68,26 @@ describe('App: persistência de projetos', () => {
     app.selecionarProjeto(null);
   });
 
+  it('salva e reabre paredes livres com posição e espessura', async () => {
+    const projeto = { id: 'projeto-livre', usuarioId: 'perfil-id', nome: 'Paredes',
+      arquivado: false, criadoEm: '', atualizadoEm: '' };
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 15,
+      codigoMaterial: 'BLOCO_CERAMICO' });
+    const paredeLivre = { id: 1, eixo: 'Z', inicioX: 1, inicioZ: 0, fimX: 5, fimZ: 0,
+      baseY: 0, altura: 2.8, espessura: 0.25, sentido: 1 };
+    app.atualizarParedesAdicionais([paredeLivre]);
+    perfisLocaisServiceMock.salvarVersao.mockReturnValue(of({ id: 'versao-livre' }));
+    app.salvarProjeto({ projeto, recemCriado: false });
+    const snapshot = perfisLocaisServiceMock.salvarVersao.mock.calls.at(-1)![1];
+    expect(snapshot).toMatchObject({ schemaVersion: 3, paredesAdicionais: [paredeLivre] });
+    app.restaurarSnapshotProjeto(snapshot, false);
+    expect(app.paredesAdicionais()).toEqual([paredeLivre]);
+  });
+
   it('salva e reabre quatro paredes sem alterar o fluxo de projeto de parede única', async () => {
     const projeto = { id: 'projeto-casa', usuarioId: 'perfil-id', nome: 'Casa',
       arquivado: false, criadoEm: '', atualizadoEm: '' };

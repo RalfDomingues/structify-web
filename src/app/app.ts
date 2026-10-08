@@ -42,7 +42,7 @@ import { ProjetosEditor, type ConteudoProjeto } from './features/analise/persist
 import { validarSnapshotProjeto } from './features/analise/persistencia/validar-snapshot-projeto';
 import { EditorAberturas } from './features/analise/geometria-aberturas/editor-aberturas';
 import { criarCasaRetangular, atualizarParedeCasa } from './features/analise/casa/modelo-casa';
-import { VistaCasa3dComponent } from './features/analise/casa/vista-casa-3d';
+import type { ParedeAdicionalProjeto } from './core/api/perfis-locais.service';
 
 interface LinhaVersaoArvore { versao: VersaoProjeto; nivel: number; }
 interface DocumentoImportacao { snapshot: SnapshotProjeto; numeroVersao?: number; nomeProjeto?: string; }
@@ -61,7 +61,6 @@ interface DocumentoImportacao { snapshot: SnapshotProjeto; numeroVersao?: number
     ResultadosAnaliseComponent,
     RouterOutlet,
     PerfisLocaisComponent,
-    VistaCasa3dComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -109,6 +108,7 @@ export class App implements OnInit {
   protected readonly alteracoesNaoSalvas = this.projetos.alteracoesNaoSalvas;
   protected readonly projetoAtual = signal<ProjetoLocal | null>(null);
   protected readonly casa = signal<SnapshotCasaProjeto | null>(null);
+  protected readonly paredesAdicionais = signal<ParedeAdicionalProjeto[]>([]);
   protected profundidadeCasa: number | null = null;
   protected readonly mensagemCasa = signal('');
   protected readonly projetoImportado = signal<ProjetoLocal | null>(null);
@@ -187,6 +187,7 @@ export class App implements OnInit {
   protected selecionarProjeto(projeto: ProjetoLocal | null): void {
     this.projetoAtual.set(projeto);
     this.casa.set(null);
+    this.paredesAdicionais.set([]);
     this.mensagemCasa.set('');
     this.versoesProjeto.set([]);
     this.versaoAtualProjetoId.set(null);
@@ -256,7 +257,7 @@ export class App implements OnInit {
       const snapshotBruto = raiz['snapshot'] as Record<string, unknown> | undefined;
       const valoresBrutos = snapshotBruto?.['valores'] as Record<string, unknown> | undefined;
       if (raiz['schemaVersion'] !== 1 || !snapshotBruto) throw new Error('invalid');
-      if (snapshotBruto['schemaVersion'] === 1 && valoresBrutos) {
+      if ((snapshotBruto['schemaVersion'] === 1 || snapshotBruto['schemaVersion'] === 3) && valoresBrutos) {
         const codigoMaterial = valoresBrutos['codigoMaterial'];
         if (typeof codigoMaterial !== 'string' || !this.materiais().some(material => material.codigo === codigoMaterial)) {
           const materialAtual = this.formularioDimensoes.controls.codigoMaterial.value || this.materiais()[0]?.codigo;
@@ -314,8 +315,8 @@ export class App implements OnInit {
     const snapshot = documento['snapshot'] as SnapshotProjeto | undefined;
     return documento['schemaVersion'] === 1 && !!snapshot
       && validarSnapshotProjeto(snapshot)
-      && (snapshot.schemaVersion === 1 ? snapshot.aberturas.length <= 100
-        : snapshot.paredes.every(parede => parede.aberturas.length <= 100))
+      && (snapshot.schemaVersion === 2 ? snapshot.paredes.every(parede => parede.aberturas.length <= 100)
+        : snapshot.aberturas.length <= 100)
       && (documento['nomeProjeto'] === undefined || typeof documento['nomeProjeto'] === 'string');
   }
 
@@ -341,10 +342,13 @@ export class App implements OnInit {
       return;
     }
     try {
+      this.paredesAdicionais.set([]);
       this.casa.set(criarCasaRetangular(this.snapshotParedeAtual(), this.profundidadeCasa));
       this.revisaoFormulario++;
       this.alteracoesNaoSalvas.set(true);
       this.mensagemCasa.set('Quatro paredes criadas. Selecione uma parede para editar e salve o projeto.');
+      globalThis.setTimeout(() => globalThis.document?.getElementById('titulo-casa')
+        ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0);
     } catch (erro) {
       this.mensagemCasa.set(erro instanceof Error ? erro.message : 'Não foi possível criar a casa.');
     }
@@ -359,6 +363,12 @@ export class App implements OnInit {
     this.alteracoesNaoSalvas.set(true);
     this.restaurarRascunho({ valores: { ...parede.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
       aberturas: parede.aberturas as ConteudoProjeto['aberturas'] }, true);
+  }
+
+  protected atualizarParedesAdicionais(paredes: ParedeAdicionalProjeto[]): void {
+    this.paredesAdicionais.set(paredes);
+    this.revisaoFormulario++;
+    this.alteracoesNaoSalvas.set(true);
   }
 
   private snapshotParedeAtual(): SnapshotParedeProjeto {
@@ -381,16 +391,29 @@ export class App implements OnInit {
 
   private criarSnapshotAtual(): SnapshotProjeto {
     this.sincronizarParedeAtiva();
-    return this.casa() ?? this.snapshotParedeAtual();
+    if (this.casa()) return this.casa()!;
+    const parede = this.snapshotParedeAtual();
+    return this.paredesAdicionais().length
+      ? { ...parede, schemaVersion: 3, paredesAdicionais: this.paredesAdicionais() }
+      : parede;
   }
 
   private restaurarSnapshotProjeto(snapshot: SnapshotProjeto, recalcular: boolean): void {
     if (snapshot.schemaVersion === 1) {
       this.casa.set(null);
+      this.paredesAdicionais.set([]);
       this.restaurarRascunho({ valores: { ...snapshot.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
         aberturas: snapshot.aberturas as ConteudoProjeto['aberturas'] }, recalcular);
       return;
     }
+    if (snapshot.schemaVersion === 3) {
+      this.casa.set(null);
+      this.paredesAdicionais.set(snapshot.paredesAdicionais);
+      this.restaurarRascunho({ valores: { ...snapshot.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+        aberturas: snapshot.aberturas as ConteudoProjeto['aberturas'] }, recalcular);
+      return;
+    }
+    this.paredesAdicionais.set([]);
     this.casa.set(snapshot);
     const parede = snapshot.paredes.find(item => item.id === snapshot.paredeAtivaId)!;
     this.profundidadeCasa = snapshot.paredes.find(item => item.id === 'fundos')?.origemZ ?? null;
@@ -567,6 +590,7 @@ export class App implements OnInit {
   }
 
   protected limparFormulario(): void {
+    this.paredesAdicionais.set([]);
     this.formularioDimensoes.reset(valoresFormularioLimpo(this.materiais()[0]?.codigo ?? ''));
     this.aberturas.clear();
     this.resultadoAnalise.set(null);
@@ -581,12 +605,14 @@ export class App implements OnInit {
   protected limparPeloUsuario(): void {
     if (this.casa() && !globalThis.confirm('Descartar as quatro paredes e limpar o formulário?')) return;
     this.casa.set(null);
+    this.paredesAdicionais.set([]);
     this.mensagemCasa.set('');
     this.profundidadeCasa = null;
     this.limparFormulario();
   }
 
   protected carregarCenarioDemonstracao(): void {
+    this.paredesAdicionais.set([]);
     const selecionado = this.formularioDimensoes.controls.codigoMaterial.value;
     const codigoMaterial = ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'].includes(selecionado ?? '')
       ? selecionado! : (this.materiais()[0]?.codigo ?? '');
@@ -604,6 +630,15 @@ export class App implements OnInit {
     this.resultadoAnalise.set(null);
     this.configuracaoAnalisada.set(null);
     this.mensagemAnalise.set('Cenário carregado. Revise a configuração e selecione “Analisar parede”.');
+  }
+
+  protected carregarCasaDemonstracao(): void {
+    if (this.casa() && !globalThis.confirm('Substituir a casa atual pelo exemplo de quatro paredes?')) return;
+    this.casa.set(null);
+    this.carregarCenarioDemonstracao();
+    this.profundidadeCasa = 6;
+    this.criarCasa();
+    if (this.casa()) this.mensagemAnalise.set('Casa de exemplo carregada. Selecione uma parede no modelo 3D e analise cada lado separadamente.');
   }
 
   protected visualizacaoParedeValida(): boolean {

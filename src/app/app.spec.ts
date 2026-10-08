@@ -515,6 +515,49 @@ describe('App', () => {
     expect(app.mensagemAnalise()).toContain('Cenário carregado');
   });
 
+  it('mantém o exemplo de fachada no fluxo de parede única', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    const pagina = fixture.nativeElement as HTMLElement;
+    const botoes = Array.from(pagina.querySelectorAll<HTMLButtonElement>('button'));
+    const fachada = botoes.find(botao => botao.textContent?.includes('Carregar fachada de exemplo'))!;
+
+    fachada.click();
+    expect(app.casa()).toBeNull();
+    expect(app.criarSnapshotAtual().schemaVersion).toBe(1);
+    expect(botoes.some(botao => botao.textContent?.includes('Carregar casa 3D de exemplo'))).toBe(false);
+  });
+
+  it('preserva a casa atual se a substituição pelo exemplo for cancelada', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.carregarCasaDemonstracao();
+    app.formularioDimensoes.controls.altura.setValue(3.1);
+    const confirmar = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
+    app.carregarCasaDemonstracao();
+    expect(app.formularioDimensoes.controls.altura.value).toBe(3.1);
+    expect(app.casa()?.paredes).toHaveLength(4);
+    confirmar.mockRestore();
+  });
+
+  it('cria o exemplo de quatro paredes com o material de madeira selecionado', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.controls.codigoMaterial.setValue('TABUA_E_MATA_JUNTA');
+    app.carregarCasaDemonstracao();
+    expect(app.casa()?.paredes).toHaveLength(4);
+    expect(app.casa()?.paredes.every((parede: { valores: Record<string, unknown> }) =>
+      parede.valores['codigoMaterial'] === 'TABUA_E_MATA_JUNTA')).toBe(true);
+    expect(app.casa()?.paredes[0].aberturas).toHaveLength(3);
+    expect(app.casa()?.paredes[1].valores['comprimento']).toBe(6);
+  });
+
 	it('deve carregar o preset correspondente ao material selecionado', async () => {
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();

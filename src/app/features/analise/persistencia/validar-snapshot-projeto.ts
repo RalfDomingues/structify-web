@@ -31,6 +31,20 @@ export function validarSnapshotProjeto(valor: unknown): valor is SnapshotProjeto
     return mesmasChaves(valor, ['schemaVersion', 'valores', 'aberturas'])
       && validarConfiguracaoParede(valor);
   }
+  if (valor['schemaVersion'] === 3) {
+    const ids = new Set<number>();
+    return mesmasChaves(valor, ['schemaVersion', 'valores', 'aberturas', 'paredesAdicionais'])
+      && validarConfiguracaoParede(valor)
+      && Array.isArray(valor['paredesAdicionais'])
+      && valor['paredesAdicionais'].length > 0 && valor['paredesAdicionais'].length <= 100
+      && valor['paredesAdicionais'].every((entrada: unknown) => {
+        if (!validarParedeAdicional(entrada)) return false;
+        const id = (entrada as { id: number }).id;
+        if (ids.has(id)) return false;
+        ids.add(id);
+        return true;
+      });
+  }
   if (valor['schemaVersion'] !== 2 || !mesmasChaves(valor, ['schemaVersion', 'paredeAtivaId', 'paredes'])
     || !Array.isArray(valor['paredes']) || valor['paredes'].length !== 4
     || typeof valor['paredeAtivaId'] !== 'string') return false;
@@ -46,6 +60,24 @@ export function validarSnapshotProjeto(valor: unknown): valor is SnapshotProjeto
     ids.add(entrada['id']);
     return true;
   }) && ids.has(valor['paredeAtivaId']) && validarRetangulo(valor['paredes'] as ParedeCasaProjeto[]);
+}
+
+function validarParedeAdicional(valor: unknown): boolean {
+  if (!objeto(valor) || !mesmasChaves(valor,
+    ['id', 'eixo', 'inicioX', 'inicioZ', 'fimX', 'fimZ', 'baseY', 'altura', 'espessura', 'sentido'])
+    || !Number.isSafeInteger(valor['id']) || (valor['id'] as number) <= 0
+    || !['X', 'Z'].includes(valor['eixo'] as string)
+    || ![valor['inicioX'], valor['inicioZ'], valor['fimX'], valor['fimZ'],
+      valor['baseY'], valor['altura'], valor['espessura']].every(coordenada)
+    || ![-1, 1].includes(valor['sentido'] as number)) return false;
+  const comprimento = valor['eixo'] === 'X'
+    ? Math.abs((valor['fimZ'] as number) - (valor['inicioZ'] as number))
+    : Math.abs((valor['fimX'] as number) - (valor['inicioX'] as number));
+  return comprimento >= 0.5 && (valor['altura'] as number) > 0
+    && (valor['espessura'] as number) >= 0.05
+    && (valor['eixo'] === 'X'
+      ? Math.abs((valor['fimX'] as number) - (valor['inicioX'] as number)) < 1e-6
+      : Math.abs((valor['fimZ'] as number) - (valor['inicioZ'] as number)) < 1e-6);
 }
 
 function validarRetangulo(paredes: ParedeCasaProjeto[]): boolean {

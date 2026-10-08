@@ -41,7 +41,27 @@ export interface SnapshotCasaProjeto {
   paredes: ParedeCasaProjeto[];
 }
 
-export type SnapshotProjeto = SnapshotParedeProjeto | SnapshotCasaProjeto;
+export interface ParedeAdicionalProjeto {
+  id: number;
+  eixo: 'X' | 'Z';
+  inicioX: number;
+  inicioZ: number;
+  fimX: number;
+  fimZ: number;
+  baseY: number;
+  altura: number;
+  espessura: number;
+  sentido: -1 | 1;
+}
+
+export interface SnapshotParedesLivresProjeto {
+  schemaVersion: 3;
+  valores: Record<string, unknown>;
+  aberturas: Array<Record<string, unknown>>;
+  paredesAdicionais: ParedeAdicionalProjeto[];
+}
+
+export type SnapshotProjeto = SnapshotParedeProjeto | SnapshotCasaProjeto | SnapshotParedesLivresProjeto;
 
 export interface VersaoProjeto {
   id: string;
