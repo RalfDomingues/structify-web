@@ -16,8 +16,11 @@ import { TipoAbertura } from '../../../core/api/analise-geometrica.models';
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { coordenadaFaceParede, limitarRetanguloNaFace, posicionarRetanguloForaDasReservas,
-  projetarParedePerpendicular } from './geometria-parede-adicional';
+  projetarParedePerpendicular, aberturasParedeAdicional, trechoSobLaje,
+  contextoAberturasParedeAdicional, pilarInicialCompartilhado,
+  posicaoValidaParedeAdicional, reservaAberturaParedeAdicional } from './geometria-parede-adicional';
 import { AFASTAMENTO_OPERACIONAL_ABERTURAS } from '../geometria-aberturas/geometria-aberturas';
+import { converterParaMetros } from '../../../shared/unidades/comprimento';
 import {
   arrastouComBotaoDireito,
   moverAbertura3d,
@@ -29,6 +32,8 @@ type Acao =
   | { tipo: 'VIGA' }
   | { tipo: 'PILAR' }
   | { tipo: 'PAREDE_ADICIONAL'; id: number }
+  | { tipo: 'ABERTURA_ADICIONAL'; id: number; indice: number }
+  | { tipo: 'REDIMENSIONAR_ABERTURA_ADICIONAL'; id: number; indice: number }
   | { tipo: 'ABERTURA'; indice: number }
   | { tipo: 'REDIMENSIONAR_PAREDE' }
   | { tipo: 'REDIMENSIONAR_ABERTURA'; indice: number };
@@ -46,8 +51,13 @@ type AberturaGeometrica = Pick<
   'centroHorizontal' | 'distanciaPiso' | 'largura' | 'altura'
 >;
 type MenuContexto3d =
-  | { alvo: 'PAREDE'; x: number; y: number; centroHorizontal: number; centroVertical: number }
-  | { alvo: 'ABERTURA'; x: number; y: number; indice: number };
+  | { alvo: 'PAREDE'; x: number; y: number; origemX: number; origemY: number;
+      centroHorizontal: number; centroVertical: number }
+  | { alvo: 'PAREDE_ADICIONAL'; x: number; y: number; origemX: number; origemY: number;
+      id: number; centroHorizontal: number; centroVertical: number }
+  | { alvo: 'APOIO'; x: number; y: number; origemX: number; origemY: number }
+  | { alvo: 'ABERTURA'; x: number; y: number; indice: number }
+  | { alvo: 'ABERTURA_ADICIONAL'; x: number; y: number; id: number; indice: number };
 
 @Component({
   selector: 'app-editor-fachada-3d',
@@ -68,14 +78,16 @@ type MenuContexto3d =
       >
         Inserir porta
       </button>
-      <button type="button" [class.ativo]="adicionandoParede()"
-        [attr.aria-pressed]="adicionandoParede()" (click)="alternarAdicionarParede()">
-        {{ textoBotaoAdicionarParede() }}
+      <button type="button" [disabled]="adicionandoParede()"
+        (click)="iniciarAdicionarParede()">
+        Adicionar parede
       </button>
       @if (inicioParede()) {
         <button type="button" class="confirmar-parede" (click)="confirmarParedePosicionada()">
-          {{ etapaProfundidade() ? 'Salvar parede' : 'Confirmar retângulo' }}
+          Confirmar parede
         </button>
+      }
+      @if (adicionandoParede()) {
         <button type="button" (click)="descartarPreviaParede()">Descartar prévia</button>
       }
       @if (paredesAdicionais().length) {
@@ -83,6 +95,8 @@ type MenuContexto3d =
       }
       @if (paredeSelecionada()) {
         <button type="button" class="excluir" (click)="excluirParedeSelecionada()">Excluir parede selecionada</button>
+      } @else if (!paredesAdicionais().length && !adicionandoParede()) {
+        <button type="button" class="excluir" (click)="excluirParedePrincipal.emit()">Excluir parede</button>
       }
       @if (aberturaSelecionada() !== null) {
         <button type="button" class="excluir" (click)="excluirSelecionada()">
@@ -92,60 +106,20 @@ type MenuContexto3d =
       <span
         >Arraste portas e janelas para mover. Use a alça no canto para redimensionar. Arraste o
         fundo para orbitar; botão direito na parede para inserir; Shift + arraste para mover a
-        vista; roda para zoom. Selecione uma abertura na lista para mover com as setas ou excluir
-        com Delete.</span
+        vista; roda para zoom. Clique em uma abertura no desenho para movê-la com as setas ou
+        excluí-la com Delete.</span
       >
     </div>
-    @if (etapaProfundidade()) {
-      <p class="orientacao-parede" role="status">Retângulo confirmado. Arraste a prévia amarela para frente ou para trás para definir o comprimento da nova parede. Use o campo para uma medida exata e clique em <strong>Salvar parede</strong>. A câmera continua disponível pelo fundo, botão direito, Shift e roda do mouse.</p>
-      <label class="orientacao-parede">Comprimento da nova parede (m)
-        <input type="number" min="0.5" max="30" step="0.1" [value]="comprimentoPrevia()"
-          (change)="editarComprimentoPrevia($event)" />
-      </label>
-    } @else if (adicionandoParede()) {
+    @if (adicionandoParede()) {
       <p class="orientacao-parede" role="status">
         Clique na face da parede, viga ou pilar para criar uma prévia amarela 2D. Arraste a prévia até o lugar
-        desejado e solte; depois use <strong>Confirmar retângulo</strong> para definir o comprimento. A face define
+        desejado e solte; depois use <strong>Confirmar parede</strong>. Defina o comprimento na aba da nova parede. A face define
         o lado. A prévia respeita as faixas reservadas ao redor de portas e janelas da parede original.
-        Use <strong>Parar posicionamento</strong> para manter a prévia e confirmar depois.
         Pressione Escape ou <strong>Descartar prévia</strong> para removê-la.
-      </p>
-    } @else if (inicioParede()) {
-      <p class="orientacao-parede" role="status">
-        Prévia amarela mantida. Use <strong>Continuar posicionamento</strong> para movê-la,
-        <strong>Confirmar retângulo</strong> para definir o comprimento ou <strong>Descartar prévia</strong> para removê-la.
       </p>
     }
     @if (avisoPosicionamento()) {
       <p class="orientacao-parede" role="status">{{ avisoPosicionamento() }}</p>
-    }
-    @if (paredeSelecionada(); as parede) {
-      <div class="orientacao-parede" role="group" aria-label="Dimensões da parede selecionada">
-        Parede {{ parede.id }} · Comprimento <input type="number" min="0.5" step="0.1" [value]="comprimentoParede(parede)" (change)="editarParedeSelecionada('comprimento', $event)" /> m
-        Altura <input type="number" min="0.1" step="0.1" [value]="parede.altura" (change)="editarParedeSelecionada('altura', $event)" /> m
-        Espessura <input type="number" min="0.05" step="0.01" [value]="parede.espessura" (change)="editarParedeSelecionada('espessura', $event)" /> m
-      </div>
-    }
-    @if (paredesAdicionais().length) {
-      <div class="lista-aberturas" role="group" aria-label="Paredes adicionais">
-        @for (parede of paredesAdicionais(); track parede.id) {
-          <button type="button" [attr.aria-pressed]="paredeSelecionada()?.id === parede.id"
-            (click)="selecionarParedeAdicional(parede.id)">Parede {{ parede.id }}</button>
-        }
-      </div>
-    }
-    @if (modelo().aberturas.length) {
-      <div class="lista-aberturas" role="group" aria-label="Aberturas da parede 3D" (keydown)="teclado($event)">
-        @for (abertura of modelo().aberturas; track abertura.indiceControle) {
-          <button
-            type="button"
-            [attr.aria-pressed]="aberturaSelecionada() === abertura.indiceControle"
-            (click)="selecionarAbertura(abertura.indiceControle)"
-          >
-            {{ abertura.identificacao }}
-          </button>
-        }
-      </div>
     }
     <div
       class="palco"
@@ -170,11 +144,34 @@ type MenuContexto3d =
           (contextmenu)="$event.preventDefault()"
         >
           @if (menu.alvo === 'PAREDE') {
+            <button type="button" role="menuitem" (click)="adicionarParedePeloMenu()">
+              Adicionar parede
+            </button>
             <button type="button" role="menuitem" (click)="inserirPeloMenu('PORTA')">
               Inserir porta
             </button>
             <button type="button" role="menuitem" (click)="inserirPeloMenu('JANELA')">
               Inserir janela
+            </button>
+            <button type="button" role="menuitem" class="excluir-menu" (click)="excluirPeloMenu()">
+              Excluir parede
+            </button>
+          } @else if (menu.alvo === 'PAREDE_ADICIONAL') {
+            <button type="button" role="menuitem" (click)="adicionarParedePeloMenu()">
+              Adicionar parede
+            </button>
+            <button type="button" role="menuitem" (click)="inserirPeloMenu('PORTA')">
+              Inserir porta
+            </button>
+            <button type="button" role="menuitem" (click)="inserirPeloMenu('JANELA')">
+              Inserir janela
+            </button>
+            <button type="button" role="menuitem" class="excluir-menu" (click)="excluirPeloMenu()">
+              Excluir parede {{ menu.id }}
+            </button>
+          } @else if (menu.alvo === 'APOIO') {
+            <button type="button" role="menuitem" (click)="adicionarParedePeloMenu()">
+              Adicionar parede
             </button>
           } @else {
             <button type="button" role="menuitem" class="excluir-menu" (click)="excluirPeloMenu()">
@@ -189,8 +186,8 @@ type MenuContexto3d =
           selecionada
         </div>
       }
-      @if (modelo().avisoEdicao) {
-        <p class="aviso-edicao" role="status">{{ modelo().avisoEdicao }}</p>
+      @if (avisoEdicao()) {
+        <p class="aviso-edicao" role="status">{{ avisoEdicao() }}</p>
       }
       @if (falha) {
         <p role="status" class="falha">
@@ -264,17 +261,6 @@ type MenuContexto3d =
         color: #52625d;
         font-size: 0.75rem;
         line-height: 1.35;
-      }
-      .lista-aberturas {
-        display: flex;
-        gap: 0.4rem;
-        overflow-x: auto;
-        padding: 0 0.1rem 0.65rem;
-      }
-      .lista-aberturas button[aria-pressed='true'] {
-        border-color: #173c35;
-        background: #173c35;
-        color: #fff;
       }
       .barra-editor .confirmar-parede { background: #246b4a; color: #fff; }
       .orientacao-parede { margin: 0 0 .6rem; padding: .55rem .7rem; border-radius: .45rem; background: #fff6d8; color: #6c5200; font-size: .82rem; }
@@ -399,6 +385,7 @@ type MenuContexto3d =
 })
 export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   readonly modelo = input.required<ModeloFachadaPreview>();
+  readonly avisoEdicao = input('');
   readonly preverPosicaoAbertura =
     input.required<
       (indice: number, centro: number, base: number) => { centro: number; base: number } | null
@@ -421,12 +408,13 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     altura: number;
   }>();
   readonly paredesAdicionais = input<ParedeAdicionalProjeto[]>([]);
+  readonly paredeAtivaId = input<number | null>(null);
   readonly paredesAdicionaisAlteradas = output<ParedeAdicionalProjeto[]>();
+  readonly excluirParedePrincipal = output<void>();
+  readonly selecionarParede = output<number | null>();
   protected readonly ferramenta = signal<TipoAbertura | null>(null);
   protected readonly adicionandoParede = signal(false);
   protected readonly inicioParede = signal(false);
-  protected readonly etapaProfundidade = signal(false);
-  protected readonly comprimentoPrevia = signal(0.5);
   protected readonly avisoPosicionamento = signal('');
   protected readonly paredeSelecionada = signal<ParedeAdicionalProjeto | null>(null);
   protected readonly aberturaSelecionada = signal<number | null>(null);
@@ -449,10 +437,6 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   private proximoIdParede = 1;
   private previaParede?: THREE.Group;
   private arrastandoPreviaParede = false;
-  private inicioArrasteProfundidade: {
-    x: number; y: number; comprimento: number; sentido: -1 | 1;
-    direcaoX: number; direcaoY: number; pixelsPorMetro: number;
-  } | null = null;
   private deslocamentoParede = new THREE.Vector3();
   private gestoParede: { eixo: 'X' | 'Z'; inicio: THREE.Vector3; fim: THREE.Vector3;
     comprimento: number; altura: number; espessura: number; normal: THREE.Vector3;
@@ -475,6 +459,13 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     grupo: THREE.Group;
     alteracao: AlteracaoPendente | null;
   } | null = null;
+  private gestoAberturaAdicional: { parede: THREE.Mesh; dadosParede: ParedeAdicionalProjeto;
+    grupo: THREE.Group;
+    indice: number; inicioX: number; inicioY: number; centro: number; base: number;
+    largura: number; altura: number; comprimento: number; alturaParede: number;
+    modo: 'MOVER' | 'REDIMENSIONAR';
+    alteracao: { centro: number; base: number } | null;
+    dimensoes: { largura: number; altura: number } | null } | null = null;
   private botaoDireitoInicio: { x: number; y: number } | null = null;
   private botaoDireitoArrastou = false;
   private clicou = false;
@@ -485,39 +476,29 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   private readonly reconstruir = effect(() => {
     const assinatura = JSON.stringify([this.modelo(), this.paredesAdicionais()]);
     if (!this.scene || assinatura === this.assinaturaGeometria) return;
+    if (this.gestoAberturaAdicional) return;
     this.assinaturaGeometria = assinatura;
     this.construirCena();
+  });
+  private readonly acompanharParedeAtiva = effect(() => {
+    const id = this.paredeAtivaId();
+    this.paredeSelecionada.set(this.paredesAdicionais().find(parede => parede.id === id) ?? null);
+    if (id !== null) this.aberturaSelecionada.set(null);
+    if (this.scene) this.aplicarSelecaoParedes();
   });
 
   protected escolherFerramenta(tipo: TipoAbertura): void {
     this.cancelarAdicaoParede();
     this.ferramenta.set(this.ferramenta() === tipo ? null : tipo);
   }
-  protected alternarAdicionarParede(): void {
+  protected iniciarAdicionarParede(): void {
     this.avisoPosicionamento.set('');
-    if (this.adicionandoParede()) {
-      this.adicionandoParede.set(false);
-      this.arrastandoPreviaParede = false;
-      if (this.controls) this.controls.enabled = true;
-      this.renderizar();
-      return;
-    }
+    if (this.adicionandoParede()) return;
     this.ferramenta.set(null);
     this.adicionandoParede.set(true);
   }
-  protected textoBotaoAdicionarParede(): string {
-    if (this.adicionandoParede()) return 'Parar posicionamento';
-    return this.gestoParede ? 'Continuar posicionamento' : 'Adicionar parede';
-  }
   protected descartarPreviaParede(): void {
-    this.avisoPosicionamento.set('');
-    this.inicioParede.set(false);
-    this.etapaProfundidade.set(false);
-    this.arrastandoPreviaParede = false;
-    this.gestoParede = null;
-    if (this.controls) this.controls.enabled = true;
-    this.limparPreviaParede();
-    this.renderizar();
+    this.cancelarAdicaoParede();
   }
   protected desfazerUltimaParede(): void {
     if (!this.paredesAdicionais().length) return;
@@ -531,10 +512,6 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.paredeSelecionada.set(null);
     this.atualizarParedes(this.paredesAdicionais().filter(parede => parede.id !== id));
   }
-  protected selecionarParedeAdicional(id: number): void {
-    this.paredeSelecionada.set(this.paredesAdicionais().find(parede => parede.id === id) ?? null);
-    this.aplicarSelecaoParedes();
-  }
   private aplicarSelecaoParedes(): void {
     for (const objeto of this.objetosInterativos) {
       const acao = objeto.userData['acao'] as Acao | undefined;
@@ -544,40 +521,9 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     }
     this.renderizar();
   }
-  protected comprimentoParede(parede: ParedeAdicionalProjeto): number {
-    return parede.eixo === 'X' ? Math.abs(parede.fimZ - parede.inicioZ)
-      : Math.abs(parede.fimX - parede.inicioX);
-  }
-  protected editarComprimentoPrevia(event: Event): void {
-    const valor = Number((event.target as HTMLInputElement).value);
-    if (!this.gestoParede || !Number.isFinite(valor) || valor < 0.5 || valor > 30) return;
-    this.gestoParede.comprimento = valor;
-    this.comprimentoPrevia.set(valor);
-    this.atualizarFimParede(this.gestoParede);
-    this.desenharPreviaParede(this.gestoParede);
-  }
-  protected editarParedeSelecionada(campo: 'comprimento' | 'altura' | 'espessura', event: Event): void {
-    const atual = this.paredeSelecionada();
-    const valor = Number((event.target as HTMLInputElement).value);
-    if (!atual || !Number.isFinite(valor) || valor < (campo === 'comprimento' ? 0.5 : campo === 'espessura' ? 0.05 : 0.1)) return;
-    const editada = { ...atual };
-    if (campo === 'comprimento') {
-      if (editada.eixo === 'X') editada.fimZ = editada.inicioZ +
-        (Math.sign(editada.fimZ - editada.inicioZ) || 1) * valor;
-      else editada.fimX = editada.inicioX +
-        (Math.sign(editada.fimX - editada.inicioX) || 1) * valor;
-    } else editada[campo] = valor;
-    this.paredeSelecionada.set(editada);
-    this.atualizarParedes(this.paredesAdicionais().map(parede => parede.id === editada.id ? editada : parede));
-  }
   private atualizarParedes(paredes: ParedeAdicionalProjeto[]): void {
     this.paredesAdicionaisAlteradas.emit(paredes);
     if (this.scene) this.construirCena(paredes);
-  }
-  protected selecionarAbertura(indice: number): void {
-    this.aberturaSelecionada.set(indice);
-    this.aplicarSelecao();
-    this.renderizar();
   }
   protected aberturaAtiva(): ModeloFachadaPreview['aberturas'][number] | null {
     const indice = this.aberturaSelecionada();
@@ -599,8 +545,9 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   protected inserirPeloMenu(tipo: TipoAbertura): void {
     const menu = this.menuContexto();
     this.menuContexto.set(null);
-    if (menu?.alvo !== 'PAREDE') return;
+    if (menu?.alvo !== 'PAREDE' && menu?.alvo !== 'PAREDE_ADICIONAL') return;
     this.ferramenta.set(null);
+    this.selecionarParede.emit(menu.alvo === 'PAREDE_ADICIONAL' ? menu.id : null);
     this.inserirAbertura.emit({
       tipo,
       centroHorizontal: menu.centroHorizontal,
@@ -611,9 +558,19 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     const menu = this.menuContexto();
     this.menuContexto.set(null);
     if (menu?.alvo === 'ABERTURA') {
+      this.selecionarParede.emit(null);
       this.aberturaSelecionada.set(null);
       this.aplicarSelecao();
       this.excluirAbertura.emit(menu.indice);
+    } else if (menu?.alvo === 'ABERTURA_ADICIONAL') {
+      this.selecionarParede.emit(menu.id);
+      this.excluirAbertura.emit(menu.indice);
+    } else if (menu?.alvo === 'PAREDE_ADICIONAL') {
+      this.paredeSelecionada.set(null);
+      this.atualizarParedes(this.paredesAdicionais().filter(parede => parede.id !== menu.id));
+    } else if (menu?.alvo === 'PAREDE') {
+      this.cancelarAdicaoParede();
+      this.excluirParedePrincipal.emit();
     }
   }
 
@@ -699,6 +656,11 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       this.cancelarGesto();
       return;
     }
+    if (event.key === 'Escape' && this.gestoAberturaAdicional) {
+      event.preventDefault();
+      this.cancelarGestoAberturaAdicional();
+      return;
+    }
     if (event.key === 'Escape' && this.aberturaSelecionada() !== null) {
       event.preventDefault();
       this.aberturaSelecionada.set(null);
@@ -750,16 +712,14 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       if (this.gestoParede) {
         if (!hitParede || hitParede.object.userData['previaParede'] !== true) return;
         this.arrastandoPreviaParede = true;
-        if (this.etapaProfundidade()) this.inicioArrasteProfundidade =
-          this.iniciarMedidaProfundidade(event, this.gestoParede);
-        else this.deslocamentoParede.set(
+        this.deslocamentoParede.set(
           hitParede.point.x - this.gestoParede.inicio.x,
           0,
           hitParede.point.z - this.gestoParede.inicio.z);
         event.preventDefault();
         this.controls!.enabled = false;
         this.renderer.domElement.setPointerCapture(event.pointerId);
-        if (!this.etapaProfundidade()) this.atualizarPreviaParede(event);
+        this.atualizarPreviaParede(event);
       } else this.iniciarArrasteParede(event);
       return;
     }
@@ -770,7 +730,52 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     }
     if (acao.tipo === 'PAREDE' && this.ferramenta()) {
       this.canvas().nativeElement.parentElement?.focus();
+      this.selecionarParede.emit(null);
       if (this.inserirNoPonto(event, this.ferramenta()!)) this.ferramenta.set(null);
+      return;
+    }
+    if (acao.tipo === 'PAREDE_ADICIONAL' && this.ferramenta()) {
+      const hit = this.intersecarHit(event);
+      if (hit) {
+        const local = hit.object.worldToLocal(hit.point.clone());
+        this.selecionarParede.emit(acao.id);
+        const evento = { tipo: this.ferramenta()!, centroHorizontal: local.x, centroVertical: local.y };
+        const valido = this.podeInserirAberturaNoPonto()(evento);
+        this.inserirAbertura.emit(evento);
+        if (valido) this.ferramenta.set(null);
+      }
+      return;
+    }
+    if (acao.tipo === 'ABERTURA_ADICIONAL'
+      || acao.tipo === 'REDIMENSIONAR_ABERTURA_ADICIONAL') {
+      this.selecionarParede.emit(acao.id);
+      const hit = this.intersecarHit(event);
+      const grupo = hit?.object.parent;
+      const parede = grupo?.parent;
+      const dadosParede = this.paredesAdicionais().find(item => item.id === acao.id);
+      const abertura = dadosParede && aberturasParedeAdicional(dadosParede)
+        .find(item => item.indiceControle === acao.indice);
+      if (grupo instanceof THREE.Group && parede instanceof THREE.Mesh && abertura) {
+        const ponto = this.intersectarPlanoParedeAdicional(event, parede);
+        if (ponto) {
+          this.gestoAberturaAdicional = { parede, dadosParede: dadosParede!,
+            grupo, indice: acao.indice,
+            inicioX: ponto.x, inicioY: ponto.y, centro: abertura.centroHorizontal,
+            base: abertura.distanciaPiso, largura: abertura.largura,
+            altura: abertura.altura,
+            comprimento: dadosParede!.eixo === 'X'
+              ? Math.abs(dadosParede!.fimZ - dadosParede!.inicioZ)
+              : Math.abs(dadosParede!.fimX - dadosParede!.inicioX),
+            alturaParede: dadosParede!.altura,
+            modo: acao.tipo === 'ABERTURA_ADICIONAL' ? 'MOVER' : 'REDIMENSIONAR',
+            alteracao: null, dimensoes: null };
+          event.preventDefault();
+          this.controls!.enabled = false;
+          this.renderer.domElement.setPointerCapture(event.pointerId);
+          this.arrastando.set(true);
+        }
+      }
+      this.clicou = false;
       return;
     }
     if (acao.tipo === 'PAREDE' || acao.tipo === 'PAREDE_ADICIONAL') {
@@ -778,11 +783,13 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         this.paredeSelecionada.set(this.paredesAdicionais().find(parede => parede.id === acao.id) ?? null);
       else this.paredeSelecionada.set(null);
       this.aplicarSelecaoParedes();
+      this.selecionarParede.emit(acao.tipo === 'PAREDE_ADICIONAL' ? acao.id : null);
       this.clicou = true;
       return;
     }
     event.preventDefault();
     this.clicou = false;
+    this.selecionarParede.emit(null);
     this.controls!.enabled = false;
     this.renderer.domElement.setPointerCapture(event.pointerId);
     this.canvas().nativeElement.parentElement?.focus();
@@ -833,18 +840,38 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     if (arrastouComBotaoDireito(this.botaoDireitoInicio, { x: event.clientX, y: event.clientY }))
       this.botaoDireitoArrastou = true;
     if (this.gestoParede && this.arrastandoPreviaParede) {
-      if (this.etapaProfundidade() && this.inicioArrasteProfundidade) {
-        const inicio = this.inicioArrasteProfundidade;
-        const deslocamento = ((event.clientX - inicio.x) * inicio.direcaoX
-          + (event.clientY - inicio.y) * inicio.direcaoY) / inicio.pixelsPorMetro;
-        const comprimentoAssinado = inicio.sentido * inicio.comprimento + deslocamento;
-        this.gestoParede.sentido = comprimentoAssinado >= 0 ? 1 : -1;
-        this.gestoParede.comprimento = Math.max(0.5, Math.min(30,
-          this.ajustarCentimetro(Math.abs(comprimentoAssinado))));
-        this.comprimentoPrevia.set(this.gestoParede.comprimento);
-        this.atualizarFimParede(this.gestoParede);
-        this.desenharPreviaParede(this.gestoParede);
-      } else this.atualizarPreviaParede(event);
+      this.atualizarPreviaParede(event);
+      return;
+    }
+    if (this.gestoAberturaAdicional) {
+      const g = this.gestoAberturaAdicional;
+      const ponto = this.intersectarPlanoParedeAdicional(event, g.parede);
+      if (!ponto) return;
+      if (g.modo === 'REDIMENSIONAR') {
+        const largura = Math.max(0.15, Math.min(g.comprimento - g.centro + g.largura / 2,
+          g.largura + ponto.x - g.inicioX));
+        const altura = Math.max(0.15, Math.min(g.alturaParede - g.base,
+          g.altura + ponto.y - g.inicioY));
+        const posicao = posicaoValidaParedeAdicional(g.dadosParede, g.indice,
+          g.centro + (largura - g.largura) / 2, g.base, { largura, altura });
+        if (!posicao) return;
+        g.grupo.scale.set(largura / g.largura, altura / g.altura, 1);
+        g.grupo.position.x = posicao.centro - largura / 2;
+        g.grupo.position.y = posicao.base;
+        g.dimensoes = { largura, altura };
+        this.atualizarGeometriaParedeAdicional(g, { ...posicao, largura, altura });
+        this.renderizar();
+        return;
+      }
+      const posicao = posicaoValidaParedeAdicional(g.dadosParede, g.indice,
+        g.centro + ponto.x - g.inicioX, g.base + ponto.y - g.inicioY);
+      if (!posicao) return;
+      const { centro, base } = posicao;
+      g.grupo.position.set(centro - g.largura / 2, base, g.grupo.position.z);
+      g.alteracao = { centro, base };
+      this.atualizarGeometriaParedeAdicional(g, { centro, base,
+        largura: g.largura, altura: g.altura });
+      this.renderizar();
       return;
     }
     if (!this.gesto) return;
@@ -891,10 +918,30 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     }
     if (this.arrastandoPreviaParede) {
       this.arrastandoPreviaParede = false;
-      this.inicioArrasteProfundidade = null;
       if (this.controls) this.controls.enabled = true;
       if (this.renderer?.domElement.hasPointerCapture(event.pointerId))
         this.renderer.domElement.releasePointerCapture(event.pointerId);
+      return;
+    }
+    if (this.gestoAberturaAdicional) {
+      const g = this.gestoAberturaAdicional;
+      this.gestoAberturaAdicional = null;
+      this.arrastando.set(false);
+      if (this.controls) this.controls.enabled = true;
+      if (this.renderer?.domElement.hasPointerCapture(event.pointerId))
+        this.renderer.domElement.releasePointerCapture(event.pointerId);
+      if (g.alteracao && (Math.abs(g.alteracao.centro - g.centro) > 0.001
+        || Math.abs(g.alteracao.base - g.base) > 0.001))
+        this.posicionarAbertura.emit({ indice: g.indice,
+          centro: g.alteracao.centro, base: g.alteracao.base });
+      if (g.dimensoes && (Math.abs(g.dimensoes.largura - g.largura) > 0.001
+        || Math.abs(g.dimensoes.altura - g.altura) > 0.001))
+        this.alterarDimensoes.emit({ alvo: 'ABERTURA', indice: g.indice,
+          largura: g.dimensoes.largura, altura: g.dimensoes.altura });
+      if (g.alteracao || g.dimensoes)
+        requestAnimationFrame(() => {
+          if (!this.gestoAberturaAdicional && this.scene) this.construirCena();
+        });
       return;
     }
     if (this.gesto) {
@@ -935,13 +982,15 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       this.clicou = false;
     }
   };
-  private readonly pointerCancel = (): void => {
+  private readonly pointerCancel = (event: PointerEvent): void => {
     this.botaoDireitoInicio = null;
     this.botaoDireitoArrastou = false;
     this.cancelarGesto();
+    this.cancelarGestoAberturaAdicional();
+    if (this.renderer?.domElement.hasPointerCapture(event.pointerId))
+      this.renderer.domElement.releasePointerCapture(event.pointerId);
     if (this.gestoParede) {
       this.arrastandoPreviaParede = false;
-      this.inicioArrasteProfundidade = null;
       if (this.controls) this.controls.enabled = true;
     }
   };
@@ -966,14 +1015,36 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       Math.max(0, event.clientX - retangulo.left),
       Math.max(0, retangulo.width - 160),
     );
+    const alturaMenu = acao.tipo === 'PAREDE' || acao.tipo === 'PAREDE_ADICIONAL' ? 170 : 55;
     const y = Math.min(
       Math.max(0, event.clientY - retangulo.top),
-      Math.max(0, retangulo.height - 95),
+      Math.max(0, retangulo.height - alturaMenu),
     );
+    if (acao.tipo === 'ABERTURA_ADICIONAL'
+      || acao.tipo === 'REDIMENSIONAR_ABERTURA_ADICIONAL') {
+      this.menuContexto.set({ alvo: 'ABERTURA_ADICIONAL', x, y,
+        id: acao.id, indice: acao.indice });
+      return;
+    }
     if ('indice' in acao) {
       this.menuContexto.set({ alvo: 'ABERTURA', x, y, indice: acao.indice });
       return;
     }
+    if (acao.tipo === 'PAREDE_ADICIONAL') {
+      const hit = this.intersecarHit(event);
+      if (!hit) return;
+      const local = hit.object.worldToLocal(hit.point.clone());
+      this.menuContexto.set({ alvo: 'PAREDE_ADICIONAL', x, y,
+        origemX: event.clientX - retangulo.left, origemY: event.clientY - retangulo.top,
+        id: acao.id, centroHorizontal: local.x, centroVertical: local.y });
+      return;
+    }
+    if (acao.tipo === 'VIGA' || acao.tipo === 'PILAR') {
+      this.menuContexto.set({ alvo: 'APOIO', x, y,
+        origemX: event.clientX - retangulo.left, origemY: event.clientY - retangulo.top });
+      return;
+    }
+    if (acao.tipo !== 'PAREDE') return;
     const ponto = this.intersectarPlano(event);
     if (
       !ponto ||
@@ -987,6 +1058,8 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       alvo: 'PAREDE',
       x,
       y,
+      origemX: event.clientX - retangulo.left,
+      origemY: event.clientY - retangulo.top,
       centroHorizontal: ponto.x,
       centroVertical: ponto.y,
     });
@@ -995,6 +1068,18 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   private intersecar(event: MouseEvent): Acao | null {
     const hit = this.intersecarHit(event);
     return (hit?.object.userData['acao'] as Acao | undefined) ?? null;
+  }
+  protected adicionarParedePeloMenu(): void {
+    const menu = this.menuContexto();
+    this.menuContexto.set(null);
+    if (!menu || menu.alvo === 'ABERTURA' || menu.alvo === 'ABERTURA_ADICIONAL'
+      || !this.renderer) return;
+    this.cancelarAdicaoParede();
+    this.ferramenta.set(null);
+    this.adicionandoParede.set(true);
+    const retangulo = this.renderer.domElement.getBoundingClientRect();
+    this.iniciarArrasteParede({ clientX: retangulo.left + menu.origemX,
+      clientY: retangulo.top + menu.origemY } as PointerEvent);
   }
   private intersecarHit(event: MouseEvent): THREE.Intersection | null {
     if (!this.renderer || !this.camera) return null;
@@ -1015,26 +1100,53 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.plano.constant = -front;
     return this.raycaster.ray.intersectPlane(this.plano, this.ponto)?.clone() ?? null;
   }
+  private intersectarPlanoParedeAdicional(event: MouseEvent, parede: THREE.Mesh): THREE.Vector3 | null {
+    this.definirRaio(event);
+    parede.updateWorldMatrix(true, false);
+    const normal = new THREE.Vector3(0, 0, 1).transformDirection(parede.matrixWorld);
+    const origem = parede.localToWorld(new THREE.Vector3(0, 0, 0));
+    const plano = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origem);
+    const ponto = this.raycaster.ray.intersectPlane(plano, new THREE.Vector3());
+    return ponto ? parede.worldToLocal(ponto) : null;
+  }
+  private cancelarGestoAberturaAdicional(): void {
+    const gesto = this.gestoAberturaAdicional;
+    if (!gesto) return;
+    gesto.grupo.position.set(gesto.centro - gesto.largura / 2,
+      gesto.base, gesto.grupo.position.z);
+    gesto.grupo.scale.set(1, 1, 1);
+    this.atualizarGeometriaParedeAdicional(gesto, {
+      centro: gesto.centro, base: gesto.base,
+      largura: gesto.largura, altura: gesto.altura });
+    this.gestoAberturaAdicional = null;
+    this.arrastando.set(false);
+    if (this.controls) this.controls.enabled = true;
+    this.renderizar();
+  }
+  private atualizarGeometriaParedeAdicional(
+    gesto: NonNullable<typeof this.gestoAberturaAdicional>,
+    alvo: { centro: number; base: number; largura: number; altura: number },
+  ): void {
+    const aberturas = aberturasParedeAdicional(gesto.dadosParede).map(abertura =>
+      abertura.indiceControle === gesto.indice ? { ...abertura,
+        centroHorizontal: alvo.centro, distanciaPiso: alvo.base,
+        largura: alvo.largura, altura: alvo.altura } : abertura);
+    const pilares = gesto.parede.userData['pilaresVisuais'] as ModeloFachadaPreview['pilares'];
+    const recorte = gesto.parede.userData['recorteLaje'] as
+      { inicio: number; fim: number; altura: number } | null;
+    const anterior = gesto.parede.geometry;
+    gesto.parede.geometry = this.criarGeometriaParede(aberturas, pilares, {
+      comprimentoParede: gesto.comprimento, alturaParede: gesto.alturaParede,
+      espessuraMetros: gesto.dadosParede.espessura,
+    }, recorte).translate(0, 0, -gesto.dadosParede.espessura / 2);
+    anterior.dispose();
+  }
   private intersectarPlanoVertical(event: MouseEvent, eixo: 'X' | 'Z', coordenada: number): THREE.Vector3 | null {
     if (!this.renderer || !this.camera) return null;
     this.definirRaio(event);
     const normal = eixo === 'X' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
     const plano = new THREE.Plane(normal, -coordenada);
     return this.raycaster.ray.intersectPlane(plano, this.ponto)?.clone() ?? null;
-  }
-  private iniciarMedidaProfundidade(event: PointerEvent,
-    gesto: NonNullable<typeof this.gestoParede>): NonNullable<typeof this.inicioArrasteProfundidade> {
-    const dimensoes = this.renderer!.domElement.getBoundingClientRect();
-    const origem = gesto.inicio.clone().project(this.camera!);
-    const projetada = gesto.inicio.clone().add(gesto.normal).project(this.camera!);
-    const dx = (projetada.x - origem.x) * dimensoes.width / 2;
-    const dy = -(projetada.y - origem.y) * dimensoes.height / 2;
-    const distancia = Math.hypot(dx, dy);
-    return { x: event.clientX, y: event.clientY,
-      comprimento: gesto.comprimento, sentido: gesto.sentido,
-      direcaoX: distancia >= 1 ? dx / distancia : 0,
-      direcaoY: distancia >= 1 ? dy / distancia : 1,
-      pixelsPorMetro: Math.max(40, distancia) };
   }
   private iniciarArrasteParede(event: PointerEvent): void {
     if (!this.renderer || !this.controls) return;
@@ -1049,7 +1161,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     const ancora = hit.point.clone();
     if (Math.abs(normal.y) > 0.7) normal.set(0, 0, Math.sign(this.camera!.position.z - ancora.z) || 1);
     // O retângulo é a seção transversal da parede nova, com largura igual à espessura.
-    // O comprimento cresce perpendicularmente à face somente após a confirmação.
+    // O comprimento inicial é editado depois na aba de formulário da nova parede.
     const eixo: 'X' | 'Z' = Math.abs(normal.x) > Math.abs(normal.z) ? 'X' : 'Z';
     const limites = new THREE.Box3().setFromObject(hit.object);
     const espessura = Math.max(0.05, this.modelo().espessuraMetros);
@@ -1094,10 +1206,10 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         ancora.z = coordenadaFaceParede(profundidadeFace, normal.z);
     }
     this.gestoParede = { eixo, inicio: ancora, fim: ancora.clone(), comprimento: 0.5,
-      altura: this.modelo().alturaParede, espessura, normal, sentido: 1,
+      altura: this.modelo().alturaParede,
+      espessura, normal, sentido: 1,
       limiteMin, limiteMax, reservas, pilares, profundidadeFace, sobreParedeOriginal };
     this.atualizarFimParede(this.gestoParede);
-    this.comprimentoPrevia.set(this.gestoParede.comprimento);
     this.inicioParede.set(true);
     this.canvas().nativeElement.parentElement?.focus();
     this.desenharPreviaParede(this.gestoParede);
@@ -1194,39 +1306,15 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.previaParede.position.set(gesto.inicio.x, gesto.inicio.y + gesto.altura / 2, gesto.inicio.z)
       .addScaledVector(gesto.normal, 0.004);
     this.previaParede.rotation.y = gesto.eixo === 'X' ? Math.PI / 2 : 0;
-    if (this.etapaProfundidade()) {
-      // A malha transparente surge somente depois da confirmação do retângulo.
-      const anterior = this.previaParede.children.find(objeto => objeto.userData['volume']);
-      if (anterior) {
-        this.objetosInterativos.splice(0, this.objetosInterativos.length,
-          ...this.objetosInterativos.filter(objeto => objeto !== anterior));
-        this.previaParede.remove(anterior);
-        if (anterior instanceof THREE.Mesh) { anterior.geometry.dispose();
-          (anterior.material as THREE.Material).dispose(); }
-      }
-      const volume = new THREE.Mesh(new THREE.BoxGeometry(gesto.espessura, gesto.altura, gesto.comprimento),
-        new THREE.MeshBasicMaterial({ color: 0xe2b522, transparent: true, opacity: 0.38,
-          depthWrite: false, side: THREE.DoubleSide }));
-      volume.userData['volume'] = true;
-      volume.userData['previaParede'] = true;
-      volume.position.z = gesto.comprimento / 2 * gesto.sentido *
-        (gesto.eixo === 'X' ? Math.sign(gesto.normal.x) || 1 : Math.sign(gesto.normal.z) || 1);
-      this.previaParede.add(volume);
-      this.objetosInterativos.unshift(volume);
-    }
     this.renderizar();
   }
   protected confirmarParedePosicionada(): void {
     const gesto = this.gestoParede;
     if (!gesto) return;
-    if (!this.etapaProfundidade()) {
-      this.etapaProfundidade.set(true);
-      this.desenharPreviaParede(gesto);
-      return;
-    }
     this.gestoParede = null;
     this.inicioParede.set(false);
-    this.etapaProfundidade.set(false);
+    this.adicionandoParede.set(false);
+    this.arrastandoPreviaParede = false;
     const comprimento = gesto.comprimento;
     if (comprimento >= 0.5) {
       const projecao = projetarParedePerpendicular(gesto.eixo, gesto.inicio.x, gesto.inicio.z,
@@ -1241,6 +1329,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
           ? Math.sign(gesto.normal.x) || 1 : Math.sign(gesto.normal.z) || 1)) as -1 | 1 };
       this.paredeSelecionada.set(parede);
       this.atualizarParedes([...this.paredesAdicionais(), parede]);
+      this.selecionarParede.emit(parede.id);
     } else {
       this.limparPreviaParede();
       this.renderizar();
@@ -1253,7 +1342,6 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.avisoPosicionamento.set('');
     this.adicionandoParede.set(false);
     this.inicioParede.set(false);
-    this.etapaProfundidade.set(false);
     this.arrastandoPreviaParede = false;
     this.gestoParede = null;
     if (this.controls) this.controls.enabled = true;
@@ -1279,18 +1367,149 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX);
     const altura = parede.altura;
     const espessura = parede.espessura;
-    const geometria = parede.eixo === 'X'
-      ? new THREE.BoxGeometry(espessura, altura, comprimento)
-      : new THREE.BoxGeometry(comprimento, altura, espessura);
+    const aberturas = aberturasParedeAdicional(parede);
+    const viga = parede.valores?.['viga'] as Record<string, unknown> | undefined;
+    const medida = (valor: unknown, unidade: unknown): number =>
+      typeof valor === 'number' && Number.isFinite(valor)
+        ? converterParaMetros(valor, unidade === 'mm' || unidade === 'cm' ? unidade : 'm') : 0;
+    const faixasPilares = contextoAberturasParedeAdicional(parede).faixasPilares;
+    const pilarCompartilhado = pilarInicialCompartilhado(parede,
+      this.modelo().comprimentoParede, this.modelo().espessuraMetros, this.faixasPilares());
+    const faixasDesenhadas = pilarCompartilhado ? faixasPilares.slice(1) : faixasPilares;
+    const pilaresVisuais = faixasDesenhadas.map((faixa, indice) => ({ indice, estilo: {
+      left: `${faixa.inicio / comprimento * 100}%`,
+      width: `${(faixa.fim - faixa.inicio) / comprimento * 100}%`,
+    } })) as ModeloFachadaPreview['pilares'];
+    const lajePrincipal = this.modelo().lajeConfigurada
+      ? trechoSobLaje(parede, this.modelo().comprimentoParede, this.modelo().espessuraMetros,
+        this.modelo().profundidadeLajeMetros, this.modelo().espessuraLajeMetros) : null;
+    const geometria = this.criarGeometriaParede(aberturas, pilaresVisuais, {
+      comprimentoParede: comprimento, alturaParede: altura, espessuraMetros: espessura,
+    }, lajePrincipal).translate(0, 0, -espessura / 2);
+    const codigoMaterial = parede.valores?.['codigoMaterial'];
+    const materialDefinido = codigoMaterial === 'BLOCO_CERAMICO'
+      || codigoMaterial === 'BLOCO_CONCRETO' || codigoMaterial === 'TABUA_E_MATA_JUNTA';
+    const textura = materialDefinido && codigoMaterial !== 'BLOCO_CONCRETO'
+      ? this.criarTexturaParede(codigoMaterial === 'TABUA_E_MATA_JUNTA', comprimento, altura)
+      : undefined;
     const malha = new THREE.Mesh(geometria,
-      new THREE.MeshStandardMaterial({ color: 0xe2b522, roughness: 0.8, transparent: true,
-        opacity: 0.72, side: THREE.DoubleSide }));
-    malha.position.set((parede.inicioX + parede.fimX) / 2,
-      parede.baseY + altura / 2,
-      (parede.inicioZ + parede.fimZ) / 2);
+      new THREE.MeshStandardMaterial({ map: textura,
+        color: !materialDefinido ? 0xe2b522 : codigoMaterial === 'BLOCO_CONCRETO' ? 0xadb6b9 : 0xffffff,
+        roughness: 0.88, side: THREE.DoubleSide }));
+    malha.position.set(parede.inicioX, parede.baseY, parede.inicioZ);
+    const sentido = Math.sign(parede.eixo === 'X'
+      ? parede.fimZ - parede.inicioZ : parede.fimX - parede.inicioX);
+    malha.rotation.y = parede.eixo === 'X'
+      ? (sentido > 0 ? -Math.PI / 2 : Math.PI / 2)
+      : (sentido > 0 ? 0 : Math.PI);
     malha.userData['acao'] = { tipo: 'PAREDE_ADICIONAL', id: parede.id } satisfies Acao;
+    malha.userData['pilaresVisuais'] = pilaresVisuais;
+    malha.userData['recorteLaje'] = lajePrincipal;
     malha.castShadow = true;
     malha.receiveShadow = true;
+    for (const faixa of faixasDesenhadas) {
+      const apoio = new THREE.Mesh(
+        new THREE.BoxGeometry(faixa.fim - faixa.inicio, altura, espessura),
+        new THREE.MeshBasicMaterial({ color: 0x596970 }));
+      apoio.position.set((faixa.inicio + faixa.fim) / 2, altura / 2, 0);
+      apoio.castShadow = true;
+      apoio.receiveShadow = true;
+      apoio.userData['acao'] = { tipo: 'PILAR' } satisfies Acao;
+      malha.add(apoio);
+      this.objetosInterativos.push(apoio);
+    }
+    if (viga?.['largura'] != null) {
+      const alturaViga = Math.min(0.22, Math.max(0.12, altura * 0.06));
+      const larguraViga = Math.max(espessura, medida(viga['largura'], viga['unidadeLargura']));
+      const apoio = new THREE.Mesh(
+        new THREE.BoxGeometry(comprimento, alturaViga, larguraViga),
+        new THREE.MeshStandardMaterial({ color: 0x68767d, roughness: 0.76 }));
+      apoio.position.set(comprimento / 2, -alturaViga / 2, 0);
+      apoio.castShadow = true;
+      apoio.receiveShadow = true;
+      apoio.userData['acao'] = { tipo: 'VIGA' } satisfies Acao;
+      malha.add(apoio);
+      this.objetosInterativos.push(apoio);
+    }
+    for (const abertura of aberturas) {
+      const grupo = new THREE.Group();
+      grupo.position.set(abertura.centroHorizontal - abertura.largura / 2,
+        abertura.distanciaPiso, espessura / 2 + 0.025);
+      malha.add(grupo);
+      const painel = new THREE.Mesh(
+        new THREE.BoxGeometry(abertura.largura, abertura.altura, 0.04),
+        new THREE.MeshStandardMaterial({
+          color: abertura.tipo === 'JANELA' ? 0x9bd3e1 : 0x79533f,
+          roughness: abertura.tipo === 'JANELA' ? 0.2 : 0.72,
+          metalness: abertura.tipo === 'JANELA' ? 0.08 : 0,
+          transparent: abertura.tipo === 'JANELA',
+          opacity: abertura.tipo === 'JANELA' ? 0.72 : 1,
+        }),
+      );
+      painel.position.set(abertura.largura / 2, abertura.altura / 2, 0);
+      painel.castShadow = true;
+      painel.userData['acao'] = { tipo: 'ABERTURA_ADICIONAL', id: parede.id,
+        indice: abertura.indiceControle } satisfies Acao;
+      grupo.add(painel);
+      this.objetosInterativos.push(painel);
+      const reserva = reservaAberturaParedeAdicional(abertura,
+        contextoAberturasParedeAdicional(parede));
+      const esquerdaReserva = reserva.esquerda
+        - (abertura.centroHorizontal - abertura.largura / 2);
+      const direitaReserva = reserva.direita
+        - (abertura.centroHorizontal - abertura.largura / 2);
+      const baseReserva = reserva.base - abertura.distanciaPiso;
+      const topoReserva = reserva.topo - abertura.distanciaPiso;
+      for (const z of [0.012, -espessura - 0.04]) {
+        const contorno = new THREE.LineSegments(
+          new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(esquerdaReserva, baseReserva, z),
+            new THREE.Vector3(direitaReserva, baseReserva, z),
+            new THREE.Vector3(direitaReserva, baseReserva, z),
+            new THREE.Vector3(direitaReserva, topoReserva, z),
+            new THREE.Vector3(direitaReserva, topoReserva, z),
+            new THREE.Vector3(esquerdaReserva, topoReserva, z),
+            new THREE.Vector3(esquerdaReserva, topoReserva, z),
+            new THREE.Vector3(esquerdaReserva, baseReserva, z),
+          ]),
+          new THREE.LineDashedMaterial({ color: 0x176b5b, dashSize: 0.08, gapSize: 0.045 }));
+        contorno.computeLineDistances();
+        grupo.add(contorno);
+      }
+      const larguraAro = Math.max(0.035, Math.min(0.075, espessura * 0.38));
+      const corAro = codigoMaterial === 'TABUA_E_MATA_JUNTA' ? 0x67472e : 0xf0e4d0;
+      const criarAro = (largura: number, alturaAro: number, x: number, y: number, z = 0) => {
+        const aro = new THREE.Mesh(new THREE.BoxGeometry(largura, alturaAro, 0.07),
+          new THREE.MeshStandardMaterial({ color: corAro, roughness: 0.68 }));
+        aro.position.set(x, y, z);
+        aro.castShadow = true;
+        grupo.add(aro);
+      };
+      criarAro(larguraAro, abertura.altura + 2 * larguraAro,
+        -larguraAro / 2, abertura.altura / 2);
+      criarAro(larguraAro, abertura.altura + 2 * larguraAro,
+        abertura.largura + larguraAro / 2, abertura.altura / 2);
+      criarAro(abertura.largura + 2 * larguraAro, larguraAro,
+        abertura.largura / 2, abertura.altura + larguraAro / 2);
+      if (abertura.tipo === 'JANELA') {
+        criarAro(abertura.largura + 2 * larguraAro, larguraAro,
+          abertura.largura / 2, -larguraAro / 2);
+        criarAro(larguraAro * 0.55, abertura.altura,
+          abertura.largura / 2, abertura.altura / 2, 0.025);
+        criarAro(abertura.largura, larguraAro * 0.55,
+          abertura.largura / 2, abertura.altura / 2, 0.025);
+      } else {
+        const puxador = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8),
+          new THREE.MeshStandardMaterial({ color: 0xd7c18b, metalness: 0.75, roughness: 0.25 }));
+        puxador.position.set(abertura.largura * 0.82, abertura.altura * 0.48, 0.05);
+        grupo.add(puxador);
+      }
+      const alca = this.criarAlca(abertura.largura, abertura.altura, 0.09, {
+        tipo: 'REDIMENSIONAR_ABERTURA_ADICIONAL', id: parede.id,
+        indice: abertura.indiceControle });
+      grupo.add(alca);
+      this.objetosInterativos.push(alca);
+    }
     return malha;
   }
   private inserirNoPonto(event: MouseEvent, tipo: TipoAbertura): boolean {
@@ -1311,7 +1530,6 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       this.ferramenta.set(null);
       this.adicionandoParede.set(false);
       this.inicioParede.set(false);
-      this.etapaProfundidade.set(false);
       this.gestoParede = null;
       this.arrastandoPreviaParede = false;
       this.controls && (this.controls.enabled = true);
@@ -1504,7 +1722,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         w = (parseFloat(p.estilo['width']) / 100) * L;
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(w, H, t),
-        new THREE.MeshStandardMaterial({ color: 0x596970, roughness: 0.8 }),
+        new THREE.MeshBasicMaterial({ color: 0x596970 }),
       );
       mesh.position.set(left + w / 2, H / 2, 0);
       mesh.castShadow = true;
@@ -1553,8 +1771,10 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   private criarGeometriaParede(
     aberturas: AberturaGeometrica[],
     pilares: ModeloFachadaPreview['pilares'],
+    dimensoes: Pick<ModeloFachadaPreview, 'comprimentoParede' | 'alturaParede' | 'espessuraMetros'> = this.modelo(),
+    recorteLaje: { inicio: number; fim: number; altura: number } | null = null,
   ): THREE.BufferGeometry {
-    const m = this.modelo();
+    const m = dimensoes;
     const faixasPilares = pilares
       .map((pilar) => {
         const inicio = (parseFloat(pilar.estilo['left']) / 100) * m.comprimentoParede;
@@ -1580,6 +1800,14 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       forma.moveTo(0, 0);
       forma.lineTo(larguraTrecho, 0);
       forma.lineTo(larguraTrecho, m.alturaParede);
+      const inicioRecorte = recorteLaje ? Math.max(inicio, recorteLaje.inicio) : 0;
+      const fimRecorte = recorteLaje ? Math.min(fim, recorteLaje.fim) : 0;
+      if (recorteLaje && fimRecorte > inicioRecorte) {
+        forma.lineTo(fimRecorte - inicio, m.alturaParede);
+        forma.lineTo(fimRecorte - inicio, m.alturaParede - recorteLaje.altura);
+        forma.lineTo(inicioRecorte - inicio, m.alturaParede - recorteLaje.altura);
+        forma.lineTo(inicioRecorte - inicio, m.alturaParede);
+      }
       forma.lineTo(0, m.alturaParede);
       forma.closePath();
       for (const a of aberturas) {

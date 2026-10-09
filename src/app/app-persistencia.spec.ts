@@ -6,6 +6,7 @@ import { NEVER, of, throwError } from 'rxjs';
 import { App } from './app';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { PerfisLocaisService } from './core/api/perfis-locais.service';
+import { validarSnapshotProjeto } from './features/analise/persistencia/validar-snapshot-projeto';
 
 describe('App: persistência de projetos', () => {
   const perfisLocaisServiceMock = {
@@ -85,7 +86,104 @@ describe('App: persistência de projetos', () => {
     const snapshot = perfisLocaisServiceMock.salvarVersao.mock.calls.at(-1)![1];
     expect(snapshot).toMatchObject({ schemaVersion: 3, paredesAdicionais: [paredeLivre] });
     app.restaurarSnapshotProjeto(snapshot, false);
-    expect(app.paredesAdicionais()).toEqual([paredeLivre]);
+    expect(app.paredesAdicionais()).toMatchObject([paredeLivre]);
+    app.selecionarParedeLivre(1);
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(4);
+    app.formularioDimensoes.patchValue({ comprimento: 5, codigoMaterial: 'BLOCO_CONCRETO' });
+    const editado = app.criarSnapshotAtual();
+    expect(editado.paredesAdicionais[0]).toMatchObject({ fimX: 6,
+      valores: { comprimento: 5, codigoMaterial: 'BLOCO_CONCRETO' } });
+    expect(editado.valores.comprimento).toBe(8);
+    app.selecionarParedeLivre(null);
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(8);
+    app.atualizarParedesAdicionais([]);
+    expect(app.criarSnapshotAtual().schemaVersion).toBe(1);
+  });
+
+  it('persiste a nova posição de uma janela arrastada na parede secundária', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8,
+      codigoMaterial: 'BLOCO_CERAMICO' });
+    app.atualizarParedesAdicionais([{ id: 1, eixo: 'Z', inicioX: 1, inicioZ: 0,
+      fimX: 5, fimZ: 0, baseY: 0, altura: 2.8, espessura: 0.15, sentido: 1 }]);
+    app.selecionarParedeLivre(1);
+    app.inserirAberturaNaPosicao({ tipo: 'JANELA', centroHorizontal: 2, centroVertical: 1.3 });
+    expect(app.formularioDimensoes.controls.aberturas.length).toBe(1);
+    app.definirPosicaoAbertura(0, 2.5, 0.8);
+    const snapshot = app.criarSnapshotAtual();
+    expect(snapshot.paredesAdicionais[0].aberturas[0]).toMatchObject({
+      centroHorizontal: 2.5, distanciaPiso: 0.8,
+    });
+    app.restaurarSnapshotProjeto(snapshot, false);
+    app.selecionarParedeLivre(1);
+    expect(app.formularioDimensoes.controls.aberturas.at(0).value).toMatchObject({
+      centroHorizontal: 2.5, distanciaPiso: 0.8,
+    });
+  });
+
+  it('limpa o formulário ao excluir a única parede pelo editor', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 5, altura: 3, espessura: 15 });
+
+    app.excluirParedePrincipal();
+
+    expect(app.formularioDimensoes.controls.comprimento.value).toBeNull();
+    expect(app.formularioDimensoes.controls.altura.value).toBeNull();
+    expect(app.paredesAdicionais()).toEqual([]);
+    expect(app.resultadoAnalise()).toBeNull();
+  });
+
+  it('promove a parede adicional mais antiga sem apagar as demais ao excluir a principal', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 15,
+      codigoMaterial: 'BLOCO_CERAMICO' });
+    app.atualizarParedesAdicionais([
+      { id: 1, eixo: 'X', inicioX: 2, inicioZ: 0.1, fimX: 2, fimZ: 3.1,
+        baseY: 0, altura: 2.8, espessura: 0.15, sentido: 1 },
+      { id: 2, eixo: 'Z', inicioX: 2, inicioZ: 3.1, fimX: 6, fimZ: 3.1,
+        baseY: 0, altura: 2.8, espessura: 0.15, sentido: 1 },
+    ]);
+    app.selecionarParedeLivre(1);
+    app.formularioDimensoes.controls.codigoMaterial.setValue('BLOCO_CONCRETO');
+
+    app.excluirParedePrincipal();
+
+    expect(app.paredeLivreAtivaId()).toBeNull();
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(3);
+    expect(app.formularioDimensoes.controls.codigoMaterial.value).toBe('BLOCO_CONCRETO');
+    expect(app.paredesAdicionais()).toMatchObject([{
+      id: 2, eixo: 'X', inicioX: 3, inicioZ: 0, fimX: 3, fimZ: -4, sentido: -1,
+    }]);
+    expect(app.criarSnapshotAtual()).toMatchObject({ schemaVersion: 3,
+      valores: { comprimento: 3, codigoMaterial: 'BLOCO_CONCRETO' } });
+    expect(validarSnapshotProjeto(app.criarSnapshotAtual())).toBe(true);
+    expect(app.alteracoesNaoSalvas()).toBe(true);
+  });
+
+  it('mantém a parede promovida como projeto de parede única quando não há outras', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 15,
+      codigoMaterial: 'BLOCO_CERAMICO' });
+    app.atualizarParedesAdicionais([{ id: 1, eixo: 'Z', inicioX: 1, inicioZ: 0,
+      fimX: 5, fimZ: 0, baseY: 0, altura: 2.8, espessura: 0.15, sentido: 1 }]);
+
+    app.excluirParedePrincipal();
+
+    expect(app.paredesAdicionais()).toEqual([]);
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(4);
+    expect(app.criarSnapshotAtual().schemaVersion).toBe(1);
   });
 
   it('salva e reabre quatro paredes sem alterar o fluxo de projeto de parede única', async () => {

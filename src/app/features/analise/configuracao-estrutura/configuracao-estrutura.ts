@@ -17,6 +17,7 @@ import type { FormularioAnalise } from '../formulario-analise/formulario-analise
 export class ConfiguracaoEstruturaComponent {
   readonly formulario = input.required<FormularioAnalise>();
   readonly madeira = input(false);
+  readonly paredeSecundaria = input(false);
   readonly vigaAberta = input(false);
   readonly lajeAberta = input(false);
   readonly pilarAberto = input(false);

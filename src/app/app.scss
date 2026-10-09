@@ -363,3 +363,25 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem s
     cursor: pointer;
   }
 }
+.abas-paredes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.abas-paredes button {
+  border: 1px solid #b8cbc1;
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  background: #fff;
+  color: #244a3d;
+  font: inherit;
+  cursor: pointer;
+}
+
+.abas-paredes button[aria-current='page'] {
+  background: #173c35;
+  border-color: #173c35;
+  color: #fff;
+}

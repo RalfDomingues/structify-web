@@ -63,8 +63,10 @@ export function validarSnapshotProjeto(valor: unknown): valor is SnapshotProjeto
 }
 
 function validarParedeAdicional(valor: unknown): boolean {
-  if (!objeto(valor) || !mesmasChaves(valor,
-    ['id', 'eixo', 'inicioX', 'inicioZ', 'fimX', 'fimZ', 'baseY', 'altura', 'espessura', 'sentido'])
+  if (!objeto(valor) || !(
+    mesmasChaves(valor, ['id', 'eixo', 'inicioX', 'inicioZ', 'fimX', 'fimZ', 'baseY', 'altura', 'espessura', 'sentido'])
+    || mesmasChaves(valor, ['id', 'eixo', 'inicioX', 'inicioZ', 'fimX', 'fimZ', 'baseY', 'altura', 'espessura', 'sentido', 'valores', 'aberturas'])
+      && validarConfiguracaoParede(valor))
     || !Number.isSafeInteger(valor['id']) || (valor['id'] as number) <= 0
     || !['X', 'Z'].includes(valor['eixo'] as string)
     || ![valor['inicioX'], valor['inicioZ'], valor['fimX'], valor['fimZ'],

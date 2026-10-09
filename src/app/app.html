@@ -57,11 +57,21 @@
 
   <form class="fluxo-analise" [formGroup]="formularioDimensoes" (ngSubmit)="analisarParede()" novalidate>
     <section class="cartao etapa-configuracao" aria-labelledby="titulo-configuracao">
+      @if (paredesAdicionais().length) {
+        <nav class="abas-paredes" aria-label="Paredes do modelo">
+          <button type="button" [attr.aria-current]="paredeLivreAtivaId() === null ? 'page' : null"
+            (click)="selecionarParedeLivre(null)">Parede principal</button>
+          @for (parede of paredesAdicionais(); track parede.id) {
+            <button type="button" [attr.aria-current]="paredeLivreAtivaId() === parede.id ? 'page' : null"
+              (click)="selecionarParedeLivre(parede.id)">Parede {{ parede.id }}</button>
+          }
+        </nav>
+      }
       <header class="cabecalho-cartao">
         <span class="numero-etapa" aria-hidden="true">01</span>
         <div>
           <p class="rotulo">Configuração</p>
-          <h2 id="titulo-configuracao">Defina a parede</h2>
+          <h2 id="titulo-configuracao">Defina {{ paredeLivreAtivaId() === null ? 'a parede principal' : 'a parede ' + paredeLivreAtivaId() }}</h2>
         </div>
       </header>
 
@@ -77,6 +87,7 @@
         [madeira]="estruturaDeMadeiraSelecionada()"
         [vigaAberta]="secaoVigaAberta()"
         [lajeAberta]="secaoLajeAberta()"
+        [paredeSecundaria]="paredeLivreAtivaId() !== null"
         [pilarAberto]="secaoPilarAberta()"
         [mensagemViga]="mensagemConfiguracaoViga()"
         [mensagemLaje]="mensagemConfiguracaoLaje()"
@@ -110,13 +121,16 @@
       @if (mensagemAnalise() && !resultadoAnalise()) {
         <p class="mensagem" [class.mensagem-erro]="erroAnalise()" role="status">{{ mensagemAnalise() }}</p>
       }
+      @if (mensagemCasa()) {
+        <p class="mensagem" role="status">{{ mensagemCasa() }}</p>
+      }
       @if (mensagemMateriais()) {
         <p class="mensagem mensagem-erro" role="alert">{{ mensagemMateriais() }}</p>
       }
     </section>
 
-    <app-fachada-preview class="etapa-visualizacao" [modelo]="modeloFachadaPreview()"
-      [paredesAdicionais]="paredesAdicionais()" (paredesAdicionaisAlteradas)="atualizarParedesAdicionais($event)"
+    <app-fachada-preview class="etapa-visualizacao" [modelo]="modeloFachadaPreview()" [modelo3d]="modeloParedePrincipal3d()" [paredeAtivaId]="paredeLivreAtivaId()"
+      [paredesAdicionais]="paredesAdicionais()" (paredesAdicionaisAlteradas)="atualizarParedesAdicionais($event)" (excluirParedePrincipal)="excluirParedePrincipal()" (selecionarParede)="selecionarParedeLivre($event)"
       [preverPosicaoAbertura]="preverPosicaoAbertura"
       [podeInserirAberturaNoPonto]="podeInserirAberturaNoPonto"
       (inserirAbertura)="inserirAberturaNaPosicao($event)" (excluirAbertura)="removerAbertura($event)"

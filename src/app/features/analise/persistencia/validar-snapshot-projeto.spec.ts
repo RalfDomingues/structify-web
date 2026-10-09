@@ -33,6 +33,13 @@ describe('validação dos snapshots de casa e parede única', () => {
       baseY: 0, altura: 2.8, espessura: 0.15, sentido: 1,
     }] };
     expect(validarSnapshotProjeto(livre)).toBe(true);
+    expect(validarSnapshotProjeto({ ...livre, paredesAdicionais: [{
+      ...livre.paredesAdicionais[0], valores: parede.valores, aberturas: [],
+    }] })).toBe(true);
+    expect(validarSnapshotProjeto({ ...livre, paredesAdicionais: [{
+      ...livre.paredesAdicionais[0], valores: { ...parede.valores, codigoMaterial: 'INVALIDO' },
+      aberturas: [],
+    }] })).toBe(false);
     expect(validarSnapshotProjeto({ ...livre, paredesAdicionais: [
       { ...livre.paredesAdicionais[0], fimZ: 1 }] })).toBe(false);
     expect(validarSnapshotProjeto({ ...livre, paredesAdicionais: [

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import * as THREE from 'three';
 
 import { EditorFachada3dComponent } from './editor-fachada-3d';
 import { FachadaPreviewComponent } from './fachada-preview';
@@ -78,9 +79,11 @@ describe('FachadaPreviewComponent', () => {
     await fixture.whenStable();
     const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
 
-    editor.menuContexto.set({ alvo: 'PAREDE', x: 20, y: 30, centroHorizontal: 1.4, centroVertical: 1.6 });
+    editor.menuContexto.set({ alvo: 'PAREDE', x: 20, y: 30, origemX: 20, origemY: 30,
+      centroHorizontal: 1.4, centroVertical: 1.6 });
     fixture.detectChanges();
-    (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.menu-contexto button')[1].click();
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.menu-contexto button')]
+      .find(botao => botao.textContent?.includes('Inserir janela'))!.click();
     expect(emitirInsercao).toHaveBeenCalledWith({ tipo: 'JANELA', centroHorizontal: 1.4, centroVertical: 1.6 });
     expect(editor.menuContexto()).toBeNull();
 
@@ -90,7 +93,188 @@ describe('FachadaPreviewComponent', () => {
     expect(emitirExclusao).toHaveBeenCalledWith(0);
   });
 
-  it('permite selecionar e mover uma abertura 3D pelo teclado sem usar o canvas', async () => {
+  it('encerra o posicionamento ao descartar a prévia de parede', async () => {
+    const fixture = criarComponente();
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    editor.adicionandoParede.set(true);
+    editor.inicioParede.set(true);
+
+    editor.descartarPreviaParede();
+
+    expect(editor.adicionandoParede()).toBe(false);
+    expect(editor.inicioParede()).toBe(false);
+  });
+
+  it('mantém o descarte disponível e encerra a ferramenta após confirmar a parede', async () => {
+    const fixture = criarComponente();
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    editor.iniciarAdicionarParede();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Descartar prévia');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Parar posicionamento');
+    editor.gestoParede = { eixo: 'Z', inicio: new THREE.Vector3(1, 0, 0),
+      comprimento: 0.5, altura: 2.8, espessura: 0.15, normal: new THREE.Vector3(0, 0, 1),
+      sentido: 1 };
+    editor.inicioParede.set(true);
+
+    editor.confirmarParedePosicionada();
+
+    expect(editor.adicionandoParede()).toBe(false);
+    expect(editor.inicioParede()).toBe(false);
+  });
+
+  it('mostra adicionar parede no menu da viga e desenha material e aberturas da nova parede', async () => {
+    const fixture = criarComponente();
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    editor.menuContexto.set({ alvo: 'APOIO', x: 20, y: 30, origemX: 20, origemY: 30 });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.menu-contexto')?.textContent)
+      .toContain('Adicionar parede');
+
+    const malha = editor.criarMalhaParedeAdicional({ id: 1, eixo: 'Z',
+      inicioX: 1, inicioZ: 0, fimX: 5, fimZ: 0, baseY: 0, altura: 2.8,
+      espessura: 0.15, sentido: 1, valores: { codigoMaterial: 'BLOCO_CONCRETO' },
+      aberturas: [{ tipo: 'JANELA', largura: 1, unidadeLargura: 'm', altura: 1,
+        unidadeAltura: 'm', centroHorizontal: 2, distanciaPiso: 0.8, unidadeDistanciaPiso: 'm' }] });
+    expect((malha.material as THREE.MeshStandardMaterial).color.getHex()).toBe(0xadb6b9);
+    expect(malha.children).toHaveLength(1);
+    expect(malha.children[0].position.x).toBe(1.5);
+    expect(malha.children[0].children.length).toBeGreaterThan(5);
+  });
+
+  it('desenha a viga e os pilares configurados na parede secundária', async () => {
+    const fixture = criarComponente();
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const malha = editor.criarMalhaParedeAdicional({ id: 2, eixo: 'Z',
+      inicioX: 1, inicioZ: 0, fimX: 5, fimZ: 0, baseY: 0, altura: 2.8,
+      espessura: 0.15, sentido: 1, valores: {
+        codigoMaterial: 'BLOCO_CONCRETO',
+        pilar: { incluir: true, menorDimensao: 20, unidadeMenorDimensao: 'cm' },
+        viga: { largura: 20, unidadeLargura: 'cm' },
+      }, aberturas: [] });
+    expect(malha.children.filter((filho: THREE.Object3D) =>
+      filho.userData['acao']?.tipo === 'PILAR')).toHaveLength(2);
+    expect(malha.children.filter((filho: THREE.Object3D) =>
+      filho.userData['acao']?.tipo === 'VIGA')).toHaveLength(1);
+  });
+
+  it('aproveita o pilar da parede principal no encontro sem duplicar o apoio', async () => {
+    const fixture = criarComponente();
+    const modelo = fixture.componentInstance.modelo();
+    fixture.componentRef.setInput('modelo', { ...modelo,
+      pilares: [{ indice: 1, estilo: { left: '47.5%', width: '5%' } }] });
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const malha = editor.criarMalhaParedeAdicional({ id: 2, eixo: 'X',
+      inicioX: 2, inicioZ: 0.07, fimX: 2, fimZ: 4.07, baseY: 0,
+      altura: 2.8, espessura: 0.15, sentido: 1,
+      valores: { codigoMaterial: 'BLOCO_CONCRETO',
+        pilar: { incluir: true, menorDimensao: 20, unidadeMenorDimensao: 'cm' } },
+      aberturas: [] });
+    const pilares = malha.children.filter((filho: THREE.Object3D) =>
+      filho.userData['acao']?.tipo === 'PILAR') as THREE.Mesh[];
+    expect(pilares).toHaveLength(1);
+    expect((pilares[0].material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x596970);
+  });
+
+  it('arrasta a abertura secundária e envia sua nova posição ao formulário', async () => {
+    const fixture = criarComponente();
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const grupo = new THREE.Group();
+    grupo.position.set(1.5, 0.8, 0.1);
+    const dadosParede = { id: 1, eixo: 'Z', inicioX: 0, inicioZ: 0,
+      fimX: 4, fimZ: 0, baseY: 0, altura: 2.8, espessura: 0.15, sentido: 1,
+      valores: { codigoMaterial: 'BLOCO_CERAMICO' },
+      aberturas: [{ tipo: 'JANELA', largura: 1, unidadeLargura: 'm',
+        altura: 1, unidadeAltura: 'm', centroHorizontal: 2,
+        distanciaPiso: 0.8, unidadeDistanciaPiso: 'm' }] };
+    const parede = editor.criarMalhaParedeAdicional(dadosParede);
+    editor.gestoAberturaAdicional = { parede, dadosParede, grupo, indice: 0,
+      inicioX: 1, inicioY: 1, centro: 2, base: 0.8,
+      largura: 1, altura: 1, comprimento: 4, alturaParede: 2.8,
+      modo: 'MOVER', alteracao: null, dimensoes: null };
+    vi.spyOn(editor, 'intersectarPlanoParedeAdicional')
+      .mockReturnValue(new THREE.Vector3(1.5, 1.2, 0));
+    const emit = vi.spyOn(editor.posicionarAbertura, 'emit');
+    editor.pointerMove({ clientX: 0, clientY: 0 } as PointerEvent);
+    expect(grupo.position.x).toBeCloseTo(2);
+    expect(grupo.position.y).toBeCloseTo(1);
+    editor.pointerUp({ button: 0, pointerId: 1 } as PointerEvent);
+    expect(emit).toHaveBeenCalledWith({ indice: 0, centro: 2.5, base: 1 });
+  });
+
+  it('redimensiona a abertura secundária pelo puxador', async () => {
+    const fixture = criarComponente();
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const grupo = new THREE.Group();
+    const dadosParede = { id: 1, eixo: 'Z', inicioX: 0, inicioZ: 0,
+      fimX: 4, fimZ: 0, baseY: 0, altura: 2.8, espessura: 0.15, sentido: 1,
+      valores: { codigoMaterial: 'BLOCO_CERAMICO' },
+      aberturas: [{ tipo: 'JANELA', largura: 1, unidadeLargura: 'm',
+        altura: 1, unidadeAltura: 'm', centroHorizontal: 2,
+        distanciaPiso: 0.8, unidadeDistanciaPiso: 'm' }] };
+    const parede = editor.criarMalhaParedeAdicional(dadosParede);
+    editor.gestoAberturaAdicional = { parede, dadosParede, grupo, indice: 0,
+      inicioX: 1, inicioY: 1, centro: 2, base: 0.8,
+      largura: 1, altura: 1, comprimento: 4, alturaParede: 2.8,
+      modo: 'REDIMENSIONAR', alteracao: null, dimensoes: null };
+    vi.spyOn(editor, 'intersectarPlanoParedeAdicional')
+      .mockReturnValue(new THREE.Vector3(1.2, 1.3, 0));
+    const emit = vi.spyOn(editor.alterarDimensoes, 'emit');
+    editor.pointerMove({ clientX: 0, clientY: 0 } as PointerEvent);
+    expect(grupo.scale.x).toBeCloseTo(1.2);
+    expect(grupo.scale.y).toBeCloseTo(1.3);
+    editor.pointerUp({ button: 0, pointerId: 1 } as PointerEvent);
+    expect(emit).toHaveBeenCalledTimes(1);
+    const dimensoes = emit.mock.calls[0][0] as { alvo: string; indice: number;
+      largura: number; altura: number };
+    expect(dimensoes).toMatchObject({ alvo: 'ABERTURA', indice: 0 });
+    expect(dimensoes.largura).toBeCloseTo(1.2);
+    expect(dimensoes.altura).toBeCloseTo(1.3);
+  });
+
+  it('encaminha abertura da parede adicional à aba correspondente', async () => {
+    const fixture = criarComponente();
+    const selecionar = vi.spyOn(fixture.componentInstance.selecionarParede, 'emit');
+    const inserir = vi.spyOn(fixture.componentInstance.inserirAbertura, 'emit');
+    const excluir = vi.spyOn(fixture.componentInstance.excluirAbertura, 'emit');
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    editor.menuContexto.set({ alvo: 'PAREDE_ADICIONAL', x: 20, y: 30,
+      origemX: 20, origemY: 30, id: 3, centroHorizontal: 1.2, centroVertical: 1.4 });
+
+    editor.inserirPeloMenu('JANELA');
+
+    expect(selecionar).toHaveBeenCalledWith(3);
+    expect(inserir).toHaveBeenCalledWith({ tipo: 'JANELA', centroHorizontal: 1.2, centroVertical: 1.4 });
+    editor.menuContexto.set({ alvo: 'ABERTURA_ADICIONAL', x: 20, y: 30, id: 3, indice: 1 });
+    editor.excluirPeloMenu();
+    expect(excluir).toHaveBeenCalledWith(1);
+  });
+
+  it('remove as listas de botões e mantém o teclado para a abertura selecionada no desenho', async () => {
     const fixture = criarComponente();
     const emitirPosicao = vi.spyOn(fixture.componentInstance.posicionarAbertura, 'emit');
     fixture.componentInstance.modo3d.set(true);
@@ -98,17 +282,17 @@ describe('FachadaPreviewComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const botao = fixture.nativeElement.querySelector('.lista-aberturas button') as HTMLButtonElement;
-    botao.click();
+    expect(fixture.nativeElement.querySelector('.lista-aberturas')).toBeNull();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    editor.aberturaSelecionada.set(0);
     fixture.detectChanges();
-    expect(botao.getAttribute('aria-pressed')).toBe('true');
-
-    botao.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    const palco = fixture.nativeElement.querySelector('.palco') as HTMLElement;
+    palco.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(emitirPosicao).toHaveBeenCalledWith({ indice: 0, centro: 2.01, base: 0 });
 
-    botao.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    palco.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
-    expect(botao.getAttribute('aria-pressed')).toBe('false');
+    expect(editor.aberturaSelecionada()).toBeNull();
   });
 
   it('deve emitir a intenção de mover uma abertura pelo teclado', () => {

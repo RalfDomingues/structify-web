@@ -43,6 +43,7 @@ import { validarSnapshotProjeto } from './features/analise/persistencia/validar-
 import { EditorAberturas } from './features/analise/geometria-aberturas/editor-aberturas';
 import { criarCasaRetangular, atualizarParedeCasa } from './features/analise/casa/modelo-casa';
 import type { ParedeAdicionalProjeto } from './core/api/perfis-locais.service';
+import { rebasearParedesAposPromocao } from './features/analise/fachada-preview/geometria-parede-adicional';
 
 interface LinhaVersaoArvore { versao: VersaoProjeto; nivel: number; }
 interface DocumentoImportacao { snapshot: SnapshotProjeto; numeroVersao?: number; nomeProjeto?: string; }
@@ -109,6 +110,10 @@ export class App implements OnInit {
   protected readonly projetoAtual = signal<ProjetoLocal | null>(null);
   protected readonly casa = signal<SnapshotCasaProjeto | null>(null);
   protected readonly paredesAdicionais = signal<ParedeAdicionalProjeto[]>([]);
+  protected readonly paredeLivreAtivaId = signal<number | null>(null);
+  protected readonly modeloParedePrincipal3d = signal<ModeloFachadaPreview | null>(null);
+  private paredePrincipalLivre: SnapshotParedeProjeto | null = null;
+  private readonly revisaoReferenciaEspacial = signal(0);
   protected profundidadeCasa: number | null = null;
   protected readonly mensagemCasa = signal('');
   protected readonly projetoImportado = signal<ProjetoLocal | null>(null);
@@ -185,6 +190,9 @@ export class App implements OnInit {
   }
 
   protected selecionarProjeto(projeto: ProjetoLocal | null): void {
+    this.paredeLivreAtivaId.set(null);
+    this.modeloParedePrincipal3d.set(null);
+    this.paredePrincipalLivre = null;
     this.projetoAtual.set(projeto);
     this.casa.set(null);
     this.paredesAdicionais.set([]);
@@ -325,8 +333,10 @@ export class App implements OnInit {
   }
 
   protected salvarProjeto(solicitacao: { projeto: ProjetoLocal; recemCriado: boolean }): void {
-    if (this.casa() && !validarSnapshotProjeto(this.criarSnapshotAtual())) {
-      this.mensagemCasa.set('A casa precisa manter quatro paredes conectadas e dimensões positivas antes de salvar.');
+    if ((this.casa() || this.paredesAdicionais().length) && !validarSnapshotProjeto(this.criarSnapshotAtual())) {
+      this.mensagemCasa.set(this.casa()
+        ? 'A casa precisa manter quatro paredes conectadas e dimensões positivas antes de salvar.'
+        : 'Revise as dimensões e a configuração de cada parede antes de salvar.');
       return;
     }
     this.mensagemCasa.set('');
@@ -334,6 +344,7 @@ export class App implements OnInit {
   }
 
   protected criarCasa(): void {
+    if (this.paredeLivreAtivaId() !== null) this.selecionarParedeLivre(null);
     if (this.casa()) return;
     if (this.profundidadeCasa === null || !Number.isFinite(this.profundidadeCasa)
       || this.profundidadeCasa <= 0 || this.formularioDimensoes.invalid) {
@@ -366,9 +377,77 @@ export class App implements OnInit {
   }
 
   protected atualizarParedesAdicionais(paredes: ParedeAdicionalProjeto[]): void {
-    this.paredesAdicionais.set(paredes);
+    const base = this.paredePrincipalLivre ?? this.snapshotParedeAtual();
+    this.paredesAdicionais.set(paredes.map(parede => this.configurarParedeAdicional(parede, base)));
+    const ativa = this.paredeLivreAtivaId();
+    if (ativa !== null && !paredes.some(parede => parede.id === ativa)) this.selecionarParedeLivre(null);
     this.revisaoFormulario++;
     this.alteracoesNaoSalvas.set(true);
+  }
+
+  private configurarParedeAdicional(parede: ParedeAdicionalProjeto,
+    base: SnapshotParedeProjeto): ParedeAdicionalProjeto {
+    const configurada = parede.valores && parede.aberturas ? parede : {
+      ...parede,
+      valores: { ...valoresFormularioLimpo(base.valores['codigoMaterial'] as string),
+        comprimento: this.comprimentoParedeAdicional(parede), altura: parede.altura,
+        espessura: parede.espessura * 100 },
+      aberturas: [],
+    };
+    return { ...configurada, valores: this.semLajeSecundaria(configurada.valores ?? {}) };
+  }
+
+  private semLajeSecundaria(valores: Record<string, unknown>): Record<string, unknown> {
+    const viga = valores['viga'];
+    if (!viga || typeof viga !== 'object') return valores;
+    return { ...valores, viga: { ...viga,
+      larguraLaje: null, espessuraLaje: null, cargaLajePorArea: null,
+      tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null } };
+  }
+
+  protected selecionarParedeLivre(id: number | null): void {
+    if (id === this.paredeLivreAtivaId()) return;
+    this.sincronizarParedeAtiva();
+    const atual = this.paredeLivreAtivaId();
+    if (atual === null) {
+      this.paredePrincipalLivre = this.snapshotParedeAtual();
+      this.modeloParedePrincipal3d.set(this.modeloFachadaPreview());
+    }
+    const destino = id === null ? this.paredePrincipalLivre : this.paredesAdicionais().find(parede => parede.id === id);
+    if (!destino) return;
+    this.paredeLivreAtivaId.set(id);
+    this.restaurarRascunho({ valores: { ...(id === null ? destino.valores : this.semLajeSecundaria(destino.valores ?? {})), aberturas: [] } as unknown as ConteudoProjeto['valores'],
+      aberturas: destino.aberturas as ConteudoProjeto['aberturas'] }, false);
+    if (id === null) {
+      this.paredePrincipalLivre = null;
+      this.modeloParedePrincipal3d.set(null);
+    }
+  }
+
+  private comprimentoParedeAdicional(parede: ParedeAdicionalProjeto): number {
+    return parede.eixo === 'X' ? Math.abs(parede.fimZ - parede.inicioZ)
+      : Math.abs(parede.fimX - parede.inicioX);
+  }
+
+  protected excluirParedePrincipal(): void {
+    if (!this.paredesAdicionais().length) {
+      this.casa.set(null);
+      this.limparFormulario();
+      return;
+    }
+    this.sincronizarParedeAtiva();
+    const [promovida, ...restantes] = this.paredesAdicionais();
+    const base = this.paredePrincipalLivre ?? this.snapshotParedeAtual();
+    const configurada = this.configurarParedeAdicional(promovida, base);
+    this.paredesAdicionais.set(rebasearParedesAposPromocao(promovida, restantes));
+    this.paredeLivreAtivaId.set(null);
+    this.paredePrincipalLivre = null;
+    this.modeloParedePrincipal3d.set(null);
+    this.revisaoReferenciaEspacial.update(revisao => revisao + 1);
+    this.restaurarRascunho({ valores: { ...configurada.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+      aberturas: configurada.aberturas as ConteudoProjeto['aberturas'] }, false);
+    this.alteracoesNaoSalvas.set(true);
+    this.mensagemCasa.set('A parede adicional mais antiga agora é a parede principal.');
   }
 
   private snapshotParedeAtual(): SnapshotParedeProjeto {
@@ -379,6 +458,26 @@ export class App implements OnInit {
   }
 
   private sincronizarParedeAtiva(): void {
+    const ativaLivre = this.paredeLivreAtivaId();
+    if (ativaLivre !== null) {
+      const conteudo = this.snapshotParedeAtual();
+      const comprimento = converterParaMetros(conteudo.valores['comprimento'] as number,
+        conteudo.valores['unidadeComprimento'] as 'm' | 'cm' | 'mm');
+      const altura = converterParaMetros(conteudo.valores['altura'] as number,
+        conteudo.valores['unidadeAltura'] as 'm' | 'cm' | 'mm');
+      const espessura = converterParaMetros(conteudo.valores['espessura'] as number,
+        conteudo.valores['unidadeEspessura'] as 'm' | 'cm' | 'mm');
+      this.paredesAdicionais.update(paredes => paredes.map(parede => {
+        if (parede.id !== ativaLivre) return parede;
+        const sentido = Math.sign(parede.eixo === 'X' ? parede.fimZ - parede.inicioZ : parede.fimX - parede.inicioX) || 1;
+        return { ...parede, valores: this.semLajeSecundaria(conteudo.valores), aberturas: conteudo.aberturas,
+          altura: Number.isFinite(altura) ? altura : parede.altura,
+          espessura: Number.isFinite(espessura) ? espessura : parede.espessura,
+          fimX: parede.eixo === 'Z' && Number.isFinite(comprimento) ? parede.inicioX + sentido * comprimento : parede.fimX,
+          fimZ: parede.eixo === 'X' && Number.isFinite(comprimento) ? parede.inicioZ + sentido * comprimento : parede.fimZ };
+      }));
+      return;
+    }
     const casa = this.casa();
     if (!casa) return;
     const atual = casa.paredes.find(parede => parede.id === casa.paredeAtivaId);
@@ -392,13 +491,16 @@ export class App implements OnInit {
   private criarSnapshotAtual(): SnapshotProjeto {
     this.sincronizarParedeAtiva();
     if (this.casa()) return this.casa()!;
-    const parede = this.snapshotParedeAtual();
+    const parede = this.paredePrincipalLivre ?? this.snapshotParedeAtual();
     return this.paredesAdicionais().length
       ? { ...parede, schemaVersion: 3, paredesAdicionais: this.paredesAdicionais() }
       : parede;
   }
 
   private restaurarSnapshotProjeto(snapshot: SnapshotProjeto, recalcular: boolean): void {
+    this.paredeLivreAtivaId.set(null);
+    this.paredePrincipalLivre = null;
+    this.modeloParedePrincipal3d.set(null);
     if (snapshot.schemaVersion === 1) {
       this.casa.set(null);
       this.paredesAdicionais.set([]);
@@ -408,7 +510,9 @@ export class App implements OnInit {
     }
     if (snapshot.schemaVersion === 3) {
       this.casa.set(null);
-      this.paredesAdicionais.set(snapshot.paredesAdicionais);
+      this.paredesAdicionais.set(snapshot.paredesAdicionais.map(parede =>
+        this.configurarParedeAdicional(parede, { schemaVersion: 1,
+          valores: snapshot.valores, aberturas: snapshot.aberturas })));
       this.restaurarRascunho({ valores: { ...snapshot.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
         aberturas: snapshot.aberturas as ConteudoProjeto['aberturas'] }, recalcular);
       return;
@@ -590,6 +694,9 @@ export class App implements OnInit {
   }
 
   protected limparFormulario(): void {
+    this.paredeLivreAtivaId.set(null);
+    this.paredePrincipalLivre = null;
+    this.modeloParedePrincipal3d.set(null);
     this.paredesAdicionais.set([]);
     this.formularioDimensoes.reset(valoresFormularioLimpo(this.materiais()[0]?.codigo ?? ''));
     this.aberturas.clear();
@@ -612,6 +719,9 @@ export class App implements OnInit {
   }
 
   protected carregarCenarioDemonstracao(): void {
+    this.paredeLivreAtivaId.set(null);
+    this.paredePrincipalLivre = null;
+    this.modeloParedePrincipal3d.set(null);
     this.paredesAdicionais.set([]);
     const selecionado = this.formularioDimensoes.controls.codigoMaterial.value;
     const codigoMaterial = ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'].includes(selecionado ?? '')
@@ -784,7 +894,7 @@ export class App implements OnInit {
     }));
 
     return {
-      contextoProjeto: `${this.projetoAtual()?.id ?? 'novo'}:${this.versaoAtualProjetoId() ?? 'rascunho'}:${this.casa()?.paredeAtivaId ?? 'parede-unica'}`,
+      contextoProjeto: `${this.projetoAtual()?.id ?? 'novo'}:${this.versaoAtualProjetoId() ?? 'rascunho'}:${this.casa()?.paredeAtivaId ?? (this.paredeLivreAtivaId() ?? 'parede-unica')}:${this.revisaoReferenciaEspacial()}`,
       avisoEdicao: this.mensagemAberturas(),
       visualizacaoValida: this.visualizacaoParedeValida(),
       paredeMadeira: this.paredeDeMadeiraSelecionada(),

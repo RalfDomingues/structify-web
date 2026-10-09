@@ -52,6 +52,8 @@ export interface ParedeAdicionalProjeto {
   altura: number;
   espessura: number;
   sentido: -1 | 1;
+  valores?: Record<string, unknown>;
+  aberturas?: Array<Record<string, unknown>>;
 }
 
 export interface SnapshotParedesLivresProjeto {

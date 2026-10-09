@@ -19,6 +19,7 @@
     </details>
   }
 
+  @if (!paredeSecundaria()) {
   <details class="secao-objeto secao-laje" formGroupName="viga" [open]="lajeAberta()" (toggle)="alternar($event, 'LAJE')">
     <summary class="cabecalho-secao-recolhivel"><div><h3 id="titulo-laje">{{ madeira() ? 'Laje' : 'Dados da laje' }}</h3></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
     <div class="conteudo-secao-recolhivel">
@@ -44,4 +45,5 @@
       <button mat-stroked-button type="button" class="acao-remover" (click)="removerLaje.emit()">{{ madeira() ? 'Remover dados do piso' : 'Remover dados da laje' }}</button>
     </div>
   </details>
+  }
 </div>

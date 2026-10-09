@@ -22,6 +22,10 @@ export class FachadaPreviewComponent {
   readonly modelo = input.required<ModeloFachadaPreview>();
   readonly paredesAdicionais = input<ParedeAdicionalProjeto[]>([]);
   readonly paredesAdicionaisAlteradas = output<ParedeAdicionalProjeto[]>();
+  readonly excluirParedePrincipal = output<void>();
+  readonly selecionarParede = output<number | null>();
+  readonly modelo3d = input<ModeloFachadaPreview | null>(null);
+  readonly paredeAtivaId = input<number | null>(null);
   readonly preverPosicaoAbertura = input.required<(indice: number, centro: number, base: number) => { centro: number; base: number } | null>();
   readonly podeInserirAberturaNoPonto = input.required<(evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }) => boolean>();
   readonly modo3d = signal(false);
