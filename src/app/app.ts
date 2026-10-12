@@ -50,6 +50,13 @@ import { rebasearParedesAposPromocao } from './features/analise/fachada-preview/
 
 interface LinhaVersaoArvore { versao: VersaoProjeto; nivel: number; }
 interface DocumentoImportacao { snapshot: SnapshotProjeto; numeroVersao?: number; nomeProjeto?: string; }
+interface ConfirmacaoPagina {
+  titulo: string;
+  mensagem: string;
+  confirmar: string;
+  perigosa?: boolean;
+  executar: () => void;
+}
 
 @Component({
   selector: 'app-root',
@@ -128,6 +135,7 @@ export class App implements OnInit {
   protected readonly modalImportacaoAberto = signal(false);
   protected readonly importando = signal(false);
   protected readonly mensagemImportacao = signal('');
+  protected readonly confirmacaoPagina = signal<ConfirmacaoPagina | null>(null);
   protected nomeProjetoImportado = '';
   private readonly documentoImportacao = signal<DocumentoImportacao | null>(null);
   protected readonly lajeCompartilhada = computed<LajeCompartilhada | null>(() => {
@@ -147,11 +155,9 @@ export class App implements OnInit {
     return configuracao && resultado ? adaptarAnaliseParaCena(configuracao, resultado) : null;
   });
 
-  @HostListener('window:beforeunload', ['$event'])
-  protegerAlteracoesNaoSalvas(evento: BeforeUnloadEvent): void {
-    if (!this.alteracoesNaoSalvas()) return;
-    evento.preventDefault();
-    evento.returnValue = '';
+  @HostListener('window:keydown.escape')
+  cancelarConfirmacaoComEscape(): void {
+    if (this.confirmacaoPagina()) this.cancelarConfirmacaoPagina();
   }
 
   ngOnInit(): void {
@@ -234,8 +240,37 @@ export class App implements OnInit {
   }
 
   protected abrirVersao(versao: VersaoProjeto): void {
-    if (this.alteracoesNaoSalvas() && !globalThis.confirm('Há alterações não salvas. Descartar e abrir esta versão?')) return;
+    if (this.alteracoesNaoSalvas()) {
+      this.pedirConfirmacao({
+        titulo: 'Descartar alterações?',
+        mensagem: 'Há alterações não salvas. Se abrir esta versão, elas serão descartadas.',
+        confirmar: 'Descartar e abrir',
+        perigosa: true,
+        executar: () => this.carregarVersao(versao),
+      });
+      return;
+    }
     this.projetos.carregarVersao(versao, () => this.versaoAtualProjetoId.set(versao.id));
+  }
+
+  private carregarVersao(versao: VersaoProjeto): void {
+    this.projetos.carregarVersao(versao, () => this.versaoAtualProjetoId.set(versao.id));
+  }
+
+  private pedirConfirmacao(confirmacao: ConfirmacaoPagina): void {
+    this.confirmacaoPagina.set(confirmacao);
+  }
+
+  protected executarConfirmacaoPagina(): void {
+    const confirmacao = this.confirmacaoPagina();
+    if (!confirmacao) return;
+    this.confirmacaoPagina.set(null);
+    confirmacao.executar();
+  }
+
+  protected cancelarConfirmacaoPagina(evento?: MouseEvent): void {
+    if (evento && evento.target !== evento.currentTarget) return;
+    this.confirmacaoPagina.set(null);
   }
 
   private atualizarHistorico(): void {
@@ -285,23 +320,41 @@ export class App implements OnInit {
         const codigoMaterial = valoresBrutos['codigoMaterial'];
         if (typeof codigoMaterial !== 'string' || !this.materiais().some(material => material.codigo === codigoMaterial)) {
           const materialAtual = this.formularioDimensoes.controls.codigoMaterial.value || this.materiais()[0]?.codigo;
-          if (!materialAtual || !globalThis.confirm(`O material do arquivo não está disponível. Importar usando ${materialAtual}?`)) {
+          if (!materialAtual) {
             this.mensagemHistorico.set('Importação cancelada. Escolha um material disponível e tente novamente.');
             return;
           }
-          valoresBrutos['codigoMaterial'] = materialAtual;
+          this.pedirConfirmacao({
+            titulo: 'Material indisponível',
+            mensagem: `O arquivo usa um material que não está disponível. Deseja importar usando ${materialAtual}?`,
+            confirmar: 'Usar material disponível',
+            executar: () => {
+              valoresBrutos['codigoMaterial'] = materialAtual;
+              this.finalizarLeituraImportacao(documento);
+            },
+          });
+          return;
         }
       }
-      if (!this.validarDocumentoImportado(documento)) throw new Error('invalid');
-      if (documento.snapshot.schemaVersion === 2 && documento.snapshot.paredes.some(parede =>
-        !this.materiais().some(material => material.codigo === parede.valores['codigoMaterial'])))
-        throw new Error('material indisponível');
-      this.documentoImportacao.set(documento);
-      this.nomeProjetoImportado = documento.nomeProjeto?.trim()
-        || `Projeto importado${documento.numeroVersao ? ` da V${documento.numeroVersao}` : ''}`;
-      this.mensagemImportacao.set('');
-      this.modalImportacaoAberto.set(true);
+      this.finalizarLeituraImportacao(documento);
     }).catch(() => this.mensagemHistorico.set('O arquivo JSON é inválido ou incompatível.'));
+  }
+
+  private finalizarLeituraImportacao(documento: unknown): void {
+    if (!this.validarDocumentoImportado(documento)) {
+      this.mensagemHistorico.set('O arquivo JSON é inválido ou incompatível.');
+      return;
+    }
+    if (documento.snapshot.schemaVersion === 2 && documento.snapshot.paredes.some(parede =>
+      !this.materiais().some(material => material.codigo === parede.valores['codigoMaterial']))) {
+      this.mensagemHistorico.set('O arquivo contém um material indisponível.');
+      return;
+    }
+    this.documentoImportacao.set(documento);
+    this.nomeProjetoImportado = documento.nomeProjeto?.trim()
+      || `Projeto importado${documento.numeroVersao ? ` da V${documento.numeroVersao}` : ''}`;
+    this.mensagemImportacao.set('');
+    this.modalImportacaoAberto.set(true);
   }
 
   protected confirmarImportacao(): void {
@@ -800,7 +853,20 @@ export class App implements OnInit {
   }
 
   protected limparPeloUsuario(): void {
-    if (this.casa() && !globalThis.confirm('Descartar as quatro paredes e limpar o formulário?')) return;
+    if (this.casa()) {
+      this.pedirConfirmacao({
+        titulo: 'Limpar o formulário?',
+        mensagem: 'As quatro paredes da casa atual serão descartadas.',
+        confirmar: 'Descartar e limpar',
+        perigosa: true,
+        executar: () => this.limparCasaPeloUsuario(),
+      });
+      return;
+    }
+    this.limparCasaPeloUsuario();
+  }
+
+  private limparCasaPeloUsuario(): void {
     this.casa.set(null);
     this.paredesAdicionais.set([]);
     this.analisesConjunto.set([]);
@@ -835,7 +901,20 @@ export class App implements OnInit {
   }
 
   protected carregarCasaDemonstracao(): void {
-    if (this.casa() && !globalThis.confirm('Substituir a casa atual pelo exemplo de quatro paredes?')) return;
+    if (this.casa()) {
+      this.pedirConfirmacao({
+        titulo: 'Substituir a casa atual?',
+        mensagem: 'A casa atual será substituída pelo exemplo de quatro paredes.',
+        confirmar: 'Carregar exemplo',
+        perigosa: true,
+        executar: () => this.aplicarCasaDemonstracao(),
+      });
+      return;
+    }
+    this.aplicarCasaDemonstracao();
+  }
+
+  private aplicarCasaDemonstracao(): void {
     this.casa.set(null);
     this.carregarCenarioDemonstracao();
     this.profundidadeCasa = 6;
@@ -844,8 +923,20 @@ export class App implements OnInit {
   }
 
   protected carregarModelo3dDemonstracao(): void {
-    if ((this.paredesAdicionais().length || this.casa())
-      && !globalThis.confirm('Substituir o modelo atual pelo exemplo de casa 3D?')) return;
+    if (this.paredesAdicionais().length || this.casa()) {
+      this.pedirConfirmacao({
+        titulo: 'Substituir o modelo atual?',
+        mensagem: 'O modelo atual será substituído pelo exemplo de casa 3D.',
+        confirmar: 'Carregar casa 3D',
+        perigosa: true,
+        executar: () => this.aplicarModelo3dDemonstracao(),
+      });
+      return;
+    }
+    this.aplicarModelo3dDemonstracao();
+  }
+
+  private aplicarModelo3dDemonstracao(): void {
     const selecionado = this.formularioDimensoes.controls.codigoMaterial.value;
     const codigoMaterial = ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'].includes(selecionado ?? '')
       ? selecionado! : (this.materiais()[0]?.codigo ?? 'BLOCO_CERAMICO');

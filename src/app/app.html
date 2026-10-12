@@ -44,6 +44,24 @@
   </div>
 }
 
+@if (confirmacaoPagina(); as confirmacao) {
+  <div class="fundo-confirmacao-pagina" (click)="cancelarConfirmacaoPagina($event)">
+    <section class="modal-confirmacao-pagina" role="alertdialog" aria-modal="true"
+      aria-labelledby="titulo-confirmacao-pagina" aria-describedby="mensagem-confirmacao-pagina">
+      <p class="sobrelinha-confirmacao">Confirmar ação</p>
+      <h2 id="titulo-confirmacao-pagina">{{ confirmacao.titulo }}</h2>
+      <p id="mensagem-confirmacao-pagina">{{ confirmacao.mensagem }}</p>
+      <div class="acoes-confirmacao-pagina">
+        <button type="button" class="botao-cancelar-confirmacao" (click)="cancelarConfirmacaoPagina()">Cancelar</button>
+        <button type="button" [class.botao-perigo-confirmacao]="confirmacao.perigosa"
+          [class.botao-confirmar-pagina]="!confirmacao.perigosa" (click)="executarConfirmacaoPagina()">
+          {{ confirmacao.confirmar }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
 <main id="conteudo-principal" class="pagina-inicial">
   <section class="cabecalho-pagina" aria-labelledby="titulo-principal">
     <div>
