@@ -73,4 +73,9 @@ export class CaminhoCargasComponent {
     return /\b(?:ABNT|NBR|SINAPI|Melo|Rebello|Pinheiro|Giongo|Di Pietro)\b|\(\d{4}\)/i.test(fonte)
       ? fonte : 'Sem referência externa específica para este resultado geométrico.';
   }
+  protected classeMaterial(material: string): 'madeira' | 'concreto' | 'alvenaria' {
+    if (/madeira|arauc[aá]ria|t[aá]bua/i.test(material)) return 'madeira';
+    if (/concreto|cimento/i.test(material)) return 'concreto';
+    return 'alvenaria';
+  }
 }

@@ -145,7 +145,11 @@ export function trechoSobLaje(
   const b = (coordMax - coordInicio) * direcao;
   const inicio = Math.max(0, Math.min(a, b));
   const fim = Math.min(comprimento, Math.max(a, b));
-  return fim > inicio ? { inicio, fim, altura: Math.min(espessuraLaje, parede.altura) } : null;
+  // A parede entra 1 cm na laje. Esse pequeno transpasse evita uma linha de
+  // luz no contato, preservando a altura total da parede.
+  const espessuraRecorte = Math.min(espessuraLaje, parede.altura);
+  const alturaContato = Math.max(0.001, espessuraRecorte - Math.min(0.01, espessuraRecorte / 2));
+  return fim > inicio ? { inicio, fim, altura: alturaContato } : null;
 }
 
 export function projetarParedePerpendicular(

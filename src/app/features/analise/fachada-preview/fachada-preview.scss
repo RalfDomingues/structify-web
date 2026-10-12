@@ -12,6 +12,7 @@ h2 { margin:.15rem 0 0; color:#193945; }
 .parede-visual:not(.parede-madeira) { border-color:#8d7768; background-color:#cbb091; background-image:linear-gradient(90deg,rgba(255,255,255,.38) .1rem,transparent .1rem),linear-gradient(rgba(91,70,57,.25) .1rem,transparent .1rem); background-size:3.8rem 1.7rem,100% 1.7rem; }
 .parede-visual.parede-concreto { border-color:#626c70; background-color:#aab1b4; background-size:4.6rem 2rem,100% 2rem; }
 .pilar-visual { position:absolute; z-index:3; bottom:0; height:100%; background:#596970; }
+.parede-visual.parede-madeira .pilar-visual { background:#765032; }
 .laje-visual { position:absolute; z-index:4; top:0; left:0; width:100%; min-height:.25rem; box-sizing:border-box; border-bottom:.12rem solid #45545b; background:#7c898e; pointer-events:none; }
 .zona-reserva-abertura { position:absolute; z-index:4; outline:1px dashed #245060; background:#cdebf133; pointer-events:none; }
 .abertura-visual { position:absolute; z-index:5; display:block; box-sizing:border-box; border:.16rem solid #34434b; touch-action:none; cursor:grab; }

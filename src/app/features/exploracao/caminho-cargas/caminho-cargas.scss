@@ -38,6 +38,23 @@
 .elemento[data-tipo=CONTRAVERGA] .rotulo-elemento { top: calc(100% + .2rem); transform: translateX(-50%); }
 .elemento[data-tipo=VERGA]:hover, .elemento[data-tipo=VERGA].selecionado,
 .elemento[data-tipo=CONTRAVERGA]:hover, .elemento[data-tipo=CONTRAVERGA].selecionado { z-index: 11; }
+/* A projeção 2D separa o material da peça da função estrutural. */
+.elemento[data-material=madeira][data-tipo=PAREDE] {
+  border-color:#684326; background-color:#b77b48;
+  background-image:linear-gradient(90deg,rgba(83,48,24,.34) .08rem,transparent .08rem),linear-gradient(rgba(255,226,183,.2) .08rem,transparent .08rem);
+  color:#382518;
+}
+.elemento[data-material=madeira][data-tipo=LAJE] { border-color:#704a2c; background:#c89a64; }
+.elemento[data-material=madeira][data-tipo=VIGA] { border-color:#56391f; background:#90613b; color:#fff7eb; }
+.elemento[data-material=madeira][data-tipo=PILAR] { border-color:#50351f; background:#765032; color:#fff7eb; }
+.elemento[data-material=madeira][data-tipo=VERGA],
+.elemento[data-material=madeira][data-tipo=CONTRAVERGA] { border-color:#684326; background:#9a6538; color:#fff7eb; }
+.elemento[data-material=concreto][data-tipo=PAREDE] { border-color:#667277; background-color:#aeb8bc; color:#263238; }
+.elemento[data-material=concreto][data-tipo=LAJE] { border-color:#667277; background:#b9c1c4; }
+.elemento[data-material=concreto][data-tipo=VIGA] { border-color:#59666b; background:#858f93; color:#fff; }
+.elemento[data-material=concreto][data-tipo=PILAR] { border-color:#4e5b60; background:#707d82; color:#fff; }
+.elemento[data-material=concreto][data-tipo=VERGA],
+.elemento[data-material=concreto][data-tipo=CONTRAVERGA] { border-color:#657176; background:#919a9e; color:#253036; }
 .painel-rastreabilidade { box-sizing: border-box; max-height: 30rem; min-width: 0; overflow: auto; padding: 1rem; border-radius: .75rem; background: white; box-shadow: 0 5px 20px #273a3312; }
 .orientacao-painel { margin: .35rem 0 .8rem; color: #66756f; font-size: .78rem; }
 .grupo-resultados { padding: .75rem 0; border-top: 1px solid #e2e7e5; }

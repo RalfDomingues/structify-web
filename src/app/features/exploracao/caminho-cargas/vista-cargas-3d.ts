@@ -317,6 +317,9 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
 
   private adicionarParede(elemento: ElementoCena, geometria: GeometriaEspacialCena): void {
     if (!this.scene) return;
+    const material = elemento.materialConjunto ?? this.configuracao().material;
+    const madeira = cenarioMadeira(material);
+    const sobreposicaoEsteio = madeira ? .04 : .01;
     // O editor recorta a parede somente nas faixas dos pilares que ele realmente
     // desenha. Apoios absorvidos por um encontro não devem criar um segundo vazio.
     const faixasPilares = this.cena().elementos
@@ -325,8 +328,10 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       .filter((apoio): apoio is GeometriaEspacialCena => !!apoio
         && apoio.y <= geometria.y + .002
         && apoio.y + apoio.altura >= geometria.y + geometria.altura - .002)
-      .map(apoio => ({ inicio: Math.max(geometria.x, apoio.x),
-        fim: Math.min(geometria.x + geometria.comprimento, apoio.x + apoio.comprimento) }))
+      // A vedação de madeira entra 4 cm sob o esteio. Em alvenaria, conserva
+      // a sobreposição menor usada para resolver artefatos de rasterização.
+      .map(apoio => ({ inicio: Math.max(geometria.x, apoio.x + sobreposicaoEsteio),
+        fim: Math.min(geometria.x + geometria.comprimento, apoio.x + apoio.comprimento - sobreposicaoEsteio) }))
       .filter(faixa => faixa.fim - faixa.inicio > .002)
       .sort((a, b) => a.inicio - b.inicio);
     const trechosParede: Array<{ inicio: number; fim: number }> = [];
@@ -370,8 +375,7 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       ? mergeGeometries(geometrias) ?? geometrias[0]
       : geometrias[0] ?? new THREE.BufferGeometry();
     if (geometrias.length > 1) geometrias.forEach(geometriaTrecho => geometriaTrecho.dispose());
-    const madeira = cenarioMadeira(elemento.materialConjunto ?? this.configuracao().material);
-    const corBase = madeira ? 0xb17b4c : 0xcdbb9d;
+    const corBase = madeira ? 0xb17b4c : cenarioConcreto(material) ? 0xadb6b9 : 0xcdbb9d;
     const malha = new THREE.Mesh(
       geometriaParede,
       new THREE.MeshStandardMaterial({ color: corBase, roughness: madeira ? 0.92 : 0.85, side: THREE.DoubleSide }),
@@ -573,4 +577,8 @@ function corElemento(elemento: ElementoCena, selecionado: boolean, madeira: bool
 
 function cenarioMadeira(material: string): boolean {
   return /madeira|arauc[aá]ria|t[aá]bua/i.test(material);
+}
+
+function cenarioConcreto(material: string): boolean {
+  return /concreto|cimento/i.test(material);
 }

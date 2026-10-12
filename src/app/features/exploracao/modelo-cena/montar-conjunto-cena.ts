@@ -93,9 +93,11 @@ export function montarConjuntoCena(
     elementos.push({ id: 'laje-compartilhada', tipo: 'LAJE',
       rotulo: laje.madeira ? 'Piso superior compartilhado' : 'Laje compartilhada',
       posicao: { x: 8, y: 1, largura: 84, altura: 8 },
-      geometriaEspacial: { x: 0, y: laje.altura - laje.espessura,
+      // Comprimento medido entre eixos: a laje avança meia espessura para
+      // cada lado para alcançar as faces externas das paredes laterais.
+      geometriaEspacial: { x: -laje.espessuraParede / 2, y: laje.altura - laje.espessura,
         z: -laje.espessuraParede / 2 - laje.profundidade,
-        comprimento: laje.comprimento, altura: laje.espessura,
+        comprimento: laje.comprimento + laje.espessuraParede, altura: laje.espessura,
         profundidade: laje.profundidade, esquematica: true },
       recortesPlanta,
       resultados: [

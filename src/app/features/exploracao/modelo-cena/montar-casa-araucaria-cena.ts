@@ -25,8 +25,11 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 			posicao: { x: escala(painel.inicioVedacao), y: 20,
 				largura: Math.max(.5, (painel.fimVedacao - painel.inicioVedacao) / configuracao.comprimento * 84), altura: 46 },
 			geometriaEspacial: {
-				x: painel.inicioVedacao, y: alturaBaldrame, z: -configuracao.espessura / 2,
-				comprimento: painel.fimVedacao - painel.inicioVedacao,
+				// Os painéis entram 4 cm sob os esteios; o trecho fica oculto pela
+				// seção de madeira e evita uma fresta visível nos encontros 3D.
+				x: Math.max(0, painel.inicioVedacao - .04), y: alturaBaldrame, z: -configuracao.espessura / 2,
+				comprimento: Math.min(configuracao.comprimento, painel.fimVedacao + .04)
+					- Math.max(0, painel.inicioVedacao - .04),
 				altura: Math.max(.01, configuracao.altura - alturaBaldrame - alturaFrechal),
 				profundidade: configuracao.espessura, esquematica: false,
 			},

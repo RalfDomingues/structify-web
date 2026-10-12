@@ -1471,9 +1471,11 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         existentes.push(this.posicaoPilarAdicional(anterior, faixa));
       }
     }
-    const faixasDesenhadas = faixasPilares.filter(faixa =>
-      !existentes.some(existente => pilaresCoincidentes(existente,
-        this.posicaoPilarAdicional(parede, faixa))));
+    const faixasDesenhadas = faixasPilares
+      .map((faixa, indice) => ({ faixa, indice }))
+      .filter(({ faixa, indice }) => !configuracao?.compartilhados.has(indice)
+        && !existentes.some(existente => pilaresCoincidentes(existente,
+          this.posicaoPilarAdicional(parede, faixa))));
     const pilaresVisuais = faixasPilares.map((faixa, indice) => ({ indice, estilo: {
       left: `${faixa.inicio / comprimento * 100}%`,
       width: `${(faixa.fim - faixa.inicio) / comprimento * 100}%`,
@@ -1505,11 +1507,11 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     malha.userData['recorteLaje'] = lajePrincipal;
     malha.castShadow = true;
     malha.receiveShadow = true;
-    for (const faixa of faixasDesenhadas.filter((_, indice) => !configuracao?.compartilhados.has(indice))) {
+    for (const { faixa } of faixasDesenhadas) {
       const secao = Math.max(espessura, faixa.fim - faixa.inicio);
       const apoio = new THREE.Mesh(
         new THREE.BoxGeometry(faixa.fim - faixa.inicio, altura, secao),
-        new THREE.MeshBasicMaterial({ color: 0x596970 }));
+        new THREE.MeshBasicMaterial({ color: codigoMaterial === 'TABUA_E_MATA_JUNTA' ? 0x765032 : 0x596970 }));
       apoio.position.set((faixa.inicio + faixa.fim) / 2, altura / 2, 0);
       apoio.castShadow = true;
       apoio.receiveShadow = true;
@@ -1848,7 +1850,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     }
     for (const encontro of this.encontrosPilares) {
       const pilar = new THREE.Mesh(new THREE.BoxGeometry(encontro.secao, encontro.altura, encontro.secao),
-        new THREE.MeshBasicMaterial({ color: 0x596970 }));
+        new THREE.MeshBasicMaterial({ color: m.paredeMadeira ? 0x765032 : 0x596970 }));
       pilar.position.set(encontro.x, encontro.base + encontro.altura / 2, encontro.z);
       pilar.castShadow = true;
       pilar.receiveShadow = true;
@@ -1946,7 +1948,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       const secao = Math.max(t, w);
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(w, H, secao),
-        new THREE.MeshBasicMaterial({ color: 0x596970 }),
+        new THREE.MeshBasicMaterial({ color: m.paredeMadeira ? 0x765032 : 0x596970 }),
       );
       mesh.position.set(left + w / 2, H / 2, 0);
       mesh.castShadow = true;
@@ -1972,10 +1974,10 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       const ep = Math.max(0.03, m.espessuraLajeMetros),
         depth = Math.max(0.1, m.profundidadeLajeMetros);
       const mesh = new THREE.Mesh(
-        criarGeometriaLajeRecortada({ inicioX: 0, fimX: L,
+        criarGeometriaLajeRecortada({ inicioX: -t / 2, fimX: L + t / 2,
           inicioZ: -t / 2 - depth, fimZ: -t / 2 }, H - ep, ep,
         this.secoesPilaresSobLaje(paredes, H - ep)),
-        new THREE.MeshStandardMaterial({ color: 0x9aaba6, roughness: 0.82 }),
+        new THREE.MeshStandardMaterial({ color: m.paredeMadeira ? 0xc89a64 : 0x9aaba6, roughness: 0.82 }),
       );
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -2003,8 +2005,10 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         const inicio = (parseFloat(pilar.estilo['left']) / 100) * m.comprimentoParede;
         const largura = (parseFloat(pilar.estilo['width']) / 100) * m.comprimentoParede;
         return {
-          inicio: Math.max(0, inicio),
-          fim: Math.min(m.comprimentoParede, inicio + largura),
+          // Sobrepõe o painel discretamente ao pilar para evitar frestas visuais
+          // nas junções sem reduzir a dimensão da parede.
+          inicio: Math.max(0, inicio + 0.01),
+          fim: Math.min(m.comprimentoParede, inicio + largura - 0.01),
         };
       })
       .sort((a, b) => a.inicio - b.inicio);
