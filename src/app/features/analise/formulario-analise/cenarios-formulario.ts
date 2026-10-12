@@ -1,4 +1,5 @@
 import type { TipoAbertura } from '../../../core/api/analise-geometrica.models';
+import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 
 export interface AberturaCenario {
   tipo: TipoAbertura;
@@ -53,4 +54,34 @@ export function criarCenarioDemonstracao(codigoMaterial: string) {
       { tipo: 'JANELA', largura: 1.2, altura: 1.2, centroHorizontal: 6.30, distanciaPiso: 0.8 },
     ] satisfies AberturaCenario[],
   };
+}
+
+export function criarParedesCasaDemonstracao(codigoMaterial: string): ParedeAdicionalProjeto[] {
+  const cenario = criarCenarioDemonstracao(codigoMaterial);
+  const paredes = [
+    { id: 1, eixo: 'X' as const, inicioX: 8, inicioZ: 0, fimX: 8, fimZ: -6, comprimento: 6 },
+    { id: 2, eixo: 'Z' as const, inicioX: 8, inicioZ: -6, fimX: 0, fimZ: -6, comprimento: 8 },
+    { id: 3, eixo: 'X' as const, inicioX: 0, inicioZ: -6, fimX: 0, fimZ: 0, comprimento: 6 },
+  ];
+  return paredes.map(({ comprimento, ...geometria }) => {
+    const valores = { ...structuredClone(cenario.valores), comprimento,
+      viga: { ...structuredClone(cenario.valores.viga), comprimentoLaje: null,
+        larguraLaje: null, espessuraLaje: null, cargaLajePorArea: null, tipoUsoLaje: null } };
+    const aberturas: Array<Record<string, unknown>> = geometria.id === 2
+      ? [{ tipo: 'PORTA', largura: 0.9, altura: 2.1, centroHorizontal: 2.5,
+        distanciaPiso: 0, unidadeLargura: 'm', unidadeAltura: 'm', unidadeDistanciaPiso: 'm' }]
+      : [{ tipo: 'JANELA', largura: 1.2, altura: 1.2, centroHorizontal: comprimento / 2,
+        distanciaPiso: 0.8, unidadeLargura: 'm', unidadeAltura: 'm', unidadeDistanciaPiso: 'm' }];
+    return { ...geometria, baseY: 0, altura: 2.8, espessura: cenario.valores.espessura / 100,
+      sentido: (geometria.eixo === 'X' ? Math.sign(geometria.fimZ - geometria.inicioZ)
+        : Math.sign(geometria.fimX - geometria.inicioX)) as -1 | 1,
+      valores, aberturas };
+  });
+}
+
+export function criarCenarioCasa3d(codigoMaterial: string) {
+  const cenario = criarCenarioDemonstracao(codigoMaterial);
+  return { valores: { ...cenario.valores, viga: { ...cenario.valores.viga,
+    larguraLaje: 6, comprimentoLaje: codigoMaterial === 'TABUA_E_MATA_JUNTA' ? null : 8 } },
+    aberturas: cenario.aberturas };
 }

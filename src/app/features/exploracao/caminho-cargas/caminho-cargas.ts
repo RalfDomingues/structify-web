@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, effect, input, signal } from '@angular/core';
 import type { ConfiguracaoCena } from '../modelo-cena/configuracao-cena';
 import { CenaAnalise, GrupoResultadoCena, ResultadoCena } from '../modelo-cena/modelo-cena';
 import { VistaCargas3dComponent } from './vista-cargas-3d';
@@ -18,7 +18,15 @@ export class CaminhoCargasComponent {
   ];
   readonly cena = input.required<CenaAnalise>();
   readonly configuracao = input.required<ConfiguracaoCena>();
+  readonly focoElementoId = input('');
+  constructor() {
+    effect(() => {
+      const id = this.focoElementoId();
+      if (id) this.elementoSelecionadoId.set(id);
+    });
+  }
   protected readonly vista = signal<'2D' | '3D'>('2D');
+  protected readonly vistaEfetiva = computed(() => this.cena().modeloConjunto ? '3D' : this.vista());
   protected readonly elementoSelecionadoId = signal('');
   protected readonly idSelecionadoEfetivo = computed(() => this.elementoSelecionado()?.id ?? '');
   protected readonly vista3dDisponivel = computed(() => this.cena().elementos.some((elemento) =>
@@ -28,7 +36,10 @@ export class CaminhoCargasComponent {
       ?? this.cena().elementos[0],
   );
   protected selecionar(id: string): void { this.elementoSelecionadoId.set(id); }
-  protected selecionarVista(vista: '2D' | '3D'): void { if (vista !== '3D' || this.vista3dDisponivel()) this.vista.set(vista); }
+  protected selecionarVista(vista: '2D' | '3D'): void {
+    if (this.cena().modeloConjunto) return;
+    if (vista !== '3D' || this.vista3dDisponivel()) this.vista.set(vista);
+  }
   protected resultadosOrdenados(resultados: ResultadoCena[]): ResultadoCena[] {
     return [...resultados].sort((a, b) => a.ordem - b.ordem);
   }

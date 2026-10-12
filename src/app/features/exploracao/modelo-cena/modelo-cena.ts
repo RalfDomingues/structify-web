@@ -48,8 +48,12 @@ export interface ElementoCena {
   rotuloCurto?: string;
   posicao: PosicaoLogicaCena;
   geometriaEspacial?: GeometriaEspacialCena;
+  recortesPlanta?: import('./recortes-laje').RetanguloPlanta[];
   posicaoRotulo?: { x: number; y: number; externo: boolean };
   resultados: ResultadoCena[];
+  paredeConjuntoId?: string;
+  materialConjunto?: string;
+  transformacaoConjunto?: { x: number; z: number; rotacaoY: number };
 }
 
 export interface VinculoCena {
@@ -72,4 +76,5 @@ export interface CenaAnalise {
   vinculos: VinculoCena[];
   parcelasCarga: ParcelaCargaCena[];
   elementoInicialSelecionadoId: string;
+  modeloConjunto?: boolean;
 }

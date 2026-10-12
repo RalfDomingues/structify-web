@@ -1,14 +1,19 @@
 <section class="explorador" aria-labelledby="titulo-caminho-cargas">
   <header>
-    <div><p class="rotulo">Transformação técnica</p><h3 id="titulo-caminho-cargas">Caminho de cargas da análise</h3></div>
+    <div><p class="rotulo">Transformação técnica</p><h3 id="titulo-caminho-cargas">{{ cena().modeloConjunto ? 'Resultados das paredes no modelo 3D' : 'Caminho de cargas da análise' }}</h3></div>
+    @if (!cena().modeloConjunto) {
     <div class="seletor-vista" role="group" aria-label="Vista do caminho de cargas">
       <button type="button" [class.ativa]="vista() === '2D'" [attr.aria-pressed]="vista() === '2D'" (click)="selecionarVista('2D')">2D</button>
       <button type="button" [class.ativa]="vista() === '3D'" [attr.aria-pressed]="vista() === '3D'"
         [disabled]="!vista3dDisponivel()" (click)="selecionarVista('3D')">3D</button>
     </div>
+    }
   </header>
+  @if (cena().modeloConjunto) {
+    <p class="texto-apoio">A altura desenhada de cada viga acompanha o vão calculado para seu painel. Selecione a viga para conferir o vão e a seção.</p>
+  }
   <div class="conteudo-explorador">
-    @if (vista() === '2D') {
+    @if (vistaEfetiva() === '2D') {
     <div class="projecao" role="group" aria-label="Projeção esquemática 2D do caminho de cargas">
       @for (elemento of cena().elementos; track elemento.id) {
         <button type="button" class="elemento" [class.selecionado]="elementoSelecionado()?.id === elemento.id"
@@ -22,7 +27,7 @@
       }
     </div>
     } @else {
-      @defer (when vista() === '3D') {
+      @defer (when vistaEfetiva() === '3D') {
         <app-vista-cargas-3d [cena]="cena()" [configuracao]="configuracao()" [elementoSelecionadoId]="idSelecionadoEfetivo()"
           (selecionarElemento)="selecionar($event)" />
       } @placeholder {

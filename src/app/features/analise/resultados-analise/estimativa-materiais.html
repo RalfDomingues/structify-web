@@ -59,8 +59,8 @@
       </details>
     }
   }
-  <details class="detalhe-tecnico">
+  @if (exibirMemoriaAberturas()) { <details class="detalhe-tecnico">
     <summary>Memória das aberturas</summary>
     <p>{{ memoriaAberturas() }}</p>
-  </details>
+  </details> }
 </section>

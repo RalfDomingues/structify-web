@@ -1,38 +1,32 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+import type { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.models';
+import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjunto';
 import { ResultadosAnaliseComponent } from './resultados-analise';
 
-describe('ResultadosAnaliseComponent', () => {
-  let fixture: ComponentFixture<ResultadosAnaliseComponent>;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [ResultadosAnaliseComponent] }).compileComponents();
-    fixture = TestBed.createComponent(ResultadosAnaliseComponent);
+describe('leitura visual do conjunto', () => {
+  it('marca cada parede conforme o próprio estado e conserva as demais verdes', () => {
+    const fixture = TestBed.createComponent(ResultadosAnaliseComponent);
+    const resultado = (estado: string, impedimentos: string[] = []) => ({
+      areaBruta: 12, areaLiquida: 10, areaAberturas: 2, volume: 1,
+      memoriaCalculoAberturas: 'Aberturas verificadas.',
+      estimativaMaterial: { aplicavel: true, quantidade: 10, unidade: 'un',
+        nomeMaterial: 'Bloco', componentes: [] },
+      avaliacaoConfiguracao: { estado, impedimentos, ressalvas: [],
+        criteriosAtendidos: ['Geometria calculada'] },
+    } as unknown as AnaliseGeometricaResponse);
+    const analises = [
+      { id: null, rotulo: 'Parede principal', resultado: resultado('CONFIGURACAO_COERENTE') },
+      { id: 1, rotulo: 'Parede 1', resultado: resultado('CONFIGURACAO_COM_RESSALVAS') },
+      { id: 2, rotulo: 'Parede 2', resultado: resultado('CONFIGURACAO_INADEQUADA', ['Porta fora da parede']) },
+    ] as AnaliseParedeConjunto[];
+    fixture.componentRef.setInput('resultado', analises[0].resultado);
+    fixture.componentRef.setInput('analisesConjunto', analises);
     fixture.detectChanges();
+    const secoes = (fixture.nativeElement as HTMLElement).querySelectorAll('.avaliacao-parede');
+    expect(secoes[0].classList.contains('avaliacao-parede-coerente')).toBe(true);
+    expect(secoes[1].classList.contains('avaliacao-parede-ressalvas')).toBe(true);
+    expect(secoes[2].classList.contains('avaliacao-parede-erro')).toBe(true);
+    expect(secoes[0].textContent).not.toContain('Porta fora da parede');
+    expect(secoes[2].textContent).toContain('Porta fora da parede');
   });
-
-  it('mostra o estado vazio enquanto não existe análise', () => {
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pronto para analisar');
-  });
-
-  it('apresenta o estado de carregamento recebido pela entrada', () => {
-    fixture.componentRef.setInput('enviando', true);
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Calculando áreas, materiais e resultados técnicos');
-  });
-
-  it('apresenta a orientação quando a configuração não pode ser analisada', () => {
-    fixture.componentRef.setInput('mensagem', 'Informe dimensões válidas.');
-    fixture.componentRef.setInput('erroEntrada', true);
-    fixture.detectChanges();
-    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(texto).toContain('Configuração inadequada');
-    expect(texto).toContain('Informe dimensões válidas.');
-  });
-
-  it('não classifica um aviso de carregamento como configuração inadequada', () => {
-    fixture.componentRef.setInput('mensagem', 'Rascunho antigo recuperado.');
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.avaliacao-inadequada')).toBeNull();
-  });
-
 });

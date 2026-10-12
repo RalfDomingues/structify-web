@@ -17,8 +17,11 @@ import type { ModeloFachadaPreview } from './projetar-fachada';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { coordenadaFaceParede, limitarRetanguloNaFace, posicionarRetanguloForaDasReservas,
   projetarParedePerpendicular, aberturasParedeAdicional, trechoSobLaje,
-  contextoAberturasParedeAdicional, pilarInicialCompartilhado,
+  contextoAberturasParedeAdicional,
   posicaoValidaParedeAdicional, reservaAberturaParedeAdicional } from './geometria-parede-adicional';
+import { pilarNoPlano, pilaresCoincidentes, type PilarNoPlano } from '../../exploracao/modelo-cena/pilares-compartilhados';
+import { secaoPilarNaPlanta } from '../../exploracao/modelo-cena/recortes-laje';
+import { criarGeometriaLajeRecortada } from '../../exploracao/modelo-cena/geometria-laje';
 import { AFASTAMENTO_OPERACIONAL_ABERTURAS } from '../geometria-aberturas/geometria-aberturas';
 import { converterParaMetros } from '../../../shared/unidades/comprimento';
 import {
@@ -34,6 +37,7 @@ type Acao =
   | { tipo: 'PAREDE_ADICIONAL'; id: number }
   | { tipo: 'ABERTURA_ADICIONAL'; id: number; indice: number }
   | { tipo: 'REDIMENSIONAR_ABERTURA_ADICIONAL'; id: number; indice: number }
+  | { tipo: 'REDIMENSIONAR_PAREDE_ADICIONAL'; id: number }
   | { tipo: 'ABERTURA'; indice: number }
   | { tipo: 'REDIMENSIONAR_PAREDE' }
   | { tipo: 'REDIMENSIONAR_ABERTURA'; indice: number };
@@ -104,7 +108,7 @@ type MenuContexto3d =
         </button>
       }
       <span
-        >Arraste portas e janelas para mover. Use a alça no canto para redimensionar. Arraste o
+        >Arraste portas e janelas para mover. Use a alça no canto da parede ou da abertura para redimensionar. Arraste o
         fundo para orbitar; botão direito na parede para inserir; Shift + arraste para mover a
         vista; roda para zoom. Clique em uma abertura no desenho para movê-la com as setas ou
         excluí-la com Delete.</span
@@ -466,6 +470,9 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     modo: 'MOVER' | 'REDIMENSIONAR';
     alteracao: { centro: number; base: number } | null;
     dimensoes: { largura: number; altura: number } | null } | null = null;
+  private gestoParedeAdicional: { parede: THREE.Mesh; comprimento: number; altura: number;
+    inicioX: number; inicioY: number; inversaInicial: THREE.Matrix4; plano: THREE.Plane;
+    larguraNova: number; alturaNova: number } | null = null;
   private botaoDireitoInicio: { x: number; y: number } | null = null;
   private botaoDireitoArrastou = false;
   private clicou = false;
@@ -661,6 +668,11 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       this.cancelarGestoAberturaAdicional();
       return;
     }
+    if (event.key === 'Escape' && this.gestoParedeAdicional) {
+      event.preventDefault();
+      this.cancelarGestoParedeAdicional();
+      return;
+    }
     if (event.key === 'Escape' && this.aberturaSelecionada() !== null) {
       event.preventDefault();
       this.aberturaSelecionada.set(null);
@@ -744,6 +756,31 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         this.inserirAbertura.emit(evento);
         if (valido) this.ferramenta.set(null);
       }
+      return;
+    }
+    if (acao.tipo === 'REDIMENSIONAR_PAREDE_ADICIONAL') {
+      const parede = this.intersecarHit(event)?.object.parent;
+      const dados = this.paredesAdicionais().find(item => item.id === acao.id);
+      if (!(parede instanceof THREE.Mesh) || !dados) return;
+      const comprimento = dados.eixo === 'X'
+        ? Math.abs(dados.fimZ - dados.inicioZ) : Math.abs(dados.fimX - dados.inicioX);
+      parede.updateWorldMatrix(true, false);
+      const inversaInicial = parede.matrixWorld.clone().invert();
+      const normal = new THREE.Vector3(0, 0, 1).transformDirection(parede.matrixWorld);
+      const origem = parede.localToWorld(new THREE.Vector3(0, 0, 0));
+      const plano = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origem);
+      const ponto = this.intersectarPlanoGestoParedeAdicional(event, plano, inversaInicial);
+      if (!ponto) return;
+      this.paredeSelecionada.set(dados);
+      this.aplicarSelecaoParedes();
+      this.selecionarParede.emit(acao.id);
+      this.gestoParedeAdicional = { parede, comprimento, altura: dados.altura,
+        inicioX: ponto.x, inicioY: ponto.y, inversaInicial, plano,
+        larguraNova: comprimento, alturaNova: dados.altura };
+      event.preventDefault();
+      this.controls!.enabled = false;
+      this.renderer.domElement.setPointerCapture(event.pointerId);
+      this.arrastando.set(true);
       return;
     }
     if (acao.tipo === 'ABERTURA_ADICIONAL'
@@ -874,6 +911,16 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       this.renderizar();
       return;
     }
+    if (this.gestoParedeAdicional) {
+      const g = this.gestoParedeAdicional;
+      const ponto = this.intersectarPlanoGestoParedeAdicional(event, g.plano, g.inversaInicial);
+      if (!ponto) return;
+      g.larguraNova = Math.max(.5, g.comprimento + ponto.x - g.inicioX);
+      g.alturaNova = Math.max(.5, g.altura + ponto.y - g.inicioY);
+      g.parede.scale.set(g.larguraNova / g.comprimento, g.alturaNova / g.altura, 1);
+      this.renderizar();
+      return;
+    }
     if (!this.gesto) return;
     const hit = this.intersectarPlano(event);
     if (!hit) return;
@@ -944,6 +991,22 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         });
       return;
     }
+    if (this.gestoParedeAdicional) {
+      const g = this.gestoParedeAdicional;
+      this.gestoParedeAdicional = null;
+      this.arrastando.set(false);
+      if (this.controls) this.controls.enabled = true;
+      if (this.renderer?.domElement.hasPointerCapture(event.pointerId))
+        this.renderer.domElement.releasePointerCapture(event.pointerId);
+      g.parede.scale.set(1, 1, 1);
+      if (Math.abs(g.larguraNova - g.comprimento) > .001
+        || Math.abs(g.alturaNova - g.altura) > .001) {
+        this.alterarDimensoes.emit({ alvo: 'PAREDE', indice: null,
+          largura: g.larguraNova, altura: g.alturaNova });
+        requestAnimationFrame(() => { if (this.scene) this.construirCena(); });
+      }
+      return;
+    }
     if (this.gesto) {
       const alteracao = this.gesto.alteracao;
       this.gesto = null;
@@ -987,6 +1050,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.botaoDireitoArrastou = false;
     this.cancelarGesto();
     this.cancelarGestoAberturaAdicional();
+    this.cancelarGestoParedeAdicional();
     if (this.renderer?.domElement.hasPointerCapture(event.pointerId))
       this.renderer.domElement.releasePointerCapture(event.pointerId);
     if (this.gestoParede) {
@@ -1108,6 +1172,20 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     const plano = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origem);
     const ponto = this.raycaster.ray.intersectPlane(plano, new THREE.Vector3());
     return ponto ? parede.worldToLocal(ponto) : null;
+  }
+  private intersectarPlanoGestoParedeAdicional(event: MouseEvent,
+    plano: THREE.Plane, inversaInicial: THREE.Matrix4): THREE.Vector3 | null {
+    this.definirRaio(event);
+    const ponto = this.raycaster.ray.intersectPlane(plano, new THREE.Vector3());
+    return ponto?.applyMatrix4(inversaInicial) ?? null;
+  }
+  private cancelarGestoParedeAdicional(): void {
+    if (!this.gestoParedeAdicional) return;
+    this.gestoParedeAdicional.parede.scale.set(1, 1, 1);
+    this.gestoParedeAdicional = null;
+    this.arrastando.set(false);
+    if (this.controls) this.controls.enabled = true;
+    this.renderizar();
   }
   private cancelarGestoAberturaAdicional(): void {
     const gesto = this.gestoAberturaAdicional;
@@ -1373,9 +1451,20 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       typeof valor === 'number' && Number.isFinite(valor)
         ? converterParaMetros(valor, unidade === 'mm' || unidade === 'cm' ? unidade : 'm') : 0;
     const faixasPilares = contextoAberturasParedeAdicional(parede).faixasPilares;
-    const pilarCompartilhado = pilarInicialCompartilhado(parede,
-      this.modelo().comprimentoParede, this.modelo().espessuraMetros, this.faixasPilares());
-    const faixasDesenhadas = pilarCompartilhado ? faixasPilares.slice(1) : faixasPilares;
+    const existentes: PilarNoPlano[] = this.faixasPilares().map(faixa => pilarNoPlano({
+      x: faixa.inicio, y: 0, z: -this.modelo().espessuraMetros / 2,
+      comprimento: faixa.fim - faixa.inicio, altura: this.modelo().alturaParede,
+      profundidade: this.modelo().espessuraMetros, esquematica: false }));
+    const anteriores = this.paredesAdicionais().slice(0,
+      Math.max(0, this.paredesAdicionais().findIndex(item => item.id === parede.id)));
+    for (const anterior of anteriores) {
+      for (const faixa of contextoAberturasParedeAdicional(anterior).faixasPilares) {
+        existentes.push(this.posicaoPilarAdicional(anterior, faixa));
+      }
+    }
+    const faixasDesenhadas = faixasPilares.filter(faixa =>
+      !existentes.some(existente => pilaresCoincidentes(existente,
+        this.posicaoPilarAdicional(parede, faixa))));
     const pilaresVisuais = faixasDesenhadas.map((faixa, indice) => ({ indice, estilo: {
       left: `${faixa.inicio / comprimento * 100}%`,
       width: `${(faixa.fim - faixa.inicio) / comprimento * 100}%`,
@@ -1510,7 +1599,35 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       grupo.add(alca);
       this.objetosInterativos.push(alca);
     }
+    const alcaParede = this.criarAlca(comprimento, altura, espessura / 2 + 0.09,
+      { tipo: 'REDIMENSIONAR_PAREDE_ADICIONAL', id: parede.id });
+    malha.add(alcaParede);
+    this.objetosInterativos.push(alcaParede);
     return malha;
+  }
+
+  private posicaoPilarAdicional(parede: ParedeAdicionalProjeto,
+    faixa: { inicio: number; fim: number }): PilarNoPlano {
+    const sentido = Math.sign(parede.eixo === 'X'
+      ? parede.fimZ - parede.inicioZ : parede.fimX - parede.inicioX);
+    return pilarNoPlano({ x: faixa.inicio, y: parede.baseY, z: -parede.espessura / 2,
+      comprimento: faixa.fim - faixa.inicio, altura: parede.altura,
+      profundidade: parede.espessura, esquematica: false },
+    { x: parede.inicioX, z: parede.inicioZ,
+      rotacaoY: parede.eixo === 'X' ? -sentido * Math.PI / 2 : sentido < 0 ? Math.PI : 0 });
+  }
+
+  private secoesPilaresSobLaje(paredes: ParedeAdicionalProjeto[], alturaLaje: number) {
+    const t = this.modelo().espessuraMetros;
+    const pilares: PilarNoPlano[] = this.faixasPilares().map(faixa => pilarNoPlano({
+      x: faixa.inicio, y: 0, z: -t / 2, comprimento: faixa.fim - faixa.inicio,
+      altura: this.modelo().alturaParede, profundidade: t, esquematica: false }));
+    for (const parede of paredes) {
+      for (const faixa of contextoAberturasParedeAdicional(parede).faixasPilares)
+        pilares.push(this.posicaoPilarAdicional(parede, faixa));
+    }
+    return pilares.filter(pilar => pilar.topo > alturaLaje && pilar.base < this.modelo().alturaParede)
+      .map(pilar => secaoPilarNaPlanta(pilar));
   }
   private inserirNoPonto(event: MouseEvent, tipo: TipoAbertura): boolean {
     const p = this.intersectarPlano(event);
@@ -1748,12 +1865,11 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       const ep = Math.max(0.03, m.espessuraLajeMetros),
         depth = Math.max(0.1, m.profundidadeLajeMetros);
       const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(L, ep, depth),
+        criarGeometriaLajeRecortada({ inicioX: 0, fimX: L,
+          inicioZ: -t / 2 - depth, fimZ: -t / 2 }, H - ep, ep,
+        this.secoesPilaresSobLaje(paredes, H - ep)),
         new THREE.MeshStandardMaterial({ color: 0x9aaba6, roughness: 0.82 }),
       );
-      // Mantém a laje encostada à face posterior da parede, sem atravessar
-      // seu volume. A profundidade continua integral e segue para trás.
-      mesh.position.set(L / 2, H - ep / 2, -t / 2 - depth / 2);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.grupoModelo.add(mesh);

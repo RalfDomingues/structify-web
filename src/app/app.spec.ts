@@ -527,7 +527,53 @@ describe('App', () => {
     fachada.click();
     expect(app.casa()).toBeNull();
     expect(app.criarSnapshotAtual().schemaVersion).toBe(1);
-    expect(botoes.some(botao => botao.textContent?.includes('Carregar casa 3D de exemplo'))).toBe(false);
+    expect(botoes.some(botao => botao.textContent?.includes('Criar casa 3D de exemplo'))).toBe(true);
+  });
+
+  it('analisa todas as paredes do exemplo 3D e preserva os resultados ao trocar de aba', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.carregarModelo3dDemonstracao();
+    expect(app.criarSnapshotAtual().schemaVersion).toBe(3);
+    expect(app.paredesAdicionais()).toHaveLength(3);
+    expect(app.formularioDimensoes.controls.viga.controls.larguraLaje.value).toBe(6);
+    app.analisarParede();
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(4);
+    expect(app.analisesConjunto()).toHaveLength(4);
+    expect(app.lajeCompartilhada()).toMatchObject({ comprimento: 8, profundidade: 6 });
+    expect(app.cenaAnalise().elementos.filter((elemento: { tipo: string }) => elemento.tipo === 'LAJE')).toHaveLength(1);
+    expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0].viga.areaInfluenciaLaje).toBeNull();
+    app.selecionarParedeLivre(2);
+    expect(app.resultadoAnalise()).toEqual(app.analisesConjunto()[2].resultado);
+    expect(app.configuracaoAnalisada()).toEqual(app.analisesConjunto()[2].configuracao);
+  });
+
+  it('persiste o novo comprimento e a altura após redimensionar uma parede secundária no 3D', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.carregarModelo3dDemonstracao();
+    app.selecionarParedeLivre(1);
+    app.aplicarAlteracaoDimensoes({ alvo: 'PAREDE', indice: null, largura: 5, altura: 3 });
+    const snapshot = app.criarSnapshotAtual();
+    expect(snapshot.paredesAdicionais[0]).toMatchObject({ fimZ: -5, altura: 3 });
+    expect(snapshot.paredesAdicionais[0].valores).toMatchObject({ comprimento: 5, altura: 3 });
+  });
+
+  it('preserva a laje compartilhada ao promover uma parede perpendicular à principal', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.carregarModelo3dDemonstracao();
+    app.excluirParedePrincipal();
+    const valores = app.formularioDimensoes.getRawValue();
+    expect(valores.comprimento).toBe(6);
+    expect(valores.viga.larguraLaje).toBe(8);
+    expect(app.criarSnapshotAtual().schemaVersion).toBe(3);
   });
 
   it('preserva a casa atual se a substituição pelo exemplo for cancelada', async () => {

@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import * as THREE from 'three';
+import { criarGeometriaLajeRecortada } from '../modelo-cena/geometria-laje';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { ConfiguracaoCena } from '../modelo-cena/configuracao-cena';
 import type { CenaAnalise, ElementoCena, GeometriaEspacialCena } from '../modelo-cena/modelo-cena';
@@ -163,6 +164,7 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
   private pontoInicial: { x: number; y: number } | null = null;
   private cameraConfigurada = false;
   private readonly malhasSelecionaveis: THREE.Object3D[] = [];
+  private grupoParedeAtual?: THREE.Group;
   protected falhaRenderizacao = false;
   protected elementosEspaciais(): ElementoCena[] {
     return this.cena().elementos.filter(
@@ -249,11 +251,12 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
     for (const objeto of [...this.scene.children]) {
       if (objeto.userData['fixo']) continue;
       this.scene.remove(objeto);
-      if (objeto instanceof THREE.Mesh || objeto instanceof THREE.Line) {
-        objeto.geometry.dispose();
-        const materiais = Array.isArray(objeto.material) ? objeto.material : [objeto.material];
-        materiais.forEach((material) => material.dispose());
-      }
+      objeto.traverse(filho => {
+        if (!(filho instanceof THREE.Mesh || filho instanceof THREE.Line)) return;
+        filho.geometry.dispose();
+        const materiais = Array.isArray(filho.material) ? filho.material : [filho.material];
+        materiais.forEach(material => material.dispose());
+      });
     }
     this.malhasSelecionaveis.length = 0;
     if (!this.scene.children.some((objeto) => objeto.userData['fixo'])) {
@@ -265,13 +268,27 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       this.scene.add(luzAmbiente, luz);
     }
     this.scene.background = new THREE.Color(0xe8f1ee);
+    const grupos = new Map<string, THREE.Group>();
     for (const elemento of this.cena().elementos) {
       const geometria = elemento.geometriaEspacial;
       if (!geometria || !valida(geometria)) continue;
+      const transformacao = elemento.transformacaoConjunto;
+      if (transformacao && elemento.paredeConjuntoId) {
+        let grupo = grupos.get(elemento.paredeConjuntoId);
+        if (!grupo) {
+          grupo = new THREE.Group();
+          grupo.position.set(transformacao.x, 0, transformacao.z);
+          grupo.rotation.y = transformacao.rotacaoY;
+          grupos.set(elemento.paredeConjuntoId, grupo);
+          this.scene.add(grupo);
+        }
+        this.grupoParedeAtual = grupo;
+      } else this.grupoParedeAtual = undefined;
       if (elemento.tipo === 'PAREDE') this.adicionarParede(elemento, geometria);
       else if (elemento.tipo === 'ABERTURA') this.adicionarContornoAbertura(elemento, geometria);
       else this.adicionarVolume(elemento, geometria);
     }
+    this.grupoParedeAtual = undefined;
     if (!this.cameraConfigurada) {
       this.posicionarCamera();
       this.cameraConfigurada = true;
@@ -302,7 +319,8 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
     forma.lineTo(geometria.comprimento, geometria.altura);
     forma.lineTo(0, geometria.altura);
     forma.closePath();
-    for (const abertura of this.cena().elementos.filter((item) => item.tipo === 'ABERTURA')) {
+    for (const abertura of this.cena().elementos.filter((item) => item.tipo === 'ABERTURA'
+      && item.paredeConjuntoId === elemento.paredeConjuntoId)) {
       const vazio = abertura.geometriaEspacial;
       if (!vazio) continue;
       const inicioFuro = Math.max(vazio.x, geometria.x);
@@ -322,7 +340,7 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       furo.closePath();
       forma.holes.push(furo);
     }
-    const madeira = cenarioMadeira(this.configuracao().material);
+    const madeira = cenarioMadeira(elemento.materialConjunto ?? this.configuracao().material);
     const corBase = madeira ? 0xb17b4c : 0xcdbb9d;
     const malha = new THREE.Mesh(
       new THREE.ExtrudeGeometry(forma, { depth: geometria.profundidade, bevelEnabled: false }),
@@ -337,7 +355,7 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
     geometria: GeometriaEspacialCena,
   ): void {
     if (!this.scene) return;
-    const janela = elemento.id.startsWith('janela-');
+    const janela = /(^|:)janela-/.test(elemento.id);
     const larguraAro = Math.min(0.075, geometria.comprimento * 0.12, geometria.altura * 0.08);
     const profundidadeAro = Math.min(0.07, geometria.profundidade * 0.65);
     const profundidadePainel = Math.max(0.012, Math.min(0.04, geometria.profundidade * 0.45));
@@ -349,10 +367,10 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
           transparent: janela && cor === 0x8bcddd, opacity: janela && cor === 0x8bcddd ? 0.72 : 1 }));
       peca.position.set(x, y, z);
       peca.castShadow = true;
-      this.scene!.add(peca);
+      this.adicionarObjeto(peca);
       return peca;
     };
-    const corAro = cenarioMadeira(this.configuracao().material) ? 0x70482d : 0xf0e4d0;
+    const corAro = cenarioMadeira(elemento.materialConjunto ?? this.configuracao().material) ? 0x70482d : 0xf0e4d0;
     const larguraInterior = Math.max(0.01, geometria.comprimento - larguraAro * 2);
     const alturaInterior = Math.max(0.01, geometria.altura - larguraAro * 2);
     const base = geometria.y + geometria.altura / 2;
@@ -382,13 +400,13 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       const puxador = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.018, larguraAro * 0.48), 12, 8),
         new THREE.MeshStandardMaterial({ color: 0xd7c18b, metalness: 0.72, roughness: 0.28 }));
       puxador.position.set(geometria.x + geometria.comprimento * 0.8, base, centroZ + profundidadePainel / 2);
-      this.scene.add(puxador);
+      this.adicionarObjeto(puxador);
     }
     this.registrarMalha(elemento, painel, janela ? 0x8bcddd : 0x79533f);
   }
 
   private adicionarVolume(elemento: ElementoCena, geometria: GeometriaEspacialCena): void {
-    const madeira = cenarioMadeira(this.configuracao().material);
+    const madeira = cenarioMadeira(elemento.materialConjunto ?? this.configuracao().material);
     const corBase = corElemento(elemento, false, madeira);
     const corrigirContatoParedeViga = elemento.tipo === 'VIGA' && !madeira;
     const material = new THREE.MeshStandardMaterial({
@@ -402,11 +420,16 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       polygonOffsetFactor: corrigirContatoParedeViga ? -1 : 0,
       polygonOffsetUnits: corrigirContatoParedeViga ? -1 : 0,
     });
+    const lajeRecortada = elemento.tipo === 'LAJE' && elemento.recortesPlanta;
     const malha = new THREE.Mesh(
-      new THREE.BoxGeometry(geometria.comprimento, geometria.altura, geometria.profundidade),
+      lajeRecortada ? criarGeometriaLajeRecortada({ inicioX: geometria.x,
+        fimX: geometria.x + geometria.comprimento,
+        inicioZ: geometria.z, fimZ: geometria.z + geometria.profundidade },
+      geometria.y, geometria.altura, elemento.recortesPlanta!)
+        : new THREE.BoxGeometry(geometria.comprimento, geometria.altura, geometria.profundidade),
       material,
     );
-    malha.position.set(
+    if (!lajeRecortada) malha.position.set(
       geometria.x + geometria.comprimento / 2,
       geometria.y + geometria.altura / 2,
       geometria.z + geometria.profundidade / 2,
@@ -418,12 +441,32 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
     if (!this.scene) return;
     malha.userData['elementoCenaId'] = elemento.id;
     malha.userData['corBase'] = corBase;
-    this.scene.add(malha);
+    this.adicionarObjeto(malha);
     this.malhasSelecionaveis.push(malha);
+  }
+
+  private adicionarObjeto(objeto: THREE.Object3D): void {
+    (this.grupoParedeAtual ?? this.scene)?.add(objeto);
   }
 
   private posicionarCamera(): void {
     if (!this.camera || !this.controls) return;
+    if (this.cena().modeloConjunto && this.malhasSelecionaveis.length) {
+      this.scene?.updateMatrixWorld(true);
+      const limites = new THREE.Box3();
+      this.malhasSelecionaveis.forEach(malha => limites.expandByObject(malha));
+      const centro = limites.getCenter(new THREE.Vector3());
+      const dimensoes = limites.getSize(new THREE.Vector3());
+      const alcance = Math.max(dimensoes.x, dimensoes.z, dimensoes.y, 1);
+      this.controls.target.copy(centro);
+      this.camera.position.set(centro.x + alcance * .8, centro.y + alcance * .6,
+        centro.z + alcance * 1.2);
+      this.camera.near = .01;
+      this.camera.far = Math.max(1000, alcance * 10);
+      this.camera.updateProjectionMatrix();
+      this.controls.update();
+      return;
+    }
     const configuracao = this.configuracao();
     const comprimento = configuracao.comprimento || 1;
     const altura = configuracao.altura || 1;

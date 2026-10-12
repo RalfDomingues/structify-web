@@ -1,4 +1,5 @@
-import { criarCenarioDemonstracao, valoresFormularioLimpo } from './cenarios-formulario';
+import { criarCenarioDemonstracao, criarCenarioCasa3d, criarParedesCasaDemonstracao, valoresFormularioLimpo } from './cenarios-formulario';
+import { aberturasParedeAdicional, posicaoValidaParedeAdicional } from '../fachada-preview/geometria-parede-adicional';
 
 describe('cenarios do formulario', () => {
   it('deve limpar valores residuais preservando o material inicial', () => {
@@ -27,4 +28,36 @@ describe('cenarios do formulario', () => {
     });
     expect(cenario.valores.pilar.menorDimensao).toBe(19);
   });
+
+  it.each(['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'])(
+    'deve criar casa 3D completa para %s com a laje apenas na principal', codigo => {
+      const paredes = criarParedesCasaDemonstracao(codigo);
+      expect(paredes).toHaveLength(3);
+      expect(paredes.map(parede => [parede.inicioX, parede.inicioZ, parede.fimX, parede.fimZ]))
+        .toEqual([[8, 0, 8, -6], [8, -6, 0, -6], [0, -6, 0, 0]]);
+      expect(paredes.every(parede => parede.valores?.['codigoMaterial'] === codigo
+        && (parede.valores?.['viga'] as Record<string, unknown>)['larguraLaje'] === null
+        && (parede.aberturas?.length ?? 0) > 0)).toBe(true);
+    });
+
+  it.each(['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'])(
+    'define uma laje ou piso superior único de 8 × 6 m para %s', codigo => {
+      const cenario = criarCenarioCasa3d(codigo);
+      expect(cenario.valores.viga.larguraLaje).toBe(6);
+      expect(cenario.valores.comprimento).toBe(8);
+      expect(criarParedesCasaDemonstracao(codigo).every(parede =>
+        (parede.valores?.['viga'] as Record<string, unknown>)['larguraLaje'] === null)).toBe(true);
+    });
+
+  it.each(['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'])(
+    'não posiciona as aberturas da casa de %s sobre pilares propostos', codigo => {
+      for (const parede of criarParedesCasaDemonstracao(codigo)) {
+        for (const abertura of aberturasParedeAdicional(parede)) {
+          expect(posicaoValidaParedeAdicional(parede, abertura.indiceControle,
+            abertura.centroHorizontal, abertura.distanciaPiso,
+            { largura: abertura.largura, altura: abertura.altura }),
+          `Parede ${parede.id}, abertura ${abertura.indiceControle + 1}`).not.toBeNull();
+        }
+      }
+    });
 });

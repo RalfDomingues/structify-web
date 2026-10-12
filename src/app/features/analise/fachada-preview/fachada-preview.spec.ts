@@ -146,9 +146,12 @@ describe('FachadaPreviewComponent', () => {
       aberturas: [{ tipo: 'JANELA', largura: 1, unidadeLargura: 'm', altura: 1,
         unidadeAltura: 'm', centroHorizontal: 2, distanciaPiso: 0.8, unidadeDistanciaPiso: 'm' }] });
     expect((malha.material as THREE.MeshStandardMaterial).color.getHex()).toBe(0xadb6b9);
-    expect(malha.children).toHaveLength(1);
-    expect(malha.children[0].position.x).toBe(1.5);
-    expect(malha.children[0].children.length).toBeGreaterThan(5);
+    const abertura = malha.children.find((filho: THREE.Object3D) =>
+      filho.children.length > 5)!;
+    expect(abertura.position.x).toBe(1.5);
+    expect(abertura.children.length).toBeGreaterThan(5);
+    expect(malha.children.some((filho: THREE.Object3D) =>
+      filho.userData['acao']?.tipo === 'REDIMENSIONAR_PAREDE_ADICIONAL')).toBe(true);
   });
 
   it('desenha a viga e os pilares configurados na parede secundária', async () => {
@@ -168,6 +171,47 @@ describe('FachadaPreviewComponent', () => {
       filho.userData['acao']?.tipo === 'PILAR')).toHaveLength(2);
     expect(malha.children.filter((filho: THREE.Object3D) =>
       filho.userData['acao']?.tipo === 'VIGA')).toHaveLength(1);
+  });
+
+  it('preserva a altura integral do pilar secundário junto da laje', async () => {
+    const fixture = criarComponente();
+    const modelo = fixture.componentInstance.modelo();
+    fixture.componentRef.setInput('modelo', { ...modelo, lajeConfigurada: true,
+      profundidadeLajeMetros: 4, espessuraLajeMetros: .15 });
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const malha = editor.criarMalhaParedeAdicional({ id: 2, eixo: 'X',
+      inicioX: 2, inicioZ: -.07, fimX: 2, fimZ: -3.07, baseY: 0,
+      altura: 3, espessura: .14, sentido: -1,
+      valores: { codigoMaterial: 'BLOCO_CERAMICO',
+        pilar: { incluir: true, menorDimensao: 20, unidadeMenorDimensao: 'cm' } }, aberturas: [] });
+    const pilares = malha.children.filter((filho: THREE.Object3D) =>
+      filho.userData['acao']?.tipo === 'PILAR') as THREE.Mesh[];
+    expect(pilares).toHaveLength(2);
+    expect(pilares.every(pilar => (pilar.geometry as THREE.BoxGeometry).parameters.height === 3)).toBe(true);
+  });
+
+  it('redimensiona a parede secundária ao arrastar a alça e envia as novas medidas', async () => {
+    const fixture = criarComponente();
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const parede = new THREE.Mesh();
+    editor.gestoParedeAdicional = { parede, comprimento: 4, altura: 3,
+      inicioX: 4, inicioY: 3, inversaInicial: new THREE.Matrix4(),
+      plano: new THREE.Plane(), larguraNova: 4, alturaNova: 3 };
+    vi.spyOn(editor, 'intersectarPlanoGestoParedeAdicional')
+      .mockReturnValue(new THREE.Vector3(5, 3.5, 0));
+    const emitir = vi.spyOn(editor.alterarDimensoes, 'emit');
+    editor.pointerMove({ clientX: 0, clientY: 0 } as PointerEvent);
+    expect(parede.scale.x).toBeCloseTo(1.25);
+    expect(parede.scale.y).toBeCloseTo(3.5 / 3);
+    editor.pointerUp({ button: 0, pointerId: 1 } as PointerEvent);
+    expect(emitir).toHaveBeenCalledWith({ alvo: 'PAREDE', indice: null,
+      largura: 5, altura: 3.5 });
   });
 
   it('aproveita o pilar da parede principal no encontro sem duplicar o apoio', async () => {

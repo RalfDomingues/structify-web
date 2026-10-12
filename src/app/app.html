@@ -116,6 +116,7 @@
           {{ enviandoAnalise() ? 'Analisando…' : 'Analisar parede' }}
         </button>
         <button mat-stroked-button type="button" (click)="carregarCenarioDemonstracao()">Carregar fachada de exemplo (1 parede)</button>
+        <button mat-stroked-button type="button" (click)="carregarModelo3dDemonstracao()">Criar casa 3D de exemplo</button>
         <button mat-button type="button" (click)="limparPeloUsuario()">{{ casa() ? 'Descartar casa e limpar' : 'Limpar' }}</button>
       </div>
       @if (mensagemAnalise() && !resultadoAnalise()) {
@@ -130,7 +131,7 @@
     </section>
 
     <app-fachada-preview class="etapa-visualizacao" [modelo]="modeloFachadaPreview()" [modelo3d]="modeloParedePrincipal3d()" [paredeAtivaId]="paredeLivreAtivaId()"
-      [paredesAdicionais]="paredesAdicionais()" (paredesAdicionaisAlteradas)="atualizarParedesAdicionais($event)" (excluirParedePrincipal)="excluirParedePrincipal()" (selecionarParede)="selecionarParedeLivre($event)"
+      [paredesAdicionais]="paredesAdicionais()" [analisesConjunto]="analisesConjunto()" (paredesAdicionaisAlteradas)="atualizarParedesAdicionais($event)" (excluirParedePrincipal)="excluirParedePrincipal()" (selecionarParede)="selecionarParedeLivre($event)"
       [preverPosicaoAbertura]="preverPosicaoAbertura"
       [podeInserirAberturaNoPonto]="podeInserirAberturaNoPonto"
       (inserirAbertura)="inserirAberturaNaPosicao($event)" (excluirAbertura)="removerAbertura($event)"
@@ -139,7 +140,7 @@
   </form>
 
   <app-resultados-analise [enviando]="enviandoAnalise()" [mensagem]="mensagemAnalise()"
-    [erroEntrada]="erroAnalise()" [resultado]="resultadoAnalise()" [configuracao]="configuracaoAnalisada()" [cena]="cenaAnalise()" />
+    [erroEntrada]="erroAnalise()" [resultado]="resultadoAnalise()" [configuracao]="configuracaoAnalisada()" [cena]="cenaAnalise()" [analisesConjunto]="analisesConjunto()" [lajeCompartilhada]="lajeCompartilhada()" [paredeAtivaId]="paredeLivreAtivaId()" (selecionarParede)="selecionarParedeLivre($event)" />
 
 </main>
 

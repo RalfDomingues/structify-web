@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 import type { AnaliseGeometricaResponse, AvaliacaoConfiguracao } from '../../../core/api/analise-geometrica.models';
@@ -9,6 +9,10 @@ import { CaminhoCargasComponent } from '../../exploracao/caminho-cargas/caminho-
 import type { CenaAnalise } from '../../exploracao/modelo-cena/modelo-cena';
 import { formatarNumeroResultado } from '../../../shared/formatacao/numero-resultado';
 import { EstimativaMateriaisComponent } from './estimativa-materiais';
+import { AnaliseParedeConjunto, consolidarMateriaisConjunto, resumirConjunto } from '../formulario-analise/analise-conjunto';
+import type { LajeCompartilhada } from '../../exploracao/modelo-cena/montar-conjunto-cena';
+import { avaliarConjunto } from './avaliacao-conjunto';
+import { signal } from '@angular/core';
 
 @Component({
   selector: 'app-resultados-analise',
@@ -23,9 +27,24 @@ export class ResultadosAnaliseComponent {
   readonly resultado = input<AnaliseGeometricaResponse | null>(null);
   readonly configuracao = input<ConfiguracaoAnalisada | null>(null);
   readonly cena = input<CenaAnalise | null>(null);
+  readonly analisesConjunto = input<AnaliseParedeConjunto[]>([]);
+  readonly lajeCompartilhada = input<LajeCompartilhada | null>(null);
+  readonly paredeAtivaId = input<number | null>(null);
+  readonly selecionarParede = output<number | null>();
+  protected readonly resumoConjunto = computed(() => resumirConjunto(this.analisesConjunto()));
+  protected readonly consolidacaoConjunto = computed(() =>
+    consolidarMateriaisConjunto(this.analisesConjunto()));
+  protected readonly avaliacaoConjunto = computed(() =>
+    avaliarConjunto(this.analisesConjunto(), this.cena()));
+  protected readonly focoElementoId = signal('');
+  protected localizarProblema(elementoId: string): void {
+    if (!elementoId) return;
+    this.focoElementoId.set(elementoId);
+    document.getElementById('titulo-caminho-cargas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   protected readonly avaliacaoParaExibir = computed(() => {
     const avaliacao = this.resultado()?.avaliacaoConfiguracao ?? null;
-    const falhasResistentes = (this.cena()?.elementos ?? []).flatMap((elemento) => {
+    const falhasResistentes = (this.analisesConjunto().length ? [] : this.cena()?.elementos ?? []).flatMap((elemento) => {
       const limite = elemento.resultados.find((resultado) =>
         resultado.rotulo === 'Limite resistente' && resultado.estadoVerificacao === 'NAO_ATENDIDO');
       if (!limite) return [];
