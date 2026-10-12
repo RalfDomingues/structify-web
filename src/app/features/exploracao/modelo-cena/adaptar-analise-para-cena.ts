@@ -42,7 +42,7 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
       ? (fimPainel - inicioPainel) / configuracao.comprimento * 84 : larguraPainel - .35;
     elementos.push({
       id: quantidadePaineis === 1 ? 'parede' : `painel-${indice + 1}`, tipo: 'PAREDE',
-      rotulo: quantidadePaineis === 1 ? configuracao.material : `Painel ${indice + 1} · ${formatar(painel?.comprimento ?? configuracao.comprimento)} m`,
+      rotulo: quantidadePaineis === 1 ? configuracao.material : `Painel ${indice + 1}`,
       rotuloCurto: quantidadePaineis >= 8 ? `P${indice + 1}` : undefined,
       posicao: { x: xPainel, y: 18, largura: Math.max(.35, larguraPainelVisual), altura: 50 },
       geometriaEspacial: { x: inicioPainel, y: 0,
@@ -77,9 +77,9 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
       rotuloCurto: quantidadePaineis >= 8 ? `${pilar ? 'Pi' : 'A'}${pilarDistribuido.indice}` : undefined,
       posicao: { x: 8 + inicioPilar / configuracao.comprimento * 84, y: 18,
         largura: Math.max(.8, (fimPilar - inicioPilar) / configuracao.comprimento * 84), altura: 50 },
-      geometriaEspacial: pilar ? { x: inicioPilar3d, y: 0, z: -pilar.menorDimensao / 2,
+      geometriaEspacial: pilar ? { x: inicioPilar3d, y: 0, z: -configuracao.espessura / 2,
         comprimento: Math.max(0.08, comprimentoPilar3d), altura: pilar.alturaLivre,
-        profundidade: pilar.menorDimensao, esquematica: false }
+        profundidade: configuracao.espessura, esquematica: false }
         : { x: inicioPilar, y: 0, z: -configuracao.espessura / 2,
           comprimento: Math.max(0.12, fimPilar - inicioPilar), altura: 0.12,
           profundidade: 0.12, esquematica: true },

@@ -37,7 +37,8 @@ export function montarConjuntoCena(
     const transformacao = transformacaoParede(parede);
     const cena = adaptarAnaliseParaCena(analise.configuracao, analise.resultado);
     elementos.push(...cena.elementos.map(elemento => ({ ...elemento,
-      id: `${idParede}:${elemento.id}`, rotulo: `${analise.rotulo} · ${elemento.rotulo}`,
+      id: `${idParede}:${elemento.id}`, rotulo: rotuloConjunto(analise.rotulo,
+        elemento, analise.configuracao.material),
       paredeConjuntoId: idParede, materialConjunto: analise.configuracao.material,
       transformacaoConjunto: transformacao })));
     vinculos.push(...cena.vinculos.map(vinculo => ({ ...vinculo,
@@ -46,6 +47,10 @@ export function montarConjuntoCena(
       id: `${idParede}:${parcela.id}`, origemId: `${idParede}:${parcela.origemId}`,
       destinoId: `${idParede}:${parcela.destinoId}` })));
   }
+  // O 3D reúne pilares coincidentes para representar um único apoio no encontro.
+  // Na vista 2D, cada parede é analisada isoladamente e precisa manter seus apoios.
+  const elementosVista2D = elementos.map(elemento => ({ ...elemento,
+    posicao: { ...elemento.posicao }, resultados: [...elemento.resultados] }));
   deduplicarPilaresCena(elementos, vinculos, parcelasCarga);
   if (laje) {
     const area = laje.comprimento * laje.profundidade;
@@ -105,7 +110,17 @@ export function montarConjuntoCena(
           'Não inclui barrotes, apoios, encontros nem perdas de material; os recortes visuais ainda não entram neste volume.'),
       ] });
   }
-  return { elementos, vinculos, parcelasCarga, modeloConjunto: true,
+  elementosVista2D.push(...elementos.filter(elemento => !elemento.paredeConjuntoId));
+  return { elementos, elementosVista2D, vinculos, parcelasCarga, modeloConjunto: true,
     elementoInicialSelecionadoId: elementos.find(elemento => elemento.tipo === 'PAREDE')?.id
       ?? elementos[0]?.id ?? '' };
+}
+
+function rotuloConjunto(parede: string, elemento: ElementoCena, material: string): string {
+  if (elemento.tipo === 'PAREDE') {
+    const painel = elemento.id.match(/:painel-(\d+)$/);
+    return `${parede} · ${painel ? `Painel ${painel[1]}` : material}`;
+  }
+  const nome = elemento.rotulo.split(' · ')[0];
+  return `${parede} · ${nome}`;
 }

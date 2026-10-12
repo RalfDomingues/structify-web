@@ -23,7 +23,7 @@ export function adicionarEstruturaConcretoCena(elementos: ElementoCena[], vincul
     const painelId = quantidadePaineis === 1 ? 'parede' : `painel-${indice + 1}`;
     const painelDaViga = analise.distribuicaoEstrutural?.paineis[indice];
     const elementoViga: ElementoCena = { id: vigaId, tipo: 'VIGA',
-      rotulo: `Viga ${indice + 1} · vão ${formatar(viga.vao)} m · seção ${formatar(viga.largura)} × ${formatar(viga.alturaAdotada)} m`,
+      rotulo: `Viga ${indice + 1}`,
       rotuloCurto: quantidadePaineis >= 8 ? `V${indice + 1}` : undefined,
       posicao: { x: 8 + indice * larguraPainel, y: 70, largura: larguraPainel - .35, altura: 8 },
       geometriaEspacial: { x: painelDaViga?.inicio ?? indice * configuracao.comprimento / Math.max(1, quantidadePaineis),

@@ -37,17 +37,18 @@ export class CaminhoCargasComponent {
     return [...paredes].map(([id, rotulo]) => ({ id, rotulo }));
   });
   protected readonly elementos2D = computed(() => this.cena().modeloConjunto
-    ? this.cena().elementos.filter(elemento => !elemento.paredeConjuntoId
+    ? (this.cena().elementosVista2D ?? this.cena().elementos).filter(elemento => !elemento.paredeConjuntoId
       || elemento.paredeConjuntoId === this.paredeSelecionadaId())
     : this.cena().elementos);
   protected readonly elementoSelecionadoId = signal('');
   protected readonly idSelecionadoEfetivo = computed(() => this.elementoSelecionado()?.id ?? '');
   protected readonly vista3dDisponivel = computed(() => this.cena().elementos.some((elemento) =>
     elemento.tipo === 'PAREDE' && elemento.geometriaEspacial && !elemento.geometriaEspacial.esquematica));
-  protected readonly elementoSelecionado = computed(() =>
-    this.cena().elementos.find((elemento) => elemento.id === (this.elementoSelecionadoId() || this.cena().elementoInicialSelecionadoId))
-      ?? this.cena().elementos[0],
-  );
+  protected readonly elementoSelecionado = computed(() => {
+    const elementos = this.vistaEfetiva() === '2D' ? this.elementos2D() : this.cena().elementos;
+    return elementos.find(elemento => elemento.id === (this.elementoSelecionadoId()
+      || this.cena().elementoInicialSelecionadoId)) ?? elementos[0];
+  });
   protected selecionar(id: string): void {
     this.elementoSelecionadoId.set(id);
     const paredeId = this.cena().elementos.find(elemento => elemento.id === id)?.paredeConjuntoId;

@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { criarGeometriaLajeRecortada } from '../modelo-cena/geometria-laje';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { ConfiguracaoCena } from '../modelo-cena/configuracao-cena';
@@ -287,14 +288,9 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       if (elemento.tipo === 'PAREDE') this.adicionarParede(elemento, geometria);
       else if (elemento.tipo === 'ABERTURA') this.adicionarContornoAbertura(elemento, geometria);
       else this.adicionarVolume(elemento, geometria);
-      for (const volume of elemento.volumesCompartilhados ?? []) {
-        const grupo = new THREE.Group();
-        grupo.position.set(volume.transformacao.x, 0, volume.transformacao.z);
-        grupo.rotation.y = volume.transformacao.rotacaoY;
-        this.scene.add(grupo);
-        this.grupoParedeAtual = grupo;
-        this.adicionarVolume(elemento, volume.geometria);
-      }
+      // Volumes compartilhados preservam as seções de cada parede para recortes
+      // e rastreabilidade, mas o editor representa o encontro com um único pilar.
+      // Desenhar cada seção como uma caixa independente cria o aspecto de pilares duplicados.
     }
     this.grupoParedeAtual = undefined;
     if (!this.cameraConfigurada) {
@@ -321,37 +317,63 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
 
   private adicionarParede(elemento: ElementoCena, geometria: GeometriaEspacialCena): void {
     if (!this.scene) return;
-    const forma = new THREE.Shape();
-    forma.moveTo(0, 0);
-    forma.lineTo(geometria.comprimento, 0);
-    forma.lineTo(geometria.comprimento, geometria.altura);
-    forma.lineTo(0, geometria.altura);
-    forma.closePath();
-    for (const abertura of this.cena().elementos.filter((item) => item.tipo === 'ABERTURA'
-      && item.paredeConjuntoId === elemento.paredeConjuntoId)) {
-      const vazio = abertura.geometriaEspacial;
-      if (!vazio) continue;
-      const inicioFuro = Math.max(vazio.x, geometria.x);
-      const fimFuro = Math.min(vazio.x + vazio.comprimento, geometria.x + geometria.comprimento);
-      const baseFuro = Math.max(vazio.y, geometria.y);
-      const topoFuro = Math.min(vazio.y + vazio.altura, geometria.y + geometria.altura);
-      if (fimFuro <= inicioFuro || topoFuro <= baseFuro) continue;
-      const furo = new THREE.Path();
-      const xEsquerda = inicioFuro - geometria.x;
-      const xDireita = fimFuro - geometria.x;
-      const baseLocal = baseFuro - geometria.y;
-      const topoLocal = topoFuro - geometria.y;
-      furo.moveTo(xEsquerda, baseLocal);
-      furo.lineTo(xEsquerda, topoLocal);
-      furo.lineTo(xDireita, topoLocal);
-      furo.lineTo(xDireita, baseLocal);
-      furo.closePath();
-      forma.holes.push(furo);
+    // O editor recorta a parede somente nas faixas dos pilares que ele realmente
+    // desenha. Apoios absorvidos por um encontro não devem criar um segundo vazio.
+    const faixasPilares = this.cena().elementos
+      .filter(item => item.tipo === 'PILAR' && item.paredeConjuntoId === elemento.paredeConjuntoId)
+      .map(item => item.geometriaEspacial)
+      .filter((apoio): apoio is GeometriaEspacialCena => !!apoio
+        && apoio.y <= geometria.y + .002
+        && apoio.y + apoio.altura >= geometria.y + geometria.altura - .002)
+      .map(apoio => ({ inicio: Math.max(geometria.x, apoio.x),
+        fim: Math.min(geometria.x + geometria.comprimento, apoio.x + apoio.comprimento) }))
+      .filter(faixa => faixa.fim - faixa.inicio > .002)
+      .sort((a, b) => a.inicio - b.inicio);
+    const trechosParede: Array<{ inicio: number; fim: number }> = [];
+    let cursor = geometria.x;
+    for (const faixa of faixasPilares) {
+      if (faixa.inicio > cursor + .002) trechosParede.push({ inicio: cursor, fim: faixa.inicio });
+      cursor = Math.max(cursor, faixa.fim);
     }
+    if (cursor < geometria.x + geometria.comprimento - .002)
+      trechosParede.push({ inicio: cursor, fim: geometria.x + geometria.comprimento });
+    const aberturas = this.cena().elementos.filter(item => item.tipo === 'ABERTURA'
+      && item.paredeConjuntoId === elemento.paredeConjuntoId);
+    const geometrias = trechosParede.map(trecho => {
+      const larguraTrecho = trecho.fim - trecho.inicio;
+      const forma = new THREE.Shape();
+      forma.moveTo(0, 0);
+      forma.lineTo(larguraTrecho, 0);
+      forma.lineTo(larguraTrecho, geometria.altura);
+      forma.lineTo(0, geometria.altura);
+      forma.closePath();
+      for (const abertura of aberturas) {
+        const vazio = abertura.geometriaEspacial;
+        if (!vazio) continue;
+        const inicio = Math.max(vazio.x, trecho.inicio);
+        const fim = Math.min(vazio.x + vazio.comprimento, trecho.fim);
+        const base = Math.max(vazio.y, geometria.y);
+        const topo = Math.min(vazio.y + vazio.altura, geometria.y + geometria.altura);
+        if (fim - inicio <= .002 || topo <= base) continue;
+        const furo = new THREE.Path();
+        furo.moveTo(inicio - trecho.inicio, base - geometria.y);
+        furo.lineTo(inicio - trecho.inicio, topo - geometria.y);
+        furo.lineTo(fim - trecho.inicio, topo - geometria.y);
+        furo.lineTo(fim - trecho.inicio, base - geometria.y);
+        furo.closePath();
+        forma.holes.push(furo);
+      }
+      return new THREE.ExtrudeGeometry(forma, { depth: geometria.profundidade, bevelEnabled: false })
+        .translate(trecho.inicio - geometria.x, 0, 0);
+    });
+    const geometriaParede = geometrias.length > 1
+      ? mergeGeometries(geometrias) ?? geometrias[0]
+      : geometrias[0] ?? new THREE.BufferGeometry();
+    if (geometrias.length > 1) geometrias.forEach(geometriaTrecho => geometriaTrecho.dispose());
     const madeira = cenarioMadeira(elemento.materialConjunto ?? this.configuracao().material);
     const corBase = madeira ? 0xb17b4c : 0xcdbb9d;
     const malha = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(forma, { depth: geometria.profundidade, bevelEnabled: false }),
+      geometriaParede,
       new THREE.MeshStandardMaterial({ color: corBase, roughness: madeira ? 0.92 : 0.85, side: THREE.DoubleSide }),
     );
     malha.position.set(geometria.x, geometria.y, geometria.z);

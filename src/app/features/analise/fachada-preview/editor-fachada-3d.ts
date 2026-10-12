@@ -54,6 +54,14 @@ type AberturaGeometrica = Pick<
   ModeloFachadaPreview['aberturas'][number],
   'centroHorizontal' | 'distanciaPiso' | 'largura' | 'altura'
 >;
+interface FaixaPilarEditor { inicio: number; fim: number; }
+interface EncontroPilarEditor {
+  x: number; z: number; base: number; altura: number; secao: number;
+}
+interface PilaresAdicionaisEditor {
+  faixas: FaixaPilarEditor[];
+  compartilhados: Set<number>;
+}
 type MenuContexto3d =
   | { alvo: 'PAREDE'; x: number; y: number; origemX: number; origemY: number;
       centroHorizontal: number; centroVertical: number }
@@ -1450,7 +1458,8 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     const medida = (valor: unknown, unidade: unknown): number =>
       typeof valor === 'number' && Number.isFinite(valor)
         ? converterParaMetros(valor, unidade === 'mm' || unidade === 'cm' ? unidade : 'm') : 0;
-    const faixasPilares = contextoAberturasParedeAdicional(parede).faixasPilares;
+    const configuracao = this.configuracoesPilaresAdicionais.get(parede.id);
+    const faixasPilares = configuracao?.faixas ?? contextoAberturasParedeAdicional(parede).faixasPilares;
     const existentes: PilarNoPlano[] = this.faixasPilares().map(faixa => pilarNoPlano({
       x: faixa.inicio, y: 0, z: -this.modelo().espessuraMetros / 2,
       comprimento: faixa.fim - faixa.inicio, altura: this.modelo().alturaParede,
@@ -1465,7 +1474,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     const faixasDesenhadas = faixasPilares.filter(faixa =>
       !existentes.some(existente => pilaresCoincidentes(existente,
         this.posicaoPilarAdicional(parede, faixa))));
-    const pilaresVisuais = faixasDesenhadas.map((faixa, indice) => ({ indice, estilo: {
+    const pilaresVisuais = faixasPilares.map((faixa, indice) => ({ indice, estilo: {
       left: `${faixa.inicio / comprimento * 100}%`,
       width: `${(faixa.fim - faixa.inicio) / comprimento * 100}%`,
     } })) as ModeloFachadaPreview['pilares'];
@@ -1496,9 +1505,10 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     malha.userData['recorteLaje'] = lajePrincipal;
     malha.castShadow = true;
     malha.receiveShadow = true;
-    for (const faixa of faixasDesenhadas) {
+    for (const faixa of faixasDesenhadas.filter((_, indice) => !configuracao?.compartilhados.has(indice))) {
+      const secao = Math.max(espessura, faixa.fim - faixa.inicio);
       const apoio = new THREE.Mesh(
-        new THREE.BoxGeometry(faixa.fim - faixa.inicio, altura, espessura),
+        new THREE.BoxGeometry(faixa.fim - faixa.inicio, altura, secao),
         new THREE.MeshBasicMaterial({ color: 0x596970 }));
       apoio.position.set((faixa.inicio + faixa.fim) / 2, altura / 2, 0);
       apoio.castShadow = true;
@@ -1617,14 +1627,96 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       rotacaoY: parede.eixo === 'X' ? -sentido * Math.PI / 2 : sentido < 0 ? Math.PI : 0 });
   }
 
+  private configuracoesPilaresAdicionais = new Map<number, PilaresAdicionaisEditor>();
+  private faixasPilaresPrincipais: FaixaPilarEditor[] = [];
+  private indicesPilaresPrincipaisCompartilhados = new Set<number>();
+  private encontrosPilares: EncontroPilarEditor[] = [];
+
+  private prepararPilaresCompartilhados(paredes: ParedeAdicionalProjeto[]): void {
+    const modelo = this.modelo();
+    const principais = modelo.pilares.map(pilar => {
+      const inicio = parseFloat(pilar.estilo['left']) / 100 * modelo.comprimentoParede;
+      const largura = parseFloat(pilar.estilo['width']) / 100 * modelo.comprimentoParede;
+      return { inicio, fim: inicio + largura };
+    });
+    const adicionais = paredes.map(parede => ({ parede,
+      faixas: contextoAberturasParedeAdicional(parede).faixasPilares.map(faixa => ({ ...faixa })) }));
+    this.faixasPilaresPrincipais = principais.map(faixa => ({ ...faixa }));
+    this.indicesPilaresPrincipaisCompartilhados = new Set();
+    this.configuracoesPilaresAdicionais = new Map(adicionais.map(({ parede, faixas }) =>
+      [parede.id, { faixas: faixas.map(faixa => ({ ...faixa })), compartilhados: new Set<number>() }]));
+    this.encontrosPilares = [];
+
+    type Extremidade = { id: number | null; parede?: ParedeAdicionalProjeto; lado: 'INICIO' | 'FIM';
+      x: number; z: number; base: number; altura: number; comprimento: number;
+      faixas: FaixaPilarEditor[]; principal: boolean };
+    const extremidades: Extremidade[] = [
+      { id: null, lado: 'INICIO', x: 0, z: 0, base: 0, altura: modelo.alturaParede,
+        comprimento: modelo.comprimentoParede, faixas: this.faixasPilaresPrincipais, principal: true },
+      { id: null, lado: 'FIM', x: modelo.comprimentoParede, z: 0, base: 0, altura: modelo.alturaParede,
+        comprimento: modelo.comprimentoParede, faixas: this.faixasPilaresPrincipais, principal: true },
+      ...adicionais.flatMap(({ parede, faixas }) => [
+        { id: parede.id, parede, lado: 'INICIO' as const, x: parede.inicioX, z: parede.inicioZ,
+          base: parede.baseY, altura: parede.altura, comprimento: parede.eixo === 'X'
+            ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX), faixas, principal: false },
+        { id: parede.id, parede, lado: 'FIM' as const, x: parede.fimX, z: parede.fimZ,
+          base: parede.baseY, altura: parede.altura, comprimento: parede.eixo === 'X'
+            ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX), faixas, principal: false },
+      ]),
+    ];
+    const extremidadeComPilar = (ext: Extremidade) => ext.faixas.map((faixa, indice) => ({ faixa, indice }))
+      .filter(({ faixa }) => ext.lado === 'INICIO' ? faixa.inicio <= 0.015 : faixa.fim >= ext.comprimento - 0.015);
+    const processados = new Set<string>();
+    for (let i = 0; i < extremidades.length; i++) {
+      for (let j = i + 1; j < extremidades.length; j++) {
+        const a = extremidades[i], b = extremidades[j];
+        if (a.id === b.id || Math.hypot(a.x - b.x, a.z - b.z) > 0.015
+          || Math.min(a.base + a.altura, b.base + b.altura) <= Math.max(a.base, b.base) + 0.015) continue;
+        const pa = extremidadeComPilar(a)[0], pb = extremidadeComPilar(b)[0];
+        if (!pa || !pb) continue;
+        const chave = `${a.x.toFixed(3)}:${a.z.toFixed(3)}:${Math.max(pa.faixa.fim - pa.faixa.inicio, pb.faixa.fim - pb.faixa.inicio).toFixed(3)}`;
+        if (processados.has(chave)) continue;
+        processados.add(chave);
+        const secao = Math.max(pa.faixa.fim - pa.faixa.inicio, pb.faixa.fim - pb.faixa.inicio,
+          modelo.espessuraMetros, a.parede?.espessura ?? 0, b.parede?.espessura ?? 0);
+        const substituir = (ext: Extremidade, apoio: { faixa: FaixaPilarEditor; indice: number }) => {
+          const inicio = ext.lado === 'INICIO' ? -secao / 2 : ext.comprimento - secao / 2;
+          ext.faixas[apoio.indice] = { inicio, fim: inicio + secao };
+          if (ext.principal) this.indicesPilaresPrincipaisCompartilhados.add(apoio.indice);
+          else {
+            const configuracao = this.configuracoesPilaresAdicionais.get(ext.id!)!;
+            configuracao.faixas[apoio.indice] = { inicio, fim: inicio + secao };
+            configuracao.compartilhados.add(apoio.indice);
+          }
+        };
+        substituir(a, pa); substituir(b, pb);
+        this.encontrosPilares.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2,
+          base: Math.max(a.base, b.base), altura: Math.min(a.base + a.altura, b.base + b.altura) - Math.max(a.base, b.base),
+          secao });
+      }
+    }
+  }
+
   private secoesPilaresSobLaje(paredes: ParedeAdicionalProjeto[], alturaLaje: number) {
     const t = this.modelo().espessuraMetros;
-    const pilares: PilarNoPlano[] = this.faixasPilares().map(faixa => pilarNoPlano({
+    const pilares: PilarNoPlano[] = this.faixasPilaresPrincipais.map(faixa => pilarNoPlano({
       x: faixa.inicio, y: 0, z: -t / 2, comprimento: faixa.fim - faixa.inicio,
-      altura: this.modelo().alturaParede, profundidade: t, esquematica: false }));
+      altura: this.modelo().alturaParede,
+      profundidade: Math.max(t, faixa.fim - faixa.inicio), esquematica: false }));
     for (const parede of paredes) {
-      for (const faixa of contextoAberturasParedeAdicional(parede).faixasPilares)
-        pilares.push(this.posicaoPilarAdicional(parede, faixa));
+      const faixas = this.configuracoesPilaresAdicionais.get(parede.id)?.faixas
+        ?? contextoAberturasParedeAdicional(parede).faixasPilares;
+      for (const faixa of faixas) {
+        const secao = Math.max(parede.espessura, faixa.fim - faixa.inicio);
+        pilares.push(pilarNoPlano({ x: faixa.inicio, y: parede.baseY, z: -secao / 2,
+          comprimento: faixa.fim - faixa.inicio, altura: parede.altura,
+          profundidade: secao, esquematica: false }, {
+          x: parede.inicioX, z: parede.inicioZ,
+          rotacaoY: parede.eixo === 'X'
+            ? -Math.sign(parede.fimZ - parede.inicioZ) * Math.PI / 2
+            : Math.sign(parede.fimX - parede.inicioX) < 0 ? Math.PI : 0,
+        }));
+      }
     }
     return pilares.filter(pilar => pilar.topo > alturaLaje && pilar.base < this.modelo().alturaParede)
       .map(pilar => secaoPilarNaPlanta(pilar));
@@ -1660,6 +1752,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     }
     this.contextoAnterior = contexto;
     this.assinaturaGeometria = JSON.stringify([this.modelo(), paredes]);
+    this.prepararPilaresCompartilhados(paredes);
     this.limparPreviaParede();
     for (const o of [...this.scene.children]) {
       if (o.userData['fixo']) continue;
@@ -1730,7 +1823,10 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.scene.add(this.grupoModelo);
     const textura = m.paredeConcreto ? undefined : this.criarTexturaParede(m.paredeMadeira, L, H);
     const parede = new THREE.Mesh(
-      this.criarGeometriaParede(m.aberturas, m.pilares),
+      this.criarGeometriaParede(m.aberturas, this.faixasPilaresPrincipais.map((faixa, indice) => ({
+        indice: indice + 1, estilo: { left: `${faixa.inicio / L * 100}%`,
+          width: `${(faixa.fim - faixa.inicio) / L * 100}%` },
+      }))),
       new THREE.MeshStandardMaterial({
         map: textura,
         color: m.paredeConcreto ? 0xadb6b9 : 0xffffff,
@@ -1749,6 +1845,16 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       const malhaAdicional = this.criarMalhaParedeAdicional(paredeAdicional);
       this.scene.add(malhaAdicional);
       this.objetosInterativos.push(malhaAdicional);
+    }
+    for (const encontro of this.encontrosPilares) {
+      const pilar = new THREE.Mesh(new THREE.BoxGeometry(encontro.secao, encontro.altura, encontro.secao),
+        new THREE.MeshBasicMaterial({ color: 0x596970 }));
+      pilar.position.set(encontro.x, encontro.base + encontro.altura / 2, encontro.z);
+      pilar.castShadow = true;
+      pilar.receiveShadow = true;
+      pilar.userData['acao'] = { tipo: 'PILAR' } satisfies Acao;
+      this.scene.add(pilar);
+      this.objetosInterativos.push(pilar);
     }
     const frente = t / 2 + 0.025;
     for (const a of m.aberturas) {
@@ -1834,11 +1940,12 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       grupo.add(handle);
       this.objetosInterativos.push(handle);
     }
-    for (const p of m.pilares) {
-      const left = (parseFloat(p.estilo['left']) / 100) * L,
-        w = (parseFloat(p.estilo['width']) / 100) * L;
+    for (const [indice, faixa] of this.faixasPilaresPrincipais.entries()) {
+      if (this.indicesPilaresPrincipaisCompartilhados.has(indice)) continue;
+      const left = faixa.inicio, w = faixa.fim - faixa.inicio;
+      const secao = Math.max(t, w);
       const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(w, H, t),
+        new THREE.BoxGeometry(w, H, secao),
         new THREE.MeshBasicMaterial({ color: 0x596970 }),
       );
       mesh.position.set(left + w / 2, H / 2, 0);

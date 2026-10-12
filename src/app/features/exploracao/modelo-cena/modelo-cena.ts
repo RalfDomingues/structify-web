@@ -75,6 +75,8 @@ export interface ParcelaCargaCena {
 
 export interface CenaAnalise {
   elementos: ElementoCena[];
+  /** Projeção por parede antes da deduplicação visual dos apoios compartilhados no 3D. */
+  elementosVista2D?: ElementoCena[];
   vinculos: VinculoCena[];
   parcelasCarga: ParcelaCargaCena[];
   elementoInicialSelecionadoId: string;

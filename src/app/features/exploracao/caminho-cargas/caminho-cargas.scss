@@ -26,7 +26,7 @@
 .elemento[data-id^=baldrame-] .rotulo-elemento,
 .elemento[data-id^=frechal-] .rotulo-elemento { width: max-content; padding: .1rem .25rem; border-radius: .2rem; background: #172126d9; }
 .elemento[data-id^=barrote-] .rotulo-elemento { font-size: .48rem; transform: translate(-50%, -120%); background: #fffaf0ee; color: #172126; }
-.elemento[data-tipo=PILAR] { background: #596970; color: white; font-size: .62rem; z-index: 3; }
+.elemento[data-tipo=PILAR] { background: #596970; color: white; font-size: .62rem; z-index: 7; }
 .elemento[data-tipo=PILAR] .rotulo-elemento { min-width: 1rem; padding: .3rem .08rem; border-radius: .25rem; background: #405159; writing-mode: vertical-rl; white-space: nowrap; box-shadow: 0 0 0 1px #ffffff42; }
 .elemento[data-tipo=APOIO] { clip-path: polygon(50% 0, 100% 100%, 0 100%); border-style: dashed; background: #d7dfdc; color: #25332e; font-size: 0; }
 .elemento[data-tipo=ABERTURA] { background: #d5e6ef; border-color: #526c78; font-size: .65rem; z-index: 8; }
