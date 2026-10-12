@@ -287,6 +287,14 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       if (elemento.tipo === 'PAREDE') this.adicionarParede(elemento, geometria);
       else if (elemento.tipo === 'ABERTURA') this.adicionarContornoAbertura(elemento, geometria);
       else this.adicionarVolume(elemento, geometria);
+      for (const volume of elemento.volumesCompartilhados ?? []) {
+        const grupo = new THREE.Group();
+        grupo.position.set(volume.transformacao.x, 0, volume.transformacao.z);
+        grupo.rotation.y = volume.transformacao.rotacaoY;
+        this.scene.add(grupo);
+        this.grupoParedeAtual = grupo;
+        this.adicionarVolume(elemento, volume.geometria);
+      }
     }
     this.grupoParedeAtual = undefined;
     if (!this.cameraConfigurada) {

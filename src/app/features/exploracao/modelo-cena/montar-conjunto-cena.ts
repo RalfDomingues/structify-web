@@ -50,11 +50,41 @@ export function montarConjuntoCena(
   if (laje) {
     const area = laje.comprimento * laje.profundidade;
     const volume = area * laje.espessura;
-    const recortesPlanta = elementos.filter(elemento => elemento.tipo === 'PILAR'
-      && elemento.geometriaEspacial && elemento.geometriaEspacial.y < laje.altura
-      && elemento.geometriaEspacial.y + elemento.geometriaEspacial.altura > laje.altura - laje.espessura)
-      .map(elemento => secaoPilarNaPlanta(pilarNoPlano(
-        elemento.geometriaEspacial!, elemento.transformacaoConjunto)));
+    if (laje.madeira) {
+      // A mesma modulação geométrica da análise de piso de madeira: barrotes 8 × 20 cm,
+      // com faixas de até 0,50 m. As reações continuam fora da análise do conjunto.
+      const quantidade = Math.ceil(laje.comprimento / 0.5);
+      const passo = laje.comprimento / quantidade;
+      for (let indice = 0; indice < quantidade; indice++) {
+        const centro = (indice + 0.5) * passo;
+        elementos.push({ id: `barrote-compartilhado-${indice + 1}`, tipo: 'VIGA',
+          rotulo: `Barrote superior ${indice + 1} · representação geométrica`,
+          materialConjunto: 'Madeira',
+          posicao: { x: 8 + centro / laje.comprimento * 84 - 0.5,
+            y: 10, largura: 1, altura: 5 },
+          geometriaEspacial: { x: centro - 0.04,
+            y: laje.altura - laje.espessura - 0.2,
+            z: -laje.espessuraParede / 2 - laje.profundidade,
+            comprimento: 0.08, altura: 0.2, profundidade: laje.profundidade,
+            esquematica: false },
+          resultados: [criarResultadoCena('Dimensões do barrote',
+            '0,08 × 0,20 m · vão geométrico ' + formatarNumeroResultado(laje.profundidade) + ' m',
+            'GEOMETRIA', 'NAO_VERIFICADO', 'Piso superior compartilhado.',
+            'Modulação geométrica em faixas de até 0,50 m.',
+            'Hipótese geométrica da análise de piso de madeira.',
+            'Sem distribuição de cargas ou verificação do barrote no modelo de quatro paredes.')],
+        });
+      }
+    }
+    const recortesPlanta = elementos.filter(elemento => elemento.tipo === 'PILAR')
+      .flatMap(elemento => [
+        ...(elemento.geometriaEspacial ? [{ geometria: elemento.geometriaEspacial,
+          transformacao: elemento.transformacaoConjunto }] : []),
+        ...(elemento.volumesCompartilhados ?? []),
+      ])
+      .filter(volume => volume.geometria.y < laje.altura
+        && volume.geometria.y + volume.geometria.altura > laje.altura - laje.espessura)
+      .map(volume => secaoPilarNaPlanta(pilarNoPlano(volume.geometria, volume.transformacao)));
     elementos.push({ id: 'laje-compartilhada', tipo: 'LAJE',
       rotulo: laje.madeira ? 'Piso superior compartilhado' : 'Laje compartilhada',
       posicao: { x: 8, y: 1, largura: 84, altura: 8 },

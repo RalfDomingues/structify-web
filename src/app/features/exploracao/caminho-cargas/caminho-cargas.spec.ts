@@ -3,6 +3,41 @@ import { CenaAnalise } from '../modelo-cena/modelo-cena';
 import { CaminhoCargasComponent } from './caminho-cargas';
 
 describe('CaminhoCargasComponent', () => {
+  it('restaura a vista 2D do conjunto com navegação por parede e mantém a vista 3D global', async () => {
+    const fixture = TestBed.createComponent(CaminhoCargasComponent);
+    const cena = criarCena();
+    cena.modeloConjunto = true;
+    cena.elementos = [
+      { ...cena.elementos[0], id: 'principal:parede', rotulo: 'Parede principal · Painel 1',
+        paredeConjuntoId: 'principal', geometriaEspacial: { x: 0, y: 0, z: -.045,
+          comprimento: 8, altura: 2.8, profundidade: .09, esquematica: false } },
+      { ...cena.elementos[1], id: '1:viga', rotulo: 'Parede 1 · Viga 1', paredeConjuntoId: '1' },
+      { ...cena.elementos[0], id: '1:parede', rotulo: 'Parede 1 · Painel 1',
+        paredeConjuntoId: '1', geometriaEspacial: { x: 0, y: 0, z: -.045,
+          comprimento: 6, altura: 2.8, profundidade: .09, esquematica: false } },
+    ];
+    cena.elementoInicialSelecionadoId = 'principal:parede';
+    fixture.componentRef.setInput('cena', cena);
+    fixture.componentRef.setInput('configuracao', configuracaoDemo());
+    fixture.detectChanges();
+    const raiz = fixture.nativeElement as HTMLElement;
+    expect(raiz.querySelector('.seletor-vista button:nth-child(2)')?.getAttribute('aria-pressed')).toBe('true');
+    raiz.querySelector<HTMLButtonElement>('.seletor-vista button:first-child')!.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('[data-id="principal:parede"]')).toBeTruthy();
+    expect(raiz.querySelector('[data-id="1:parede"]')).toBeNull();
+    const parede1 = [...raiz.querySelectorAll<HTMLButtonElement>('.seletor-paredes button')]
+      .find(botao => botao.textContent?.trim() === 'Parede 1')!;
+    parede1.click();
+    fixture.detectChanges();
+    expect(raiz.querySelector('[data-id="1:parede"]')).toBeTruthy();
+    expect(raiz.querySelector('[data-id="principal:parede"]')).toBeNull();
+    expect(raiz.querySelector('.painel-rastreabilidade h4')?.textContent).toContain('Parede 1');
+    raiz.querySelector<HTMLButtonElement>('.seletor-vista button:nth-child(2)')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(raiz.querySelector('.lista-elementos-3d')).toBeTruthy();
+  });
   it('alterna a vista preservando o elemento e o painel compartilhado', async () => {
     const fixture = TestBed.createComponent(CaminhoCargasComponent);
     const cena = criarCena();

@@ -26,4 +26,21 @@ describe('cena de análise do conjunto', () => {
     expect(cena.elementos.find(elemento => elemento.id === 'laje-compartilhada')?.resultados[0].valor)
       .toBe('48,00 m²');
   });
+  it('desenha barrotes do piso compartilhado de madeira sem atribuir cargas', () => {
+    const resultado = { areaLiquida: 10, memoriaCalculoAberturas: '', resultadosRegrasTecnicas: [],
+      casaAraucaria: { paineis: [], inventarioEstrutura: { pecas: [] },
+        solicitacoes: {} } } as unknown as AnaliseGeometricaResponse;
+    const configuracao = { comprimento: 8, altura: 2.8, espessura: .1,
+      material: 'Madeira', portas: 0, janelas: 0, aberturas: [] };
+    const cena = montarConjuntoCena([{ id: null, rotulo: 'Parede principal', configuracao,
+      resultado }] as AnaliseParedeConjunto[], [], { comprimento: 8,
+      profundidade: 6, espessura: .025, altura: 2.8, espessuraParede: .1, madeira: true });
+    const barrotes = cena.elementos.filter(elemento => elemento.id.startsWith('barrote-compartilhado-'));
+    expect(barrotes).toHaveLength(16);
+    expect(barrotes[0].geometriaEspacial).toMatchObject({ comprimento: .08, altura: .2,
+      profundidade: 6, x: .21 });
+    expect(barrotes[0].resultados[0].rastreabilidade.limitacao)
+      .toContain('Sem distribuição de cargas');
+    expect(cena.parcelasCarga).toHaveLength(0);
+  });
 });

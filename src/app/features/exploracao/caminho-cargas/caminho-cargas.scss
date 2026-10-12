@@ -6,6 +6,9 @@
 .seletor-vista button { border:0; border-radius:.35rem; padding:.4rem .75rem; background:transparent; color:#42534d; font:inherit; cursor:pointer; }
 .seletor-vista button.ativa { background:#173c35; color:white; }
 .seletor-vista button:disabled { color:#87938e; cursor:not-allowed; }
+.seletor-paredes { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.9rem; }
+.seletor-paredes button { padding:.4rem .7rem; border:1px solid #aab9b3; border-radius:.45rem; background:#fff; color:#173c35; font:inherit; cursor:pointer; }
+.seletor-paredes button.ativa { background:#173c35; color:#fff; }
 .carregando-3d { display:grid; min-height:30rem; place-items:center; border-radius:.75rem; background:#e8f1ee; color:#42534d; }
 .conteudo-explorador { display: grid; grid-template-columns: minmax(20rem, 1.2fr) minmax(18rem, .8fr); gap: 1rem; align-items: start; margin-top: 1rem; }
 .projecao { position: relative; height: 30rem; min-width: 0; border-radius: .75rem; background: linear-gradient(#e8f1ee 0 18%, #f4efe6 18% 100%); overflow: hidden; }

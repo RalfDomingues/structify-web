@@ -37,14 +37,31 @@ export function deduplicarPilaresCena(
 ): void {
   const representantes: ElementoCena[] = [];
   const idsCompartilhados = new Map<string, string>();
+  const volumes = (elemento: ElementoCena) => [
+    ...(elemento.geometriaEspacial ? [{ geometria: elemento.geometriaEspacial,
+      transformacao: elemento.transformacaoConjunto }] : []),
+    ...(elemento.volumesCompartilhados ?? []),
+  ];
   for (const elemento of elementos) {
     if (elemento.tipo !== 'PILAR' || !elemento.geometriaEspacial) continue;
-    const encontrado = representantes.find(outro => outro.geometriaEspacial
-      && pilaresCoincidentes(
-        pilarNoPlano(outro.geometriaEspacial, outro.transformacaoConjunto),
-        pilarNoPlano(elemento.geometriaEspacial!, elemento.transformacaoConjunto)));
+    const planoNovo = pilarNoPlano(elemento.geometriaEspacial, elemento.transformacaoConjunto);
+    const encontrado = representantes.find(outro => volumes(outro).some(volume => pilaresCoincidentes(
+      pilarNoPlano(volume.geometria, volume.transformacao), planoNovo)));
     if (!encontrado) { representantes.push(elemento); continue; }
     idsCompartilhados.set(elemento.id, encontrado.id);
+    const mesmaSecao = volumes(encontrado).some(volume => {
+      const planoExistente = pilarNoPlano(volume.geometria, volume.transformacao);
+      return Math.abs(planoExistente.x - planoNovo.x) < .002
+        && Math.abs(planoExistente.z - planoNovo.z) < .002
+        && Math.abs(planoExistente.larguraX - planoNovo.larguraX) < .002
+        && Math.abs(planoExistente.larguraZ - planoNovo.larguraZ) < .002
+        && Math.abs(planoExistente.base - planoNovo.base) < .002
+        && Math.abs(planoExistente.topo - planoNovo.topo) < .002;
+    });
+    if (!mesmaSecao) (encontrado.volumesCompartilhados ??= []).push({
+      geometria: elemento.geometriaEspacial,
+      transformacao: elemento.transformacaoConjunto ?? { x: 0, z: 0, rotacaoY: 0 },
+    });
     encontrado.rotulo += ` + ${elemento.rotulo}`;
     encontrado.resultados.push(...elemento.resultados.map(resultado => ({ ...resultado,
       rotulo: `${elemento.rotulo} · ${resultado.rotulo}` })));

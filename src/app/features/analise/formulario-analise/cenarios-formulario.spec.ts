@@ -47,6 +47,11 @@ describe('cenarios do formulario', () => {
       expect(cenario.valores.comprimento).toBe(8);
       expect(criarParedesCasaDemonstracao(codigo).every(parede =>
         (parede.valores?.['viga'] as Record<string, unknown>)['larguraLaje'] === null)).toBe(true);
+      if (codigo !== 'TABUA_E_MATA_JUNTA') {
+        expect(cenario.valores.viga.largura).toBe(19);
+        expect(criarParedesCasaDemonstracao(codigo).every(parede =>
+          (parede.valores?.['viga'] as Record<string, unknown>)['largura'] === 19)).toBe(true);
+      }
     });
 
   it.each(['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'])(

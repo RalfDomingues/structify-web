@@ -37,6 +37,9 @@ describe('pilares compartilhados no modelo', () => {
       destinoId: '1:pilar-1', rotulo: 'reação', valor: '3 kN', natureza: 'PERMANENTE' as const }];
     deduplicarPilaresCena(elementos, vinculos, parcelasCarga);
     expect(elementos).toHaveLength(1);
+    expect(elementos[0].volumesCompartilhados).toHaveLength(1);
+    expect(pilarNoPlano(elementos[0].volumesCompartilhados![0].geometria,
+      elementos[0].volumesCompartilhados![0].transformacao).z).toBeCloseTo(-.095);
     expect(elementos[0].resultados.map(resultado => resultado.valor)).toEqual(['2 kN', '3 kN']);
     expect(vinculos[0].destinoId).toBe('principal:pilar-2');
     expect(parcelasCarga[0].destinoId).toBe('principal:pilar-2');

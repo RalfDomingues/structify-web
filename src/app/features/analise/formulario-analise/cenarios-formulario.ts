@@ -65,7 +65,8 @@ export function criarParedesCasaDemonstracao(codigoMaterial: string): ParedeAdic
   ];
   return paredes.map(({ comprimento, ...geometria }) => {
     const valores = { ...structuredClone(cenario.valores), comprimento,
-      viga: { ...structuredClone(cenario.valores.viga), comprimentoLaje: null,
+      viga: { ...structuredClone(cenario.valores.viga), largura: codigoMaterial === 'TABUA_E_MATA_JUNTA' ? null : 19,
+        comprimentoLaje: null,
         larguraLaje: null, espessuraLaje: null, cargaLajePorArea: null, tipoUsoLaje: null } };
     const aberturas: Array<Record<string, unknown>> = geometria.id === 2
       ? [{ tipo: 'PORTA', largura: 0.9, altura: 2.1, centroHorizontal: 2.5,
@@ -82,6 +83,7 @@ export function criarParedesCasaDemonstracao(codigoMaterial: string): ParedeAdic
 export function criarCenarioCasa3d(codigoMaterial: string) {
   const cenario = criarCenarioDemonstracao(codigoMaterial);
   return { valores: { ...cenario.valores, viga: { ...cenario.valores.viga,
+    largura: codigoMaterial === 'TABUA_E_MATA_JUNTA' ? null : 19,
     larguraLaje: 6, comprimentoLaje: codigoMaterial === 'TABUA_E_MATA_JUNTA' ? null : 8 } },
     aberturas: cenario.aberturas };
 }

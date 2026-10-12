@@ -48,6 +48,8 @@ export interface ElementoCena {
   rotuloCurto?: string;
   posicao: PosicaoLogicaCena;
   geometriaEspacial?: GeometriaEspacialCena;
+  volumesCompartilhados?: Array<{ geometria: GeometriaEspacialCena;
+    transformacao: { x: number; z: number; rotacaoY: number } }>;
   recortesPlanta?: import('./recortes-laje').RetanguloPlanta[];
   posicaoRotulo?: { x: number; y: number; externo: boolean };
   resultados: ResultadoCena[];
