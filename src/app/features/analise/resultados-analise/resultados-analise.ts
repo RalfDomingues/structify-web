@@ -29,11 +29,17 @@ export class ResultadosAnaliseComponent {
   readonly cena = input<CenaAnalise | null>(null);
   readonly analisesConjunto = input<AnaliseParedeConjunto[]>([]);
   readonly lajeCompartilhada = input<LajeCompartilhada | null>(null);
+  readonly resultadoLajeConjunto = input<AnaliseGeometricaResponse | null>(null);
   readonly paredeAtivaId = input<number | null>(null);
   readonly selecionarParede = output<number | null>();
   protected readonly resumoConjunto = computed(() => resumirConjunto(this.analisesConjunto()));
+  protected readonly cargaLajeDistribuida = computed(() => {
+    const analises = this.analisesConjunto();
+    return analises.length === 4 && !!this.resultadoLajeConjunto()
+      && analises.every(analise => analise.configuracao.material === analises[0].configuracao.material);
+  });
   protected readonly consolidacaoConjunto = computed(() =>
-    consolidarMateriaisConjunto(this.analisesConjunto()));
+    consolidarMateriaisConjunto(this.analisesConjunto(), this.resultadoLajeConjunto()));
   protected readonly avaliacaoConjunto = computed(() =>
     avaliarConjunto(this.analisesConjunto(), this.cena()));
   protected readonly focoElementoId = signal('');

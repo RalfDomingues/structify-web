@@ -29,7 +29,7 @@
       @if (analisesConjunto().length > 0) {
         <section class="resumo-conjunto" aria-labelledby="titulo-conjunto">
           <p class="rotulo">Modelo 3D</p><h3 id="titulo-conjunto">Resultados de {{ analisesConjunto().length }} paredes</h3>
-          <p class="texto-apoio">As áreas somam as análises de cada parede. A carga da laje compartilhada ainda não foi distribuída às vigas ou paredes; os pilares coincidentes são representados uma vez no desenho, mas suas reações ainda não são combinadas.</p>
+          <p class="texto-apoio">As áreas somam as análises de cada parede. No exemplo de quatro paredes, cada lado recebe um quarto da carga do piso compartilhado; suas vigas e apoios são calculados com essa parcela. Os pilares coincidentes são representados uma vez, com os resultados de cada parede identificados separadamente.</p>
           <div class="grade-indicadores">
             <article><span>Área bruta total</span><strong>{{ exibirNumero(resumoConjunto().areaBruta) }} m²</strong></article>
             <article><span>Área líquida total</span><strong>{{ exibirNumero(resumoConjunto().areaLiquida) }} m²</strong></article>
@@ -128,7 +128,9 @@
         <p class="texto-apoio laje-quantitativo"><strong>{{ laje.madeira ? 'Piso superior compartilhado' : 'Laje compartilhada' }}:</strong>
           {{ exibirNumero(laje.comprimento * laje.profundidade) }} m² e
           {{ exibirNumero(laje.comprimento * laje.profundidade * laje.espessura) }} m³ geométricos brutos.
-          Este volume aparece uma vez, separado dos consumos por parede; ainda não desconta os recortes nos apoios nem inclui perdas.</p>
+          O volume geométrico aparece uma vez e ainda não desconta os recortes nos apoios.
+          @if (cargaLajeDistribuida()) { A carga foi dividida igualmente entre as quatro paredes; o consumo calculado pela API aparece nos materiais do conjunto. }
+          @else { A carga desta laje ainda não foi distribuída entre as paredes. }</p>
       }
 
 

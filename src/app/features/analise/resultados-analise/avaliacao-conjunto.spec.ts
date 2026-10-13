@@ -3,6 +3,24 @@ import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjun
 import type { CenaAnalise } from '../../exploracao/modelo-cena/modelo-cena';
 
 describe('avaliação global localizada', () => {
+  it('inclui falha da laje compartilhada na avaliação da casa', () => {
+    const analises: AnaliseParedeConjunto[] = [{ id: null, rotulo: 'Parede principal',
+      resultado: { avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE',
+        impedimentos: [], ressalvas: [], criteriosAtendidos: [] } } } as unknown as AnaliseParedeConjunto];
+    const cena = { elementos: [
+      { id: 'principal:parede', tipo: 'PAREDE', resultados: [] },
+      { id: 'laje-compartilhada', tipo: 'LAJE', rotulo: 'Laje compartilhada', resultados: [
+        { rotulo: 'Carga solicitante', valor: '47,25 kN' },
+        { rotulo: 'Limite resistente', valor: '6,75 kN', estadoVerificacao: 'NAO_ATENDIDO' },
+      ] },
+    ] } as unknown as CenaAnalise;
+    const avaliacao = avaliarConjunto(analises, cena);
+    expect(avaliacao.estado).toBe('CONFIGURACAO_INADEQUADA');
+    expect(avaliacao.secoes[0].impedimentos).toEqual([{
+      texto: 'Laje compartilhada: solicitação 47,25 kN > limite resistente 6,75 kN.',
+      elementoId: 'laje-compartilhada',
+    }]);
+  });
   it('aponta somente a parede com erro e preserva os critérios da parede correta', () => {
     const analises = [
       { id: null, rotulo: 'Parede principal', resultado: { avaliacaoConfiguracao: {

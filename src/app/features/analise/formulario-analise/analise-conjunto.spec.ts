@@ -1,6 +1,34 @@
-import { consolidarMateriaisConjunto, resumirConjunto, semDistribuirCargaDaLaje, type AnaliseParedeConjunto } from './analise-conjunto';
+import { consolidarMateriaisConjunto, distribuirCargaDaLaje, resumirConjunto, semDistribuirCargaDaLaje, type AnaliseParedeConjunto } from './analise-conjunto';
+import type { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.models';
 
 describe('resumo do conjunto', () => {
+  it('atribui um quarto da área da laje de concreto a cada parede', () => {
+    const principal = { comprimento: 8, altura: 2.8, espessura: .09,
+      codigoMaterial: 'BLOCO_CERAMICO', aberturas: [],
+      viga: { largura: .19, fck: 25, cargaLajePorArea: 4, areaInfluenciaLaje: 48,
+        vaoLaje: 6, espessuraLaje: .1, tipoUsoLaje: 'RESIDENCIAL_GERAL',
+        sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null } };
+    const secundaria = { ...principal, comprimento: 6, viga: { ...principal.viga,
+      areaInfluenciaLaje: null, vaoLaje: null, espessuraLaje: null } };
+    const distribuida = distribuirCargaDaLaje(secundaria, principal,
+      {} as AnaliseGeometricaResponse, 4);
+    expect(distribuida.viga).toMatchObject({ areaInfluenciaLaje: 12,
+      vaoLaje: 6, espessuraLaje: .1, cargaLajePorArea: 4 });
+  });
+  it('divide as ações de piso de madeira mantendo só uma referência completa', () => {
+    const request = { comprimento: 8, altura: 2.8, espessura: .1,
+      codigoMaterial: 'TABUA_E_MATA_JUNTA', aberturas: [], viga: null,
+      estruturaMadeira: { larguraPilar: .19, pisoSuperior: { profundidade: 6,
+        espessura: .025, tipoUso: 'RESIDENCIAL_GERAL', sobrecargaPersonalizada: null } } };
+    const resultado = { casaAraucaria: { pisoSuperior: {
+      area: 48, pesoAssoalhoPorArea: .125, sobrecargaUsoPorArea: 1.5,
+      barrotes: [{ solicitacao: { cargaLinearPesoProprio: .08, vao: 6 } }],
+    } } } as unknown as AnaliseGeometricaResponse;
+    const distribuida = distribuirCargaDaLaje(request, request, resultado, 4);
+    expect(distribuida.estruturaMadeira).toMatchObject({ pisoSuperior: null,
+      cargaPisoCompartilhadoPermanente: 1.62,
+      cargaPisoCompartilhadoVariavel: 18 });
+  });
   it('retira cargas de laje e piso das análises individuais sem retirar a viga', () => {
     const concreto = semDistribuirCargaDaLaje({ comprimento: 8, altura: 2.8,
       espessura: .09, codigoMaterial: 'BLOCO_CERAMICO', aberturas: [], pilar: null,
@@ -55,5 +83,20 @@ describe('resumo do conjunto', () => {
     expect(consolidacao?.totais[0].parcelas.map(parcela => parcela.origem))
       .toEqual(['Parede principal · Vedação', 'Parede 1 · Vedação']);
     expect(consolidacao?.limitacao).toBe('Sem laje compartilhada');
+  });
+  it('inclui o assoalho e os barrotes compartilhados uma única vez', () => {
+    const parcela = { origem: 'Piso', quantidade: 48, memoriaCalculo: '8 × 6',
+      fonte: 'API', politicaPerdas: 'Sem perdas' };
+    const laje = { casaAraucaria: { pisoSuperior: { area: 48 } },
+      consolidacaoMateriais: { totais: [
+        { material: 'Tábuas de assoalho superior', unidade: 'm²', quantidade: 48, parcelas: [parcela] },
+        { material: 'Barrotes do piso superior', unidade: 'm', quantidade: 96, parcelas: [
+          { ...parcela, quantidade: 96 }] },
+        { material: 'Vedação', unidade: 'm²', quantidade: 20, parcelas: [parcela] },
+      ], volumesSemComposicao: [], limitacao: '' } } as unknown as AnaliseGeometricaResponse;
+    const consolidacao = consolidarMateriaisConjunto([], laje);
+    expect(consolidacao?.totais.map(total => [total.material, total.quantidade])).toEqual([
+      ['Tábuas de assoalho superior', 48], ['Barrotes do piso superior', 96],
+    ]);
   });
 });

@@ -1,6 +1,7 @@
 import type { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.models';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import type { AnaliseParedeConjunto } from '../../analise/formulario-analise/analise-conjunto';
+import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 import { montarConjuntoCena } from './montar-conjunto-cena';
 
 describe('cena de análise do conjunto', () => {
@@ -24,7 +25,25 @@ describe('cena de análise do conjunto', () => {
     expect(cena.elementos.find(elemento => elemento.id === '1:parede')?.transformacaoConjunto)
       .toEqual({ x: 8, z: 0, rotacaoY: Math.PI / 2 });
     expect(cena.elementos.find(elemento => elemento.id === 'laje-compartilhada')?.resultados[0].valor)
-      .toBe('48,00 m²');
+      .toBe('Não calculada');
+    const resultadosLaje = cena.elementos.find(elemento => elemento.id === 'laje-compartilhada')!.resultados;
+    expect(Object.fromEntries(resultadosLaje.map(item => [item.rotulo, item.valor]))).toMatchObject({
+      'Carga solicitante': 'Não calculada', 'Limite resistente': 'Não calculado',
+      'Dimensões da laje': 'Altura 10 cm × Profundidade 6 m × Comprimento 8 m',
+      'Área compartilhada': '48,00 m²', 'Volume geométrico de concreto': '4.800,00 L',
+      'Consumo estimado de concreto C25': 'Não calculado',
+    });
+    expect(cena.elementos.find(elemento => elemento.id === 'laje-compartilhada')?.geometriaEspacial?.y)
+      .toBeCloseTo(2.7);
+    for (const analise of analises) {
+      const prefixo = analise.id === null ? 'principal' : String(analise.id);
+      const individual = adaptarAnaliseParaCena(analise.configuracao, analise.resultado);
+      for (const elemento of individual.elementos.filter(item => item.tipo !== 'PILAR')) {
+        const id = `${prefixo}:${elemento.id}`;
+        expect(cena.elementos.find(item => item.id === id)?.resultados).toEqual(elemento.resultados);
+        expect(cena.elementosVista2D?.find(item => item.id === id)?.resultados).toEqual(elemento.resultados);
+      }
+    }
   });
   it('desenha barrotes do piso compartilhado de madeira sem atribuir cargas', () => {
     const resultado = { areaLiquida: 10, memoriaCalculoAberturas: '', resultadosRegrasTecnicas: [],
@@ -39,8 +58,19 @@ describe('cena de análise do conjunto', () => {
     expect(barrotes).toHaveLength(16);
     expect(barrotes[0].geometriaEspacial).toMatchObject({ comprimento: .08, altura: .2,
       profundidade: 6, x: .21 });
+    expect(barrotes[0].geometriaEspacial?.y).toBeCloseTo(2.6);
+    const assoalho = cena.elementos.find(elemento => elemento.id === 'laje-compartilhada');
+    expect(assoalho?.geometriaEspacial?.y).toBeCloseTo(2.8);
+    expect(barrotes[0].geometriaEspacial!.y + barrotes[0].geometriaEspacial!.altura)
+      .toBeCloseTo(assoalho!.geometriaEspacial!.y);
     expect(barrotes[0].resultados[0].rastreabilidade.limitacao)
       .toContain('Sem distribuição de cargas');
+    expect(barrotes[0].resultados.find(resultado => resultado.rotulo === 'Quantidade de peças')?.valor)
+      .toBe('1 un');
+    expect(assoalho?.resultados.find(resultado => resultado.rotulo === 'Dimensões da laje')?.valor)
+      .toBe('Altura 2,5 cm × Profundidade 6 m × Comprimento 8 m');
+    expect(assoalho?.resultados.find(resultado => resultado.rotulo === 'Tábuas de assoalho')?.valor)
+      .toBe('20 un');
     expect(cena.parcelasCarga).toHaveLength(0);
   });
 });

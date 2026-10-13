@@ -38,6 +38,15 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
       impedimentos, ressalvas: avaliacao?.ressalvas ?? [],
       criteriosAtendidos: avaliacao?.criteriosAtendidos ?? [] };
   });
+  const laje = cena?.elementos.find(elemento => elemento.id === 'laje-compartilhada');
+  const limiteLaje = laje?.resultados.find(resultado => resultado.rotulo === 'Limite resistente'
+    && resultado.estadoVerificacao === 'NAO_ATENDIDO');
+  if (limiteLaje && secoes.length) {
+    const cargaLaje = laje?.resultados.find(resultado => resultado.rotulo === 'Carga solicitante');
+    secoes[0].impedimentos.push({ texto: `${laje!.rotulo}: solicitação ${cargaLaje?.valor ?? 'acima do limite'} > limite resistente ${limiteLaje.valor}.`,
+      elementoId: laje!.id });
+    secoes[0].estado = 'CONFIGURACAO_INADEQUADA';
+  }
   const estado: EstadoAvaliacao = secoes.some(secao => secao.estado === 'CONFIGURACAO_INADEQUADA')
     ? 'CONFIGURACAO_INADEQUADA' : secoes.some(secao => secao.estado === 'CONFIGURACAO_COM_RESSALVAS')
       ? 'CONFIGURACAO_COM_RESSALVAS' : 'CONFIGURACAO_COERENTE';

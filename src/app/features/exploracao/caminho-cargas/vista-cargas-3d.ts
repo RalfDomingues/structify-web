@@ -12,6 +12,7 @@ import {
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { criarGeometriaLajeRecortada } from '../modelo-cena/geometria-laje';
+import { encaixarElementoMadeira } from '../modelo-cena/encaixe-elementos-madeira';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { ConfiguracaoCena } from '../modelo-cena/configuracao-cena';
 import type { CenaAnalise, ElementoCena, GeometriaEspacialCena } from '../modelo-cena/modelo-cena';
@@ -319,6 +320,9 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
     if (!this.scene) return;
     const material = elemento.materialConjunto ?? this.configuracao().material;
     const madeira = cenarioMadeira(material);
+    if (madeira && elemento.transformacaoConjunto)
+      geometria = encaixarElementoMadeira(geometria, elemento.transformacaoConjunto,
+        this.cena().elementos.filter(item => item.tipo === 'PILAR'));
     const sobreposicaoEsteio = madeira ? .04 : .01;
     // O editor recorta a parede somente nas faixas dos pilares que ele realmente
     // desenha. Apoios absorvidos por um encontro não devem criar um segundo vazio.
@@ -441,6 +445,10 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
 
   private adicionarVolume(elemento: ElementoCena, geometria: GeometriaEspacialCena): void {
     const madeira = cenarioMadeira(elemento.materialConjunto ?? this.configuracao().material);
+    if (madeira && elemento.transformacaoConjunto && elemento.tipo === 'VIGA'
+      && /(^|:)(baldrame|frechal)-/.test(elemento.id))
+      geometria = encaixarElementoMadeira(geometria, elemento.transformacaoConjunto,
+        this.cena().elementos.filter(item => item.tipo === 'PILAR'));
     const corBase = corElemento(elemento, false, madeira);
     const corrigirContatoParedeViga = elemento.tipo === 'VIGA' && !madeira;
     const material = new THREE.MeshStandardMaterial({

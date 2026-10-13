@@ -32,6 +32,33 @@ export function semDistribuirCargaDaLaje(request: AnaliseGeometricaRequest): Ana
   };
 }
 
+/** Hipótese do exemplo de casa: cada uma das quatro paredes recebe um quarto da carga. */
+export function distribuirCargaDaLaje(
+  request: AnaliseGeometricaRequest, principal: AnaliseGeometricaRequest,
+  resultadoLaje: AnaliseGeometricaResponse, numeroParedes: number,
+): AnaliseGeometricaRequest {
+  if (numeroParedes !== 4 || request.codigoMaterial !== principal.codigoMaterial) {
+    return semDistribuirCargaDaLaje(request);
+  }
+  if (principal.viga?.areaInfluenciaLaje != null && request.viga) {
+    return { ...request, viga: { ...request.viga,
+      cargaLajePorArea: principal.viga.cargaLajePorArea,
+      areaInfluenciaLaje: principal.viga.areaInfluenciaLaje / 4,
+      vaoLaje: principal.viga.vaoLaje, espessuraLaje: principal.viga.espessuraLaje,
+      tipoUsoLaje: principal.viga.tipoUsoLaje,
+      sobrecargaPersonalizadaLaje: principal.viga.sobrecargaPersonalizadaLaje } };
+  }
+  const piso = resultadoLaje.casaAraucaria?.pisoSuperior;
+  if (piso && request.estruturaMadeira) {
+    const pesoBarrotes = piso.barrotes.reduce((total, barrote) => total
+      + barrote.solicitacao.cargaLinearPesoProprio * barrote.solicitacao.vao, 0);
+    return { ...request, estruturaMadeira: { ...request.estruturaMadeira, pisoSuperior: null,
+      cargaPisoCompartilhadoPermanente: (piso.pesoAssoalhoPorArea * piso.area + pesoBarrotes) / 4,
+      cargaPisoCompartilhadoVariavel: piso.sobrecargaUsoPorArea * piso.area / 4 } };
+  }
+  return semDistribuirCargaDaLaje(request);
+}
+
 export function resumirConjunto(analises: AnaliseParedeConjunto[]) {
   const materiais = new Map<string, { material: string; unidade: string; quantidade: number }>();
   for (const parede of analises) {
@@ -50,9 +77,18 @@ export function resumirConjunto(analises: AnaliseParedeConjunto[]) {
   };
 }
 
-export function consolidarMateriaisConjunto(analises: AnaliseParedeConjunto[]): ConsolidacaoMateriais | null {
+export function consolidarMateriaisConjunto(analises: AnaliseParedeConjunto[],
+  lajeCompartilhada?: AnaliseGeometricaResponse | null): ConsolidacaoMateriais | null {
   const consolidados = analises.flatMap(analise => analise.resultado.consolidacaoMateriais
     ? [{ rotulo: analise.rotulo, consolidacao: analise.resultado.consolidacaoMateriais }] : []);
+  if (lajeCompartilhada?.casaAraucaria?.pisoSuperior && lajeCompartilhada.consolidacaoMateriais) {
+    consolidados.push({ rotulo: 'Piso superior compartilhado', consolidacao: {
+      ...lajeCompartilhada.consolidacaoMateriais,
+      totais: lajeCompartilhada.consolidacaoMateriais.totais.filter(total =>
+        total.material === 'Tábuas de assoalho superior' || total.material === 'Barrotes do piso superior'),
+      volumesSemComposicao: [],
+    } });
+  }
   if (!consolidados.length) return null;
   const totais = new Map<string, ConsolidacaoMateriais['totais'][number]>();
   for (const { rotulo, consolidacao } of consolidados) {

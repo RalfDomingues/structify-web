@@ -3,7 +3,7 @@ import { AbstractControl, FormArray, FormBuilder, FormsModule, ReactiveFormsModu
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterOutlet } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of, switchMap, map, type Observable } from 'rxjs';
 
 import {
   AnaliseGeometricaResponse,
@@ -32,7 +32,7 @@ import {
 import { criarFormularioAnalise } from './features/analise/formulario-analise/formulario-analise';
 import { criarCenarioDemonstracao, criarCenarioCasa3d, criarParedesCasaDemonstracao, valoresFormularioLimpo } from './features/analise/formulario-analise/cenarios-formulario';
 import { ConfiguracaoAnalisada, mapearAnalise } from './features/analise/formulario-analise/mapear-analise';
-import { AnaliseParedeConjunto, mapearParedeAdicionalParaAnalise, semDistribuirCargaDaLaje } from './features/analise/formulario-analise/analise-conjunto';
+import { AnaliseParedeConjunto, distribuirCargaDaLaje, mapearParedeAdicionalParaAnalise } from './features/analise/formulario-analise/analise-conjunto';
 import { mensagemConflitoAberturas } from './features/analise/geometria-aberturas/mensagem-conflito-aberturas';
 import { adaptarAnaliseParaCena } from './features/exploracao/modelo-cena/adaptar-analise-para-cena';
 import { montarConjuntoCena, type LajeCompartilhada } from './features/exploracao/modelo-cena/montar-conjunto-cena';
@@ -93,6 +93,7 @@ export class App implements OnInit {
   protected readonly resultadoAnalise = signal<AnaliseGeometricaResponse | null>(null);
   protected readonly configuracaoAnalisada = signal<ConfiguracaoAnalisada | null>(null);
   protected readonly analisesConjunto = signal<AnaliseParedeConjunto[]>([]);
+  protected readonly resultadoLajeConjunto = signal<AnaliseGeometricaResponse | null>(null);
   protected readonly secaoVigaAberta = signal(false);
   protected readonly secaoLajeAberta = signal(false);
   protected readonly secaoPilarAberta = signal(false);
@@ -145,7 +146,8 @@ export class App implements OnInit {
     return { comprimento: principal.comprimento, profundidade: principal.larguraLaje,
       espessura: principal.espessuraLaje, altura: principal.altura,
       espessuraParede: principal.espessura,
-      madeira: !!principalAnalise?.resultado.casaAraucaria };
+      madeira: !!principalAnalise?.resultado.casaAraucaria,
+      resultado: this.resultadoLajeConjunto() };
   });
   protected readonly cenaAnalise = computed(() => {
     const analises = this.analisesConjunto();
@@ -227,6 +229,7 @@ export class App implements OnInit {
     this.enviandoAnalise.set(false);
     this.resultadoAnalise.set(null);
     this.configuracaoAnalisada.set(null);
+    this.resultadoLajeConjunto.set(null);
     this.mensagemAnalise.set('');
     this.erroAnalise.set(false);
     this.secaoAberturasAberta.set(false);
@@ -690,6 +693,7 @@ export class App implements OnInit {
     this.mensagemAnalise.set('');
     this.resultadoAnalise.set(null);
     this.configuracaoAnalisada.set(null);
+    this.resultadoLajeConjunto.set(null);
 
     const aberturas = this.editorAberturas.obterAberturasRequest();
     const { configuracao, request } = mapearAnalise(
@@ -721,15 +725,36 @@ export class App implements OnInit {
         const mapeada = item.id === this.paredeLivreAtivaId()
           ? { configuracao, request }
           : mapearParedeAdicionalParaAnalise(item.parede, material?.nome ?? String(item.parede.valores?.['codigoMaterial'] ?? ''));
-        return { ...item, configuracao: mapeada.configuracao,
-          chamada: this.analiseGeometricaService.analisar(semDistribuirCargaDaLaje(mapeada.request)) };
+        return { ...item, configuracao: mapeada.configuracao, request: mapeada.request };
       });
-      forkJoin(requisicoes.map(item => item.chamada)).subscribe({
-        next: resultados => {
+      const principalRequest = requisicoes.find(item => item.id === null)!.request;
+      const haLaje = principalRequest.viga?.areaInfluenciaLaje != null
+        || principalRequest.estruturaMadeira?.pisoSuperior != null;
+      const referenciaLaje: Observable<AnaliseGeometricaResponse | null> = haLaje
+        ? this.analiseGeometricaService.analisar(principalRequest) : of(null);
+      referenciaLaje.pipe(switchMap(resultadoLaje => {
+        const requestsDistribuidos = requisicoes.map(item => resultadoLaje
+          ? distribuirCargaDaLaje(item.request, principalRequest, resultadoLaje, requisicoes.length)
+          : item.request);
+        return forkJoin(requestsDistribuidos.map(requestParede =>
+          this.analiseGeometricaService.analisar(requestParede))).pipe(
+          map(resultados => ({ resultadoLaje, resultados, requestsDistribuidos })));
+      })).subscribe({
+        next: ({ resultadoLaje, resultados, requestsDistribuidos }) => {
           if (revisaoAnalisada !== this.revisaoFormulario || requisicaoAnalisada !== this.sequenciaAnalise) return;
+          const semSuportePisoMadeira = requestsDistribuidos.some((requestParede, indice) =>
+            requestParede.estruturaMadeira?.cargaPisoCompartilhadoPermanente != null
+            && !resultados[indice].casaAraucaria?.solicitacoes.frechais.some(frechal =>
+              frechal.parcelasCarga.some(parcela => parcela.codigo === 'PISO_SUPERIOR_G')));
+          if (semSuportePisoMadeira) {
+            this.enviandoAnalise.set(false);
+            this.mensagemAnalise.set('A API local precisa ser reiniciada para calcular a carga do piso compartilhado nos esteios de madeira.');
+            return;
+          }
           const analises = requisicoes.map((item, indice) => ({ id: item.id, rotulo: item.rotulo,
             configuracao: item.configuracao, resultado: resultados[indice] }));
           this.analisesConjunto.set(analises);
+          this.resultadoLajeConjunto.set(resultadoLaje);
           const ativa = analises.find(item => item.id === this.paredeLivreAtivaId())!;
           this.resultadoAnalise.set(ativa.resultado);
           this.configuracaoAnalisada.set(ativa.configuracao);

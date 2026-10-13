@@ -13,6 +13,8 @@ export interface EstruturaMadeiraRequest {
   larguraPilar: number;
   pisoSuperior: { profundidade: number; espessura: number; tipoUso: string | null;
     sobrecargaPersonalizada: number | null } | null;
+  cargaPisoCompartilhadoPermanente?: number | null;
+  cargaPisoCompartilhadoVariavel?: number | null;
 }
 
 export interface PilarRequest { alturaLivre: number; menorDimensao: number | null; }
