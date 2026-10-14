@@ -36,6 +36,65 @@ body {
   margin: 0;
   height: 100%;
 }
+
+/* O diálogo é renderizado pelo componente raiz, mas seus estilos globais
+   ficam aqui para respeitar o limite de tamanho dos estilos por componente. */
+.fundo-confirmacao-pagina {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(9, 25, 37, .68);
+  backdrop-filter: blur(5px);
+  animation: aparecer-confirmacao-fundo .18s ease-out;
+}
+
+.modal-confirmacao-pagina {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 30rem);
+  padding: clamp(1.4rem, 4vw, 2rem);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .8);
+  border-radius: 1.1rem;
+  background: #fffefa;
+  box-shadow: 0 1.6rem 5rem rgba(4, 20, 31, .34), 0 .25rem .8rem rgba(4, 20, 31, .12);
+  color: #17242c;
+  animation: aparecer-confirmacao-modal .22s cubic-bezier(.2, .8, .2, 1);
+}
+
+.modal-confirmacao-pagina::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: .32rem;
+  background: linear-gradient(90deg, #0c2f4a, #2a7898 72%, #8db8bc);
+  content: '';
+}
+
+.sobrelinha-confirmacao { margin: 0 0 .35rem; color: #54717e; font-size: .72rem; font-weight: 750;
+  letter-spacing: .09em; text-transform: uppercase; }
+.modal-confirmacao-pagina h2 { margin: 0; color: #0c2f4a; font-size: clamp(1.35rem, 3vw, 1.65rem); line-height: 1.2; }
+.modal-confirmacao-pagina > p:last-of-type { margin: 1rem 0 0; color: #52636b; font-size: .95rem; line-height: 1.6; }
+.acoes-confirmacao-pagina { display: flex; justify-content: flex-end; gap: .65rem; margin-top: 1.35rem; padding-top: 1rem;
+  border-top: 1px solid #e5e8e6; }
+.botao-cancelar-confirmacao, .botao-confirmar-pagina, .botao-perigo-confirmacao { min-height: 2.8rem; padding: .65rem 1rem;
+  border: 1px solid #c7d0d2; border-radius: .5rem; background: #fffefa; color: #344952; font: inherit;
+  font-size: .88rem; font-weight: 750; cursor: pointer; transition: background .15s ease, transform .15s ease; }
+.botao-cancelar-confirmacao:hover { background: #f0f4f4; }
+.botao-confirmar-pagina { border-color: #0c2f4a; background: #0c2f4a; color: white; }
+.botao-confirmar-pagina:hover { transform: translateY(-1px); background: #154a72; }
+.botao-perigo-confirmacao { border-color: #8c3a32; background: #8c3a32; color: white; }
+.botao-perigo-confirmacao:hover { transform: translateY(-1px); background: #742d27; }
+
+@keyframes aparecer-confirmacao-fundo { from { opacity: 0; } to { opacity: 1; } }
+@keyframes aparecer-confirmacao-modal { from { opacity: 0; transform: translateY(.65rem) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+@media (max-width: 430px) {
+  .acoes-confirmacao-pagina { flex-direction: column-reverse; }
+  .botao-cancelar-confirmacao, .botao-confirmar-pagina, .botao-perigo-confirmacao { width: 100%; }
+}
 /* You can add global styles to this file, and also import other style files */
 .resumo-distribuicao { margin: 1.25rem 0; padding: 1rem; border: 1px solid #c8d8d2; border-radius: .85rem; background: #f3f8f6; }
 .resumo-distribuicao h3 { margin: .15rem 0 .8rem; }

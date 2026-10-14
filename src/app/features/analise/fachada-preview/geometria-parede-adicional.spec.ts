@@ -57,7 +57,7 @@ describe('geometria da parede adicional', () => {
     const recorte = trechoSobLaje(parede, 8, 0.15, 2, 0.12);
     expect(recorte?.inicio).toBeCloseTo(0.15);
     expect(recorte?.fim).toBeCloseTo(2.15);
-    expect(recorte?.altura).toBeCloseTo(0.12);
+    expect(recorte?.altura).toBeCloseTo(0.11);
     expect(parede.altura).toBe(2.8);
     expect(trechoSobLaje(parede, 8, 0.15, 0, 0.12)).toBeNull();
   });

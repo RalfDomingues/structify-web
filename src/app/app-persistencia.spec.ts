@@ -246,16 +246,17 @@ describe('App: persistência de projetos', () => {
       codigoMaterial: 'BLOCO_CERAMICO' });
     app.profundidadeCasa = 6;
     app.criarCasa();
-    const confirmar = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
     app.limparPeloUsuario();
     expect(app.casa()?.paredes).toHaveLength(4);
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(8);
-    confirmar.mockReturnValue(true);
+    expect(app.confirmacaoPagina()?.confirmar).toBe('Descartar e limpar');
+    app.cancelarConfirmacaoPagina();
+    expect(app.casa()?.paredes).toHaveLength(4);
     app.limparPeloUsuario();
+    app.executarConfirmacaoPagina();
     expect(app.casa()).toBeNull();
     expect(app.formularioDimensoes.controls.comprimento.value).toBeNull();
     expect(app.criarSnapshotAtual().schemaVersion).toBe(1);
-    confirmar.mockRestore();
   });
 
   it('impede salvar casa enquanto uma parede deixa o retângulo inválido', async () => {

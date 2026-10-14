@@ -540,11 +540,12 @@ describe('App', () => {
     expect(app.paredesAdicionais()).toHaveLength(3);
     expect(app.formularioDimensoes.controls.viga.controls.larguraLaje.value).toBe(6);
     app.analisarParede();
-    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(4);
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(5);
     expect(app.analisesConjunto()).toHaveLength(4);
     expect(app.lajeCompartilhada()).toMatchObject({ comprimento: 8, profundidade: 6 });
     expect(app.cenaAnalise().elementos.filter((elemento: { tipo: string }) => elemento.tipo === 'LAJE')).toHaveLength(1);
-    expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0].viga.areaInfluenciaLaje).toBeNull();
+    expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
+      request.viga.areaInfluenciaLaje)).toEqual([12, 12, 12, 12]);
     app.selecionarParedeLivre(2);
     expect(app.resultadoAnalise()).toEqual(app.analisesConjunto()[2].resultado);
     expect(app.configuracaoAnalisada()).toEqual(app.analisesConjunto()[2].configuracao);
