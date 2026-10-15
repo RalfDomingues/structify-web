@@ -201,6 +201,8 @@ describe('FachadaPreviewComponent', () => {
     const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
     const parede = new THREE.Mesh();
     editor.gestoParedeAdicional = { parede, comprimento: 4, altura: 3,
+      dados: { id: 2, eixo: 'Z', inicioX: 0, fimX: 4, inicioZ: -2, fimZ: -2,
+        espessura: .14, sentido: 1 },
       inicioX: 4, inicioY: 3, inversaInicial: new THREE.Matrix4(),
       plano: new THREE.Plane(), larguraNova: 4, alturaNova: 3 };
     vi.spyOn(editor, 'intersectarPlanoGestoParedeAdicional')
@@ -212,6 +214,27 @@ describe('FachadaPreviewComponent', () => {
     editor.pointerUp({ button: 0, pointerId: 1 } as PointerEvent);
     expect(emitir).toHaveBeenCalledWith({ alvo: 'PAREDE', indice: null,
       largura: 5, altura: 3.5 });
+  });
+
+  it('permite ocultar a laje no editor 3D sem mudar os dados do modelo', async () => {
+    const fixture = criarComponente();
+    const modelo = fixture.componentInstance.modelo();
+    fixture.componentRef.setInput('modelo', { ...modelo, lajeConfigurada: true });
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    editor.lajeMalha = new THREE.Mesh();
+    const botao = fixture.nativeElement.querySelector('[aria-label="Ocultar laje na vista 3D"]') as HTMLButtonElement;
+    expect(botao).not.toBeNull();
+    botao.click();
+    fixture.detectChanges();
+    expect(editor.lajeVisivel()).toBe(false);
+    expect(editor.lajeMalha.visible).toBe(false);
+    expect(fixture.componentInstance.modelo().lajeConfigurada).toBe(true);
+    (fixture.nativeElement.querySelector('[aria-label="Mostrar laje na vista 3D"]') as HTMLButtonElement).click();
+    expect(editor.lajeMalha.visible).toBe(true);
   });
 
   it('aproveita o pilar da parede principal no encontro sem duplicar o apoio', async () => {
@@ -233,6 +256,33 @@ describe('FachadaPreviewComponent', () => {
       filho.userData['acao']?.tipo === 'PILAR') as THREE.Mesh[];
     expect(pilares).toHaveLength(1);
     expect((pilares[0].material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x596970);
+  });
+
+  it('fecha o recorte da divisória no pilar intermediário da fachada em encontro T', async () => {
+    const fixture = criarComponente();
+    const modelo = fixture.componentInstance.modelo();
+    fixture.componentRef.setInput('modelo', { ...modelo,
+      comprimentoParede: 8,
+      pilares: [{ indice: 1, estilo: { left: '48.4375%', width: '3.125%' } }] });
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const divisoria = { id: 5, eixo: 'X' as const,
+      inicioX: 4, inicioZ: 0, fimX: 4, fimZ: -6, baseY: 0,
+      altura: 2.8, espessura: 0.09, sentido: -1 as const,
+      valores: { codigoMaterial: 'BLOCO_CERAMICO',
+        pilar: { incluir: true, menorDimensao: 25, unidadeMenorDimensao: 'cm' } }, aberturas: [] };
+    const fundos = { ...divisoria, id: 2, eixo: 'Z' as const,
+      inicioX: 8, inicioZ: -6, fimX: 0, fimZ: -6, sentido: -1 as const };
+    editor.prepararPilaresCompartilhados([fundos, divisoria]);
+    const config = editor.configuracoesPilaresAdicionais.get(5);
+    expect(config.compartilhados.has(0)).toBe(true);
+    expect(config.compartilhados.has(1)).toBe(true);
+    expect(config.faixas[0].inicio).toBeCloseTo(-0.125);
+    expect(config.faixas[0].fim).toBeCloseTo(0.125);
+    expect(config.faixas[1].inicio).toBeCloseTo(5.875);
+    expect(config.faixas[1].fim).toBeCloseTo(6.125);
   });
 
   it('arrasta a abertura secundária e envia sua nova posição ao formulário', async () => {

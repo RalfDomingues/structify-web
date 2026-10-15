@@ -6,6 +6,7 @@ import {
   effect,
   input,
   output,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -55,7 +56,26 @@ import type { CenaAnalise, ElementoCena, GeometriaEspacialCena } from '../modelo
     </div>
     <div class="controles-3d" aria-label="Controles da vista 3D">
       <span>Arraste para orbitar · Shift + arraste para mover · roda para zoom</span>
-      <button type="button" (click)="redefinirEnquadramento()">Reenquadrar</button>
+      <div class="acoes-3d">
+        @if (temLaje()) {
+          <button type="button" (click)="alternarLaje()"
+            [attr.aria-label]="lajeVisivel() ? 'Ocultar laje' : 'Mostrar laje'"
+            [attr.aria-pressed]="lajeVisivel()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              @if (lajeVisivel()) {
+                <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              } @else {
+                <path d="M2 12s3.6-6 10-6c2.1 0 3.9.6 5.3 1.5M22 12s-3.6 6-10 6c-2.1 0-3.9-.6-5.3-1.5" />
+                <path d="m3 3 18 18" />
+              }
+            </svg>
+            {{ lajeVisivel() ? 'Ocultar laje' : 'Mostrar laje' }}
+          </button>
+        }
+        <button type="button" (click)="redefinirEnquadramento()">Reenquadrar</button>
+      </div>
     </div>`,
   styles: [
     `
@@ -135,12 +155,20 @@ import type { CenaAnalise, ElementoCena, GeometriaEspacialCena } from '../modelo
         font-size: 0.78rem;
       }
       .controles-3d button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
         border: 1px solid #aab9b3;
         border-radius: 0.4rem;
         background: white;
         padding: 0.4rem 0.7rem;
         color: #173c35;
         cursor: pointer;
+      }
+      .acoes-3d {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
       }
       @media (max-width: 800px) {
         .palco-3d {
@@ -166,12 +194,17 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
   private pontoInicial: { x: number; y: number } | null = null;
   private cameraConfigurada = false;
   private readonly malhasSelecionaveis: THREE.Object3D[] = [];
+  private readonly malhasLaje: THREE.Object3D[] = [];
   private grupoParedeAtual?: THREE.Group;
+  protected readonly lajeVisivel = signal(true);
   protected falhaRenderizacao = false;
   protected elementosEspaciais(): ElementoCena[] {
     return this.cena().elementos.filter(
       (elemento) => !!elemento.geometriaEspacial && valida(elemento.geometriaEspacial),
     ).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR', { numeric: true, sensitivity: 'base' }));
+  }
+  protected temLaje(): boolean {
+    return this.cena().elementos.some(elemento => elemento.tipo === 'LAJE');
   }
   private readonly reconstruir = effect(() => {
     this.cena();
@@ -238,13 +271,22 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       -((evento.clientY - retangulo.top) / retangulo.height) * 2 + 1,
     );
     this.raycaster.setFromCamera(this.ponteiro, this.camera);
-    const intersecao = this.raycaster.intersectObjects(this.malhasSelecionaveis, false)[0];
+    const intersecao = this.raycaster.intersectObjects(
+      this.malhasSelecionaveis.filter(malha => malha.visible), false,
+    )[0];
     const id = intersecao?.object.userData['elementoCenaId'] as string | undefined;
     if (id) this.selecionarElemento.emit(id);
   }
 
   protected redefinirEnquadramento(): void {
     this.posicionarCamera();
+    this.renderizar();
+  }
+
+  protected alternarLaje(): void {
+    const visivel = !this.lajeVisivel();
+    this.lajeVisivel.set(visivel);
+    for (const malha of this.malhasLaje) malha.visible = visivel;
     this.renderizar();
   }
 
@@ -261,6 +303,7 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       });
     }
     this.malhasSelecionaveis.length = 0;
+    this.malhasLaje.length = 0;
     if (!this.scene.children.some((objeto) => objeto.userData['fixo'])) {
       const luzAmbiente = new THREE.HemisphereLight(0xffffff, 0x64736c, 2);
       luzAmbiente.userData['fixo'] = true;
@@ -485,6 +528,10 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
     malha.userData['corBase'] = corBase;
     this.adicionarObjeto(malha);
     this.malhasSelecionaveis.push(malha);
+    if (elemento.tipo === 'LAJE') {
+      malha.visible = this.lajeVisivel();
+      this.malhasLaje.push(malha);
+    }
   }
 
   private adicionarObjeto(objeto: THREE.Object3D): void {

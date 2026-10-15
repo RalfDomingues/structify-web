@@ -24,6 +24,7 @@ import { secaoPilarNaPlanta } from '../../exploracao/modelo-cena/recortes-laje';
 import { criarGeometriaLajeRecortada } from '../../exploracao/modelo-cena/geometria-laje';
 import { AFASTAMENTO_OPERACIONAL_ABERTURAS } from '../geometria-aberturas/geometria-aberturas';
 import { converterParaMetros } from '../../../shared/unidades/comprimento';
+import { encaixarExtremidadeParede, encaixarOrigemParede } from './encaixe-paredes';
 import {
   arrastouComBotaoDireito,
   moverAbertura3d,
@@ -94,6 +95,23 @@ type MenuContexto3d =
         (click)="iniciarAdicionarParede()">
         Adicionar parede
       </button>
+      @if (modelo().lajeConfigurada) {
+        <button type="button" [attr.aria-pressed]="lajeVisivel()"
+          [attr.aria-label]="lajeVisivel() ? 'Ocultar laje na vista 3D' : 'Mostrar laje na vista 3D'"
+          (click)="alternarLaje()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            @if (lajeVisivel()) {
+              <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
+              <circle cx="12" cy="12" r="3" />
+            } @else {
+              <path d="M2 12s3.6-6 10-6c2.1 0 3.9.6 5.3 1.5M22 12s-3.6 6-10 6c-2.1 0-3.9-.6-5.3-1.5" />
+              <path d="m3 3 18 18" />
+            }
+          </svg>
+          {{ lajeVisivel() ? 'Ocultar laje' : 'Mostrar laje' }}
+        </button>
+      }
       @if (inicioParede()) {
         <button type="button" class="confirmar-parede" (click)="confirmarParedePosicionada()">
           Confirmar parede
@@ -118,8 +136,8 @@ type MenuContexto3d =
       <span
         >Arraste portas e janelas para mover. Use a alça no canto da parede ou da abertura para redimensionar. Arraste o
         fundo para orbitar; botão direito na parede para inserir; Shift + arraste para mover a
-        vista; roda para zoom. Clique em uma abertura no desenho para movê-la com as setas ou
-        excluí-la com Delete.</span
+        vista; roda para zoom. A ponta da parede encaixa quando chega perto de outra.
+        Clique em uma abertura no desenho para movê-la com as setas ou excluí-la com Delete.</span
       >
     </div>
     @if (adicionandoParede()) {
@@ -132,6 +150,9 @@ type MenuContexto3d =
     }
     @if (avisoPosicionamento()) {
       <p class="orientacao-parede" role="status">{{ avisoPosicionamento() }}</p>
+    }
+    @if (encaixeAtivo()) {
+      <p class="orientacao-parede encaixe" role="status">Alinhado à {{ encaixeAtivo() }}.</p>
     }
     <div
       class="palco"
@@ -231,6 +252,9 @@ type MenuContexto3d =
         background: #f8faf9;
       }
       button {
+        display: inline-flex;
+        align-items: center;
+        gap: .3rem;
         padding: 0.5rem 0.75rem;
         border: 1px solid #d0dad5;
         border-radius: 0.45rem;
@@ -276,6 +300,7 @@ type MenuContexto3d =
       }
       .barra-editor .confirmar-parede { background: #246b4a; color: #fff; }
       .orientacao-parede { margin: 0 0 .6rem; padding: .55rem .7rem; border-radius: .45rem; background: #fff6d8; color: #6c5200; font-size: .82rem; }
+      .orientacao-parede.encaixe { background: #e4f6ee; color: #145d40; }
       .orientacao-parede input { width: 4.5rem; margin: 0 .4rem; }
       .palco {
         position: relative;
@@ -431,6 +456,8 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   protected readonly paredeSelecionada = signal<ParedeAdicionalProjeto | null>(null);
   protected readonly aberturaSelecionada = signal<number | null>(null);
   protected readonly arrastando = signal(false);
+  protected readonly lajeVisivel = signal(true);
+  protected readonly encaixeAtivo = signal('');
   protected readonly menuContexto = signal<MenuContexto3d | null>(null);
   protected falha = false;
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -458,6 +485,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     profundidadeFace: number;
     sobreParedeOriginal: boolean } | null = null;
   private grupoModelo?: THREE.Group;
+  private lajeMalha?: THREE.Mesh;
   private paredeMalha?: THREE.Mesh;
   private geometriaTemporariaPendente = false;
   private gesto: {
@@ -479,6 +507,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     alteracao: { centro: number; base: number } | null;
     dimensoes: { largura: number; altura: number } | null } | null = null;
   private gestoParedeAdicional: { parede: THREE.Mesh; comprimento: number; altura: number;
+    dados: ParedeAdicionalProjeto;
     inicioX: number; inicioY: number; inversaInicial: THREE.Matrix4; plano: THREE.Plane;
     larguraNova: number; alturaNova: number } | null = null;
   private botaoDireitoInicio: { x: number; y: number } | null = null;
@@ -505,6 +534,11 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   protected escolherFerramenta(tipo: TipoAbertura): void {
     this.cancelarAdicaoParede();
     this.ferramenta.set(this.ferramenta() === tipo ? null : tipo);
+  }
+  protected alternarLaje(): void {
+    this.lajeVisivel.update(visivel => !visivel);
+    if (this.lajeMalha) this.lajeMalha.visible = this.lajeVisivel();
+    this.renderizar();
   }
   protected iniciarAdicionarParede(): void {
     this.avisoPosicionamento.set('');
@@ -782,7 +816,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       this.paredeSelecionada.set(dados);
       this.aplicarSelecaoParedes();
       this.selecionarParede.emit(acao.id);
-      this.gestoParedeAdicional = { parede, comprimento, altura: dados.altura,
+      this.gestoParedeAdicional = { parede, dados, comprimento, altura: dados.altura,
         inicioX: ponto.x, inicioY: ponto.y, inversaInicial, plano,
         larguraNova: comprimento, alturaNova: dados.altura };
       event.preventDefault();
@@ -924,6 +958,12 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       const ponto = this.intersectarPlanoGestoParedeAdicional(event, g.plano, g.inversaInicial);
       if (!ponto) return;
       g.larguraNova = Math.max(.5, g.comprimento + ponto.x - g.inicioX);
+      const encaixe = encaixarExtremidadeParede(g.dados, g.larguraNova,
+        { comprimento: this.modelo().comprimentoParede, espessura: this.modelo().espessuraMetros },
+        this.paredesAdicionais());
+      if (encaixe) g.larguraNova = encaixe.comprimento;
+      this.encaixeAtivo.set(encaixe ? encaixe.alvo === 'principal'
+        ? 'parede principal' : `parede ${encaixe.alvo}` : '');
       g.alturaNova = Math.max(.5, g.altura + ponto.y - g.inicioY);
       g.parede.scale.set(g.larguraNova / g.comprimento, g.alturaNova / g.altura, 1);
       this.renderizar();
@@ -1002,6 +1042,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     if (this.gestoParedeAdicional) {
       const g = this.gestoParedeAdicional;
       this.gestoParedeAdicional = null;
+      this.encaixeAtivo.set('');
       this.arrastando.set(false);
       if (this.controls) this.controls.enabled = true;
       if (this.renderer?.domElement.hasPointerCapture(event.pointerId))
@@ -1189,6 +1230,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   }
   private cancelarGestoParedeAdicional(): void {
     if (!this.gestoParedeAdicional) return;
+    this.encaixeAtivo.set('');
     this.gestoParedeAdicional.parede.scale.set(1, 1, 1);
     this.gestoParedeAdicional = null;
     this.arrastando.set(false);
@@ -1337,11 +1379,19 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     return ponto;
   }
   private limitarNaFace(valor: number, gesto: NonNullable<typeof this.gestoParede>): number {
-    if (gesto.sobreParedeOriginal) return posicionarRetanguloForaDasReservas(
-      this.centralizarNoPilarEstreito(this.ajustarCentimetro(valor), gesto.espessura, gesto.pilares),
-      gesto.espessura, gesto.limiteMin, gesto.limiteMax, gesto.reservas) ?? gesto.inicio.x;
-    return limitarRetanguloNaFace(this.ajustarGrade(valor),
-      gesto.espessura, gesto.limiteMin, gesto.limiteMax);
+    const encaixe = encaixarOrigemParede(valor, gesto.eixo,
+      gesto.eixo === 'X' ? gesto.inicio.x : gesto.inicio.z, this.paredesAdicionais());
+    const candidato = encaixe?.valor ?? (gesto.sobreParedeOriginal
+      ? this.ajustarCentimetro(valor) : this.ajustarGrade(valor));
+    const limitado = gesto.sobreParedeOriginal
+      ? posicionarRetanguloForaDasReservas(
+        this.centralizarNoPilarEstreito(candidato, gesto.espessura, gesto.pilares),
+        gesto.espessura, gesto.limiteMin, gesto.limiteMax, gesto.reservas)
+          ?? (gesto.eixo === 'X' ? gesto.inicio.z : gesto.inicio.x)
+      : limitarRetanguloNaFace(candidato, gesto.espessura, gesto.limiteMin, gesto.limiteMax);
+    this.encaixeAtivo.set(encaixe && Math.abs(limitado - encaixe.valor) < 0.001
+      ? `parede ${encaixe.alvo}` : '');
+    return limitado;
   }
   private centralizarNoPilarEstreito(valor: number, espessura: number,
     pilares: { inicio: number; fim: number }[]): number {
@@ -1398,6 +1448,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     const gesto = this.gestoParede;
     if (!gesto) return;
     this.gestoParede = null;
+    this.encaixeAtivo.set('');
     this.inicioParede.set(false);
     this.adicionandoParede.set(false);
     this.arrastandoPreviaParede = false;
@@ -1426,6 +1477,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   private ajustarCentimetro(valor: number): number { return Math.round(valor * 100) / 100; }
   private cancelarAdicaoParede(): void {
     this.avisoPosicionamento.set('');
+    this.encaixeAtivo.set('');
     this.adicionandoParede.set(false);
     this.inicioParede.set(false);
     this.arrastandoPreviaParede = false;
@@ -1695,6 +1747,49 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         this.encontrosPilares.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2,
           base: Math.max(a.base, b.base), altura: Math.min(a.base + a.altura, b.base + b.altura) - Math.max(a.base, b.base),
           secao });
+      }
+    }
+
+    // Encontro em T: a ponta da divisória deve ser recortada pela metade da
+    // seção do pilar já presente no meio da outra parede, não pela seção inteira.
+    const pilaresInternos: Array<{ id: number | null; plano: PilarNoPlano; secao: number }> = [
+      ...this.faixasPilaresPrincipais.flatMap(faixa => faixa.inicio > 0.015
+        && faixa.fim < modelo.comprimentoParede - 0.015 ? [{ id: null,
+          plano: pilarNoPlano({ x: faixa.inicio, y: 0, z: -Math.max(modelo.espessuraMetros,
+            faixa.fim - faixa.inicio) / 2, comprimento: faixa.fim - faixa.inicio,
+            altura: modelo.alturaParede,
+            profundidade: Math.max(modelo.espessuraMetros, faixa.fim - faixa.inicio),
+            esquematica: false }),
+          secao: faixa.fim - faixa.inicio }] : []),
+      ...adicionais.flatMap(({ parede }) => {
+        const configuracao = this.configuracoesPilaresAdicionais.get(parede.id)!;
+        const comprimento = parede.eixo === 'X'
+          ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX);
+        return configuracao.faixas.flatMap(faixa => faixa.inicio > 0.015
+          && faixa.fim < comprimento - 0.015 ? [{ id: parede.id,
+            plano: this.posicaoPilarAdicional(parede, faixa), secao: faixa.fim - faixa.inicio }] : []);
+      }),
+    ];
+    for (const { parede } of adicionais) {
+      const configuracao = this.configuracoesPilaresAdicionais.get(parede.id)!;
+      const comprimento = parede.eixo === 'X'
+        ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX);
+      for (const lado of ['INICIO', 'FIM'] as const) {
+        const indice = configuracao.faixas.findIndex(faixa => lado === 'INICIO'
+          ? faixa.inicio <= 0.015 : faixa.fim >= comprimento - 0.015);
+        if (indice < 0 || configuracao.compartilhados.has(indice)) continue;
+        const faixa = configuracao.faixas[indice];
+        const plano = this.posicaoPilarAdicional(parede, faixa);
+        const encontroX = lado === 'INICIO' ? parede.inicioX : parede.fimX;
+        const encontroZ = lado === 'INICIO' ? parede.inicioZ : parede.fimZ;
+        const encontro = pilaresInternos.find(item => item.id !== parede.id
+          && Math.hypot(item.plano.x - encontroX, item.plano.z - encontroZ) <= 0.015
+          && pilaresCoincidentes(item.plano, plano));
+        if (!encontro) continue;
+        const secao = Math.max(encontro.secao, faixa.fim - faixa.inicio, parede.espessura);
+        const inicio = lado === 'INICIO' ? -secao / 2 : comprimento - secao / 2;
+        configuracao.faixas[indice] = { inicio, fim: inicio + secao };
+        configuracao.compartilhados.add(indice);
       }
     }
   }
@@ -1970,6 +2065,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       this.grupoModelo.add(mesh);
       this.objetosInterativos.push(mesh);
     }
+    this.lajeMalha = undefined;
     if (m.lajeConfigurada) {
       const ep = Math.max(0.03, m.espessuraLajeMetros),
         depth = Math.max(0.1, m.profundidadeLajeMetros);
@@ -1981,6 +2077,8 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       );
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      mesh.visible = this.lajeVisivel();
+      this.lajeMalha = mesh;
       this.grupoModelo.add(mesh);
     }
     const alca = this.criarAlca(L, H, frente, { tipo: 'REDIMENSIONAR_PAREDE' });
