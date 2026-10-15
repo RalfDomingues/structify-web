@@ -45,6 +45,7 @@ import { ProjetosEditor, type ConteudoProjeto } from './features/analise/persist
 import { validarSnapshotProjeto } from './features/analise/persistencia/validar-snapshot-projeto';
 import { EditorAberturas } from './features/analise/geometria-aberturas/editor-aberturas';
 import { criarCasaRetangular, atualizarParedeCasa } from './features/analise/casa/modelo-casa';
+import { detectarMalhaApoiosLaje } from './features/analise/casa/apoios-laje-casa';
 import type { ParedeAdicionalProjeto } from './core/api/perfis-locais.service';
 import { rebasearParedesAposPromocao } from './features/analise/fachada-preview/geometria-parede-adicional';
 
@@ -147,6 +148,8 @@ export class App implements OnInit {
       espessura: principal.espessuraLaje, altura: principal.altura,
       espessuraParede: principal.espessura,
       madeira: !!principalAnalise?.resultado.casaAraucaria,
+      malhaApoios: detectarMalhaApoiosLaje(principal.comprimento, principal.larguraLaje,
+        this.paredesAdicionais(), !!principalAnalise?.resultado.casaAraucaria),
       resultado: this.resultadoLajeConjunto() };
   });
   protected readonly cenaAnalise = computed(() => {
@@ -730,12 +733,34 @@ export class App implements OnInit {
       const principalRequest = requisicoes.find(item => item.id === null)!.request;
       const haLaje = principalRequest.viga?.areaInfluenciaLaje != null
         || principalRequest.estruturaMadeira?.pisoSuperior != null;
+      const malhaApoios = haLaje ? detectarMalhaApoiosLaje(
+        requisicoes[0].configuracao.comprimento,
+        requisicoes[0].configuracao.larguraLaje ?? 0,
+        this.paredesAdicionais(), principalRequest.codigoMaterial === 'TABUA_E_MATA_JUNTA') : null;
+      if (haLaje && !malhaApoios) {
+        this.enviandoAnalise.set(false);
+        this.mensagemAnalise.set('A laje do conjunto exige contorno fechado e linhas de apoio internas contínuas. Revise as paredes antes de analisar.');
+        return;
+      }
+      const referenciaRequest = malhaApoios && principalRequest.viga
+        ? { ...principalRequest,
+          posicoesApoiosIntermediarios: malhaApoios.apoiosIntermediariosPorParede.get(null),
+          viga: { ...principalRequest.viga, vaoLaje: malhaApoios.vaoMaximo } }
+        : principalRequest;
       const referenciaLaje: Observable<AnaliseGeometricaResponse | null> = haLaje
-        ? this.analiseGeometricaService.analisar(principalRequest) : of(null);
+        ? this.analiseGeometricaService.analisar(referenciaRequest) : of(null);
       referenciaLaje.pipe(switchMap(resultadoLaje => {
         const requestsDistribuidos = requisicoes.map(item => resultadoLaje
-          ? distribuirCargaDaLaje(item.request, principalRequest, resultadoLaje, requisicoes.length)
-          : item.request);
+          ? distribuirCargaDaLaje(item.request, referenciaRequest, resultadoLaje, requisicoes.length,
+            malhaApoios && principalRequest.codigoMaterial !== 'TABUA_E_MATA_JUNTA'
+              ? malhaApoios.areasPorParede.get(item.id) ?? 0
+              : malhaApoios ? malhaApoios.idsPerimetro.has(item.id)
+                ? (resultadoLaje.casaAraucaria?.pisoSuperior?.area ?? 0) / 4 : 0
+                : undefined)
+          : item.request).map((requestParede, indice) => malhaApoios && requestParede.viga
+            ? { ...requestParede, posicoesApoiosIntermediarios:
+              malhaApoios.apoiosIntermediariosPorParede.get(requisicoes[indice].id) }
+            : requestParede);
         return forkJoin(requestsDistribuidos.map(requestParede =>
           this.analiseGeometricaService.analisar(requestParede))).pipe(
           map(resultados => ({ resultadoLaje, resultados, requestsDistribuidos })));
@@ -752,6 +777,9 @@ export class App implements OnInit {
             return;
           }
           const analises = requisicoes.map((item, indice) => ({ id: item.id, rotulo: item.rotulo,
+            funcao: malhaApoios && principalRequest.codigoMaterial !== 'TABUA_E_MATA_JUNTA'
+              && !malhaApoios.areasPorParede.has(item.id) && !item.request.viga && !item.request.pilar
+              ? 'VEDACAO' as const : 'APOIO' as const,
             configuracao: item.configuracao, resultado: resultados[indice] }));
           this.analisesConjunto.set(analises);
           this.resultadoLajeConjunto.set(resultadoLaje);
@@ -967,11 +995,18 @@ export class App implements OnInit {
       ? selecionado! : (this.materiais()[0]?.codigo ?? 'BLOCO_CERAMICO');
     this.casa.set(null);
     this.carregarCenarioDemonstracao();
-    this.formularioDimensoes.controls.viga.patchValue(criarCenarioCasa3d(codigoMaterial).valores.viga);
+    const cenarioCasa = criarCenarioCasa3d(codigoMaterial);
+    this.formularioDimensoes.controls.viga.patchValue(cenarioCasa.valores.viga);
+    this.formularioDimensoes.controls.pilar.patchValue(cenarioCasa.valores.pilar);
+    this.aberturas.clear();
+    cenarioCasa.aberturas.forEach((abertura, indice) => {
+      this.adicionarAbertura(abertura.tipo);
+      this.aberturas.at(indice).patchValue({ ...abertura, quantidade: 1 });
+    });
     this.paredesAdicionais.set(criarParedesCasaDemonstracao(codigoMaterial));
     this.paredeLivreAtivaId.set(null);
     this.alteracoesNaoSalvas.set(true);
-    this.mensagemAnalise.set('Casa 3D de exemplo carregada. Analise o conjunto e salve o projeto.');
+    this.mensagemAnalise.set('Casa de exemplo com sala, cozinha, dois quartos e banheiro carregada. Analise o conjunto e salve o projeto.');
   }
 
   protected visualizacaoParedeValida(): boolean {

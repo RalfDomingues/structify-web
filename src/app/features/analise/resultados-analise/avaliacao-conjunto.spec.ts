@@ -42,4 +42,64 @@ describe('avaliação global localizada', () => {
     expect(resultado.secoes[1].impedimentos).toEqual([{
       texto: 'Porta 1 sobre o pilar central', elementoId: '2:porta-1' }]);
   });
+
+  it('consolida a falha da laje no elemento compartilhado sem apagar falhas das vigas', () => {
+    const resultadoParede = { avaliacaoConfiguracao: {
+      estado: 'CONFIGURACAO_INADEQUADA',
+      impedimentos: [`Laje do painel 1 não atende: solicitação 47,25 kN > limite resistente 6,74 kN.`,
+        `Viga do painel 1 não atende: solicitação 67,76 kN > limite resistente 45,68 kN.`],
+      ressalvas: [], criteriosAtendidos: [],
+    } };
+    const analises = [
+      { id: null, rotulo: 'Parede principal', resultado: resultadoParede },
+      { id: 1, rotulo: 'Parede 1', resultado: resultadoParede },
+    ] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [
+      { id: 'principal:viga-1', tipo: 'VIGA', resultados: [] },
+      { id: 'principal:laje', tipo: 'LAJE', resultados: [
+        { rotulo: 'Carga solicitante', valor: '47,25 kN' },
+        { rotulo: 'Limite resistente', valor: '6,74 kN', estadoVerificacao: 'NAO_ATENDIDO' },
+      ] },
+      { id: '1:painel-1', tipo: 'PAREDE', resultados: [] },
+      { id: '1:viga-1', tipo: 'VIGA', resultados: [] },
+      { id: '1:laje', tipo: 'LAJE', resultados: [
+        { rotulo: 'Carga solicitante', valor: '47,25 kN' },
+        { rotulo: 'Limite resistente', valor: '6,74 kN', estadoVerificacao: 'NAO_ATENDIDO' },
+      ] },
+      { id: 'laje-compartilhada', tipo: 'LAJE', rotulo: 'Laje compartilhada', resultados: [
+        { rotulo: 'Carga solicitante', valor: '47,25 kN' },
+        { rotulo: 'Limite resistente', valor: '6,74 kN', estadoVerificacao: 'NAO_ATENDIDO' },
+      ] },
+    ] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+    expect(avaliacao.secoes[0].impedimentos).toHaveLength(2);
+    expect(avaliacao.secoes[1].impedimentos).toEqual([{
+      texto: 'Viga do painel 1 não atende: solicitação 67,76 kN > limite resistente 45,68 kN.',
+      elementoId: '1:painel-1',
+    }]);
+    expect(avaliacao.secoes[1].estado).toBe('CONFIGURACAO_INADEQUADA');
+  });
+
+  it('classifica divisória sem apoio como vedação e preserva ressalva das vigas superiores', () => {
+    const analises = [
+      { id: null, rotulo: 'Parede principal', funcao: 'APOIO', resultado: {
+        avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE', impedimentos: [],
+          ressalvas: [], criteriosAtendidos: [] } } },
+      { id: 6, rotulo: 'Parede 6', funcao: 'VEDACAO', resultado: {
+        avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COM_RESSALVAS', impedimentos: [],
+          ressalvas: ['A análise não inclui vigas e pilares pré-dimensionados.'],
+          criteriosAtendidos: [] } } },
+    ] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [
+      { id: 'principal:parede', tipo: 'PAREDE', resultados: [] },
+      { id: '6:parede', tipo: 'PAREDE', resultados: [] },
+      { id: 'laje-compartilhada', tipo: 'LAJE', resultados: [] },
+      { id: 'viga-topo-1', tipo: 'VIGA', resultados: [] },
+    ] } as unknown as CenaAnalise;
+    const avaliacao = avaliarConjunto(analises, cena);
+    expect(avaliacao.secoes[1]).toMatchObject({ vedacao: true,
+      estado: 'CONFIGURACAO_COERENTE', ressalvas: [] });
+    expect(avaliacao.secoes[0].estado).toBe('CONFIGURACAO_COM_RESSALVAS');
+  });
 });

@@ -7,6 +7,7 @@ import type { ValoresFormularioAnalise } from './formulario-analise';
 export interface AnaliseParedeConjunto {
   id: number | null;
   rotulo: string;
+  funcao?: 'APOIO' | 'VEDACAO';
   configuracao: ConfiguracaoAnalisada;
   resultado: AnaliseGeometricaResponse;
 }
@@ -32,18 +33,22 @@ export function semDistribuirCargaDaLaje(request: AnaliseGeometricaRequest): Ana
   };
 }
 
-/** Hipótese do exemplo de casa: cada uma das quatro paredes recebe um quarto da carga. */
+/** Transfere somente a área tributária declarada para o apoio desta parede. */
 export function distribuirCargaDaLaje(
   request: AnaliseGeometricaRequest, principal: AnaliseGeometricaRequest,
   resultadoLaje: AnaliseGeometricaResponse, numeroParedes: number,
+  areaTributaria?: number,
 ): AnaliseGeometricaRequest {
-  if (numeroParedes !== 4 || request.codigoMaterial !== principal.codigoMaterial) {
+  const areaTotal = principal.viga?.areaInfluenciaLaje
+    ?? resultadoLaje.casaAraucaria?.pisoSuperior?.area ?? 0;
+  const area = areaTributaria ?? (numeroParedes === 4 ? areaTotal / 4 : 0);
+  if (!(area > 0) || request.codigoMaterial !== principal.codigoMaterial) {
     return semDistribuirCargaDaLaje(request);
   }
   if (principal.viga?.areaInfluenciaLaje != null && request.viga) {
     return { ...request, viga: { ...request.viga,
       cargaLajePorArea: principal.viga.cargaLajePorArea,
-      areaInfluenciaLaje: principal.viga.areaInfluenciaLaje / 4,
+      areaInfluenciaLaje: area,
       vaoLaje: principal.viga.vaoLaje, espessuraLaje: principal.viga.espessuraLaje,
       tipoUsoLaje: principal.viga.tipoUsoLaje,
       sobrecargaPersonalizadaLaje: principal.viga.sobrecargaPersonalizadaLaje } };
@@ -53,8 +58,8 @@ export function distribuirCargaDaLaje(
     const pesoBarrotes = piso.barrotes.reduce((total, barrote) => total
       + barrote.solicitacao.cargaLinearPesoProprio * barrote.solicitacao.vao, 0);
     return { ...request, estruturaMadeira: { ...request.estruturaMadeira, pisoSuperior: null,
-      cargaPisoCompartilhadoPermanente: (piso.pesoAssoalhoPorArea * piso.area + pesoBarrotes) / 4,
-      cargaPisoCompartilhadoVariavel: piso.sobrecargaUsoPorArea * piso.area / 4 } };
+      cargaPisoCompartilhadoPermanente: (piso.pesoAssoalhoPorArea * piso.area + pesoBarrotes) * area / areaTotal,
+      cargaPisoCompartilhadoVariavel: piso.sobrecargaUsoPorArea * area } };
   }
   return semDistribuirCargaDaLaje(request);
 }

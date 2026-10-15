@@ -537,18 +537,55 @@ describe('App', () => {
     const app = fixture.componentInstance as any;
     app.carregarModelo3dDemonstracao();
     expect(app.criarSnapshotAtual().schemaVersion).toBe(3);
-    expect(app.paredesAdicionais()).toHaveLength(3);
+    expect(app.paredesAdicionais()).toHaveLength(6);
     expect(app.formularioDimensoes.controls.viga.controls.larguraLaje.value).toBe(6);
+    expect(app.mensagemConflitoAberturas()).toBe('');
     app.analisarParede();
-    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(5);
-    expect(app.analisesConjunto()).toHaveLength(4);
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(8);
+    expect(app.analisesConjunto()).toHaveLength(7);
     expect(app.lajeCompartilhada()).toMatchObject({ comprimento: 8, profundidade: 6 });
+    expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0].viga.vaoLaje).toBe(3);
     expect(app.cenaAnalise().elementos.filter((elemento: { tipo: string }) => elemento.tipo === 'LAJE')).toHaveLength(1);
     expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
-      request.viga.areaInfluenciaLaje)).toEqual([12, 12, 12, 12]);
+      request.viga?.areaInfluenciaLaje)).toEqual([7.5, 4.5, 7.5, 4.5, 15, 9, undefined]);
+    expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
+      request.posicoesApoiosIntermediarios)).toEqual([[4], [3], [4], [3], [2, 4, 6], [3], undefined]);
     app.selecionarParedeLivre(2);
     expect(app.resultadoAnalise()).toEqual(app.analisesConjunto()[2].resultado);
     expect(app.configuracaoAnalisada()).toEqual(app.analisesConjunto()[2].configuracao);
+  });
+
+  it('bloqueia a análise da laje quando falta uma linha estrutural de apoio', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.carregarModelo3dDemonstracao();
+    app.paredesAdicionais.set(app.paredesAdicionais().filter((parede: { id: number }) => parede.id !== 5));
+    analiseGeometricaServiceMock.analisar.mockClear();
+
+    app.analisarParede();
+
+    expect(analiseGeometricaServiceMock.analisar).not.toHaveBeenCalled();
+    expect(app.mensagemAnalise()).toContain('contorno fechado e linhas de apoio internas');
+  });
+
+  it('analisa uma casa tipo estúdio fechada sem exigir divisórias internas', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance as any;
+    app.carregarModelo3dDemonstracao();
+    app.paredesAdicionais.set(app.paredesAdicionais().filter((parede: { id: number }) => parede.id <= 3));
+    analiseGeometricaServiceMock.analisar.mockClear();
+
+    app.analisarParede();
+
+    expect(app.mensagemAnalise()).toBe('');
+    expect(app.analisesConjunto()).toHaveLength(4);
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(5);
+    expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
+      request.viga?.areaInfluenciaLaje)).toEqual([15, 9, 15, 9]);
   });
 
   it('persiste o novo comprimento e a altura após redimensionar uma parede secundária no 3D', async () => {

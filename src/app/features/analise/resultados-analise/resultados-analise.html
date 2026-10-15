@@ -29,7 +29,14 @@
       @if (analisesConjunto().length > 0) {
         <section class="resumo-conjunto" aria-labelledby="titulo-conjunto">
           <p class="rotulo">Modelo 3D</p><h3 id="titulo-conjunto">Resultados de {{ analisesConjunto().length }} paredes</h3>
-          <p class="texto-apoio">As áreas somam as análises de cada parede. No exemplo de quatro paredes, cada lado recebe um quarto da carga do piso compartilhado; suas vigas e apoios são calculados com essa parcela. Os pilares coincidentes são representados uma vez, com os resultados de cada parede identificados separadamente.</p>
+          <p class="texto-apoio">As áreas somam as análises de cada parede. As cargas do piso são atribuídas apenas aos apoios identificados; divisórias sem função estrutural ficam fora dessa divisão. Os pilares coincidentes são representados uma vez, mas suas reações ainda não são agregadas para uma verificação única.</p>
+          @if (lajeCompartilhada()?.malhaApoios; as malha) {
+            @if (malha.tipo === 'GRADE_INTERNA') {
+              <p class="texto-apoio">Contorno fechado com duas linhas internas de apoio: a laje é dividida em quatro panos. Os apoios nos encontros ficam nas paredes.</p>
+            } @else {
+              <p class="texto-apoio">Planta aberta: a laje tem um pano apoiado no contorno, sem exigir divisórias internas.</p>
+            }
+          }
           <div class="grade-indicadores">
             <article><span>Área bruta total</span><strong>{{ exibirNumero(resumoConjunto().areaBruta) }} m²</strong></article>
             <article><span>Área líquida total</span><strong>{{ exibirNumero(resumoConjunto().areaLiquida) }} m²</strong></article>
@@ -52,7 +59,8 @@
                   [class.avaliacao-parede-coerente]="secao.estado === 'CONFIGURACAO_COERENTE'"
                   [class.avaliacao-parede-ressalvas]="secao.estado === 'CONFIGURACAO_COM_RESSALVAS'"
                   [class.avaliacao-parede-erro]="secao.estado === 'CONFIGURACAO_INADEQUADA'">
-                  <h4>{{ secao.rotulo }} · {{ secao.estado === 'CONFIGURACAO_INADEQUADA' ? 'precisa de correção' : secao.estado === 'CONFIGURACAO_COM_RESSALVAS' ? 'com ressalvas' : 'coerente' }}</h4>
+                  <h4>{{ secao.rotulo }} · {{ secao.vedacao && secao.estado === 'CONFIGURACAO_COERENTE' ? 'vedação' : secao.estado === 'CONFIGURACAO_INADEQUADA' ? 'precisa de correção' : secao.estado === 'CONFIGURACAO_COM_RESSALVAS' ? 'com ressalvas' : 'coerente' }}</h4>
+                  @if (secao.vedacao) { <p>Divisória sem função de apoio da laje; não possui viga ou pilar estrutural nesta análise.</p> }
                   @if (secao.impedimentos.length) {
                     <strong>O que precisa ser corrigido</strong>
                     <ul>@for (motivo of secao.impedimentos; track motivo.texto) {
@@ -129,7 +137,10 @@
           {{ exibirNumero(laje.comprimento * laje.profundidade) }} m² e
           {{ exibirNumero(laje.comprimento * laje.profundidade * laje.espessura) }} m³ geométricos brutos.
           O volume geométrico aparece uma vez e ainda não desconta os recortes nos apoios.
-          @if (cargaLajeDistribuida()) { A carga foi dividida igualmente entre as quatro paredes; o consumo calculado pela API aparece nos materiais do conjunto. }
+          @if (cargaLajeDistribuida()) {
+            @if (laje.malhaApoios && !laje.madeira) { A carga foi distribuída por áreas tributárias entre os apoios identificados do {{ laje.malhaApoios.tipo === 'PERIMETRO' ? 'contorno' : 'contorno e das duas linhas internas' }}. As vigas superiores e suas ligações ainda exigem verificação própria. }
+            @else { O piso de madeira conserva a distribuição preliminar entre as quatro paredes externas; barrotes, frechais e apoios internos ainda exigem verificação. }
+          }
           @else { A carga desta laje ainda não foi distribuída entre as paredes. }</p>
       }
 

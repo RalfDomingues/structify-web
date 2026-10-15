@@ -15,6 +15,21 @@ describe('resumo do conjunto', () => {
     expect(distribuida.viga).toMatchObject({ areaInfluenciaLaje: 12,
       vaoLaje: 6, espessuraLaje: .1, cargaLajePorArea: 4 });
   });
+  it('distribui áreas tributárias a seis apoios e não entrega carga à divisória', () => {
+    const principal = { comprimento: 8, altura: 2.8, espessura: .09,
+      codigoMaterial: 'BLOCO_CERAMICO', aberturas: [],
+      viga: { largura: .3, fck: 25, cargaLajePorArea: 5, areaInfluenciaLaje: 48,
+        vaoLaje: 3, espessuraLaje: .15, tipoUsoLaje: 'RESIDENCIAL_GERAL',
+        sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null } };
+    const areas = [7.5, 4.5, 7.5, 4.5, 15, 9, 0];
+    const distribuidas = areas.map(area => distribuirCargaDaLaje(principal, principal,
+      {} as AnaliseGeometricaResponse, 7, area));
+    expect(distribuidas.map(item => item.viga?.areaInfluenciaLaje))
+      .toEqual([7.5, 4.5, 7.5, 4.5, 15, 9, null]);
+    expect(distribuidas[6].viga?.cargaLajePorArea).toBeNull();
+    expect(distribuidas.slice(0, 6).every(item => item.viga?.vaoLaje === 3)).toBe(true);
+    expect(areas.reduce((soma, area) => soma + area, 0)).toBe(48);
+  });
   it('divide as ações de piso de madeira mantendo só uma referência completa', () => {
     const request = { comprimento: 8, altura: 2.8, espessura: .1,
       codigoMaterial: 'TABUA_E_MATA_JUNTA', aberturas: [], viga: null,

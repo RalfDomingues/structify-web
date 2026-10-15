@@ -30,14 +30,19 @@ describe('cenarios do formulario', () => {
   });
 
   it.each(['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'])(
-    'deve criar casa 3D completa para %s com a laje apenas na principal', codigo => {
+    'deve criar casa 3D com cinco cômodos e laje apenas na principal para %s', codigo => {
       const paredes = criarParedesCasaDemonstracao(codigo);
-      expect(paredes).toHaveLength(3);
+      expect(paredes).toHaveLength(6);
       expect(paredes.map(parede => [parede.inicioX, parede.inicioZ, parede.fimX, parede.fimZ]))
-        .toEqual([[8, 0, 8, -6], [8, -6, 0, -6], [0, -6, 0, 0]]);
+        .toEqual([[8, 0, 8, -6], [8, -6, 0, -6], [0, -6, 0, 0],
+          [0, -3, 8, -3], [4, 0, 4, -6], [6, -3, 6, -6]]);
       expect(paredes.every(parede => parede.valores?.['codigoMaterial'] === codigo
-        && (parede.valores?.['viga'] as Record<string, unknown>)['larguraLaje'] === null
-        && (parede.aberturas?.length ?? 0) > 0)).toBe(true);
+        && (parede.valores?.['viga'] as Record<string, unknown>)['larguraLaje'] === null)).toBe(true);
+      expect(paredes[3].aberturas?.map(abertura => abertura['tipo']))
+        .toEqual(['PORTA', 'PORTA', 'PORTA']);
+      expect(paredes[4].aberturas?.map(abertura => abertura['tipo'])).toEqual(['PORTA']);
+      expect(paredes[5].aberturas).toEqual([]);
+      expect((paredes[5].valores?.['pilar'] as Record<string, unknown>)['incluir']).toBe(false);
     });
 
   it.each(['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'])(
@@ -48,9 +53,11 @@ describe('cenarios do formulario', () => {
       expect(criarParedesCasaDemonstracao(codigo).every(parede =>
         (parede.valores?.['viga'] as Record<string, unknown>)['larguraLaje'] === null)).toBe(true);
       if (codigo !== 'TABUA_E_MATA_JUNTA') {
-        expect(cenario.valores.viga.largura).toBe(19);
-        expect(criarParedesCasaDemonstracao(codigo).every(parede =>
-          (parede.valores?.['viga'] as Record<string, unknown>)['largura'] === 19)).toBe(true);
+        expect(cenario.valores.viga.largura).toBe(35);
+        expect(cenario.valores.viga.espessuraLaje).toBe(15);
+        expect(criarParedesCasaDemonstracao(codigo).slice(0, 5).map(parede =>
+          (parede.valores?.['viga'] as Record<string, unknown>)['largura']))
+          .toEqual([30, 35, 30, 60, 60]);
       }
     });
 

@@ -6,6 +6,7 @@ export interface AnaliseGeometricaRequest {
   aberturas: AberturaRequest[];
   viga: VigaRequest | null;
   pilar?: PilarRequest | null;
+	posicoesApoiosIntermediarios?: number[];
 	estruturaMadeira?: EstruturaMadeiraRequest | null;
 }
 

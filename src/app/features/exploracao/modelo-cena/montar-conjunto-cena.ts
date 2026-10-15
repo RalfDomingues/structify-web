@@ -9,6 +9,7 @@ import { criarResultadoCena } from './criar-resultado-cena';
 import type { CenaAnalise, ElementoCena } from './modelo-cena';
 import { deduplicarPilaresCena, pilarNoPlano } from './pilares-compartilhados';
 import { secaoPilarNaPlanta } from './recortes-laje';
+import type { MalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
 
 export interface LajeCompartilhada {
   comprimento: number;
@@ -17,6 +18,7 @@ export interface LajeCompartilhada {
   altura: number;
   espessuraParede: number;
   madeira: boolean;
+  malhaApoios?: MalhaApoiosLaje | null;
   resultado?: AnaliseGeometricaResponse | null;
 }
 
@@ -69,6 +71,48 @@ export function montarConjuntoCena(
     // O assoalho de madeira repousa sobre os frechais, como na cena da parede
     // individual. A laje de concreto conserva a posição anterior na parede.
     const basePiso = laje.madeira ? laje.altura : laje.altura - laje.espessura;
+    if (laje.malhaApoios && !laje.madeira) {
+      const alturaViga = 0.4;
+      const linhas: Array<{ nome: string; x: number; z: number; comprimento: number; eixo: 'X' | 'Z' }> = [
+        { nome: 'frente', x: 0, z: 0, comprimento: laje.comprimento, eixo: 'Z' },
+        { nome: 'fundos', x: 0, z: -laje.profundidade,
+          comprimento: laje.comprimento, eixo: 'Z' },
+        { nome: 'esquerda', x: 0, z: -laje.profundidade,
+          comprimento: laje.profundidade, eixo: 'X' },
+        { nome: 'direita', x: laje.comprimento, z: -laje.profundidade,
+          comprimento: laje.profundidade, eixo: 'X' },
+      ];
+      if (laje.malhaApoios.eixoVerticalX !== null && laje.malhaApoios.eixoHorizontalZ !== null) {
+        linhas.push({ nome: 'divisória longitudinal', x: laje.malhaApoios.eixoVerticalX,
+          z: -laje.profundidade, comprimento: laje.profundidade, eixo: 'X' },
+          { nome: 'divisória transversal', x: 0, z: laje.malhaApoios.eixoHorizontalZ,
+            comprimento: laje.comprimento, eixo: 'Z' });
+      }
+      for (const [indice, linha] of linhas.entries()) {
+        const larguraViga = indice >= 4 ? 0.6 : 0.35;
+        const id = `viga-topo-${indice + 1}`;
+        elementos.push({ id, tipo: 'VIGA', rotulo: `Viga de apoio da laje · ${linha.nome}`,
+          posicao: { x: 8, y: 9 + indice * 4, largura: 84, altura: 3 },
+          geometriaEspacial: linha.eixo === 'Z'
+            ? { x: linha.x, y: basePiso - alturaViga, z: linha.z - larguraViga / 2,
+              comprimento: linha.comprimento, altura: alturaViga,
+              profundidade: larguraViga, esquematica: true }
+            : { x: linha.x - larguraViga / 2, y: basePiso - alturaViga, z: linha.z,
+              comprimento: larguraViga, altura: alturaViga,
+              profundidade: linha.comprimento, esquematica: true },
+          resultados: [criarResultadoCena('Apoio proposto',
+            `${formatarNumeroResultado(linha.comprimento)} m · seção ilustrativa ${formatarNumeroResultado(larguraViga)} × 0,40 m`,
+            'GEOMETRIA', 'NAO_VERIFICADO', 'Linha de apoio alinhada a parede da planta.',
+            laje.malhaApoios.tipo === 'PERIMETRO'
+              ? 'Laje de um pano apoiada no contorno fechado.'
+              : 'A laje é dividida em quatro panos pelas duas linhas internas.',
+            'Hipótese geométrica da casa demonstrativa; NBR 6118:2023, 14.7.6.1.',
+            'A viga superior, suas ligações e os apoios verticais ainda precisam de verificação própria.')],
+        });
+        vinculos.push({ origemId: 'laje-compartilhada', destinoId: id,
+          rotulo: 'apoio geométrico proposto, reação ainda não verificada' });
+      }
+    }
     if (laje.madeira) {
       // A mesma modulação geométrica da análise de piso de madeira: barrotes 8 × 20 cm,
       // com faixas de até 0,50 m. As reações continuam fora da análise do conjunto.
@@ -163,6 +207,22 @@ export function montarConjuntoCena(
       ...pisoCompartilhado.resultados.filter(resultado => resultado.rotulo === 'Área compartilhada'
         || (laje.madeira && resultado.rotulo === 'Volume geométrico bruto')),
     ];
+    if (laje.malhaApoios && !laje.madeira) pisoCompartilhado.resultados.push(criarResultadoCena(
+      'Panos e vão de referência',
+      `${laje.malhaApoios.panos.length} panos · vão máximo ${formatarNumeroResultado(laje.malhaApoios.vaoMaximo)} m`,
+      'GEOMETRIA', 'NAO_SE_APLICA', laje.malhaApoios.tipo === 'PERIMETRO'
+        ? 'Contorno fechado sem divisórias estruturais internas.'
+        : 'Divisórias estruturais completas em cruz e contorno fechado.',
+      'Cada pano usa o menor vão entre vigas, e a faixa da API usa o maior desses vãos.',
+      'Modelo geométrico do exemplo 3D; NBR 6118:2023, 14.7.6.1.',
+      'A faixa unidirecional verifica apenas flexão simples. Continuidade, cortante, flecha e ligações não foram verificados.'));
+    if (laje.malhaApoios && laje.malhaApoios.maiorDesvioEncontro > 0.01)
+      pisoCompartilhado.resultados.push(criarResultadoCena('Desalinhamento dos encontros',
+        `${formatarNumeroResultado(laje.malhaApoios.maiorDesvioEncontro)} m`,
+        'GEOMETRIA', 'NAO_VERIFICADO', 'Paredes quase alinhadas foram reconhecidas para permitir a análise preliminar.',
+        'Maior distância entre extremidade desenhada e encontro ideal do contorno.',
+        'Geometria do projeto informado.',
+        'A proximidade não constitui ligação física; use a atração no editor para fechar o encontro.'));
     if (laje.madeira && cenaReferencia) {
       for (const barrote of elementos.filter(elemento => elemento.id.startsWith('barrote-compartilhado-'))) {
         const indice = Number(barrote.id.split('-').at(-1));

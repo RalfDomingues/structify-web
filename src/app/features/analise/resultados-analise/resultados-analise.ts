@@ -35,7 +35,8 @@ export class ResultadosAnaliseComponent {
   protected readonly resumoConjunto = computed(() => resumirConjunto(this.analisesConjunto()));
   protected readonly cargaLajeDistribuida = computed(() => {
     const analises = this.analisesConjunto();
-    return analises.length === 4 && !!this.resultadoLajeConjunto()
+    return (analises.length === 4 || !!this.lajeCompartilhada()?.malhaApoios)
+      && !!this.resultadoLajeConjunto()
       && analises.every(analise => analise.configuracao.material === analises[0].configuracao.material);
   });
   protected readonly consolidacaoConjunto = computed(() =>
