@@ -59,14 +59,15 @@ export function alinharProfundidadeParedeNaLaje(
     ? comprimentoAlvo : null;
 }
 
-/** Alinha a origem de uma parede criada sobre uma face transversal à borda distante da laje. */
+/** Encosta a face externa da parede dos fundos à borda distante da laje. */
 export function alinharOrigemParedeNaLaje(
-  valorZ: number, coordenadaX: number,
+  valorZ: number, coordenadaX: number, espessuraParede: number,
   laje: { inicioX: number; fimX: number; inicioZ: number },
   tolerancia = 0.22,
 ): number | null {
+  const eixoAlvo = laje.inicioZ + espessuraParede / 2;
   return coordenadaX >= laje.inicioX && coordenadaX <= laje.fimX
-    && Math.abs(valorZ - laje.inicioZ) <= tolerancia ? laje.inicioZ : null;
+    && Math.abs(valorZ - eixoAlvo) <= tolerancia ? eixoAlvo : null;
 }
 
 /** Alinha a ponta de paredes paralelas mesmo antes de elas serem ligadas por outra parede. */
@@ -109,20 +110,32 @@ export function alinharExtremidadeProjetada(
 export function alinharComprimentoParedePrincipal(
   comprimento: number, outras: ParedeAdicionalProjeto[], tolerancia = 0.22,
 ): number | null {
+  return encaixarComprimentoParedePrincipal(comprimento, outras, tolerancia)?.alvo ?? null;
+}
+
+export function encaixarComprimentoParedePrincipal(
+  comprimento: number, outras: ParedeAdicionalProjeto[], tolerancia = 0.22,
+): { comprimento: number; alvo: number } | null {
   const candidata = outras.flatMap(parede => parede.eixo === 'X'
     ? [{ coordenada: parede.inicioX, id: parede.id }]
     : [{ coordenada: parede.inicioX, id: parede.id }, { coordenada: parede.fimX, id: parede.id }])
     .filter(item => Math.abs(item.coordenada - comprimento) <= tolerancia)
     .sort((a, b) => Math.abs(a.coordenada - comprimento) - Math.abs(b.coordenada - comprimento))[0];
-  return candidata?.id ?? null;
+  return candidata ? { comprimento: candidata.coordenada, alvo: candidata.id } : null;
 }
 
 export function alinharAlturaParedePrincipal(
   altura: number, outras: ParedeAdicionalProjeto[], tolerancia = 0.22,
 ): number | null {
+  return encaixarAlturaParedePrincipal(altura, outras, tolerancia)?.alvo ?? null;
+}
+
+export function encaixarAlturaParedePrincipal(
+  altura: number, outras: ParedeAdicionalProjeto[], tolerancia = 0.22,
+): { altura: number; alvo: number } | null {
   const candidata = outras.filter(parede => Math.abs(parede.baseY + parede.altura - altura) <= tolerancia)
     .sort((a, b) => Math.abs(a.baseY + a.altura - altura) - Math.abs(b.baseY + b.altura - altura))[0];
-  return candidata?.id ?? null;
+  return candidata ? { altura: candidata.baseY + candidata.altura, alvo: candidata.id } : null;
 }
 
 /** Ajusta a ponta móvel à face de outra parede quando ela entra na zona de atração. */

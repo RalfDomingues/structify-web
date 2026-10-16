@@ -2,7 +2,9 @@ import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.ser
 import { alinharAlturaParedePrincipal, alinharComprimentoParedePrincipal,
   alinharExtremidadeParalela, alinharExtremidadeProjetada, alinharOrigemProjetada,
   alinharOrigemParedeNaLaje, alinharProfundidadeParedeNaLaje,
-  encaixarAlturaParedeNaLaje, encaixarExtremidadeParede, encaixarOrigemParede } from './encaixe-paredes';
+  encaixarAlturaParedeNaLaje, encaixarAlturaParedePrincipal,
+  encaixarComprimentoParedePrincipal, encaixarExtremidadeParede,
+  encaixarOrigemParede } from './encaixe-paredes';
 
 function parede(id: number, eixo: 'X' | 'Z', inicioX: number, inicioZ: number,
   fimX: number, fimZ: number): ParedeAdicionalProjeto {
@@ -77,9 +79,10 @@ describe('encaixe de paredes no editor', () => {
 
   it('alinha a origem da parede dos fundos à borda distante da laje', () => {
     const laje = { inicioX: -0.045, fimX: 4.513, inicioZ: -1.955 };
-    expect(alinharOrigemParedeNaLaje(-1.82, 0.048, laje)).toBeCloseTo(-1.955);
-    expect(alinharOrigemParedeNaLaje(-1.6, 0.048, laje)).toBeNull();
-    expect(alinharOrigemParedeNaLaje(-1.82, 5, laje)).toBeNull();
+    expect(alinharOrigemParedeNaLaje(-1.82, 0.048, 0.09, laje)).toBeCloseTo(-1.91);
+    expect(alinharOrigemParedeNaLaje(-1.6, 0.048, 0.09, laje)).toBeNull();
+    expect(alinharOrigemParedeNaLaje(-1.82, 5, 0.09, laje)).toBeNull();
+    expect(alinharOrigemParedeNaLaje(-1.82, 0.048, 0.2, laje)).toBeCloseTo(-1.855);
   });
 
   it('encaixa a parede 2 à face da parede 3 no snapshot v18', () => {
@@ -120,5 +123,15 @@ describe('encaixe de paredes no editor', () => {
     expect(alinharAlturaParedePrincipal(2.364, [lateral])).toBe(1);
     expect(alinharComprimentoParedePrincipal(3.9, [lateral])).toBeNull();
     expect(alinharAlturaParedePrincipal(2, [lateral])).toBeNull();
+  });
+
+  it('encaixa comprimento e topo da parede principal somente ao soltar perto de outra parede', () => {
+    const lateral = { ...parede(1, 'X', 4.35, 0, 4.35, -2), altura: 2.38 };
+    expect(encaixarComprimentoParedePrincipal(4.468, [lateral]))
+      .toEqual({ comprimento: 4.35, alvo: 1 });
+    expect(encaixarAlturaParedePrincipal(2.364, [lateral]))
+      .toEqual({ altura: 2.38, alvo: 1 });
+    expect(encaixarComprimentoParedePrincipal(3.9, [lateral])).toBeNull();
+    expect(encaixarAlturaParedePrincipal(2, [lateral])).toBeNull();
   });
 });

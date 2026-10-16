@@ -259,8 +259,66 @@ describe('FachadaPreviewComponent', () => {
     const gesto = { eixo: 'X', inicio: new THREE.Vector3(0.048, 0, -1.82),
       espessura: 0.09, limiteMin: -2.2, limiteMax: -0.045,
       sobreParedeOriginal: false, reservas: [], pilares: [] };
-    expect(editor.limitarNaFace(-1.82, gesto)).toBeCloseTo(-1.955);
+    expect(editor.limitarNaFace(-1.82, gesto)).toBeCloseTo(-1.82);
     expect(editor.encaixeAtivo()).toContain('borda da laje');
+    expect(editor.limitarNaFace(-1.82, gesto, true)).toBeCloseTo(-1.91);
+  });
+
+  it('aplica os alinhamentos da parede principal apenas quando o arraste termina', async () => {
+    const fixture = criarComponente();
+    fixture.componentRef.setInput('paredesAdicionais', [{ id: 1, eixo: 'X',
+      inicioX: 4.35, fimX: 4.35, inicioZ: 0, fimZ: -2,
+      baseY: 0, altura: 2.38, espessura: 0.09, sentido: -1 }]);
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const emitir = vi.spyOn(editor.alterarDimensoes, 'emit');
+    const controles = editor.controls;
+    const renderizador = editor.renderer;
+    editor.controls = { enabled: false };
+    editor.renderer = { domElement: { hasPointerCapture: () => false } };
+    editor.gesto = { alteracao: { tipo: 'DIMENSOES', alvo: 'PAREDE', indice: null,
+      largura: 4.468, altura: 2.364 } };
+
+    expect(emitir).not.toHaveBeenCalled();
+    editor.pointerUp({ button: 0, pointerId: 1 } as PointerEvent);
+    expect(emitir).toHaveBeenCalledWith({ alvo: 'PAREDE', indice: null,
+      largura: 4.35, altura: 2.38 });
+    editor.controls = controles;
+    editor.renderer = renderizador;
+  });
+
+  it('permite corrigir explicitamente o topo da parede 3 da v18 sem alterar sua largura', async () => {
+    const fixture = criarComponente();
+    const modelo = fixture.componentInstance.modelo();
+    fixture.componentRef.setInput('modelo', { ...modelo, alturaParede: 2.364,
+      lajeConfigurada: true });
+    fixture.componentRef.setInput('paredesAdicionais', [{ id: 3, eixo: 'Z',
+      inicioX: 4.301, fimX: 0.03, inicioZ: -1.955, fimZ: -1.955,
+      baseY: 0, altura: 2.339, espessura: 0.09, sentido: -1 }]);
+    fixture.componentRef.setInput('paredeAtivaId', 3);
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const emitir = vi.spyOn(editor.alterarDimensoes, 'emit');
+    const botao = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button')]
+      .find(item => item.textContent?.includes('Alinhar topo à laje'));
+    expect(botao).toBeDefined();
+    expect(emitir).not.toHaveBeenCalled();
+
+    botao!.click();
+
+    expect(emitir).toHaveBeenCalledWith({ alvo: 'PAREDE', indice: null,
+      largura: 4.271, altura: 2.364 });
+
+    fixture.componentRef.setInput('paredesAdicionais', [{ id: 3, eixo: 'Z',
+      inicioX: 4.301, fimX: 0.03, inicioZ: -1.955, fimZ: -1.955,
+      baseY: 0, altura: 1.8, espessura: 0.09, sentido: -1 }]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Alinhar topo à laje');
   });
 
   it('permite ocultar a laje no editor 3D sem mudar os dados do modelo', async () => {

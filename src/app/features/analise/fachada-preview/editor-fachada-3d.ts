@@ -27,7 +27,9 @@ import { converterParaMetros } from '../../../shared/unidades/comprimento';
 import { alinharAlturaParedePrincipal, alinharComprimentoParedePrincipal,
   alinharExtremidadeParalela, alinharExtremidadeProjetada, alinharOrigemProjetada,
   alinharOrigemParedeNaLaje, alinharProfundidadeParedeNaLaje,
-  encaixarAlturaParedeNaLaje, encaixarExtremidadeParede, encaixarOrigemParede } from './encaixe-paredes';
+  encaixarAlturaParedeNaLaje, encaixarAlturaParedePrincipal,
+  encaixarComprimentoParedePrincipal, encaixarExtremidadeParede,
+  encaixarOrigemParede } from './encaixe-paredes';
 import {
   arrastouComBotaoDireito,
   moverAbertura3d,
@@ -127,6 +129,11 @@ type MenuContexto3d =
         <button type="button" (click)="desfazerUltimaParede()">Desfazer última parede</button>
       }
       @if (paredeSelecionada()) {
+        @if (alturaAlvoParedeSelecionada() !== null) {
+          <button type="button" (click)="alinharParedeSelecionadaNaLaje()">
+            Alinhar topo à laje
+          </button>
+        }
         <button type="button" class="excluir" (click)="excluirParedeSelecionada()">Excluir parede selecionada</button>
       } @else if (!paredesAdicionais().length && !adicionandoParede()) {
         <button type="button" class="excluir" (click)="excluirParedePrincipal.emit()">Excluir parede</button>
@@ -573,6 +580,21 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     if (this.paredeSelecionada()?.id === this.paredesAdicionais().at(-1)?.id)
       this.paredeSelecionada.set(null);
     this.atualizarParedes(this.paredesAdicionais().slice(0, -1));
+  }
+  protected alturaAlvoParedeSelecionada(): number | null {
+    const parede = this.paredeSelecionada();
+    if (!parede || !this.modelo().lajeConfigurada) return null;
+    const altura = encaixarAlturaParedeNaLaje(parede.altura, parede.baseY,
+      this.modelo().alturaParede);
+    return altura !== null && Math.abs(altura - parede.altura) > 0.001 ? altura : null;
+  }
+  protected alinharParedeSelecionadaNaLaje(): void {
+    const parede = this.paredeSelecionada();
+    const altura = this.alturaAlvoParedeSelecionada();
+    if (!parede || altura === null) return;
+    const comprimento = parede.eixo === 'X'
+      ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX);
+    this.alterarDimensoes.emit({ alvo: 'PAREDE', indice: null, largura: comprimento, altura });
   }
   protected excluirParedeSelecionada(): void {
     const id = this.paredeSelecionada()?.id;
@@ -1110,7 +1132,14 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       return;
     }
     if (this.gesto) {
-      const alteracao = this.gesto.alteracao;
+      let alteracao = this.gesto.alteracao;
+      if (alteracao?.tipo === 'DIMENSOES' && alteracao.alvo === 'PAREDE') {
+        const paredes = this.paredesAdicionais();
+        const comprimento = encaixarComprimentoParedePrincipal(alteracao.largura, paredes);
+        const altura = encaixarAlturaParedePrincipal(alteracao.altura, paredes);
+        alteracao = { ...alteracao, largura: comprimento?.comprimento ?? alteracao.largura,
+          altura: altura?.altura ?? alteracao.altura };
+      }
       this.gesto = null;
       this.encaixeAtivo.set('');
       this.alturaReferenciaAtiva.set('');
@@ -1433,29 +1462,34 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     }
     return ponto;
   }
-  private limitarNaFace(valor: number, gesto: NonNullable<typeof this.gestoParede>): number {
+  private limitarNaFace(valor: number, gesto: NonNullable<typeof this.gestoParede>,
+    aplicarEncaixe = false): number {
     const modelo = this.modelo();
     const espessura = Math.max(0.08, modelo.espessuraMetros);
     const profundidade = Math.max(0.1, modelo.profundidadeLajeMetros);
     const laje = modelo.lajeConfigurada && gesto.eixo === 'X'
-      ? alinharOrigemParedeNaLaje(valor, gesto.inicio.x, {
+      ? alinharOrigemParedeNaLaje(valor, gesto.inicio.x, gesto.espessura, {
         inicioX: -espessura / 2, fimX: modelo.comprimentoParede + espessura / 2,
         inicioZ: espessura / 2 - profundidade,
       }) : null;
     const encaixe = encaixarOrigemParede(valor, gesto.eixo,
       gesto.eixo === 'X' ? gesto.inicio.x : gesto.inicio.z, this.paredesAdicionais())
       ?? alinharOrigemProjetada(valor, gesto.eixo, this.paredesAdicionais());
-    const candidato = laje ?? encaixe?.valor ?? (gesto.sobreParedeOriginal
-      ? this.ajustarCentimetro(valor) : this.ajustarGrade(valor));
-    const limitado = gesto.sobreParedeOriginal
+    const limitar = (candidato: number) => gesto.sobreParedeOriginal
       ? posicionarRetanguloForaDasReservas(
         this.centralizarNoPilarEstreito(candidato, gesto.espessura, gesto.pilares),
         gesto.espessura, gesto.limiteMin, gesto.limiteMax, gesto.reservas)
           ?? (gesto.eixo === 'X' ? gesto.inicio.z : gesto.inicio.x)
       : limitarRetanguloNaFace(candidato, gesto.espessura, gesto.limiteMin, gesto.limiteMax);
-    this.encaixeAtivo.set(laje !== null && Math.abs(limitado - laje) < 0.001
+    const alvo = laje ?? encaixe?.valor;
+    const candidatoLivre = aplicarEncaixe
+      ? gesto.sobreParedeOriginal ? this.ajustarCentimetro(valor) : this.ajustarGrade(valor)
+      : valor;
+    const limitado = limitar(aplicarEncaixe && alvo != null ? alvo : candidatoLivre);
+    const alvoAcessivel = alvo != null && Math.abs(limitar(alvo) - alvo) < 0.001;
+    this.encaixeAtivo.set(laje !== null && alvoAcessivel
       ? 'Origem alinhada à borda da laje.'
-      : encaixe && Math.abs(limitado - encaixe.valor) < 0.001
+      : encaixe && alvoAcessivel
         ? `Origem alinhada à parede ${encaixe.alvo}.` : '');
     return limitado;
   }
@@ -1513,6 +1547,10 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   protected confirmarParedePosicionada(): void {
     const gesto = this.gestoParede;
     if (!gesto) return;
+    const coordenada = gesto.eixo === 'X' ? gesto.inicio.z : gesto.inicio.x;
+    const origemEncaixada = this.limitarNaFace(coordenada, gesto, true);
+    if (gesto.eixo === 'X') gesto.inicio.z = origemEncaixada;
+    else gesto.inicio.x = origemEncaixada;
     this.gestoParede = null;
     this.encaixeAtivo.set('');
     this.inicioParede.set(false);
