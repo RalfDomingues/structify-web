@@ -244,7 +244,7 @@ describe('App', () => {
     expect(painel?.textContent).toContain(avaliacao.titulo);
     expect(painel?.textContent).toContain(avaliacao.resumo);
     if (avaliacao.impedimentos.length > 0) {
-      expect(painel?.textContent).toContain('O que precisa ser corrigido');
+      expect(painel?.textContent).toContain('Itens para correção ou revisão');
       expect(painel?.textContent).toContain(avaliacao.impedimentos[0]);
     }
   });
@@ -555,7 +555,7 @@ describe('App', () => {
     expect(app.configuracaoAnalisada()).toEqual(app.analisesConjunto()[2].configuracao);
   });
 
-  it('bloqueia a análise da laje quando falta uma linha estrutural de apoio', async () => {
+  it('preserva o pedido HTTP para diagnóstico quando falta uma linha estrutural de apoio', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -566,7 +566,11 @@ describe('App', () => {
 
     app.analisarParede();
 
-    expect(analiseGeometricaServiceMock.analisar).not.toHaveBeenCalled();
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(1);
+    expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0]).toMatchObject({
+      comprimento: 8, viga: { areaInfluenciaLaje: 48, vaoLaje: 6 },
+    });
+    expect(app.analisesConjunto()).toHaveLength(0);
     expect(app.mensagemAnalise()).toContain('contorno fechado e linhas de apoio internas');
   });
 

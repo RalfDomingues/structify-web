@@ -21,6 +21,19 @@ export interface MalhaApoiosLaje {
 const tolerancia = 0.20;
 const igual = (a: number, b: number) => Math.abs(a - b) <= tolerancia;
 const entre = (valor: number, a: number, b: number) => valor > a + tolerancia && valor < b - tolerancia;
+type RetanguloParede = { minX: number; maxX: number; minZ: number; maxZ: number };
+const facesParede = (parede: ParedeAdicionalProjeto): RetanguloParede => parede.eixo === 'X'
+  ? { minX: parede.inicioX - parede.espessura / 2,
+      maxX: parede.inicioX + parede.espessura / 2,
+      minZ: Math.min(parede.inicioZ, parede.fimZ),
+      maxZ: Math.max(parede.inicioZ, parede.fimZ) }
+  : { minX: Math.min(parede.inicioX, parede.fimX),
+      maxX: Math.max(parede.inicioX, parede.fimX),
+      minZ: parede.inicioZ - parede.espessura / 2,
+      maxZ: parede.inicioZ + parede.espessura / 2 };
+const distanciaEntreFaces = (a: RetanguloParede, b: RetanguloParede): number =>
+  Math.hypot(Math.max(0, a.minX - b.maxX, b.minX - a.maxX),
+    Math.max(0, a.minZ - b.maxZ, b.minZ - a.maxZ));
 const estrutural = (parede: ParedeAdicionalProjeto, madeira: boolean) => {
   const pilar = parede.valores?.['pilar'] as Record<string, unknown> | undefined;
   const viga = parede.valores?.['viga'] as Record<string, unknown> | undefined;
@@ -29,7 +42,7 @@ const estrutural = (parede: ParedeAdicionalProjeto, madeira: boolean) => {
 
 /** Reconhece o contorno apoiado e, quando presentes, as duas linhas internas completas. */
 export function detectarMalhaApoiosLaje(largura: number, profundidade: number,
-  paredes: ParedeAdicionalProjeto[], madeira: boolean): MalhaApoiosLaje | null {
+  paredes: ParedeAdicionalProjeto[], madeira: boolean, espessuraPrincipal: number): MalhaApoiosLaje | null {
   if (!(largura > 0 && profundidade > 0)) return null;
   const apoio = paredes.filter(parede => estrutural(parede, madeira));
   const horizontal = apoio.filter(parede => parede.eixo === 'Z'
@@ -56,18 +69,19 @@ export function detectarMalhaApoiosLaje(largura: number, profundidade: number,
     ? [esquerda.id, direita.id] : [esquerda.id, meioVertical[0].id, direita.id];
   const horizontais = eixoHorizontalZ === null
     ? [null, fundos.id] : [null, meioHorizontal[0].id, fundos.id];
-  const desvios = [
-    Math.min(fundos.inicioX, fundos.fimX), Math.max(fundos.inicioX, fundos.fimX) - largura,
-    fundos.inicioZ + profundidade, esquerda.inicioX,
-    Math.max(esquerda.inicioZ, esquerda.fimZ), Math.min(esquerda.inicioZ, esquerda.fimZ) + profundidade,
-    direita.inicioX - largura, Math.max(direita.inicioZ, direita.fimZ),
-    Math.min(direita.inicioZ, direita.fimZ) + profundidade,
+  const frente: RetanguloParede = { minX: 0, maxX: largura,
+    minZ: -espessuraPrincipal / 2, maxZ: espessuraPrincipal / 2 };
+  const encontros: Array<[RetanguloParede, RetanguloParede]> = [
+    [frente, facesParede(esquerda)], [frente, facesParede(direita)],
+    [facesParede(fundos), facesParede(esquerda)],
+    [facesParede(fundos), facesParede(direita)],
   ];
-  if (tipo === 'GRADE_INTERNA') desvios.push(
-    Math.min(meioHorizontal[0].inicioX, meioHorizontal[0].fimX),
-    Math.max(meioHorizontal[0].inicioX, meioHorizontal[0].fimX) - largura,
-    Math.max(meioVertical[0].inicioZ, meioVertical[0].fimZ),
-    Math.min(meioVertical[0].inicioZ, meioVertical[0].fimZ) + profundidade,
+  if (tipo === 'GRADE_INTERNA') encontros.push(
+    [frente, facesParede(meioVertical[0])],
+    [facesParede(fundos), facesParede(meioVertical[0])],
+    [facesParede(esquerda), facesParede(meioHorizontal[0])],
+    [facesParede(direita), facesParede(meioHorizontal[0])],
+    [facesParede(meioVertical[0]), facesParede(meioHorizontal[0])],
   );
   const areasPorParede = new Map<number | null, number>([
     [null, 0], [fundos.id, 0], [esquerda.id, 0], [direita.id, 0],
@@ -108,7 +122,7 @@ export function detectarMalhaApoiosLaje(largura: number, profundidade: number,
     somar(horizontais[iz + 1], areaHorizontal);
   }
   return { tipo, largura, profundidade, eixoVerticalX, eixoHorizontalZ,
-    maiorDesvioEncontro: Math.max(...desvios.map(Math.abs)),
+    maiorDesvioEncontro: Math.max(...encontros.map(([a, b]) => distanciaEntreFaces(a, b))),
     vaoMaximo: Math.max(...panos.map(pano => Math.min(pano.largura, pano.profundidade))),
     areasPorParede, areasPorParedeMadeira,
     apoiosIntermediariosPorParede: tipo === 'PERIMETRO' ? new Map() : new Map([

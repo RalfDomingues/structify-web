@@ -152,7 +152,7 @@ export class App implements OnInit {
       espessuraParede: principal.espessura,
       madeira: !!principalAnalise?.resultado.casaAraucaria,
       malhaApoios: detectarMalhaApoiosLaje(principal.comprimento, principal.larguraLaje,
-        this.paredesAdicionais(), !!principalAnalise?.resultado.casaAraucaria),
+        this.paredesAdicionais(), !!principalAnalise?.resultado.casaAraucaria, principal.espessura),
       resultado: this.resultadoLajeConjunto(),
       solicitacoesVigasCompartilhadas: this.solicitacoesVigasCompartilhadas() };
   });
@@ -742,10 +742,14 @@ export class App implements OnInit {
       const malhaApoios = haLaje ? detectarMalhaApoiosLaje(
         requisicoes[0].configuracao.comprimento,
         requisicoes[0].configuracao.larguraLaje ?? 0,
-        this.paredesAdicionais(), principalRequest.codigoMaterial === 'TABUA_E_MATA_JUNTA') : null;
+        this.paredesAdicionais(), principalRequest.codigoMaterial === 'TABUA_E_MATA_JUNTA',
+        principalRequest.espessura) : null;
       if (haLaje && !malhaApoios) {
         this.enviandoAnalise.set(false);
         this.mensagemAnalise.set('A laje do conjunto exige contorno fechado e linhas de apoio internas contínuas. Revise as paredes antes de analisar.');
+        // A requisição de referência conserva a entrada inspecionável no DevTools,
+        // sem distribuir carga por uma malha de apoios que não foi reconhecida.
+        this.analiseGeometricaService.analisar(principalRequest).subscribe({ error: () => {} });
         return;
       }
       const referenciaRequest = malhaApoios ? {

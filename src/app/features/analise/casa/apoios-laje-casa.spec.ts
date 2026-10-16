@@ -4,7 +4,7 @@ import { detectarMalhaApoiosLaje } from './apoios-laje-casa';
 describe('apoios físicos da casa demonstrativa', () => {
   it('reconhece quatro panos e conserva a área tributária sem atribuir carga à divisória', () => {
     const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
-    const malha = detectarMalhaApoiosLaje(8, 6, paredes, false);
+    const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, .14);
     expect(malha).not.toBeNull();
     expect(malha?.panos.map(pano => [pano.largura, pano.profundidade, pano.area]))
       .toEqual([[4, 3, 12], [4, 3, 12], [4, 3, 12], [4, 3, 12]]);
@@ -15,7 +15,7 @@ describe('apoios físicos da casa demonstrativa', () => {
     });
     expect([...malha!.areasPorParede.values()].reduce((soma, area) => soma + area, 0)).toBe(48);
     expect(malha?.areasPorParede.has(6)).toBe(false);
-    const malhaMadeira = detectarMalhaApoiosLaje(8, 6, paredes, true);
+    const malhaMadeira = detectarMalhaApoiosLaje(8, 6, paredes, true, .14);
     expect(malhaMadeira?.panos.map(pano => pano.eixoBarrotes)).toEqual(['Z', 'Z', 'Z', 'Z']);
     expect([...malhaMadeira!.areasPorParedeMadeira.values()].reduce((soma, area) => soma + area, 0))
       .toBe(48);
@@ -27,14 +27,14 @@ describe('apoios físicos da casa demonstrativa', () => {
 
   it('aceita estúdio sem divisórias estruturais, mas recusa uma malha interna incompleta', () => {
     const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
-    const estudio = detectarMalhaApoiosLaje(8, 6, paredes.filter(parede => parede.id <= 3), false);
+    const estudio = detectarMalhaApoiosLaje(8, 6, paredes.filter(parede => parede.id <= 3), false, .14);
     expect(estudio?.tipo).toBe('PERIMETRO');
     expect(estudio?.panos.map(pano => pano.area)).toEqual([48]);
     expect([...estudio!.areasPorParede.values()].reduce((soma, area) => soma + area, 0)).toBe(48);
-    expect(detectarMalhaApoiosLaje(8, 6, paredes.filter(parede => parede.id !== 5), false))
+    expect(detectarMalhaApoiosLaje(8, 6, paredes.filter(parede => parede.id !== 5), false, .14))
       .toBeNull();
     expect(detectarMalhaApoiosLaje(8, 6, paredes.map(parede => parede.id === 4
-      ? { ...parede, fimX: 7.5 } : parede), false)).toBeNull();
+      ? { ...parede, fimX: 7.5 } : parede), false, .14)).toBeNull();
   });
 
   it('reconhece o contorno quase alinhado do arquivo teste-1-v18.json', () => {
@@ -47,10 +47,15 @@ describe('apoios físicos da casa demonstrativa', () => {
       { ...esquerda, inicioX: 0.04811375734356574, fimX: 0.04811375734356574,
         inicioZ: -0.045, fimZ: -2.129 },
     ];
-    const malha = detectarMalhaApoiosLaje(4.468, 2, paredes, false);
+    const malha = detectarMalhaApoiosLaje(4.468, 2, paredes, false, .09);
     expect(malha?.tipo).toBe('PERIMETRO');
+    expect(malha?.maiorDesvioEncontro).toBeCloseTo(0);
     expect(malha?.areasPorParede.get(null)).toBeCloseTo(3.468);
     expect([...malha!.areasPorParede.values()].reduce((soma, area) => soma + area, 0))
       .toBeCloseTo(8.936);
+    const comFresta = detectarMalhaApoiosLaje(4.468, 2, paredes.map(parede => parede.id === direita.id
+      ? { ...parede, inicioX: 4.446290230076702, fimX: 4.446290230076702 }
+      : parede), false, .09);
+    expect(comFresta?.maiorDesvioEncontro).toBeCloseTo(.10);
   });
 });
