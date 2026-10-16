@@ -11,7 +11,8 @@ import { formatarNumeroResultado } from '../../../shared/formatacao/numero-resul
 import { EstimativaMateriaisComponent } from './estimativa-materiais';
 import { AnaliseParedeConjunto, consolidarMateriaisConjunto, resumirConjunto } from '../formulario-analise/analise-conjunto';
 import type { LajeCompartilhada } from '../../exploracao/modelo-cena/montar-conjunto-cena';
-import { avaliarConjunto } from './avaliacao-conjunto';
+import { avaliarConjunto, somenteFalhasResistentes } from './avaliacao-conjunto';
+import type { SecaoAvaliacaoConjunto } from './avaliacao-conjunto';
 import { signal } from '@angular/core';
 
 @Component({
@@ -43,6 +44,16 @@ export class ResultadosAnaliseComponent {
     consolidarMateriaisConjunto(this.analisesConjunto(), this.resultadoLajeConjunto()));
   protected readonly avaliacaoConjunto = computed(() =>
     avaliarConjunto(this.analisesConjunto(), this.cena()));
+  protected somenteFalhasResistentes(impedimentos: string[]): boolean {
+    return somenteFalhasResistentes(impedimentos);
+  }
+  protected somenteFalhasResistentesNaSecao(secao: SecaoAvaliacaoConjunto): boolean {
+    return somenteFalhasResistentes(secao.impedimentos.map(impedimento => impedimento.texto));
+  }
+  protected somenteFalhasResistentesNoConjunto(secoes: SecaoAvaliacaoConjunto[]): boolean {
+    const secoesComFalha = secoes.filter(secao => secao.impedimentos.length > 0);
+    return secoesComFalha.length > 0 && secoesComFalha.every(secao => this.somenteFalhasResistentesNaSecao(secao));
+  }
   protected readonly volumeLajeAposRecortes = computed(() =>
     this.cena()?.elementos.find(elemento => elemento.id === 'laje-compartilhada')?.resultados
       .find(resultado => resultado.rotulo === 'Volume após recortes dos apoios')?.valor ?? null);

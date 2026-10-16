@@ -110,6 +110,8 @@ body {
 .indicador-avaliacao { width: .75rem; min-height: 100%; border-radius: 999px; background: #c29a21; }
 .avaliacao-inadequada { border-color: #e3b7b0; background: #fff7f5; }
 .avaliacao-inadequada .indicador-avaliacao { background: #bd3527; }
+.avaliacao-revisao { border-color: #e2d19b; background: #fffaf0; }
+.avaliacao-revisao .indicador-avaliacao { background: #b38622; }
 .avaliacao-ressalvas { border-color: #e2d19b; background: #fffaf0; }
 .avaliacao-coerente { border-color: #a9d3c3; background: #f3fbf7; }
 .avaliacao-coerente .indicador-avaliacao { background: #20835f; }

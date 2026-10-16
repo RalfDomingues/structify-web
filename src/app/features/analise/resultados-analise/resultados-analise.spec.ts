@@ -80,4 +80,25 @@ describe('leitura visual do conjunto', () => {
     expect(secoes[0].textContent).not.toContain('Porta fora da parede');
     expect(secoes[2].textContent).toContain('Porta fora da parede');
   });
+
+  it('apresenta a falha de resistência como revisão do critério preliminar, sem afirmar falha da estrutura real', () => {
+    const fixture = TestBed.createComponent(ResultadosAnaliseComponent);
+    const resultado = { areaBruta: 12, areaLiquida: 12, areaAberturas: 0, volume: .3,
+      memoriaCalculoAberturas: '', estimativaMaterial: { aplicavel: true, quantidade: 10,
+        unidade: 'un', nomeMaterial: 'Bloco', componentes: [] }, resultadosRegrasTecnicas: [],
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_INADEQUADA', titulo: 'Verificação com erros',
+        resumo: 'A solicitação supera o limite resistente.',
+        impedimentos: ['Viga do painel 1 não atende: solicitação 79,57 kN > limite resistente 45,68 kN.'],
+        ressalvas: [], criteriosAtendidos: [] },
+    } as unknown as AnaliseGeometricaResponse;
+
+    fixture.componentRef.setInput('resultado', resultado);
+    fixture.detectChanges();
+
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('Critério preliminar não atendido · revisar');
+    expect(texto).toContain('este resultado, isoladamente, não conclui que a estrutura real falhará');
+    expect(texto).not.toContain('O que precisa ser corrigido');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.avaliacao-revisao')).not.toBeNull();
+  });
 });

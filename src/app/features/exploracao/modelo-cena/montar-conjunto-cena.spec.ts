@@ -2,10 +2,41 @@ import type { AnaliseGeometricaResponse } from '../../../core/api/analise-geomet
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import type { AnaliseParedeConjunto } from '../../analise/formulario-analise/analise-conjunto';
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
-import { montarConjuntoCena } from './montar-conjunto-cena';
+import { montarConjuntoCena, recomporResultadosLajeCompartilhada } from './montar-conjunto-cena';
 import type { MalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
 
 describe('cena de análise do conjunto', () => {
+  it('preserva a faixa isolada como referência e mantém a verificação da laje compartilhada não verificada', () => {
+    const rastreabilidade = { entrada: '', regra: '', fonte: 'Perfil didático de faixa 1 m', hipotese: '', limitacao: '' };
+    const referencia = [
+      { rotulo: 'Carga solicitante', valor: '47,25 kN', natureza: 'VERIFICACAO' as const,
+        grupo: 'VERIFICACAO' as const, estadoVerificacao: 'NAO_VERIFICADO', ordem: 1,
+        destaque: 'COMPLEMENTAR' as const, rastreabilidade },
+      { rotulo: 'Limite resistente', valor: '6,75 kN', natureza: 'VERIFICACAO' as const,
+        grupo: 'VERIFICACAO' as const, estadoVerificacao: 'NAO_ATENDIDO', ordem: 2,
+        destaque: 'COMPLEMENTAR' as const, rastreabilidade },
+      { rotulo: 'Dimensões da laje', valor: 'Altura 10 cm × Profundidade 6 m × Comprimento 8 m',
+        natureza: 'GEOMETRIA' as const, grupo: 'GEOMETRIA' as const, estadoVerificacao: 'NAO_SE_APLICA',
+        ordem: 3, destaque: 'COMPLEMENTAR' as const, rastreabilidade },
+    ];
+    const compartilhados = [
+      { ...referencia[0], valor: 'Não calculada', estadoVerificacao: 'NAO_VERIFICADO' },
+      { ...referencia[1], valor: 'Não calculado', estadoVerificacao: 'NAO_VERIFICADO' },
+      { ...referencia[2], valor: 'Geometria da laje única', grupo: 'GEOMETRIA' as const },
+    ];
+
+    const resultados = recomporResultadosLajeCompartilhada(referencia, compartilhados);
+
+    expect(resultados.find(resultado => resultado.rotulo === 'Carga solicitante')?.valor)
+      .toBe('Não calculada');
+    expect(resultados.find(resultado => resultado.rotulo === 'Limite resistente')?.estadoVerificacao)
+      .toBe('NAO_VERIFICADO');
+    expect(resultados.find(resultado => resultado.rotulo === 'Referência da faixa isolada de 1 m'))
+      .toMatchObject({ valor: 'Solicitação 47,25 kN · limite 6,75 kN', estadoVerificacao: 'NAO_VERIFICADO' });
+    expect(resultados.find(resultado => resultado.rotulo === 'Dimensões da laje')?.valor)
+      .toBe('Altura 10 cm × Profundidade 6 m × Comprimento 8 m');
+  });
+
   it('posiciona resultados por parede e inclui uma única laje compartilhada', () => {
     const resultado = { areaLiquida: 20, memoriaCalculoAberturas: 'área líquida',
       estimativaMaterial: { quantidade: 100, unidade: 'un', aplicavel: true,

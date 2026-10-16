@@ -48,21 +48,23 @@
         @if (avaliacaoConjunto(); as global) {
           <section class="avaliacao-conjunto" [class.avaliacao-conjunto-coerente]="global.estado === 'CONFIGURACAO_COERENTE'"
             [class.avaliacao-conjunto-ressalvas]="global.estado === 'CONFIGURACAO_COM_RESSALVAS'"
-            [class.avaliacao-conjunto-erro]="global.estado === 'CONFIGURACAO_INADEQUADA'"
+            [class.avaliacao-conjunto-revisao]="global.estado === 'CONFIGURACAO_INADEQUADA' && somenteFalhasResistentesNoConjunto(global.secoes)"
+            [class.avaliacao-conjunto-erro]="global.estado === 'CONFIGURACAO_INADEQUADA' && !somenteFalhasResistentesNoConjunto(global.secoes)"
             aria-labelledby="titulo-avaliacao-global">
             <p class="rotulo">Leitura da configuração</p>
-            <h3 id="titulo-avaliacao-global">{{ global.estado === 'CONFIGURACAO_COERENTE' ? 'Configuração coerente' : global.estado === 'CONFIGURACAO_INADEQUADA' ? 'Há elementos a corrigir' : 'Configuração com ressalvas' }}</h3>
-            <p class="texto-apoio">Resultado dos critérios implementados para as {{ global.secoes.length }} paredes. Isso não representa aprovação estrutural.</p>
+            <h3 id="titulo-avaliacao-global">{{ global.estado === 'CONFIGURACAO_COERENTE' ? 'Configuração coerente' : global.estado === 'CONFIGURACAO_INADEQUADA' ? somenteFalhasResistentesNoConjunto(global.secoes) ? 'Critérios preliminares pedem revisão' : 'Há elementos a corrigir ou revisar' : 'Configuração com ressalvas' }}</h3>
+            <p class="texto-apoio">Resultado dos critérios preliminares implementados para as {{ global.secoes.length }} paredes. Uma verificação não atendida indica que o modelo adotado pede revisão; isoladamente, não conclui que a estrutura real falhará nem representa aprovação estrutural.</p>
             <div class="avaliacao-paredes">
               @for (secao of global.secoes; track secao.rotulo) {
                 <section class="avaliacao-parede"
                   [class.avaliacao-parede-coerente]="secao.estado === 'CONFIGURACAO_COERENTE'"
                   [class.avaliacao-parede-ressalvas]="secao.estado === 'CONFIGURACAO_COM_RESSALVAS'"
-                  [class.avaliacao-parede-erro]="secao.estado === 'CONFIGURACAO_INADEQUADA'">
-                  <h4>{{ secao.rotulo }} · {{ secao.vedacao && secao.estado === 'CONFIGURACAO_COERENTE' ? 'vedação' : secao.estado === 'CONFIGURACAO_INADEQUADA' ? 'precisa de correção' : secao.estado === 'CONFIGURACAO_COM_RESSALVAS' ? 'com ressalvas' : 'coerente' }}</h4>
+                  [class.avaliacao-parede-revisao]="secao.estado === 'CONFIGURACAO_INADEQUADA' && somenteFalhasResistentesNaSecao(secao)"
+                  [class.avaliacao-parede-erro]="secao.estado === 'CONFIGURACAO_INADEQUADA' && !somenteFalhasResistentesNaSecao(secao)">
+                  <h4>{{ secao.rotulo }} · {{ secao.vedacao && secao.estado === 'CONFIGURACAO_COERENTE' ? 'vedação' : secao.estado === 'CONFIGURACAO_INADEQUADA' ? somenteFalhasResistentesNaSecao(secao) ? 'critério preliminar não atendido · revisar' : 'precisa de correção ou revisão' : secao.estado === 'CONFIGURACAO_COM_RESSALVAS' ? 'com ressalvas' : 'coerente' }}</h4>
                   @if (secao.vedacao) { <p>Divisória sem função de apoio da laje; não possui viga ou pilar estrutural nesta análise.</p> }
                   @if (secao.impedimentos.length) {
-                    <strong>O que precisa ser corrigido</strong>
+                    <strong>{{ somenteFalhasResistentesNaSecao(secao) ? 'Critérios preliminares não atendidos' : 'Itens para correção ou revisão' }}</strong>
                     <ul>@for (motivo of secao.impedimentos; track motivo.texto) {
                       <li>{{ motivo.texto }} @if (motivo.elementoId) { <button type="button" (click)="localizarProblema(motivo.elementoId)">Ver no modelo 3D</button> }</li>
                     }</ul>
@@ -75,10 +77,10 @@
           </section>
         }
       } @else if (avaliacaoParaExibir(); as avaliacao) {
-        <section class="avaliacao-configuracao" [class.avaliacao-inadequada]="avaliacao.estado === 'CONFIGURACAO_INADEQUADA'" [class.avaliacao-ressalvas]="avaliacao.estado === 'CONFIGURACAO_COM_RESSALVAS'" [class.avaliacao-coerente]="avaliacao.estado === 'CONFIGURACAO_COERENTE'" aria-labelledby="titulo-avaliacao">
+        <section class="avaliacao-configuracao" [class.avaliacao-inadequada]="avaliacao.estado === 'CONFIGURACAO_INADEQUADA' && !somenteFalhasResistentes(avaliacao.impedimentos)" [class.avaliacao-revisao]="somenteFalhasResistentes(avaliacao.impedimentos)" [class.avaliacao-ressalvas]="avaliacao.estado === 'CONFIGURACAO_COM_RESSALVAS'" [class.avaliacao-coerente]="avaliacao.estado === 'CONFIGURACAO_COERENTE'" aria-labelledby="titulo-avaliacao">
           <span class="indicador-avaliacao" aria-hidden="true"></span>
-          <div><p class="rotulo">Leitura da configuração</p><h3 id="titulo-avaliacao">{{ avaliacao.titulo }}</h3><p>{{ avaliacao.resumo }}</p>
-            @if (avaliacao.impedimentos.length > 0) { <div class="motivos-avaliacao"><strong>O que precisa ser corrigido</strong><ul>@for (motivo of avaliacao.impedimentos; track motivo) { <li>{{ motivo }}</li> }</ul></div> }
+          <div><p class="rotulo">Leitura da configuração</p><h3 id="titulo-avaliacao">{{ somenteFalhasResistentes(avaliacao.impedimentos) ? 'Critério preliminar não atendido · revisar' : avaliacao.titulo }}</h3><p>{{ somenteFalhasResistentes(avaliacao.impedimentos) ? 'O modelo preliminar encontrou solicitações acima dos limites adotados. Revise dimensões, apoios e cargas; este resultado, isoladamente, não conclui que a estrutura real falhará.' : avaliacao.resumo }}</p>
+            @if (avaliacao.impedimentos.length > 0) { <div class="motivos-avaliacao"><strong>{{ somenteFalhasResistentes(avaliacao.impedimentos) ? 'Critérios preliminares não atendidos' : 'Itens para correção ou revisão' }}</strong><ul>@for (motivo of avaliacao.impedimentos; track motivo) { <li>{{ motivo }}</li> }</ul></div> }
             @if (avaliacao.ressalvas.length > 0) { <div class="motivos-avaliacao"><strong>Pontos de atenção</strong><ul>@for (motivo of avaliacao.ressalvas; track motivo) { <li>{{ motivo }}</li> }</ul></div> }
             <details><summary>Critérios atendidos</summary><ul>@for (criterio of avaliacao.criteriosAtendidos; track criterio) { <li>{{ criterio }}</li> }</ul></details>
           </div>

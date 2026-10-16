@@ -12,6 +12,36 @@ import { recortarPlantaLaje, secaoPilarNaPlanta } from './recortes-laje';
 import type { MalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
 import { prepararVigasSuperioresConjunto } from '../../analise/casa/vigas-superiores-conjunto';
 import type { SolicitacoesVigasCompartilhadasResponse } from '../../../core/api/analise-geometrica.models';
+import type { ResultadoCena } from './modelo-cena';
+
+const rotulosVerificacaoFaixaLaje = new Set(['Carga solicitante', 'Limite resistente']);
+
+/** Mantém o par da faixa individual como referência, sem atribuí-lo à laje compartilhada. */
+export function recomporResultadosLajeCompartilhada(
+  resultadosReferencia: ResultadoCena[], resultadosCompartilhados: ResultadoCena[],
+): ResultadoCena[] {
+  const verificacoesFaixa = resultadosReferencia.filter(resultado =>
+    rotulosVerificacaoFaixaLaje.has(resultado.rotulo));
+  const carga = verificacoesFaixa.find(resultado => resultado.rotulo === 'Carga solicitante');
+  const limite = verificacoesFaixa.find(resultado => resultado.rotulo === 'Limite resistente');
+  const resultadoFaixa = carga || limite ? [criarResultadoCena(
+    'Referência da faixa isolada de 1 m',
+    `Solicitação ${carga?.valor ?? 'não informada'} · limite ${limite?.valor ?? 'não informado'}`,
+    'VERIFICACAO', 'NAO_VERIFICADO',
+    'Valores retornados pela análise individual da parede principal.',
+    'Perfil unidirecional de referência para uma faixa de 1 m; preservado somente para rastreabilidade.',
+    carga?.rastreabilidade.fonte || limite?.rastreabilidade.fonte || 'Análise individual da parede principal.',
+    'Não representa a verificação da laje compartilhada. A distribuição e a verificação por pano, borda e continuidade ainda não estão modeladas.')]
+    : [];
+  const resultadosGeometricos = resultadosReferencia.filter(resultado =>
+    !rotulosVerificacaoFaixaLaje.has(resultado.rotulo));
+  const verificacoesCompartilhadas = resultadosCompartilhados.filter(resultado =>
+    rotulosVerificacaoFaixaLaje.has(resultado.rotulo));
+  const demaisResultadosCompartilhados = resultadosCompartilhados.filter(resultado =>
+    !rotulosVerificacaoFaixaLaje.has(resultado.rotulo));
+  return [...resultadosGeometricos, ...verificacoesCompartilhadas,
+    ...demaisResultadosCompartilhados, ...resultadoFaixa];
+}
 
 export interface LajeCompartilhada {
   comprimento: number;
@@ -490,11 +520,8 @@ export function montarConjuntoCena(
       'Quantitativos recebidos das análises independentes das paredes.',
       'O volume geométrico acima não inclui a política de perdas nem uma composição de consumo para a laje compartilhada.'));
     const lajeReferencia = cenaReferencia?.elementos.find(elemento => elemento.tipo === 'LAJE');
-    if (lajeReferencia) pisoCompartilhado.resultados = [
-      ...lajeReferencia.resultados.map(resultado => ({ ...resultado })),
-      ...pisoCompartilhado.resultados.filter(resultado => resultado.rotulo === 'Área compartilhada'
-        || (laje.madeira && resultado.rotulo === 'Volume geométrico bruto')),
-    ];
+    if (lajeReferencia) pisoCompartilhado.resultados = recomporResultadosLajeCompartilhada(
+      lajeReferencia.resultados.map(resultado => ({ ...resultado })), pisoCompartilhado.resultados);
     const lajeIncluidaEmVigaDaParede = elementos.some(elemento => elemento.tipo === 'VIGA'
       && /^(principal|\d+):viga-/.test(elemento.id)
       && elemento.resultados.some(resultado => resultado.natureza === 'SOLICITACAO'

@@ -12,6 +12,14 @@ export interface SecaoAvaliacaoConjunto {
   criteriosAtendidos: string[];
 }
 
+export function eFalhaDeCriterioResistente(texto: string): boolean {
+  return /solicitação .+ > limite resistente /i.test(texto);
+}
+
+export function somenteFalhasResistentes(impedimentos: string[]): boolean {
+  return impedimentos.length > 0 && impedimentos.every(eFalhaDeCriterioResistente);
+}
+
 export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAnalise | null) {
   const possuiLajeCompartilhada = !!cena?.elementos.some(elemento => elemento.id === 'laje-compartilhada');
   const secoes: SecaoAvaliacaoConjunto[] = analises.map(analise => {
@@ -23,12 +31,15 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
     const impedimentosApi = avaliacao?.impedimentos ?? [];
     const impedimentos = impedimentosApi.filter(texto =>
       !(possuiLajeCompartilhada && /^Laje do painel \d+ não atende:/i.test(texto))).map(texto => {
+      const referenciaVigaPainel = texto.match(/\bViga do painel\s+(\d+)\b/i);
       const referencia = texto.match(/\b(Porta|Janela|Verga|Contraverga|Viga|Pilar)\s+(\d+)\b/i);
-      const id = referencia ? `${prefixo}${referencia[1].toLowerCase()}-${referencia[2]}` : '';
+      const id = referenciaVigaPainel ? `${prefixo}viga-${referenciaVigaPainel[1]}`
+        : referencia ? `${prefixo}${referencia[1].toLowerCase()}-${referencia[2]}` : '';
       return { texto, elementoId: id && elementos.some(elemento => elemento.id === id) ? id : primeiro };
     });
     for (const elemento of elementos) {
       if (possuiLajeCompartilhada && elemento.tipo === 'LAJE') continue;
+      if (impedimentos.some(impedimento => impedimento.elementoId === elemento.id)) continue;
       const limite = elemento.resultados.find(resultado =>
         resultado.rotulo.includes('Limite resistente') && resultado.estadoVerificacao === 'NAO_ATENDIDO');
       if (!limite) continue;
