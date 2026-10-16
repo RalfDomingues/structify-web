@@ -124,34 +124,6 @@ export function rebasearParedesAposPromocao(
   });
 }
 
-export function trechoSobLaje(
-  parede: ParedeAdicionalProjeto, comprimentoPrincipal: number, espessuraPrincipal: number,
-  profundidadeLaje: number, espessuraLaje: number,
-): { inicio: number; fim: number; altura: number } | null {
-  if (profundidadeLaje <= 0 || espessuraLaje <= 0) return null;
-  const comprimento = parede.eixo === 'X'
-    ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX);
-  const direcao = parede.eixo === 'X'
-    ? Math.sign(parede.fimZ - parede.inicioZ) : Math.sign(parede.fimX - parede.inicioX);
-  const coordInicio = parede.eixo === 'X' ? parede.inicioZ : parede.inicioX;
-  const coordMin = parede.eixo === 'X' ? -espessuraPrincipal / 2 - profundidadeLaje : 0;
-  const coordMax = parede.eixo === 'X' ? -espessuraPrincipal / 2 : comprimentoPrincipal;
-  const coordenadaFixa = parede.eixo === 'X' ? parede.inicioX : parede.inicioZ;
-  const fixaMin = parede.eixo === 'X' ? 0 : -espessuraPrincipal / 2 - profundidadeLaje;
-  const fixaMax = parede.eixo === 'X' ? comprimentoPrincipal : -espessuraPrincipal / 2;
-  if (coordenadaFixa + parede.espessura / 2 <= fixaMin
-    || coordenadaFixa - parede.espessura / 2 >= fixaMax) return null;
-  const a = (coordMin - coordInicio) * direcao;
-  const b = (coordMax - coordInicio) * direcao;
-  const inicio = Math.max(0, Math.min(a, b));
-  const fim = Math.min(comprimento, Math.max(a, b));
-  // A parede entra 1 cm na laje. Esse pequeno transpasse evita uma linha de
-  // luz no contato, preservando a altura total da parede.
-  const espessuraRecorte = Math.min(espessuraLaje, parede.altura);
-  const alturaContato = Math.max(0.001, espessuraRecorte - Math.min(0.01, espessuraRecorte / 2));
-  return fim > inicio ? { inicio, fim, altura: alturaContato } : null;
-}
-
 export function projetarParedePerpendicular(
   eixoDaFace: 'X' | 'Z', inicioX: number, inicioZ: number,
   sentido: -1 | 1, comprimento: number,

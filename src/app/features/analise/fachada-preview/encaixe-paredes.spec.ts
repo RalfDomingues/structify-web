@@ -1,5 +1,8 @@
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import { encaixarExtremidadeParede, encaixarOrigemParede } from './encaixe-paredes';
+import { alinharAlturaParedePrincipal, alinharComprimentoParedePrincipal,
+  alinharExtremidadeParalela, alinharExtremidadeProjetada, alinharOrigemProjetada,
+  alinharOrigemParedeNaLaje, alinharProfundidadeParedeNaLaje,
+  encaixarAlturaParedeNaLaje, encaixarExtremidadeParede, encaixarOrigemParede } from './encaixe-paredes';
 
 function parede(id: number, eixo: 'X' | 'Z', inicioX: number, inicioZ: number,
   fimX: number, fimZ: number): ParedeAdicionalProjeto {
@@ -21,13 +24,13 @@ describe('encaixe de paredes no editor', () => {
     const interna = parede(5, 'X', 4, 0, 4, -5.83);
     const fundos = parede(2, 'Z', 0, -6, 8, -6);
     expect(encaixarExtremidadeParede(interna, 5.83, principal, [interna, fundos]))
-      .toEqual({ comprimento: 6, alvo: 2 });
+      .toEqual({ comprimento: 5.93, alvo: 2 });
   });
 
   it('encaixa na principal e em extremidades colineares', () => {
     const interna = parede(5, 'X', 4, -6, 4, -.16);
     expect(encaixarExtremidadeParede(interna, 5.84, principal, [interna]))
-      .toEqual({ comprimento: 6, alvo: 'principal' });
+      .toEqual({ comprimento: 5.93, alvo: 'principal' });
     const trecho = parede(6, 'Z', 4, -3, 5.86, -3);
     const vizinha = parede(7, 'Z', 6, -3, 8, -3);
     expect(encaixarExtremidadeParede(trecho, 1.86, principal, [trecho, vizinha]))
@@ -40,5 +43,82 @@ describe('encaixe de paredes no editor', () => {
     expect(encaixarExtremidadeParede(interna, 5.5, principal, [interna, fundos])).toBeNull();
     const deslocada = parede(8, 'Z', 6, -5.6, 8, -5.6);
     expect(encaixarExtremidadeParede(interna, 5.6, principal, [interna, deslocada])).toBeNull();
+  });
+
+  it('mede a folga pela face mesmo com espessuras diferentes', () => {
+    const interna = parede(5, 'X', 4, 0, 4, -5.7);
+    const fundos = { ...parede(2, 'Z', 0, -6, 8, -6), espessura: .3 };
+    expect(encaixarExtremidadeParede(interna, 5.7, principal, [interna, fundos]))
+      .toEqual({ comprimento: 5.85, alvo: 2 });
+    expect(encaixarExtremidadeParede(interna, 5.5, principal, [interna, fundos]))
+      .toBeNull();
+  });
+
+  it('não encaixa uma parede que passa perto do fim de outra sem contato entre faces', () => {
+    const interna = parede(5, 'X', 4, 0, 4, -5.83);
+    const curta = parede(2, 'Z', 4.2, -6, 8, -6);
+    expect(encaixarExtremidadeParede(interna, 5.83, principal, [interna, curta]))
+      .toBeNull();
+  });
+
+  it('alinha o topo à base da laje sem reduzir a altura pela espessura da laje', () => {
+    expect(encaixarAlturaParedeNaLaje(2.85, 0, 2.8)).toBe(2.8);
+    expect(encaixarAlturaParedeNaLaje(2.5, 0, 2.8)).toBeNull();
+  });
+
+  it('alinha a ponta da parede à borda da profundidade da laje v18', () => {
+    const laje = { inicioX: -0.045, fimX: 4.513, inicioZ: -1.955, fimZ: 0.045 };
+    const lateral = { ...parede(1, 'X', 4.346, -0.045, 4.346, -1.9), espessura: 0.09 };
+    expect(alinharProfundidadeParedeNaLaje(lateral, 1.855, laje)).toBeCloseTo(1.91);
+    expect(alinharProfundidadeParedeNaLaje(lateral, 1.4, laje)).toBeNull();
+    expect(alinharProfundidadeParedeNaLaje({ ...lateral, inicioX: 5 }, 1.855, laje)).toBeNull();
+    expect(alinharProfundidadeParedeNaLaje(parede(3, 'Z', 4, -2, 0, -2), 4, laje)).toBeNull();
+  });
+
+  it('alinha a origem da parede dos fundos à borda distante da laje', () => {
+    const laje = { inicioX: -0.045, fimX: 4.513, inicioZ: -1.955 };
+    expect(alinharOrigemParedeNaLaje(-1.82, 0.048, laje)).toBeCloseTo(-1.955);
+    expect(alinharOrigemParedeNaLaje(-1.6, 0.048, laje)).toBeNull();
+    expect(alinharOrigemParedeNaLaje(-1.82, 5, laje)).toBeNull();
+  });
+
+  it('encaixa a parede 2 à face da parede 3 no snapshot v18', () => {
+    const esquerda = { ...parede(2, 'X', 0.0481137573, -0.045, 0.0481137573, -2.129), espessura: 0.09 };
+    const fundos = { ...parede(3, 'Z', 4.3012902283, -1.9547191361,
+      0.0302902283, -1.9547191361), espessura: 0.09 };
+
+    const encaixe = encaixarExtremidadeParede(esquerda, 2.084,
+      { comprimento: 4.468, espessura: 0.09 }, [esquerda, fundos], 0.28);
+    expect(encaixe?.alvo).toBe(3);
+    expect(encaixe?.comprimento).toBeCloseTo(1.8647191361, 9);
+  });
+
+  it('alinha pontas paralelas antes de a parede dos fundos ser colocada', () => {
+    const direita = parede(1, 'X', 4, 0, 4, -2);
+    const esquerda = parede(2, 'X', 0, 0, 0, -1.85);
+
+    expect(alinharExtremidadeParalela(esquerda, 1.85, [direita, esquerda]))
+      .toEqual({ comprimento: 2, alvo: 1 });
+    expect(alinharExtremidadeParalela(esquerda, 1.5, [direita, esquerda])).toBeNull();
+  });
+
+  it('alinha a parede 3 ao eixo da parede 1 mesmo antes do encontro', () => {
+    const direita = parede(1, 'X', 4.35, 0, 4.35, -1);
+    const fundos = parede(3, 'Z', 4.3, -2, 0.3, -2);
+
+    expect(encaixarOrigemParede(4.32, 'Z', -2, [direita])).toBeNull();
+    expect(alinharOrigemProjetada(4.32, 'Z', [direita])).toEqual({ valor: 4.35, alvo: 1 });
+    expect(alinharExtremidadeProjetada(fundos, 4, [direita])).toBeNull();
+    expect(alinharExtremidadeProjetada(parede(4, 'Z', 0, -2, 4.32, -2), 4.32, [direita]))
+      .toEqual({ comprimento: 4.35, alvo: 1 });
+  });
+
+  it('avisa alinhamento do comprimento e topo da parede principal com as demais', () => {
+    const lateral = { ...parede(1, 'X', 4.35, 0, 4.35, -2), altura: 2.38 };
+
+    expect(alinharComprimentoParedePrincipal(4.468, [lateral])).toBe(1);
+    expect(alinharAlturaParedePrincipal(2.364, [lateral])).toBe(1);
+    expect(alinharComprimentoParedePrincipal(3.9, [lateral])).toBeNull();
+    expect(alinharAlturaParedePrincipal(2, [lateral])).toBeNull();
   });
 });

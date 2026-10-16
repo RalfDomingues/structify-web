@@ -216,6 +216,53 @@ describe('FachadaPreviewComponent', () => {
       largura: 5, altura: 3.5 });
   });
 
+  it('indica a borda da laje durante o arraste e ajusta a profundidade ao soltar', async () => {
+    const fixture = criarComponente();
+    const modelo = fixture.componentInstance.modelo();
+    fixture.componentRef.setInput('modelo', { ...modelo, comprimentoParede: 4.468,
+      alturaParede: 2.364, espessuraMetros: 0.09,
+      lajeConfigurada: true, profundidadeLajeMetros: 2 });
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const malha = new THREE.Mesh();
+    editor.gestoParedeAdicional = { parede: malha, comprimento: 1.8, altura: 2.364,
+      dados: { id: 1, eixo: 'X', inicioX: 4.346, fimX: 4.346,
+        inicioZ: -0.045, fimZ: -1.845, baseY: 0, altura: 2.364,
+        espessura: 0.09, sentido: -1 },
+      inicioX: 1.8, inicioY: 2.364, inversaInicial: new THREE.Matrix4(),
+      plano: new THREE.Plane(), larguraNova: 1.8, alturaNova: 2.364 };
+    vi.spyOn(editor, 'intersectarPlanoGestoParedeAdicional')
+      .mockReturnValue(new THREE.Vector3(1.86, 2.364, 0));
+    const emitir = vi.spyOn(editor.alterarDimensoes, 'emit');
+    editor.pointerMove({ clientX: 0, clientY: 0 } as PointerEvent);
+    expect(editor.profundidadeLajeAtiva()).toBe(true);
+    expect(editor.gestoParedeAdicional.larguraNova).toBeCloseTo(1.86);
+    editor.pointerUp({ button: 0, pointerId: 1 } as PointerEvent);
+    expect(emitir).toHaveBeenCalledOnce();
+    const dimensoes = emitir.mock.calls[0][0] as { largura: number; altura: number };
+    expect(dimensoes.largura).toBeCloseTo(1.91);
+    expect(dimensoes.altura).toBe(2.364);
+    expect(editor.profundidadeLajeAtiva()).toBe(false);
+  });
+
+  it('encaixa a origem da parede dos fundos à borda da laje durante a criação', async () => {
+    const fixture = criarComponente();
+    const modelo = fixture.componentInstance.modelo();
+    fixture.componentRef.setInput('modelo', { ...modelo, comprimentoParede: 4.468,
+      espessuraMetros: 0.09, lajeConfigurada: true, profundidadeLajeMetros: 2 });
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const gesto = { eixo: 'X', inicio: new THREE.Vector3(0.048, 0, -1.82),
+      espessura: 0.09, limiteMin: -2.2, limiteMax: -0.045,
+      sobreParedeOriginal: false, reservas: [], pilares: [] };
+    expect(editor.limitarNaFace(-1.82, gesto)).toBeCloseTo(-1.955);
+    expect(editor.encaixeAtivo()).toContain('borda da laje');
+  });
+
   it('permite ocultar a laje no editor 3D sem mudar os dados do modelo', async () => {
     const fixture = criarComponente();
     const modelo = fixture.componentInstance.modelo();
@@ -237,7 +284,7 @@ describe('FachadaPreviewComponent', () => {
     expect(editor.lajeMalha.visible).toBe(true);
   });
 
-  it('aproveita o pilar da parede principal no encontro sem duplicar o apoio', async () => {
+  it('mantém o pilar secundário quando o da fachada cobre apenas parte dele', async () => {
     const fixture = criarComponente();
     const modelo = fixture.componentInstance.modelo();
     fixture.componentRef.setInput('modelo', { ...modelo,
@@ -254,7 +301,7 @@ describe('FachadaPreviewComponent', () => {
       aberturas: [] });
     const pilares = malha.children.filter((filho: THREE.Object3D) =>
       filho.userData['acao']?.tipo === 'PILAR') as THREE.Mesh[];
-    expect(pilares).toHaveLength(1);
+    expect(pilares).toHaveLength(2);
     expect((pilares[0].material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x596970);
   });
 
@@ -283,6 +330,49 @@ describe('FachadaPreviewComponent', () => {
     expect(config.faixas[0].fim).toBeCloseTo(0.125);
     expect(config.faixas[1].inicio).toBeCloseTo(5.875);
     expect(config.faixas[1].fim).toBeCloseTo(6.125);
+  });
+
+  it('mantém a laje fechada sobre pilares que terminam na face inferior', async () => {
+    const fixture = criarComponente();
+    const modelo = fixture.componentInstance.modelo();
+    fixture.componentRef.setInput('modelo', { ...modelo, alturaParede: 2.364,
+      lajeConfigurada: true, espessuraLajeMetros: 0.1,
+      pilares: [{ indice: 1, estilo: { left: '0%', width: '5%' } }] });
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    editor.prepararPilaresCompartilhados([]);
+    expect(editor.secoesPilaresSobLaje([], 2.359)).toHaveLength(0);
+  });
+
+  it('desenha todo o pilar compartilhado quando as paredes têm alturas diferentes', async () => {
+    const fixture = criarComponente();
+    const modelo = fixture.componentInstance.modelo();
+    fixture.componentRef.setInput('modelo', { ...modelo, comprimentoParede: 4,
+      alturaParede: 2.364,
+      pilares: [{ indice: 1, estilo: { left: '0%', width: '5%' } }] });
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    editor.prepararPilaresCompartilhados([{ id: 1, eixo: 'X', inicioX: 0, inicioZ: 0,
+      fimX: 0, fimZ: -2, baseY: 0, altura: 2.41, espessura: 0.09, sentido: -1,
+      valores: { pilar: { incluir: true, menorDimensao: 20, unidadeMenorDimensao: 'cm' } },
+      aberturas: [] }]);
+    expect(editor.encontrosPilares[0].altura).toBeCloseTo(2.41);
+  });
+
+  it('não oculta pilar quando outro cobre apenas parte de sua seção', async () => {
+    const fixture = criarComponente();
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    expect(editor.pilarCobreVisualmente(
+      { x: 0, z: 0, larguraX: 0.2, larguraZ: 0.2, base: 0, topo: 2.3 },
+      { x: 0.09, z: 0, larguraX: 0.2, larguraZ: 0.2, base: 0, topo: 2.4 },
+    )).toBe(false);
   });
 
   it('arrasta a abertura secundária e envia sua nova posição ao formulário', async () => {

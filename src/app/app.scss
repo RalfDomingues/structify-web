@@ -111,7 +111,7 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 }
 
 .etapa-configuracao, .etapa-visualizacao { padding: clamp(1.15rem, 3vw, 1.8rem); }
-.etapa-visualizacao { position: sticky; top: 5.5rem; }
+app-fachada-preview.etapa-visualizacao { padding: 0; overflow-anchor: none; }
 
 .cabecalho-cartao {
   display: flex;

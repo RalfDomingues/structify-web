@@ -1,4 +1,4 @@
-import { aberturasParedeAdicional, trechoSobLaje, coordenadaFaceParede, limitarRetanguloNaFace, posicionarRetanguloForaDasReservas,
+import { aberturasParedeAdicional, coordenadaFaceParede, limitarRetanguloNaFace, posicionarRetanguloForaDasReservas,
   contextoAberturasParedeAdicional, pilarInicialCompartilhado,
   posicaoValidaParedeAdicional, reservaAberturaParedeAdicional,
   projetarParedePerpendicular, rebasearParedesAposPromocao } from './geometria-parede-adicional';
@@ -50,16 +50,6 @@ describe('geometria da parede adicional', () => {
       { indiceControle: 0, tipo: 'PORTA', largura: 0.9, altura: 2.1, centroHorizontal: 1, distanciaPiso: 0 },
       { indiceControle: 1, tipo: 'JANELA', largura: 1, altura: 1, centroHorizontal: 3, distanciaPiso: 0.8 },
     ]);
-  });
-  it('recorta só o trecho superior que cruza a laje, preservando a altura declarada', () => {
-    const parede = { id: 1, eixo: 'X' as const, inicioX: 2, inicioZ: 0.075,
-      fimX: 2, fimZ: -3.925, baseY: 0, altura: 2.8, espessura: 0.15, sentido: -1 as const };
-    const recorte = trechoSobLaje(parede, 8, 0.15, 2, 0.12);
-    expect(recorte?.inicio).toBeCloseTo(0.15);
-    expect(recorte?.fim).toBeCloseTo(2.15);
-    expect(recorte?.altura).toBeCloseTo(0.11);
-    expect(parede.altura).toBe(2.8);
-    expect(trechoSobLaje(parede, 8, 0.15, 0, 0.12)).toBeNull();
   });
   it('mantém a posição relativa ao promover uma parede perpendicular à principal', () => {
     const promovida = { id: 1, eixo: 'X' as const, inicioX: 2, inicioZ: 0.1,

@@ -8,6 +8,7 @@
 .rotulo { margin:0; color:#52717d; font-size:.72rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
 h2 { margin:.15rem 0 0; color:#193945; }
 .area-visualizacao { display:grid; min-height:22rem; place-items:center; padding:1.25rem; overflow:hidden; border-radius:.55rem; background:linear-gradient(#e7f0f2 0 78%,#d8c8a8 78%); }
+.parede-visual, .abertura-visual, .alca-redimensionamento { touch-action: none; }
 .parede-visual { position:relative; width:min(100%,58rem); max-height:34rem; border:.32rem solid #805b46; background-color:#c99768; background-image:linear-gradient(90deg,rgba(91,54,31,.27) .08rem,transparent .08rem),linear-gradient(rgba(255,255,255,.18) .08rem,transparent .08rem); background-size:2.4rem 100%,100% 1.2rem; box-shadow:0 1rem 1.8rem rgba(20,38,48,.18); }
 .parede-visual:not(.parede-madeira) { border-color:#8d7768; background-color:#cbb091; background-image:linear-gradient(90deg,rgba(255,255,255,.38) .1rem,transparent .1rem),linear-gradient(rgba(91,70,57,.25) .1rem,transparent .1rem); background-size:3.8rem 1.7rem,100% 1.7rem; }
 .parede-visual.parede-concreto { border-color:#626c70; background-color:#aab1b4; background-size:4.6rem 2rem,100% 2rem; }
