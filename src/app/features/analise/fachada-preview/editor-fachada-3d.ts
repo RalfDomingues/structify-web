@@ -24,7 +24,7 @@ import { secaoPilarNaPlanta } from '../../exploracao/modelo-cena/recortes-laje';
 import { criarGeometriaLajeRecortada } from '../../exploracao/modelo-cena/geometria-laje';
 import { AFASTAMENTO_OPERACIONAL_ABERTURAS } from '../geometria-aberturas/geometria-aberturas';
 import { converterParaMetros } from '../../../shared/unidades/comprimento';
-import { encaixarExtremidadeParede, encaixarOrigemParede } from './encaixe-paredes';
+import { encaixarAlturaParedeNaLaje, encaixarExtremidadeParede, encaixarOrigemParede } from './encaixe-paredes';
 import {
   arrastouComBotaoDireito,
   moverAbertura3d,
@@ -153,6 +153,9 @@ type MenuContexto3d =
     }
     @if (encaixeAtivo()) {
       <p class="orientacao-parede encaixe" role="status">Alinhado à {{ encaixeAtivo() }}.</p>
+    }
+    @if (nivelLajeAtivo()) {
+      <p class="orientacao-parede encaixe" role="status">Parede alinhada à face inferior da laje.</p>
     }
     <div
       class="palco"
@@ -458,6 +461,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   protected readonly arrastando = signal(false);
   protected readonly lajeVisivel = signal(true);
   protected readonly encaixeAtivo = signal('');
+  protected readonly nivelLajeAtivo = signal(false);
   protected readonly menuContexto = signal<MenuContexto3d | null>(null);
   protected falha = false;
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -819,6 +823,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       this.gestoParedeAdicional = { parede, dados, comprimento, altura: dados.altura,
         inicioX: ponto.x, inicioY: ponto.y, inversaInicial, plano,
         larguraNova: comprimento, alturaNova: dados.altura };
+      this.nivelLajeAtivo.set(false);
       event.preventDefault();
       this.controls!.enabled = false;
       this.renderer.domElement.setPointerCapture(event.pointerId);
@@ -964,7 +969,12 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       if (encaixe) g.larguraNova = encaixe.comprimento;
       this.encaixeAtivo.set(encaixe ? encaixe.alvo === 'principal'
         ? 'parede principal' : `parede ${encaixe.alvo}` : '');
-      g.alturaNova = Math.max(.5, g.altura + ponto.y - g.inicioY);
+      const alturaDesejada = Math.max(.5, g.altura + ponto.y - g.inicioY);
+      const nivelInferiorLaje = this.modelo().alturaParede - this.modelo().espessuraLajeMetros;
+      const alturaAlinhada = this.modelo().lajeConfigurada
+        ? encaixarAlturaParedeNaLaje(alturaDesejada, g.dados.baseY, nivelInferiorLaje) : null;
+      g.alturaNova = alturaAlinhada ?? alturaDesejada;
+      this.nivelLajeAtivo.set(alturaAlinhada !== null);
       g.parede.scale.set(g.larguraNova / g.comprimento, g.alturaNova / g.altura, 1);
       this.renderizar();
       return;
@@ -1457,14 +1467,19 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       const projecao = projetarParedePerpendicular(gesto.eixo, gesto.inicio.x, gesto.inicio.z,
         (gesto.sentido * (gesto.eixo === 'X' ? Math.sign(gesto.normal.x) || 1
           : Math.sign(gesto.normal.z) || 1)) as -1 | 1, gesto.comprimento);
+      const alturaInicial = gesto.altura;
+      const nivelInferiorLaje = this.modelo().alturaParede - this.modelo().espessuraLajeMetros;
+      const alturaAlinhada = this.modelo().lajeConfigurada
+        ? encaixarAlturaParedeNaLaje(alturaInicial, 0, nivelInferiorLaje) : null;
       const parede: ParedeAdicionalProjeto = { id: this.proximoIdParede++,
         eixo: projecao.eixo,
         inicioX: gesto.inicio.x, inicioZ: gesto.inicio.z,
         fimX: projecao.fimX, fimZ: projecao.fimZ, baseY: 0,
-        altura: gesto.altura, espessura: gesto.espessura,
+        altura: alturaAlinhada ?? alturaInicial, espessura: gesto.espessura,
         sentido: (gesto.sentido * (gesto.eixo === 'X'
           ? Math.sign(gesto.normal.x) || 1 : Math.sign(gesto.normal.z) || 1)) as -1 | 1 };
       this.paredeSelecionada.set(parede);
+      this.nivelLajeAtivo.set(alturaAlinhada !== null);
       this.atualizarParedes([...this.paredesAdicionais(), parede]);
       this.selecionarParede.emit(parede.id);
     } else {

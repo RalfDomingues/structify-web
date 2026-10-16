@@ -7,6 +7,8 @@ import {
   AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
   MaterialDisponivel,
+  SolicitacoesVigasCompartilhadasRequest,
+  SolicitacoesVigasCompartilhadasResponse,
 } from './analise-geometrica.models';
 
 @Injectable({
@@ -18,6 +20,13 @@ export class AnaliseGeometricaService {
 
   analisar(request: AnaliseGeometricaRequest): Observable<AnaliseGeometricaResponse> {
     return this.http.post<AnaliseGeometricaResponse>(`${this.apiUrl}/api/analises-geometricas`, request);
+  }
+
+  calcularSolicitacoesVigasCompartilhadas(
+    request: SolicitacoesVigasCompartilhadasRequest,
+  ): Observable<SolicitacoesVigasCompartilhadasResponse> {
+    return this.http.post<SolicitacoesVigasCompartilhadasResponse>(
+      `${this.apiUrl}/api/vigas-compartilhadas/solicitacoes`, request);
   }
 
   listarMateriais(): Observable<MaterialDisponivel[]> {

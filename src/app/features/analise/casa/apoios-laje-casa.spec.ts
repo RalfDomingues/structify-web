@@ -15,6 +15,11 @@ describe('apoios físicos da casa demonstrativa', () => {
     });
     expect([...malha!.areasPorParede.values()].reduce((soma, area) => soma + area, 0)).toBe(48);
     expect(malha?.areasPorParede.has(6)).toBe(false);
+    const malhaMadeira = detectarMalhaApoiosLaje(8, 6, paredes, true);
+    expect(malhaMadeira?.panos.map(pano => pano.eixoBarrotes)).toEqual(['Z', 'Z', 'Z', 'Z']);
+    expect([...malhaMadeira!.areasPorParedeMadeira.values()].reduce((soma, area) => soma + area, 0))
+      .toBe(48);
+    expect(malhaMadeira?.areasPorParedeMadeira.get(4)).toBeGreaterThan(0);
     expect(Object.fromEntries(malha!.apoiosIntermediariosPorParede)).toEqual({
       null: [4], 1: [3], 2: [4], 3: [3], 4: [2, 4, 6], 5: [3],
     });

@@ -3,6 +3,7 @@ import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.ser
 import type { AnaliseParedeConjunto } from '../../analise/formulario-analise/analise-conjunto';
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 import { montarConjuntoCena } from './montar-conjunto-cena';
+import type { MalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
 
 describe('cena de análise do conjunto', () => {
   it('posiciona resultados por parede e inclui uma única laje compartilhada', () => {
@@ -64,7 +65,7 @@ describe('cena de análise do conjunto', () => {
     expect(barrotes[0].geometriaEspacial!.y + barrotes[0].geometriaEspacial!.altura)
       .toBeCloseTo(assoalho!.geometriaEspacial!.y);
     expect(barrotes[0].resultados[0].rastreabilidade.limitacao)
-      .toContain('Sem distribuição de cargas');
+      .toContain('A distribuição por frechal é preliminar');
     expect(barrotes[0].resultados.find(resultado => resultado.rotulo === 'Quantidade de peças')?.valor)
       .toBe('1 un');
     expect(assoalho?.resultados.find(resultado => resultado.rotulo === 'Dimensões da laje')?.valor)
@@ -72,5 +73,30 @@ describe('cena de análise do conjunto', () => {
     expect(assoalho?.resultados.find(resultado => resultado.rotulo === 'Tábuas de assoalho')?.valor)
       .toBe('20 un');
     expect(cena.parcelasCarga).toHaveLength(0);
+  });
+
+  it('mantém explícito o trecho de madeira no eixo X sem reutilizar resultado do eixo Z', () => {
+    const resultado = { areaLiquida: 12, memoriaCalculoAberturas: '', resultadosRegrasTecnicas: [],
+      casaAraucaria: { paineis: [], inventarioEstrutura: { pecas: [] }, solicitacoes: {} } } as unknown as AnaliseGeometricaResponse;
+    const configuracao = { comprimento: 3, altura: 2.8, espessura: .1,
+      material: 'Madeira', portas: 0, janelas: 0, aberturas: [] };
+    const malha: MalhaApoiosLaje = { tipo: 'PERIMETRO', largura: 3, profundidade: 4,
+      eixoVerticalX: null, eixoHorizontalZ: null, vaoMaximo: 3, maiorDesvioEncontro: 0,
+      areasPorParede: new Map([[null, 12]]), areasPorParedeMadeira: new Map([[null, 12]]),
+      apoiosIntermediariosPorParede: new Map(),
+      panos: [{ largura: 3, profundidade: 4, area: 12,
+        inicioX: 0, inicioZ: -4, eixoBarrotes: 'X' as const }] };
+    const analises = [{ id: null, rotulo: 'Parede principal', configuracao, resultado }] as unknown as AnaliseParedeConjunto[];
+    const cena = montarConjuntoCena(analises, [], { comprimento: 3, profundidade: 4,
+      espessura: .025, altura: 2.8, espessuraParede: .1, madeira: true, malhaApoios: malha });
+    const barrote = cena.elementos.find(elemento => elemento.id === 'barrote-compartilhado-1');
+
+    expect(barrote?.geometriaEspacial).toMatchObject({ comprimento: 3, profundidade: .08 });
+    expect(barrote?.resultados.find(resultado => resultado.rotulo === 'Reações características do trecho')?.valor)
+      .toBe('Não associadas');
+    expect(barrote?.resultados.find(resultado => resultado.rotulo === 'Reações características do trecho')
+      ?.rastreabilidade.regra).toContain('orientação deste pano é X');
+    expect(barrote?.resultados.some(resultado => resultado.rotulo === 'Reações características do trecho (G/Q)'))
+      .toBe(false);
   });
 });

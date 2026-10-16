@@ -43,6 +43,9 @@ export class ResultadosAnaliseComponent {
     consolidarMateriaisConjunto(this.analisesConjunto(), this.resultadoLajeConjunto()));
   protected readonly avaliacaoConjunto = computed(() =>
     avaliarConjunto(this.analisesConjunto(), this.cena()));
+  protected readonly volumeLajeAposRecortes = computed(() =>
+    this.cena()?.elementos.find(elemento => elemento.id === 'laje-compartilhada')?.resultados
+      .find(resultado => resultado.rotulo === 'Volume após recortes dos apoios')?.valor ?? null);
   protected readonly focoElementoId = signal('');
   protected localizarProblema(elementoId: string): void {
     if (!elementoId) return;

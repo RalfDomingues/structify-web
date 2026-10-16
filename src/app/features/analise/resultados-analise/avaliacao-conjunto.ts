@@ -71,6 +71,14 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
     if (secoes[0].estado === 'CONFIGURACAO_COERENTE')
       secoes[0].estado = 'CONFIGURACAO_COM_RESSALVAS';
   }
+  const alertaSobreposicaoLaje = laje?.resultados.find(resultado =>
+    resultado.rotulo === 'Sobreposição de representação da carga da laje');
+  if (secoes.length && alertaSobreposicaoLaje) {
+    secoes[0].ressalvas = [...secoes[0].ressalvas,
+      `${alertaSobreposicaoLaje.rotulo}: ${alertaSobreposicaoLaje.valor} Não some esses resultados antes de reconciliar as vigas.`];
+    if (secoes[0].estado === 'CONFIGURACAO_COERENTE')
+      secoes[0].estado = 'CONFIGURACAO_COM_RESSALVAS';
+  }
   if (secoes.length && possuiLajeCompartilhada
     && !cena?.elementos.some(elemento => elemento.id.startsWith('viga-topo-'))) {
     secoes[0].ressalvas = [...secoes[0].ressalvas,

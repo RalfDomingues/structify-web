@@ -264,10 +264,12 @@ describe('adaptarAnaliseParaCena', () => {
 		expect(cena.elementos.find((elemento) => elemento.id === 'painel-1')?.rotulo).toBe('Painel 1');
 		expect(cena.elementos.find((elemento) => elemento.id === 'piso-superior')?.resultados
 			.some((resultado) => resultado.rotulo.includes('concreto'))).toBe(false);
-		for (const id of ['baldrame-1', 'frechal-1', 'barrote-1']) {
+		for (const id of ['baldrame-1', 'frechal-1']) {
 			expect(cena.elementos.find((elemento) => elemento.id === id)?.resultados.map((resultado) => resultado.rotulo))
 				.toEqual(expect.arrayContaining(['Carga solicitante', 'Limite resistente']));
 		}
+		expect(cena.elementos.find((elemento) => elemento.id === 'barrote-1')?.resultados.map((resultado) => resultado.rotulo))
+			.toEqual(expect.arrayContaining(['Carga linear', 'Carga recebida']));
 		expect(cena.elementos.find((elemento) => elemento.id === 'pilar-1')?.resultados.map((resultado) => resultado.rotulo))
 			.toEqual(expect.arrayContaining(['Carga solicitante', 'Limite resistente']));
 		expect(cena.elementos.find((elemento) => elemento.id === 'painel-1')?.resultados)

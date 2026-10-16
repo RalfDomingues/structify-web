@@ -9,10 +9,11 @@ export interface MalhaApoiosLaje {
   eixoHorizontalZ: number | null;
   vaoMaximo: number;
   maiorDesvioEncontro: number;
-  idsPerimetro: Set<number | null>;
   areasPorParede: Map<number | null, number>;
   apoiosIntermediariosPorParede: Map<number | null, number[]>;
-  panos: Array<{ largura: number; profundidade: number; area: number }>;
+  areasPorParedeMadeira: Map<number | null, number>;
+  panos: Array<{ largura: number; profundidade: number; area: number;
+    inicioX: number; inicioZ: number; eixoBarrotes: 'X' | 'Z' }>;
 }
 
 // Pontas desenhadas à mão dentro dessa distância são tratadas como o mesmo encontro.
@@ -74,12 +75,26 @@ export function detectarMalhaApoiosLaje(largura: number, profundidade: number,
   ]);
   const somar = (id: number | null, area: number) =>
     areasPorParede.set(id, (areasPorParede.get(id) ?? 0) + area);
+  const areasPorParedeMadeira = new Map([...areasPorParede.keys()].map(id => [id, 0]));
+  const somarMadeira = (id: number | null, area: number) =>
+    areasPorParedeMadeira.set(id, (areasPorParedeMadeira.get(id) ?? 0) + area);
   const panos: MalhaApoiosLaje['panos'] = [];
   for (let ix = 0; ix < xs.length - 1; ix++) for (let iz = 0; iz < zs.length - 1; iz++) {
     const w = xs[ix + 1] - xs[ix];
     const d = zs[iz + 1] - zs[iz];
     const area = w * d;
-    panos.push({ largura: w, profundidade: d, area });
+    const eixoBarrotes: 'X' | 'Z' = w <= d ? 'X' : 'Z';
+    panos.push({ largura: w, profundidade: d, area, inicioX: xs[ix],
+      inicioZ: -zs[iz + 1], eixoBarrotes });
+    // Hipótese unidirecional preliminar: barrotes biapoiados vencem o menor
+    // lado do pano e entregam metade da carga a cada linha de apoio oposta.
+    if (eixoBarrotes === 'X') {
+      somarMadeira(verticais[ix], area / 2);
+      somarMadeira(verticais[ix + 1], area / 2);
+    } else {
+      somarMadeira(horizontais[iz], area / 2);
+      somarMadeira(horizontais[iz + 1], area / 2);
+    }
     // NBR 6118:2023, 14.7.6.1: aproximação das áreas tributárias com
     // linhas a 45° entre bordas simplesmente apoiadas. Reação não uniforme
     // simplificada como carga média na viga para esta etapa preliminar.
@@ -95,8 +110,7 @@ export function detectarMalhaApoiosLaje(largura: number, profundidade: number,
   return { tipo, largura, profundidade, eixoVerticalX, eixoHorizontalZ,
     maiorDesvioEncontro: Math.max(...desvios.map(Math.abs)),
     vaoMaximo: Math.max(...panos.map(pano => Math.min(pano.largura, pano.profundidade))),
-    idsPerimetro: new Set([null, fundos.id, esquerda.id, direita.id]),
-    areasPorParede,
+    areasPorParede, areasPorParedeMadeira,
     apoiosIntermediariosPorParede: tipo === 'PERIMETRO' ? new Map() : new Map([
       [null, [eixoVerticalX]], [fundos.id, [eixoVerticalX]],
       [meioHorizontal[0].id, [eixoVerticalX / 2, eixoVerticalX,

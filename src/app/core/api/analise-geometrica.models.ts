@@ -10,10 +10,27 @@ export interface AnaliseGeometricaRequest {
 	estruturaMadeira?: EstruturaMadeiraRequest | null;
 }
 
+export interface SolicitacoesVigasCompartilhadasRequest {
+  tramos: Array<{ identificador: string; comprimento: number;
+    trechos: Array<{ inicio: number; fim: number; permanenteInicio: number; permanenteFim: number;
+      variavelInicio: number; variavelFim: number }> }>;
+}
+
+export interface SolicitacoesVigasCompartilhadasResponse {
+  tramos: Array<{ identificador: string;
+    permanente: SolicitacaoVigaCompartilhada; variavel: SolicitacaoVigaCompartilhada;
+    total: SolicitacaoVigaCompartilhada }>;
+}
+
+export interface SolicitacaoVigaCompartilhada {
+  cargaTotal: number; reacaoA: number; reacaoB: number;
+  momentoMaximo: number; cortanteMaximo: number;
+}
+
 export interface EstruturaMadeiraRequest {
   larguraPilar: number;
   pisoSuperior: { profundidade: number; espessura: number; tipoUso: string | null;
-    sobrecargaPersonalizada: number | null } | null;
+    sobrecargaPersonalizada: number | null; apoiosIntermediarios?: number[] } | null;
   cargaPisoCompartilhadoPermanente?: number | null;
   cargaPisoCompartilhadoVariavel?: number | null;
 }
@@ -94,13 +111,17 @@ export interface ResultadoVigaMadeira {
 export interface ResultadoPisoMadeira {
   area: number; espessuraAssoalho: number; profundidade: number;
   volumeAssoalho: number; volumeBarrotes: number; volumeTotal: number;
+  pesoBarrotesTotal?: number;
   pesoAssoalhoPorArea: number; sobrecargaUsoPorArea: number;
   barrotes: Array<{ indice: number; posicaoHorizontal: number; larguraTributaria: number;
     indicePainel: number; volume: number; solicitacao: ResultadoVigaMadeira;
-    reacaoApoioExterno: number }>;
+    reacaoApoioExterno: number; trechos?: Array<{ inicio: number; fim: number;
+      solicitacao: ResultadoVigaMadeira }> }>;
   reacoesNoFrechalPorPainel: number[]; estadoVerificacaoEstrutural: string;
   reacoesPermanentesNoFrechalPorPainel?: number[];
   reacoesVariaveisNoFrechalPorPainel?: number[];
+  posicoesApoios?: number[]; reacoesPorApoio?: number[];
+  reacoesPermanentesPorApoio?: number[]; reacoesVariaveisPorApoio?: number[];
   memoriaCalculo: string; fonte: string; limitacoes: string;
 }
 

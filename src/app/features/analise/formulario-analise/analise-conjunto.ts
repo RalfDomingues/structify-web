@@ -55,8 +55,9 @@ export function distribuirCargaDaLaje(
   }
   const piso = resultadoLaje.casaAraucaria?.pisoSuperior;
   if (piso && request.estruturaMadeira) {
-    const pesoBarrotes = piso.barrotes.reduce((total, barrote) => total
-      + barrote.solicitacao.cargaLinearPesoProprio * barrote.solicitacao.vao, 0);
+    const pesoBarrotes = piso.pesoBarrotesTotal ?? piso.barrotes.reduce((total, barrote) => total
+      + barrote.volume / (barrote.solicitacao.largura * barrote.solicitacao.altura)
+        * barrote.solicitacao.cargaLinearPesoProprio, 0);
     return { ...request, estruturaMadeira: { ...request.estruturaMadeira, pisoSuperior: null,
       cargaPisoCompartilhadoPermanente: (piso.pesoAssoalhoPorArea * piso.area + pesoBarrotes) * area / areaTotal,
       cargaPisoCompartilhadoVariavel: piso.sobrecargaUsoPorArea * area } };

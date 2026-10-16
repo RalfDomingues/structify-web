@@ -25,6 +25,14 @@ export function encaixarOrigemParede(
   return melhor && Math.abs(melhor.valor - valor) <= tolerancia ? melhor : null;
 }
 
+/** Alinha o topo de uma parede à face inferior da laje quando ela está próxima. */
+export function encaixarAlturaParedeNaLaje(
+  altura: number, baseY: number, nivelInferiorLaje: number, tolerancia = 0.22,
+): number | null {
+  const alturaAlvo = nivelInferiorLaje - baseY;
+  return alturaAlvo >= 0.5 && Math.abs(altura - alturaAlvo) <= tolerancia ? alturaAlvo : null;
+}
+
 /** Ajusta a ponta móvel ao eixo de outra parede quando ela entra na zona de atração. */
 export function encaixarExtremidadeParede(
   parede: ParedeAdicionalProjeto,

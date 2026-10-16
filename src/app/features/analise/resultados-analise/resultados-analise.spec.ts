@@ -4,6 +4,57 @@ import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjun
 import { ResultadosAnaliseComponent } from './resultados-analise';
 
 describe('leitura visual do conjunto', () => {
+  it('mostra o volume bruto uma vez e o volume após recortes na mesma unidade', () => {
+    const fixture = TestBed.createComponent(ResultadosAnaliseComponent);
+    const resultado = { areaBruta: 48, areaLiquida: 48, areaAberturas: 0, volume: .1,
+      memoriaCalculoAberturas: '', estimativaMaterial: { aplicavel: false, quantidade: 0,
+        unidade: 'm³', nomeMaterial: 'Concreto', componentes: [] }, resultadosRegrasTecnicas: [],
+    } as unknown as AnaliseGeometricaResponse;
+    const configuracao = { comprimento: 8, altura: 2.8, espessura: .09,
+      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [] };
+    const analise = { id: null, rotulo: 'Parede principal', configuracao, resultado } as AnaliseParedeConjunto;
+    const laje = { comprimento: 8, profundidade: 6, espessura: .1, madeira: false,
+      malhaApoios: { tipo: 'GRADE_INTERNA' } };
+    const cena = { elementos: [{ id: 'laje-compartilhada', tipo: 'LAJE', resultados: [
+      { rotulo: 'Volume após recortes dos apoios', valor: '4,798 m³' },
+    ] }] };
+
+    fixture.componentRef.setInput('resultado', resultado);
+    fixture.componentRef.setInput('resultadoLajeConjunto', resultado);
+    fixture.componentRef.setInput('analisesConjunto', [analise]);
+    fixture.componentRef.setInput('lajeCompartilhada', laje);
+    fixture.componentRef.setInput('cena', cena);
+    fixture.detectChanges();
+
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('48,00 m² e 4,80 m³ geométricos brutos. O volume bruto aparece uma vez.');
+    expect(texto).toContain('Após recortes dos apoios modelados: 4,798 m³.');
+    expect(texto).toContain('contorno e das duas linhas internas');
+  });
+
+  it('explica a distribuição por pano da madeira quando existem apoios internos', () => {
+    const fixture = TestBed.createComponent(ResultadosAnaliseComponent);
+    const resultado = { areaBruta: 12, areaLiquida: 12, areaAberturas: 0, volume: .3,
+      memoriaCalculoAberturas: '', estimativaMaterial: { aplicavel: false, quantidade: 0,
+        unidade: 'm³', nomeMaterial: 'Madeira', componentes: [] }, resultadosRegrasTecnicas: [],
+    } as unknown as AnaliseGeometricaResponse;
+    const configuracao = { comprimento: 4, altura: 2.8, espessura: .1,
+      material: 'Madeira', portas: 0, janelas: 0, aberturas: [] };
+    const analise = { id: null, rotulo: 'Parede principal', configuracao, resultado } as AnaliseParedeConjunto;
+    const laje = { comprimento: 4, profundidade: 3, espessura: .1, madeira: true,
+      malhaApoios: { tipo: 'GRADE_INTERNA' } };
+
+    fixture.componentRef.setInput('resultado', resultado);
+    fixture.componentRef.setInput('resultadoLajeConjunto', resultado);
+    fixture.componentRef.setInput('analisesConjunto', [analise]);
+    fixture.componentRef.setInput('lajeCompartilhada', laje);
+    fixture.detectChanges();
+
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('divide a área de cada pano entre as duas linhas opostas de apoio dos barrotes');
+    expect(texto).not.toContain('quatro paredes externas');
+  });
+
   it('marca cada parede conforme o próprio estado e conserva as demais verdes', () => {
     const fixture = TestBed.createComponent(ResultadosAnaliseComponent);
     const resultado = (estado: string, impedimentos: string[] = []) => ({

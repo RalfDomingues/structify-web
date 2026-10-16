@@ -37,7 +37,7 @@ describe('resumo do conjunto', () => {
         espessura: .025, tipoUso: 'RESIDENCIAL_GERAL', sobrecargaPersonalizada: null } } };
     const resultado = { casaAraucaria: { pisoSuperior: {
       area: 48, pesoAssoalhoPorArea: .125, sobrecargaUsoPorArea: 1.5,
-      barrotes: [{ solicitacao: { cargaLinearPesoProprio: .08, vao: 6 } }],
+      pesoBarrotesTotal: .48, barrotes: [{ solicitacao: { cargaLinearPesoProprio: .08, vao: 6 } }],
     } } } as unknown as AnaliseGeometricaResponse;
     const distribuida = distribuirCargaDaLaje(request, request, resultado, 4);
     expect(distribuida.estruturaMadeira).toMatchObject({ pisoSuperior: null,

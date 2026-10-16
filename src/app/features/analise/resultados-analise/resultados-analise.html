@@ -136,10 +136,12 @@
         <p class="texto-apoio laje-quantitativo"><strong>{{ laje.madeira ? 'Piso superior compartilhado' : 'Laje compartilhada' }}:</strong>
           {{ exibirNumero(laje.comprimento * laje.profundidade) }} m² e
           {{ exibirNumero(laje.comprimento * laje.profundidade * laje.espessura) }} m³ geométricos brutos.
-          O volume geométrico aparece uma vez e ainda não desconta os recortes nos apoios.
+          O volume bruto aparece uma vez. @if (volumeLajeAposRecortes(); as volumeLiquido) { Após recortes dos apoios modelados: {{ volumeLiquido }}. }
           @if (cargaLajeDistribuida()) {
             @if (laje.malhaApoios && !laje.madeira) { A carga foi distribuída por áreas tributárias entre os apoios identificados do {{ laje.malhaApoios.tipo === 'PERIMETRO' ? 'contorno' : 'contorno e das duas linhas internas' }}. As vigas superiores e suas ligações ainda exigem verificação própria. }
-            @else { O piso de madeira conserva a distribuição preliminar entre as quatro paredes externas; barrotes, frechais e apoios internos ainda exigem verificação. }
+            @else if (laje.malhaApoios && laje.madeira) { O piso de madeira divide a área de cada pano entre as duas linhas opostas de apoio dos barrotes. Essa distribuição é geométrica e preliminar; barrotes, frechais, apoios internos e ligações ainda exigem verificação. }
+            @else if (laje.madeira) { A distribuição do piso de madeira permanece preliminar entre as paredes externas; barrotes, frechais e apoios ainda exigem verificação. }
+            @else { A carga da laje não foi distribuída porque não foi reconhecida uma malha completa de apoios. }
           }
           @else { A carga desta laje ainda não foi distribuída entre as paredes. }</p>
       }
