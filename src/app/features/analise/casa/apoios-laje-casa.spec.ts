@@ -2,26 +2,29 @@ import { criarParedesCasaDemonstracao } from '../formulario-analise/cenarios-for
 import { detectarMalhaApoiosLaje } from './apoios-laje-casa';
 
 describe('apoios físicos da casa demonstrativa', () => {
-  it('reconhece quatro panos e conserva a área tributária sem atribuir carga à divisória', () => {
+  it('divide o pano inferior na parede 6 e conserva a área tributária de todos os apoios', () => {
     const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
     const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, .14);
     expect(malha).not.toBeNull();
     expect(malha?.panos.map(pano => [pano.largura, pano.profundidade, pano.area]))
-      .toEqual([[4, 3, 12], [4, 3, 12], [4, 3, 12], [4, 3, 12]]);
+      .toEqual([[4, 3, 12], [4, 3, 12], [4, 3, 12], [2, 3, 6], [2, 3, 6]]);
     expect(malha?.vaoMaximo).toBe(3);
     expect(malha?.tipo).toBe('GRADE_INTERNA');
     expect(Object.fromEntries(malha!.areasPorParede)).toEqual({
-      null: 7.5, 1: 4.5, 2: 7.5, 3: 4.5, 4: 15, 5: 9,
+      null: 7.5, 1: 4.25, 2: 5.75, 3: 4.5, 4: 13.25, 5: 8.75, 6: 4,
     });
     expect([...malha!.areasPorParede.values()].reduce((soma, area) => soma + area, 0)).toBe(48);
-    expect(malha?.areasPorParede.has(6)).toBe(false);
+    expect(malha?.apoiosParciais).toEqual([{ idParede: 6, eixo: 'X', x: 6, z: -6,
+      comprimento: 3, largura: .3 }]);
+    expect(malha?.areasPorParede.get(6)).toBe(4);
     const malhaMadeira = detectarMalhaApoiosLaje(8, 6, paredes, true, .14);
-    expect(malhaMadeira?.panos.map(pano => pano.eixoBarrotes)).toEqual(['Z', 'Z', 'Z', 'Z']);
+    expect(malhaMadeira?.panos.map(pano => pano.eixoBarrotes)).toEqual(['Z', 'Z', 'Z', 'X', 'X']);
     expect([...malhaMadeira!.areasPorParedeMadeira.values()].reduce((soma, area) => soma + area, 0))
       .toBe(48);
     expect(malhaMadeira?.areasPorParedeMadeira.get(4)).toBeGreaterThan(0);
+    expect(malhaMadeira?.areasPorParedeMadeira.get(6)).toBeGreaterThan(0);
     expect(Object.fromEntries(malha!.apoiosIntermediariosPorParede)).toEqual({
-      null: [4], 1: [3], 2: [4], 3: [3], 4: [2, 4, 6], 5: [3],
+      null: [4], 1: [3], 2: [4, 6], 3: [3], 4: [4, 6], 5: [3], 6: [],
     });
   });
 
@@ -31,10 +34,48 @@ describe('apoios físicos da casa demonstrativa', () => {
     expect(estudio?.tipo).toBe('PERIMETRO');
     expect(estudio?.panos.map(pano => pano.area)).toEqual([48]);
     expect([...estudio!.areasPorParede.values()].reduce((soma, area) => soma + area, 0)).toBe(48);
-    expect(detectarMalhaApoiosLaje(8, 6, paredes.filter(parede => parede.id !== 5), false, .14))
+    const alternativaComApoioParcial = detectarMalhaApoiosLaje(8, 6,
+      paredes.filter(parede => parede.id !== 5), false, .14);
+    expect(alternativaComApoioParcial?.areasPorParede.get(6)).toBeGreaterThan(0);
+    expect([...alternativaComApoioParcial!.areasPorParede.values()].reduce((total, area) => total + area, 0))
+      .toBeCloseTo(48);
+    expect(detectarMalhaApoiosLaje(8, 6, paredes.filter(parede => parede.id !== 3), false, .14))
       .toBeNull();
     expect(detectarMalhaApoiosLaje(8, 6, paredes.map(parede => parede.id === 4
       ? { ...parede, fimX: 7.5 } : parede), false, .14)).toBeNull();
+  });
+
+  it('combina apoios parciais horizontais e verticais em posições diferentes', () => {
+    const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
+    const apoioHorizontal = { id: 7, eixo: 'Z' as const, inicioX: 0, fimX: 4,
+      inicioZ: -1.5, fimZ: -1.5, espessura: .09, baseY: 0, altura: 2.8, sentido: 1 as const,
+      valores: { pilar: { incluir: true }, viga: { largura: 30, unidadeLargura: 'cm' } } };
+    const malha = detectarMalhaApoiosLaje(8, 6, [...paredes, apoioHorizontal], false, .09);
+
+    expect(malha?.panos).toHaveLength(6);
+    expect(malha?.apoiosParciais?.map(apoio => [apoio.idParede, apoio.eixo, apoio.comprimento]))
+      .toEqual([[6, 'X', 3], [7, 'Z', 4]]);
+    expect(malha?.areasPorParede.get(6)).toBeGreaterThan(0);
+    expect(malha?.areasPorParede.get(7)).toBeGreaterThan(0);
+    expect([...malha!.areasPorParede.values()].reduce((total, area) => total + area, 0))
+      .toBeCloseTo(48);
+  });
+
+  it('aceita várias linhas internas completas sem limitar a malha a uma cruz', () => {
+    const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
+    const apoio = (id: number, eixo: 'X' | 'Z', inicioX: number, inicioZ: number,
+      fimX: number, fimZ: number) => ({ id, eixo, inicioX, inicioZ, fimX, fimZ,
+      espessura: .09, baseY: 0, altura: 2.8, sentido: 1 as const,
+      valores: { pilar: { incluir: true }, viga: { largura: 30, unidadeLargura: 'cm' } },
+    });
+    const malha = detectarMalhaApoiosLaje(8, 6, [...paredes.filter(parede => parede.id !== 6),
+      apoio(7, 'X', 2, 0, 2, -6), apoio(8, 'Z', 0, -2, 8, -2)], false, .09);
+
+    expect(malha?.panos).toHaveLength(9);
+    expect(malha?.linhasApoio?.filter(linha => linha.idParede === 7 || linha.idParede === 8))
+      .toHaveLength(2);
+    expect([...malha!.areasPorParede.values()].reduce((total, area) => total + area, 0))
+      .toBeCloseTo(48);
   });
 
   it('reconhece o contorno quase alinhado do arquivo teste-1-v18.json', () => {

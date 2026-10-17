@@ -42,7 +42,11 @@ describe('cenarios do formulario', () => {
         .toEqual(['PORTA', 'PORTA', 'PORTA']);
       expect(paredes[4].aberturas?.map(abertura => abertura['tipo'])).toEqual(['PORTA']);
       expect(paredes[5].aberturas).toEqual([]);
-      expect((paredes[5].valores?.['pilar'] as Record<string, unknown>)['incluir']).toBe(false);
+      expect(paredes[5].valores?.['viga']).toMatchObject({
+        largura: codigo === 'TABUA_E_MATA_JUNTA' ? null : 30,
+        larguraLaje: null, cargaLajePorArea: null,
+      });
+      expect(paredes[5].valores?.['pilar']).toMatchObject({ incluir: true, menorDimensao: 25 });
     });
 
   it.each(['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'])(
@@ -55,9 +59,9 @@ describe('cenarios do formulario', () => {
       if (codigo !== 'TABUA_E_MATA_JUNTA') {
         expect(cenario.valores.viga.largura).toBe(35);
         expect(cenario.valores.viga.espessuraLaje).toBe(15);
-        expect(criarParedesCasaDemonstracao(codigo).slice(0, 5).map(parede =>
+        expect(criarParedesCasaDemonstracao(codigo).map(parede =>
           (parede.valores?.['viga'] as Record<string, unknown>)['largura']))
-          .toEqual([30, 35, 30, 60, 60]);
+          .toEqual([30, 35, 30, 60, 60, 30]);
       }
     });
 

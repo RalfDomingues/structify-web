@@ -40,7 +40,8 @@ export interface PreparacaoVigasSuperiores {
 }
 
 interface LinhaApoio {
-  nome: string; x: number; z: number; comprimento: number; eixo: 'X' | 'Z';
+  nome: string; x: number; z: number; comprimento: number; eixo: 'X' | 'Z'; largura?: number;
+  idParedeApoio?: number | null;
 }
 interface FaixaTributaria { inicio: number; comprimento: number; larguraTransversal: number; }
 interface TrechoPerfil {
@@ -176,24 +177,32 @@ export function prepararVigasSuperioresConjunto(
 ): PreparacaoVigasSuperiores | null {
   const malha = laje.malhaApoios;
   if (!malha || laje.madeira) return null;
-  const linhas: LinhaApoio[] = [
+  const linhasLegadas: LinhaApoio[] = [
     { nome: 'frente', x: 0, z: 0, comprimento: laje.comprimento, eixo: 'Z' },
     { nome: 'fundos', x: 0, z: -laje.profundidade, comprimento: laje.comprimento, eixo: 'Z' },
     { nome: 'esquerda', x: 0, z: -laje.profundidade, comprimento: laje.profundidade, eixo: 'X' },
     { nome: 'direita', x: laje.comprimento, z: -laje.profundidade, comprimento: laje.profundidade, eixo: 'X' },
   ];
   if (malha.eixoVerticalX !== null && malha.eixoHorizontalZ !== null) {
-    linhas.push({ nome: 'divisória longitudinal', x: malha.eixoVerticalX,
+    linhasLegadas.push({ nome: 'divisória longitudinal', x: malha.eixoVerticalX,
       z: -laje.profundidade, comprimento: laje.profundidade, eixo: 'X' },
     { nome: 'divisória transversal', x: 0, z: malha.eixoHorizontalZ,
       comprimento: laje.comprimento, eixo: 'Z' });
   }
+  const linhas: LinhaApoio[] = malha.linhasApoio?.map(apoio => ({
+    nome: apoio.idParede === null ? 'frente' : `parede ${apoio.idParede}`,
+    x: apoio.eixo === 'X' ? apoio.coordenada : apoio.inicio,
+    z: apoio.eixo === 'X' ? apoio.inicio : apoio.coordenada,
+    comprimento: apoio.fim - apoio.inicio, eixo: apoio.eixo,
+    largura: apoio.largura, idParedeApoio: apoio.idParede,
+  })) ?? linhasLegadas;
   const intensidades = acoesLajePorArea(laje);
   const vigas: VigaComPerfis[] = linhas.map((linha, indice) => {
-    const idParedeApoio = idDaParedeDaLinha(linha, paredes);
+    const idParedeApoio = linha.idParedeApoio !== undefined
+      ? linha.idParedeApoio : idDaParedeDaLinha(linha, paredes);
     const analiseApoio = analises.find(analise => analise.id === idParedeApoio);
     const areasVao = areasTributariasPorVao(laje, linha, idParedeApoio, analiseApoio);
-    const largura = indice >= 4 ? 0.6 : 0.35;
+    const largura = linha.largura ?? (indice >= 4 ? 0.6 : 0.35);
     const altura = 0.4;
     const faixas = faixasTributariasDaLinha(laje, linha);
     const vaosComPerfil: VaoComPerfil[] = areasVao.map((vao, indiceVao) => ({

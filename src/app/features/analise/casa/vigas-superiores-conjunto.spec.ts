@@ -3,6 +3,8 @@ import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.ser
 import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjunto';
 import { prepararVigasSuperioresConjunto } from './vigas-superiores-conjunto';
 import type { MalhaApoiosLaje } from './apoios-laje-casa';
+import { detectarMalhaApoiosLaje } from './apoios-laje-casa';
+import { criarParedesCasaDemonstracao } from '../formulario-analise/cenarios-formulario';
 
 describe('preparação de perfis das vigas superiores', () => {
   it('monta os perfis G/Q por vão e conserva a área tributária do contorno', () => {
@@ -77,5 +79,61 @@ describe('preparação de perfis das vigas superiores', () => {
     const quantidadeVaos = preparacao?.vigas.flatMap(viga => viga.vaos).length ?? 0;
     expect(tramos).toHaveLength(quantidadeVaos);
     expect(tramos.every(tramo => tramo.trechos.length > 0)).toBe(true);
+  });
+
+  it('gera viga superior carregada no apoio parcial da parede 6 sem duplicar a área da laje', () => {
+    const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
+    const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, .09)!;
+    const resultado = { distribuicaoEstrutural: { paineis: Array.from({ length: 4 }, () => ({
+      comprimento: 8, resultadoViga: { parcelasCarga: [
+        { codigo: 'LAJE_PERMANENTE_ADICIONAL', natureza: 'PERMANENTE', valor: 1.5 },
+        { codigo: 'LAJE_SOBRECARGA', natureza: 'VARIAVEL', valor: 2.25 },
+      ] },
+    })) } } as unknown as AnaliseGeometricaResponse;
+    const analises = [{ id: null, rotulo: 'Parede principal', configuracao: { comprimento: 8 }, resultado },
+      ...paredes.map(parede => ({ id: parede.id, rotulo: `Parede ${parede.id}`,
+        configuracao: { comprimento: 8 }, resultado }))] as unknown as AnaliseParedeConjunto[];
+
+    const preparacao = prepararVigasSuperioresConjunto(analises, paredes, {
+      comprimento: 8, profundidade: 6, malhaApoios: malha, resultado,
+    });
+    const vigaParede6 = preparacao?.vigas.find(viga => viga.idParedeApoio === 6);
+
+    expect(preparacao?.vigas).toHaveLength(7);
+    expect(vigaParede6).toMatchObject({ x: 6, z: -6, comprimento: 3, largura: .3, areaAtribuida: 4 });
+    expect(vigaParede6?.vaos.reduce((total, vao) => total + vao.area, 0)).toBeCloseTo(4);
+    expect(preparacao?.vigas.reduce((total, viga) => total
+      + viga.vaos.reduce((soma, vao) => soma + vao.area, 0), 0)).toBeCloseTo(48);
+    expect(preparacao?.request?.tramos.some(tramo => tramo.identificador.startsWith('viga-topo-7:')))
+      .toBe(true);
+  });
+
+  it('gera viga para apoio parcial horizontal em qualquer trecho apoiado da malha', () => {
+    const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
+    paredes.push({ id: 7, eixo: 'Z', inicioX: 0, fimX: 4, inicioZ: -1.5, fimZ: -1.5,
+      espessura: .09, baseY: 0, altura: 2.8, sentido: 1,
+      valores: { pilar: { incluir: true }, viga: { largura: 30, unidadeLargura: 'cm' } },
+    } as ParedeAdicionalProjeto);
+    const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, .09)!;
+    const resultado = { distribuicaoEstrutural: { paineis: Array.from({ length: 4 }, () => ({
+      comprimento: 8, resultadoViga: { parcelasCarga: [
+        { codigo: 'LAJE_PERMANENTE_ADICIONAL', natureza: 'PERMANENTE', valor: 1.5 },
+        { codigo: 'LAJE_SOBRECARGA', natureza: 'VARIAVEL', valor: 2.25 },
+      ] },
+    })) } } as unknown as AnaliseGeometricaResponse;
+    const analises = [{ id: null, rotulo: 'Parede principal', configuracao: { comprimento: 8 }, resultado },
+      ...paredes.map(parede => ({ id: parede.id, rotulo: `Parede ${parede.id}`,
+        configuracao: { comprimento: 8 }, resultado }))] as unknown as AnaliseParedeConjunto[];
+
+    const preparacao = prepararVigasSuperioresConjunto(analises, paredes, {
+      comprimento: 8, profundidade: 6, malhaApoios: malha, resultado,
+    });
+    const vigaParede7 = preparacao?.vigas.find(viga => viga.idParedeApoio === 7);
+
+    expect(preparacao?.vigas).toHaveLength(8);
+    expect(vigaParede7).toMatchObject({ x: 0, z: -1.5, comprimento: 4, eixo: 'Z', largura: .3 });
+    expect(vigaParede7?.vaos.reduce((total, vao) => total + vao.area, 0)).toBeGreaterThan(0);
+    expect(preparacao?.vigas.reduce((total, viga) => total
+      + viga.vaos.reduce((soma, vao) => soma + vao.area, 0), 0)).toBeCloseTo(48);
   });
 });
