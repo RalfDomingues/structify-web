@@ -106,6 +106,32 @@ describe('cena de análise do conjunto', () => {
     expect(cena.parcelasCarga).toHaveLength(0);
   });
 
+  it('apresenta juntas candidatas na laje sem inferir transferência de carga', () => {
+    const resultado = { areaLiquida: 20, memoriaCalculoAberturas: '',
+      estimativaMaterial: { quantidade: 100, unidade: 'un', aplicavel: true,
+        memoriaCalculo: 'estimativa', componentes: [] }, resultadosRegrasTecnicas: [],
+    } as unknown as AnaliseGeometricaResponse;
+    const configuracao = { comprimento: 8, altura: 2.8, espessura: .1,
+      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [] };
+    const paredes = [
+      { id: 1, eixo: 'Z', inicioX: 0, fimX: 4, inicioZ: 0, fimZ: 0, espessura: .1 },
+      { id: 2, eixo: 'X', inicioX: 2, fimX: 2, inicioZ: -1, fimZ: 1, espessura: .1 },
+    ] as ParedeAdicionalProjeto[];
+    const analises = [
+      { id: null, rotulo: 'Parede principal', configuracao, resultado },
+      ...paredes.map(parede => ({ id: parede.id, rotulo: `Parede ${parede.id}`, configuracao, resultado })),
+    ] as AnaliseParedeConjunto[];
+
+    const cena = montarConjuntoCena(analises, paredes, { comprimento: 8, profundidade: 6,
+      espessura: .1, altura: 2.8, espessuraParede: .1, madeira: false });
+    const juntas = cena.elementos.find(elemento => elemento.id === 'laje-compartilhada')?.resultados
+      .find(item => item.rotulo === 'Juntas geométricas candidatas');
+
+    expect(juntas?.valor).toContain('junta-1-2: paredes 1/2, cruzamento, sobreposição das geometrias');
+    expect(juntas?.estadoVerificacao).toBe('NAO_VERIFICADO');
+    expect(juntas?.rastreabilidade.limitacao).toContain('não confirma');
+  });
+
   it('mantém explícito o trecho de madeira no eixo X sem reutilizar resultado do eixo Z', () => {
     const resultado = { areaLiquida: 12, memoriaCalculoAberturas: '', resultadosRegrasTecnicas: [],
       casaAraucaria: { paineis: [], inventarioEstrutura: { pecas: [] }, solicitacoes: {} } } as unknown as AnaliseGeometricaResponse;

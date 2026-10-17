@@ -10,6 +10,7 @@ import type { CenaAnalise, ElementoCena } from './modelo-cena';
 import { deduplicarPilaresCena, pilarNoPlano } from './pilares-compartilhados';
 import { recortarPlantaLaje, secaoPilarNaPlanta } from './recortes-laje';
 import type { MalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
+import { detectarJuntasCandidatas } from '../../analise/casa/topologia-juntas-paredes';
 import { prepararVigasSuperioresConjunto } from '../../analise/casa/vigas-superiores-conjunto';
 import type { SolicitacoesVigasCompartilhadasResponse } from '../../../core/api/analise-geometrica.models';
 import type { ResultadoCena } from './modelo-cena';
@@ -509,6 +510,32 @@ export function montarConjuntoCena(
           'Quantitativo geométrico preliminar: não desconta vazios, juntas, armaduras, perdas ou elementos de apoio além dos pilares/esteios modelados. Não altera o volume bruto nem verifica a estrutura.'),
       ] });
     const pisoCompartilhado = elementos[elementos.length - 1];
+    const paredePrincipal = analises.find(analise => analise.id === null);
+    const paredesParaTopologia = paredePrincipal ? [...paredes, {
+      id: -1, eixo: 'Z' as const, inicioX: 0, fimX: paredePrincipal.configuracao.comprimento,
+      inicioZ: 0, fimZ: 0, espessura: paredePrincipal.configuracao.espessura,
+    } as ParedeAdicionalProjeto] : paredes;
+    const juntasCandidatas = detectarJuntasCandidatas(paredesParaTopologia);
+    const nomesTipoJunta: Record<string, string> = {
+      T: 'encontro em T', CRUZAMENTO: 'cruzamento', EXTREMIDADE: 'encontro de extremidade',
+      PARALELA: 'paredes paralelas',
+    };
+    const nomesEstadoJunta: Record<string, string> = {
+      CONTATO: 'contato entre faces', FRESTA: 'fresta', SOBREPOSICAO: 'sobreposição das geometrias',
+    };
+    pisoCompartilhado.resultados.push(criarResultadoCena(
+      'Juntas geométricas candidatas',
+      juntasCandidatas.length ? juntasCandidatas.map(junta =>
+        `${junta.identificador}: paredes ${junta.paredeA < 0 ? 'principal' : junta.paredeA}/`
+        + `${junta.paredeB < 0 ? 'principal' : junta.paredeB}, ${nomesTipoJunta[junta.tipo]}, `
+        + `${nomesEstadoJunta[junta.estado]} (${formatarNumeroResultado(junta.distanciaEntreFaces)} m) `
+        + `na posição X ${formatarNumeroResultado(junta.ponto.x)} m, Z ${formatarNumeroResultado(junta.ponto.z)} m`).join('; ')
+        : 'Nenhuma junta candidata detectada.',
+      'GEOMETRIA', 'NAO_VERIFICADO',
+      'Pares de paredes cujas faces estão em contato ou dentro da tolerância geométrica de 0,20 m.',
+      'Classificação geométrica axis-aligned em T, cruzamento, extremidade ou paredes paralelas; identificadores vinculam cada candidato ao par de paredes.',
+      'Geometria e espessuras cadastradas no projeto.',
+      'Contato, fresta ou sobreposição visual não confirma identidade física, ligação estrutural, apoio construído nem transferência de carga.'));
     if (laje.madeira) pisoCompartilhado.resultados.push(criarResultadoCena(
       'Tábuas de assoalho', `${Math.ceil(laje.profundidade / .3)} un`, 'QUANTITATIVO', 'NAO_SE_APLICA',
       'Profundidade do piso e módulo preliminar de 0,30 m.',
