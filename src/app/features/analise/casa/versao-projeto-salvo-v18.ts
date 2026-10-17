@@ -1,19 +1,19 @@
-export const cenarioSalvoV17 = {
+export const versaoProjetoSalvoV18 = {
   "schemaVersion": 1,
   "nomeProjeto": "teste 1",
-  "criadoEm": "2026-10-12T18:51:21.167579Z",
-  "numeroVersao": 17,
-  "versaoPaiId": "ab95b536-9207-4398-9afa-924a73e9dd87",
+  "criadoEm": "2026-10-15T01:28:45.419581Z",
+  "numeroVersao": 18,
+  "versaoPaiId": "2cb8a9ad-4ebc-4e00-87ce-ee9bec33aa13",
   "snapshot": {
     "valores": {
       "viga": {
         "fck": 25,
-        "largura": 19,
-        "larguraLaje": 6,
+        "largura": 60,
+        "larguraLaje": 2,
         "tipoUsoLaje": "RESIDENCIAL_GERAL",
         "espessuraLaje": 10,
         "unidadeLargura": "cm",
-        "comprimentoLaje": 8,
+        "comprimentoLaje": 4.468,
         "cargaLajePorArea": 4,
         "unidadeLarguraLaje": "m",
         "cargaAdicionalLinear": null,
@@ -29,9 +29,9 @@ export const cenarioSalvoV17 = {
         "unidadeAlturaLivre": "m",
         "unidadeMenorDimensao": "cm"
       },
-      "altura": 2.8,
+      "altura": 2.364,
       "espessura": 9,
-      "comprimento": 8,
+      "comprimento": 4.468,
       "unidadeAltura": "m",
       "codigoMaterial": "BLOCO_CERAMICO",
       "unidadeEspessura": "cm",
@@ -39,33 +39,13 @@ export const cenarioSalvoV17 = {
     },
     "aberturas": [
       {
-        "tipo": "JANELA",
-        "altura": 1.2,
-        "largura": 1.2,
-        "distanciaPiso": 0.8,
-        "unidadeAltura": "m",
-        "unidadeLargura": "m",
-        "centroHorizontal": 1.775,
-        "unidadeDistanciaPiso": "m"
-      },
-      {
         "tipo": "PORTA",
         "altura": 2.1,
         "largura": 0.9,
         "distanciaPiso": null,
         "unidadeAltura": "m",
         "unidadeLargura": "m",
-        "centroHorizontal": 4.697,
-        "unidadeDistanciaPiso": "m"
-      },
-      {
-        "tipo": "JANELA",
-        "altura": 1.2,
-        "largura": 1.2,
-        "distanciaPiso": 0.8,
-        "unidadeAltura": "m",
-        "unidadeLargura": "m",
-        "centroHorizontal": 6.3,
+        "centroHorizontal": 0.8,
         "unidadeDistanciaPiso": "m"
       }
     ],
@@ -74,17 +54,17 @@ export const cenarioSalvoV17 = {
       {
         "id": 1,
         "eixo": "X",
-        "fimX": 8,
-        "fimZ": -6,
+        "fimX": 4.468,
+        "fimZ": -2,
         "baseY": 0,
-        "altura": 2.8,
-        "inicioX": 8,
+        "altura": 2.378,
+        "inicioX": 4.468,
         "inicioZ": 0,
         "sentido": -1,
         "valores": {
           "viga": {
-            "fck": 25,
-            "largura": 19,
+            "fck": null,
+            "largura": 60,
             "larguraLaje": null,
             "tipoUsoLaje": null,
             "espessuraLaje": null,
@@ -100,47 +80,36 @@ export const cenarioSalvoV17 = {
           },
           "pilar": {
             "incluir": true,
-            "alturaLivre": 2.8,
+            "alturaLivre": null,
             "menorDimensao": 19,
             "unidadeAlturaLivre": "m",
             "unidadeMenorDimensao": "cm"
           },
-          "altura": 2.8,
+          "altura": 2.378,
           "espessura": 9,
-          "comprimento": 6,
+          "comprimento": 2,
           "unidadeAltura": "m",
           "codigoMaterial": "BLOCO_CERAMICO",
           "unidadeEspessura": "cm",
           "unidadeComprimento": "m"
         },
-        "aberturas": [
-          {
-            "tipo": "JANELA",
-            "altura": 1.2,
-            "largura": 1.2,
-            "distanciaPiso": 0.8,
-            "unidadeAltura": "m",
-            "unidadeLargura": "m",
-            "centroHorizontal": 3,
-            "unidadeDistanciaPiso": "m"
-          }
-        ],
+        "aberturas": [],
         "espessura": 0.09
       },
       {
         "id": 2,
-        "eixo": "Z",
+        "eixo": "X",
         "fimX": 0,
-        "fimZ": -6,
+        "fimZ": -2,
         "baseY": 0,
-        "altura": 2.8,
-        "inicioX": 8,
-        "inicioZ": -6,
+        "altura": 2.41,
+        "inicioX": 0,
+        "inicioZ": 0,
         "sentido": -1,
         "valores": {
           "viga": {
-            "fck": 25,
-            "largura": 19,
+            "fck": null,
+            "largura": 60,
             "larguraLaje": null,
             "tipoUsoLaje": null,
             "espessuraLaje": null,
@@ -156,47 +125,36 @@ export const cenarioSalvoV17 = {
           },
           "pilar": {
             "incluir": true,
-            "alturaLivre": 2.8,
+            "alturaLivre": null,
             "menorDimensao": 19,
             "unidadeAlturaLivre": "m",
             "unidadeMenorDimensao": "cm"
           },
-          "altura": 2.8,
+          "altura": 2.41,
           "espessura": 9,
-          "comprimento": 8,
+          "comprimento": 2,
           "unidadeAltura": "m",
           "codigoMaterial": "BLOCO_CERAMICO",
           "unidadeEspessura": "cm",
           "unidadeComprimento": "m"
         },
-        "aberturas": [
-          {
-            "tipo": "PORTA",
-            "altura": 2.1,
-            "largura": 0.9,
-            "distanciaPiso": 0,
-            "unidadeAltura": "m",
-            "unidadeLargura": "m",
-            "centroHorizontal": 2.5,
-            "unidadeDistanciaPiso": "m"
-          }
-        ],
+        "aberturas": [],
         "espessura": 0.09
       },
       {
         "id": 3,
-        "eixo": "X",
-        "fimX": 0,
-        "fimZ": 0,
+        "eixo": "Z",
+        "fimX": 4.468,
+        "fimZ": -2,
         "baseY": 0,
-        "altura": 2.8,
+        "altura": 2.339,
         "inicioX": 0,
-        "inicioZ": -6,
-        "sentido": 1,
+        "inicioZ": -2,
+        "sentido": -1,
         "valores": {
           "viga": {
-            "fck": 25,
-            "largura": 19,
+            "fck": null,
+            "largura": 60,
             "larguraLaje": null,
             "tipoUsoLaje": null,
             "espessuraLaje": null,
@@ -212,31 +170,20 @@ export const cenarioSalvoV17 = {
           },
           "pilar": {
             "incluir": true,
-            "alturaLivre": 2.8,
+            "alturaLivre": null,
             "menorDimensao": 19,
             "unidadeAlturaLivre": "m",
             "unidadeMenorDimensao": "cm"
           },
-          "altura": 2.8,
+          "altura": 2.339,
           "espessura": 9,
-          "comprimento": 6,
+          "comprimento": 4.468,
           "unidadeAltura": "m",
           "codigoMaterial": "BLOCO_CERAMICO",
           "unidadeEspessura": "cm",
           "unidadeComprimento": "m"
         },
-        "aberturas": [
-          {
-            "tipo": "JANELA",
-            "altura": 1.2,
-            "largura": 1.2,
-            "distanciaPiso": 0.8,
-            "unidadeAltura": "m",
-            "unidadeLargura": "m",
-            "centroHorizontal": 3,
-            "unidadeDistanciaPiso": "m"
-          }
-        ],
+        "aberturas": [],
         "espessura": 0.09
       }
     ]

@@ -1,9 +1,9 @@
-export const cenarioSalvoV18 = {
+export const versaoProjetoSalvoV20 = {
   "schemaVersion": 1,
   "nomeProjeto": "teste 1",
-  "criadoEm": "2026-10-15T01:28:45.419581Z",
-  "numeroVersao": 18,
-  "versaoPaiId": "2cb8a9ad-4ebc-4e00-87ce-ee9bec33aa13",
+  "criadoEm": "2026-10-16T02:54:02.2434Z",
+  "numeroVersao": 20,
+  "versaoPaiId": "d02c5191-c433-4af0-ac46-93b1b133f234",
   "snapshot": {
     "valores": {
       "viga": {
@@ -57,7 +57,7 @@ export const cenarioSalvoV18 = {
         "fimX": 4.468,
         "fimZ": -2,
         "baseY": 0,
-        "altura": 2.378,
+        "altura": 2.264,
         "inicioX": 4.468,
         "inicioZ": 0,
         "sentido": -1,
@@ -85,7 +85,7 @@ export const cenarioSalvoV18 = {
             "unidadeAlturaLivre": "m",
             "unidadeMenorDimensao": "cm"
           },
-          "altura": 2.378,
+          "altura": 2.264,
           "espessura": 9,
           "comprimento": 2,
           "unidadeAltura": "m",
@@ -102,7 +102,7 @@ export const cenarioSalvoV18 = {
         "fimX": 0,
         "fimZ": -2,
         "baseY": 0,
-        "altura": 2.41,
+        "altura": 2.264,
         "inicioX": 0,
         "inicioZ": 0,
         "sentido": -1,
@@ -130,7 +130,7 @@ export const cenarioSalvoV18 = {
             "unidadeAlturaLivre": "m",
             "unidadeMenorDimensao": "cm"
           },
-          "altura": 2.41,
+          "altura": 2.264,
           "espessura": 9,
           "comprimento": 2,
           "unidadeAltura": "m",
@@ -147,10 +147,10 @@ export const cenarioSalvoV18 = {
         "fimX": 4.468,
         "fimZ": -2,
         "baseY": 0,
-        "altura": 2.339,
+        "altura": 2.264,
         "inicioX": 0,
         "inicioZ": -2,
-        "sentido": -1,
+        "sentido": 1,
         "valores": {
           "viga": {
             "fck": null,
@@ -175,7 +175,7 @@ export const cenarioSalvoV18 = {
             "unidadeAlturaLivre": "m",
             "unidadeMenorDimensao": "cm"
           },
-          "altura": 2.339,
+          "altura": 2.264,
           "espessura": 9,
           "comprimento": 4.468,
           "unidadeAltura": "m",
