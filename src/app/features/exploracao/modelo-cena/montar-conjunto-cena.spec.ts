@@ -72,11 +72,48 @@ describe('cena de análise do conjunto', () => {
       const individual = adaptarAnaliseParaCena(analise.configuracao, analise.resultado);
       for (const elemento of individual.elementos.filter(item => item.tipo !== 'PILAR')) {
         const id = `${prefixo}:${elemento.id}`;
-        expect(cena.elementos.find(item => item.id === id)?.resultados).toEqual(elemento.resultados);
+        const resultadosVista3D = cena.elementos.find(item => item.id === id)?.resultados ?? [];
+        for (const resultadoIndividual of elemento.resultados)
+          expect(resultadosVista3D).toContainEqual(resultadoIndividual);
         expect(cena.elementosVista2D?.find(item => item.id === id)?.resultados).toEqual(elemento.resultados);
       }
     }
   });
+
+  it('apresenta geometria, volume e lacunas de verificação nas vigas superiores da laje', () => {
+    const analise = { areaLiquida: 10, memoriaCalculoAberturas: '',
+      estimativaMaterial: { quantidade: 0, unidade: 'un', aplicavel: false,
+        memoriaCalculo: '', componentes: [] }, resultadosRegrasTecnicas: [],
+    } as unknown as AnaliseGeometricaResponse;
+    const configuracao = { comprimento: 4, altura: 2.8, espessura: .1,
+      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [] };
+    const linhasApoio: NonNullable<MalhaApoiosLaje['linhasApoio']> = [
+      { idParede: null, eixo: 'Z', coordenada: 0, inicio: 0, fim: 4, largura: .35 },
+      { idParede: 1, eixo: 'Z', coordenada: -3, inicio: 0, fim: 4, largura: .12 },
+      { idParede: 2, eixo: 'X', coordenada: 0, inicio: -3, fim: 0, largura: .12 },
+      { idParede: 3, eixo: 'X', coordenada: 4, inicio: -3, fim: 0, largura: .12 },
+    ];
+    const malha = { tipo: 'PERIMETRO', largura: 4, profundidade: 3,
+      eixoVerticalX: null, eixoHorizontalZ: null, vaoMaximo: 4, maiorDesvioEncontro: 0,
+      areasPorParede: new Map([[null, 3], [1, 3], [2, 3], [3, 3]]),
+      apoiosIntermediariosPorParede: new Map([[null, []], [1, []], [2, []], [3, []]]),
+      areasPorParedeMadeira: new Map(), linhasApoio,
+      panos: [{ largura: 4, profundidade: 3, area: 12, inicioX: 0, inicioZ: -3, eixoBarrotes: 'X' }] } as MalhaApoiosLaje;
+    const cena = montarConjuntoCena([{ id: null, rotulo: 'Parede principal', configuracao,
+      resultado: analise }] as AnaliseParedeConjunto[], [], { comprimento: 4, profundidade: 3,
+      espessura: .1, altura: 2.8, espessuraParede: .1, madeira: false, malhaApoios: malha });
+    const viga = cena.elementos.find(elemento => elemento.id === 'viga-topo-1')!;
+
+    expect(viga.rotulo).toBe('Viga superior da laje · frente');
+    expect(viga.resultados).toEqual(expect.arrayContaining([
+      expect.objectContaining({ rotulo: 'Dimensões da viga', valor: expect.stringContaining('Comprimento 4 m') }),
+      expect.objectContaining({ rotulo: 'Volume geométrico de concreto', valor: '0,56 m³' }),
+      expect.objectContaining({ rotulo: 'Consumo de concreto por composição', valor: 'Indisponível' }),
+      expect.objectContaining({ rotulo: 'Carga solicitante', valor: 'Indisponível' }),
+      expect.objectContaining({ rotulo: 'Limite resistente', valor: 'Indisponível' }),
+    ]));
+  });
+
   it('desenha barrotes do piso compartilhado de madeira sem atribuir cargas', () => {
     const resultado = { areaLiquida: 10, memoriaCalculoAberturas: '', resultadosRegrasTecnicas: [],
       casaAraucaria: { paineis: [], inventarioEstrutura: { pecas: [] },

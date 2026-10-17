@@ -37,8 +37,17 @@ export interface EstruturaMadeiraRequest {
 
 export interface PilarRequest { alturaLivre: number; menorDimensao: number | null; }
 
+export interface AcaoPilarCompartilhadoRequest {
+  codigo: string; descricao: string; valorCaracteristico: number;
+  natureza: 'PERMANENTE' | 'VARIAVEL' | 'NAO_INFORMADA';
+}
+export interface PilarCompartilhadoRequest {
+  alturaLivre: number; fck: number; posicao: 'INTERMEDIARIO' | 'EXTREMIDADE' | 'CANTO';
+  acoes: AcaoPilarCompartilhadoRequest[];
+}
+
 export interface VigaRequest {
-  largura: number;
+	largura: number | null;
   fck: number;
   cargaLajePorArea: number | null;
   areaInfluenciaLaje: number | null;

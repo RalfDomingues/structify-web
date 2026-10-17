@@ -30,8 +30,10 @@ export function mapearAnalise(
   const comprimentoLaje = estruturaMadeira || larguraLaje == null ? null : comprimentoParede;
   const espessuraLaje = viga.espessuraLaje == null ? null
     : converterParaMetros(viga.espessuraLaje, viga.unidadeEspessuraLaje ?? 'cm');
-  const possuiViga = viga.largura != null || viga.fck != null;
   const possuiPilar = pilar.incluir === true;
+  const possuiViga = viga.largura != null || viga.fck != null || possuiPilar
+    || viga.larguraLaje != null || viga.espessuraLaje != null || viga.cargaLajePorArea != null
+    || viga.cargaAdicionalLinear != null;
   const configuracao: ConfiguracaoAnalisada = {
     comprimento: comprimentoParede,
     altura: converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
@@ -53,7 +55,7 @@ export function mapearAnalise(
     codigoMaterial: dimensoes.codigoMaterial ?? '',
     aberturas,
     viga: !estruturaMadeira && possuiViga ? {
-      largura: converterParaMetros(viga.largura ?? 0, viga.unidadeLargura ?? 'cm'),
+      largura: null,
       fck: viga.fck ?? 25,
       cargaLajePorArea: viga.cargaLajePorArea ?? null,
       areaInfluenciaLaje: comprimentoLaje !== null && larguraLaje !== null

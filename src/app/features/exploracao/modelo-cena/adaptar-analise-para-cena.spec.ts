@@ -381,11 +381,12 @@ describe('adaptarAnaliseParaCena', () => {
 			.find((resultado) => resultado.rotulo === 'Dimensões da laje')?.valor)
 			.toBe('Altura 12 cm × Profundidade 3 m × Comprimento 8 m');
     const viga = cena.elementos.find((elemento) => elemento.id === 'viga-1')!;
-    expect(viga.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')).toBeUndefined();
-    expect([...viga.resultados].sort((a, b) => a.ordem - b.ordem)[0].rotulo).toBe('Dimensões da viga');
+    expect(viga.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo)
+      .toBe('Carga solicitante');
+    expect([...viga.resultados].sort((a, b) => a.ordem - b.ordem)[0].rotulo).toBe('Carga solicitante');
     const pilar = cena.elementos.find((elemento) => elemento.id === 'pilar-1')!;
     expect(pilar.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo)
-      .toBeUndefined();
+      .toBe('Carga solicitante');
     expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.resultados.map((resultado) => resultado.rotulo))
       .toEqual(expect.arrayContaining(['Dimensões da parede', 'Material estimado']));
     expect(viga.resultados.map((resultado) => resultado.rotulo))

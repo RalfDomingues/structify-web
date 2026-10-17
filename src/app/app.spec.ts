@@ -547,15 +547,15 @@ describe('App', () => {
     expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0].viga.vaoLaje).toBe(3);
     expect(app.cenaAnalise().elementos.filter((elemento: { tipo: string }) => elemento.tipo === 'LAJE')).toHaveLength(1);
     expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
-      request.viga?.areaInfluenciaLaje)).toEqual([7.5, 4.5, 7.5, 4.5, 15, 9, undefined]);
+      request.viga?.areaInfluenciaLaje)).toEqual([null, null, null, null, null, null, null]);
     expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
-      request.posicoesApoiosIntermediarios)).toEqual([[4], [3], [4], [3], [2, 4, 6], [3], undefined]);
+      request.posicoesApoiosIntermediarios)).toEqual([[4], [3], [4, 6], [3], [4, 6], [3], []]);
     app.selecionarParedeLivre(2);
     expect(app.resultadoAnalise()).toEqual(app.analisesConjunto()[2].resultado);
     expect(app.configuracaoAnalisada()).toEqual(app.analisesConjunto()[2].configuracao);
   });
 
-  it('preserva o pedido HTTP para diagnóstico quando falta uma linha estrutural de apoio', async () => {
+  it('analisa a malha parcial quando os apoios restantes ainda formam panos completos', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -566,12 +566,13 @@ describe('App', () => {
 
     app.analisarParede();
 
-    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(1);
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(7);
     expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0]).toMatchObject({
-      comprimento: 8, viga: { areaInfluenciaLaje: 48, vaoLaje: 6 },
+      comprimento: 8, viga: { areaInfluenciaLaje: 48, vaoLaje: 3 },
     });
-    expect(app.analisesConjunto()).toHaveLength(0);
-    expect(app.mensagemAnalise()).toContain('contorno fechado e linhas de apoio internas');
+    expect(app.analisesConjunto()).toHaveLength(6);
+    expect(app.lajeCompartilhada().malhaApoios.tipo).toBe('GRADE_INTERNA');
+    expect(app.mensagemAnalise()).toBe('');
   });
 
   it('analisa uma casa tipo estúdio fechada sem exigir divisórias internas', async () => {
@@ -589,7 +590,7 @@ describe('App', () => {
     expect(app.analisesConjunto()).toHaveLength(4);
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(5);
     expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
-      request.viga?.areaInfluenciaLaje)).toEqual([15, 9, 15, 9]);
+      request.viga?.areaInfluenciaLaje)).toEqual([null, null, null, null]);
   });
 
   it('persiste o novo comprimento e a altura após redimensionar uma parede secundária no 3D', async () => {
@@ -676,7 +677,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
       .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
-    const valoresEsperados = ['8', '2.8', '9', '19', '60', '', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
+    const valoresEsperados = ['8', '2.8', '9', '19', '', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
 
     for (let clique = 0; clique < 3; clique++) {
       botao?.click();

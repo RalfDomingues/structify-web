@@ -8,6 +8,8 @@ import { forkJoin, of, switchMap, map, type Observable } from 'rxjs';
 import {
   AnaliseGeometricaResponse,
   MaterialDisponivel,
+  PilarCompartilhadoRequest,
+  ResultadoPilar,
   SolicitacoesVigasCompartilhadasResponse,
   TipoAbertura,
 } from './core/api/analise-geometrica.models';
@@ -33,10 +35,11 @@ import {
 import { criarFormularioAnalise } from './features/analise/formulario-analise/formulario-analise';
 import { criarCenarioDemonstracao, criarCenarioCasa3d, criarParedesCasaDemonstracao, valoresFormularioLimpo } from './features/analise/formulario-analise/cenarios-formulario';
 import { ConfiguracaoAnalisada, mapearAnalise } from './features/analise/formulario-analise/mapear-analise';
-import { AnaliseParedeConjunto, distribuirCargaDaLaje, mapearParedeAdicionalParaAnalise } from './features/analise/formulario-analise/analise-conjunto';
+import { AnaliseParedeConjunto, distribuirCargaDaLaje, mapearParedeAdicionalParaAnalise, semDistribuirCargaDaLaje } from './features/analise/formulario-analise/analise-conjunto';
 import { mensagemConflitoAberturas } from './features/analise/geometria-aberturas/mensagem-conflito-aberturas';
 import { adaptarAnaliseParaCena } from './features/exploracao/modelo-cena/adaptar-analise-para-cena';
 import { montarConjuntoCena, type LajeCompartilhada } from './features/exploracao/modelo-cena/montar-conjunto-cena';
+import { aplicarSecoesPilaresCompartilhados } from './features/exploracao/modelo-cena/pilares-compartilhados';
 import { converterParaMetros } from './shared/unidades/comprimento';
 import { formatarNumeroResultado } from './shared/formatacao/numero-resultado';
 import { PerfisLocaisComponent } from './perfis-locais';
@@ -130,6 +133,7 @@ export class App implements OnInit {
   protected readonly modeloParedePrincipal3d = signal<ModeloFachadaPreview | null>(null);
   private paredePrincipalLivre: SnapshotParedeProjeto | null = null;
   private readonly revisaoReferenciaEspacial = signal(0);
+  private readonly resultadosPilaresCompartilhados = signal<ReadonlyMap<string, ResultadoPilar>>(new Map());
   protected profundidadeCasa: number | null = null;
   protected readonly mensagemCasa = signal('');
   protected readonly projetoImportado = signal<ProjetoLocal | null>(null);
@@ -158,7 +162,11 @@ export class App implements OnInit {
   });
   protected readonly cenaAnalise = computed(() => {
     const analises = this.analisesConjunto();
-    if (analises.length) return montarConjuntoCena(analises, this.paredesAdicionais(), this.lajeCompartilhada());
+    if (analises.length) {
+      const cena = montarConjuntoCena(analises, this.paredesAdicionais(), this.lajeCompartilhada());
+      aplicarSecoesPilaresCompartilhados(cena.elementos, this.resultadosPilaresCompartilhados());
+      return cena;
+    }
     const configuracao = this.configuracaoAnalisada();
     const resultado = this.resultadoAnalise();
     return configuracao && resultado ? adaptarAnaliseParaCena(configuracao, resultado) : null;
@@ -238,6 +246,7 @@ export class App implements OnInit {
     this.configuracaoAnalisada.set(null);
     this.resultadoLajeConjunto.set(null);
     this.solicitacoesVigasCompartilhadas.set(null);
+    this.resultadosPilaresCompartilhados.set(new Map());
     this.mensagemAnalise.set('');
     this.erroAnalise.set(false);
     this.secaoAberturasAberta.set(false);
@@ -768,12 +777,10 @@ export class App implements OnInit {
         ? this.analiseGeometricaService.analisar(referenciaRequest) : of(null);
       referenciaLaje.pipe(switchMap(resultadoLaje => {
         const requestsDistribuidos = requisicoes.map(item => resultadoLaje
-          ? distribuirCargaDaLaje(item.request, referenciaRequest, resultadoLaje, requisicoes.length,
-            malhaApoios
-              ? principalRequest.codigoMaterial === 'TABUA_E_MATA_JUNTA'
-                ? malhaApoios.areasPorParedeMadeira.get(item.id) ?? 0
-                : malhaApoios.areasPorParede.get(item.id) ?? 0
-              : undefined)
+          ? malhaApoios && principalRequest.viga?.fck != null
+            ? semDistribuirCargaDaLaje(item.request)
+            : distribuirCargaDaLaje(item.request, referenciaRequest, resultadoLaje, requisicoes.length,
+              malhaApoios ? malhaApoios.areasPorParedeMadeira.get(item.id) ?? 0 : undefined)
           : item.request).map((requestParede, indice) => malhaApoios && requestParede.viga
             ? { ...requestParede, posicoesApoiosIntermediarios:
               malhaApoios.apoiosIntermediariosPorParede.get(requisicoes[indice].id) }
@@ -796,8 +803,40 @@ export class App implements OnInit {
             return this.analiseGeometricaService.calcularSolicitacoesVigasCompartilhadas(preparacao.request)
               .pipe(map(solicitacoesVigas => ({ resultadoLaje, resultados, requestsDistribuidos, solicitacoesVigas })));
           }));
+      })).pipe(switchMap(dados => {
+        const analisesParaCena = requisicoes.map((item, indice) => ({ id: item.id,
+          rotulo: item.rotulo, configuracao: item.configuracao, resultado: dados.resultados[indice] }));
+        const configuracao = requisicoes[0].configuracao;
+        const lajeParaCena: LajeCompartilhada | null = dados.resultadoLaje && malhaApoios
+          && principalRequest.viga?.fck != null ? {
+            comprimento: configuracao.comprimento, profundidade: configuracao.larguraLaje ?? 0,
+            espessura: configuracao.espessuraLaje ?? 0, altura: configuracao.altura,
+            espessuraParede: configuracao.espessura, madeira: false, malhaApoios,
+            resultado: dados.resultadoLaje, solicitacoesVigasCompartilhadas: dados.solicitacoesVigas,
+          } : null;
+        const cena = montarConjuntoCena(analisesParaCena, this.paredesAdicionais(), lajeParaCena);
+        const pedidos = cena.elementos.filter(elemento => elemento.tipo === 'PILAR'
+          && elemento.apoioCompartilhado && elemento.geometriaEspacial && elemento.resultadoPilar
+          && elemento.fckPilar && ((elemento.acoesVigasPilar?.length ?? 0) + (elemento.acoesLajePilar?.length ?? 0) > 0))
+          .map(elemento => {
+            const acoes = [
+              ...(elemento.acoesVigasPilar ?? []).filter(acao => !acao.codigo.startsWith('PESO_PROPRIO_PILAR'))
+                .map(acao => ({ codigo: acao.codigo, descricao: acao.descricao,
+                  valorCaracteristico: acao.valorCaracteristico, natureza: acao.natureza })),
+              ...(elemento.acoesLajePilar ?? []).map(acao => ({ codigo: acao.codigo,
+                descricao: acao.descricao, valorCaracteristico: acao.valorCaracteristico, natureza: acao.natureza })),
+            ];
+            return { id: elemento.id, request: {
+              alturaLivre: elemento.geometriaEspacial!.altura, fck: elemento.fckPilar!,
+              posicao: 'CANTO' as const, acoes,
+            } satisfies PilarCompartilhadoRequest };
+          });
+        if (!pedidos.length) return of({ ...dados, resultadosPilares: new Map<string, ResultadoPilar>() });
+        return forkJoin(pedidos.map(pedido => this.analiseGeometricaService
+          .calcularPilarCompartilhado(pedido.request).pipe(map(resultado => [pedido.id, resultado] as const))))
+          .pipe(map(resultados => ({ ...dados, resultadosPilares: new Map(resultados) })));
       })).subscribe({
-        next: ({ resultadoLaje, resultados, requestsDistribuidos, solicitacoesVigas }) => {
+        next: ({ resultadoLaje, resultados, requestsDistribuidos, solicitacoesVigas, resultadosPilares }) => {
           if (revisaoAnalisada !== this.revisaoFormulario || requisicaoAnalisada !== this.sequenciaAnalise) return;
           const semSuportePisoMadeira = requestsDistribuidos.some((requestParede, indice) =>
             requestParede.estruturaMadeira?.cargaPisoCompartilhadoPermanente != null
@@ -809,13 +848,14 @@ export class App implements OnInit {
             return;
           }
           const analises = requisicoes.map((item, indice) => ({ id: item.id, rotulo: item.rotulo,
-            funcao: malhaApoios && principalRequest.codigoMaterial !== 'TABUA_E_MATA_JUNTA'
+            funcao: malhaApoios && principalRequest.viga?.fck != null
               && !malhaApoios.areasPorParede.has(item.id) && !item.request.viga && !item.request.pilar
               ? 'VEDACAO' as const : 'APOIO' as const,
             configuracao: item.configuracao, resultado: resultados[indice] }));
           this.analisesConjunto.set(analises);
           this.resultadoLajeConjunto.set(resultadoLaje);
           this.solicitacoesVigasCompartilhadas.set(solicitacoesVigas);
+          this.resultadosPilaresCompartilhados.set(resultadosPilares);
           const ativa = analises.find(item => item.id === this.paredeLivreAtivaId())!;
           this.resultadoAnalise.set(ativa.resultado);
           this.configuracaoAnalisada.set(ativa.configuracao);
@@ -1085,7 +1125,10 @@ export class App implements OnInit {
   protected vigaConfigurada(): boolean {
 		if (this.estruturaDeMadeiraSelecionada()) return false;
     const viga = this.formularioDimensoes.controls.viga.getRawValue();
-    return viga.largura != null && !this.mensagemConfiguracaoViga();
+		const pilarIncluido = this.formularioDimensoes.controls.pilar.controls.incluir.value;
+		return (viga.largura != null || viga.fck != null || pilarIncluido || viga.larguraLaje != null
+			|| viga.espessuraLaje != null || viga.cargaLajePorArea != null || viga.cargaAdicionalLinear != null)
+			&& !this.mensagemConfiguracaoViga();
   }
 
   protected lajeConfigurada(): boolean {

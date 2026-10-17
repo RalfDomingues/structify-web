@@ -1,3 +1,5 @@
+import type { ResultadoPilar } from '../../../core/api/analise-geometrica.models';
+
 export type TipoElementoCena = 'PAREDE' | 'ABERTURA' | 'VERGA' | 'CONTRAVERGA' | 'LAJE' | 'VIGA' | 'APOIO' | 'PILAR';
 export type NaturezaResultadoCena = 'GEOMETRIA' | 'QUANTITATIVO' | 'SOLICITACAO' | 'VERIFICACAO';
 export type GrupoResultadoCena = 'GEOMETRIA' | 'QUANTITATIVOS' | 'ACOES_SOLICITACOES' | 'VERIFICACAO';
@@ -53,6 +55,17 @@ export interface ElementoCena {
   recortesPlanta?: import('./recortes-laje').RetanguloPlanta[];
   posicaoRotulo?: { x: number; y: number; externo: boolean };
   resultados: ResultadoCena[];
+  /** Parcelas de vigas que chegam ao pilar; preservadas para consolidar encontros no modelo fechado. */
+  acoesVigasPilar?: Array<{ codigo: string; descricao: string; valorCaracteristico: number;
+    coeficientePonderacao: number; valorDeCalculo: number; unidade: string;
+    natureza: 'PERMANENTE' | 'VARIAVEL' | 'NAO_INFORMADA'; origem?: string }>;
+  acoesLajePilar?: Array<{ codigo: string; descricao: string; valorCaracteristico: number;
+    natureza: 'PERMANENTE' | 'VARIAVEL' }>;
+  resultadoPilar?: ResultadoPilar;
+  quantitativoLajeCompartilhada?: { comprimento: number; profundidade: number; espessura: number;
+    materialMadeira: boolean };
+  fckPilar?: number;
+  apoioCompartilhado?: boolean;
   paredeConjuntoId?: string;
   materialConjunto?: string;
   transformacaoConjunto?: { x: number; z: number; rotacaoY: number };

@@ -13,15 +13,12 @@ describe('ConfiguracaoEstruturaComponent', () => {
     return fixture;
   }
 
-  it('deve preservar no mesmo formulario os campos estruturais editados', () => {
+  it('deve escolher automaticamente a largura da viga sem campo manual', () => {
     const fixture = criarFixture();
-    const formulario = fixture.componentInstance.formulario();
-    const largura = fixture.nativeElement.querySelector('input[formControlName="largura"]') as HTMLInputElement;
+    const elemento = fixture.nativeElement as HTMLElement;
 
-    largura.value = '20';
-    largura.dispatchEvent(new Event('input'));
-
-    expect(formulario.controls.viga.controls.largura.value).toBe(20);
+    expect(elemento.querySelector('input[formControlName="largura"]')).toBeNull();
+    expect(elemento.textContent).toContain('A largura é escolhida automaticamente a partir de 12 cm');
   });
 
   it('deve apresentar a configuracao propria da madeira sem oferecer viga de concreto', () => {

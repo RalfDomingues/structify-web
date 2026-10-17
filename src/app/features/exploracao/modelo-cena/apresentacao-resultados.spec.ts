@@ -1,4 +1,4 @@
-import { aplicarMatrizApresentacao } from './apresentacao-resultados';
+import { aplicarMatrizApresentacao, completarGruposResultados } from './apresentacao-resultados';
 import { ElementoCena, NaturezaResultadoCena, ResultadoCena } from './modelo-cena';
 
 function resultado(rotulo: string, natureza: NaturezaResultadoCena): ResultadoCena {
@@ -35,5 +35,36 @@ describe('aplicarMatrizApresentacao', () => {
     aplicarMatrizApresentacao(elemento);
     expect(elemento.resultados[0].ordem).toBe(8);
     expect(elemento.resultados[0].destaque).toBe('COMPLEMENTAR');
+  });
+
+  it('explica grupos indisponíveis sem duplicar resultados ao completar novamente', () => {
+    const elemento: ElementoCena = {
+      id: 'pilar-sem-resultado', tipo: 'PILAR', rotulo: 'Pilar',
+      posicao: { x: 0, y: 0, largura: 1, altura: 1 }, resultados: [],
+    };
+
+    completarGruposResultados([elemento]);
+    const primeiroResultado = elemento.resultados.length;
+    completarGruposResultados([elemento]);
+
+    expect(elemento.resultados.length).toBe(primeiroResultado);
+    expect(elemento.resultados.filter(item => item.grupo === 'VERIFICACAO').map(item => item.rotulo))
+      .toEqual(['Carga solicitante', 'Limite resistente']);
+    expect(elemento.resultados.every(item => item.valor === 'Indisponível'
+      && item.estadoVerificacao === 'NAO_VERIFICADO' && item.rastreabilidade.regra.length > 0
+      && item.rastreabilidade.limitacao.length > 0)).toBe(true);
+  });
+
+  it('preserva uma solicitação existente e informa apenas o limite resistente ausente', () => {
+    const elemento: ElementoCena = {
+      id: 'viga-parcial', tipo: 'VIGA', rotulo: 'Viga',
+      posicao: { x: 0, y: 0, largura: 1, altura: 1 },
+      resultados: [{ ...resultado('Carga solicitante', 'SOLICITACAO'), grupo: 'VERIFICACAO' }],
+    };
+
+    completarGruposResultados([elemento]);
+
+    expect(elemento.resultados.filter(item => item.grupo === 'VERIFICACAO').map(item => item.rotulo))
+      .toEqual(['Carga solicitante', 'Limite resistente']);
   });
 });

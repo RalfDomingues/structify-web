@@ -43,14 +43,13 @@ const facesParede = (parede: ParedeAdicionalProjeto): RetanguloParede => parede.
 const distanciaEntreFaces = (a: RetanguloParede, b: RetanguloParede): number =>
   Math.hypot(Math.max(0, a.minX - b.maxX, b.minX - a.maxX),
     Math.max(0, a.minZ - b.maxZ, b.minZ - a.maxZ));
-const estrutural = (parede: ParedeAdicionalProjeto, madeira: boolean) => {
+const estrutural = (parede: ParedeAdicionalProjeto) => {
   const pilar = parede.valores?.['pilar'] as Record<string, unknown> | undefined;
-  const viga = parede.valores?.['viga'] as Record<string, unknown> | undefined;
-  return pilar?.['incluir'] === true && (madeira || typeof viga?.['largura'] === 'number');
+  return pilar?.['incluir'] === true;
 };
 const larguraVigaEmMetros = (parede: ParedeAdicionalProjeto): number => {
   const viga = parede.valores?.['viga'] as Record<string, unknown> | undefined;
-  const largura = typeof viga?.['largura'] === 'number' ? viga['largura'] as number : 35;
+  const largura = typeof viga?.['largura'] === 'number' ? viga['largura'] as number : 12;
   return viga?.['unidadeLargura'] === 'm' ? largura : largura / 100;
 };
 
@@ -68,9 +67,9 @@ interface Celula {
  * apoiada são recusados em vez de receberem uma distribuição inventada.
  */
 export function detectarMalhaApoiosLaje(largura: number, profundidade: number,
-  paredes: ParedeAdicionalProjeto[], madeira: boolean, espessuraPrincipal: number): MalhaApoiosLaje | null {
+	paredes: ParedeAdicionalProjeto[], _madeira: boolean, espessuraPrincipal: number): MalhaApoiosLaje | null {
   if (!(largura > 0 && profundidade > 0)) return null;
-  const apoios = paredes.filter(parede => estrutural(parede, madeira));
+  const apoios = paredes.filter(estrutural);
   const horizontais = apoios.filter(parede => parede.eixo === 'Z'
     && igual(parede.inicioZ, parede.fimZ)
     && Math.min(parede.inicioX, parede.fimX) >= -tolerancia

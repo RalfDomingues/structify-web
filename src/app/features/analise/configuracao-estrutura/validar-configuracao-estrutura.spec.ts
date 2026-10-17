@@ -34,12 +34,11 @@ describe('validacoes da configuracao estrutural', () => {
       .toBe('Informe a profundidade e a espessura das tábuas do piso superior.');
   });
 
-  it('deve rejeitar largura inicial da viga inferior a doze centimetros', () => {
+  it('não exige largura manual porque a viga é selecionada automaticamente', () => {
     const formulario = valoresValidos();
     formulario.controls.viga.patchValue({ largura: 11, unidadeLargura: 'cm' });
 
-    expect(validarConfiguracaoViga(formulario.getRawValue(), false))
-      .toBe('A largura inicial da viga deve ser de pelo menos 12 cm.');
+    expect(validarConfiguracaoViga(formulario.getRawValue(), false)).toBe('');
   });
 
   it('deve exigir viga valida antes do pilar de concreto', () => {

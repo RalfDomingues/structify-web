@@ -4,7 +4,7 @@ import type { AnaliseParedeConjunto } from '../../analise/formulario-analise/ana
 import { formatarNumeroResultado } from '../../../shared/formatacao/numero-resultado';
 import { formatarDimensoes } from '../../../shared/formatacao/dimensao-linear';
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
-import { aplicarMatrizApresentacao } from './apresentacao-resultados';
+import { aplicarMatrizApresentacao, completarGruposResultados } from './apresentacao-resultados';
 import { criarResultadoCena } from './criar-resultado-cena';
 import type { CenaAnalise, ElementoCena } from './modelo-cena';
 import { deduplicarPilaresCena, pilarNoPlano } from './pilares-compartilhados';
@@ -125,7 +125,7 @@ export function montarConjuntoCena(
   // Na vista 2D, cada parede é analisada isoladamente e precisa manter seus apoios.
   const elementosVista2D = elementos.map(elemento => ({ ...elemento,
     posicao: { ...elemento.posicao }, resultados: [...elemento.resultados] }));
-  deduplicarPilaresCena(elementos, vinculos, parcelasCarga);
+  deduplicarPilaresCena(elementos, vinculos, parcelasCarga, !!laje?.malhaApoios);
   if (laje) {
     const area = laje.comprimento * laje.profundidade;
     const volume = area * laje.espessura;
@@ -162,7 +162,8 @@ export function montarConjuntoCena(
           variavelAtribuidaPorVaos += areaSomadaVaos * acoesPorArea.variavel;
         }
         const id = vigaPreparada.identificador;
-        elementos.push({ id, tipo: 'VIGA', rotulo: `Viga de apoio da laje · ${linha.nome}`,
+        const volumeViga = linha.comprimento * larguraViga * alturaViga;
+        elementos.push({ id, tipo: 'VIGA', rotulo: `Viga superior da laje · ${linha.nome}`,
           posicao: { x: 8, y: 9 + indice * 4, largura: 84, altura: 3 },
           geometriaEspacial: linha.eixo === 'Z'
             ? { x: linha.x, y: basePiso - alturaViga, z: linha.z - larguraViga / 2,
@@ -171,7 +172,32 @@ export function montarConjuntoCena(
             : { x: linha.x - larguraViga / 2, y: basePiso - alturaViga, z: linha.z,
               comprimento: larguraViga, altura: alturaViga,
               profundidade: linha.comprimento, esquematica: true },
-          resultados: [criarResultadoCena('Apoio proposto',
+          resultados: [criarResultadoCena('Dimensões da viga', formatarDimensoes(
+            { nome: 'Comprimento', metros: linha.comprimento },
+            { nome: 'Altura', metros: alturaViga },
+            { nome: 'Largura', metros: larguraViga }),
+            'GEOMETRIA', 'NAO_VERIFICADO', 'Seção geométrica preliminar da viga superior da laje.',
+            `Comprimento da linha de apoio × seção ${formatarNumeroResultado(larguraViga)} × ${formatarNumeroResultado(alturaViga)} m.`,
+            'Geometria da malha de apoios e seção ilustrativa do projeto.',
+            'A seção é preliminar e não substitui as verificações de flexão, cortante, flecha, ligações ou estabilidade.'),
+            criarResultadoCena('Volume geométrico de concreto', `${formatarNumeroResultado(volumeViga)} m³`,
+              'QUANTITATIVO', 'NAO_SE_APLICA', 'Comprimento da linha e seção transversal representada.',
+              `V = ${formatarNumeroResultado(linha.comprimento)} × ${formatarNumeroResultado(larguraViga)} × ${formatarNumeroResultado(alturaViga)} = ${formatarNumeroResultado(volumeViga)} m³.`,
+              'Geometria da malha de apoios e seção ilustrativa do projeto.',
+              'Volume bruto geométrico; não desconta encontros, perdas ou armadura.'),
+            criarResultadoCena('Consumo de concreto por composição', 'Indisponível',
+              'QUANTITATIVO', 'NAO_SE_APLICA', 'Viga superior proposta no conjunto.',
+              'A composição de materiais retornada pela API não possui uma parcela específica para esta viga superior.',
+              'Composição de materiais da análise individual não inclui esta peça compartilhada.',
+              'O volume geométrico acima não deve ser confundido com consumo SINAPI ou quantidade de compra.'),
+            criarResultadoCena('Função da peça', 'Apoio superior da laje',
+              'GEOMETRIA', 'NAO_VERIFICADO', 'Linha de apoio alinhada a parede da planta.',
+              laje.malhaApoios.tipo === 'PERIMETRO'
+                ? 'Viga superior proposta para apoiar a laje no contorno fechado.'
+                : 'Viga superior proposta nas linhas de apoio do contorno e das divisórias estruturais.',
+              'Hipótese geométrica da casa demonstrativa; NBR 6118:2023, 14.7.6.1.',
+              'A posição geométrica não confirma a ligação física com pilares ou paredes.'),
+            criarResultadoCena('Apoio proposto',
             `${formatarNumeroResultado(linha.comprimento)} m · seção ilustrativa ${formatarNumeroResultado(larguraViga)} × 0,40 m`,
             'GEOMETRIA', 'NAO_VERIFICADO', 'Linha de apoio alinhada a parede da planta.',
             laje.malhaApoios.tipo === 'PERIMETRO'
@@ -304,6 +330,12 @@ export function montarConjuntoCena(
       }
       for (const [idPilar, reacao] of reacoesAssociadasPilares) {
         const pilar = elementos.find(elemento => elemento.id === idPilar);
+        if (pilar) pilar.acoesLajePilar = [
+          { codigo: 'LAJE_REACAO_PERMANENTE', descricao: 'Reações permanentes das vigas superiores',
+            valorCaracteristico: reacao.permanente, natureza: 'PERMANENTE' },
+          { codigo: 'LAJE_REACAO_VARIAVEL', descricao: 'Reações variáveis das vigas superiores',
+            valorCaracteristico: reacao.variavel, natureza: 'VARIAVEL' },
+        ];
         pilar?.resultados.push(criarResultadoCena(
           'Reações da laje associadas geometricamente ao pilar',
           `G ${formatarNumeroResultado(reacao.permanente)} kN + Q ${formatarNumeroResultado(reacao.variavel)} kN = `
@@ -508,7 +540,8 @@ export function montarConjuntoCena(
           `V = (${formatarNumeroResultado(area)} m² − ${formatarNumeroResultado(area - areaLiquida)} m² de apoios) × ${formatarNumeroResultado(laje.espessura)} m = ${formatarNumeroResultado(volumeAposRecortes)} m³.`,
           'Geometria informada no projeto e seções geométricas dos apoios desenhados.',
           'Quantitativo geométrico preliminar: não desconta vazios, juntas, armaduras, perdas ou elementos de apoio além dos pilares/esteios modelados. Não altera o volume bruto nem verifica a estrutura.'),
-      ] });
+      ], quantitativoLajeCompartilhada: { comprimento: laje.comprimento,
+        profundidade: laje.profundidade, espessura: laje.espessura, materialMadeira: laje.madeira } });
     const pisoCompartilhado = elementos[elementos.length - 1];
     const paredePrincipal = analises.find(analise => analise.id === null);
     const paredesParaTopologia = paredePrincipal ? [...paredes, {
@@ -699,6 +732,7 @@ export function montarConjuntoCena(
         'A proximidade não constitui ligação física; use a atração no editor para fechar o encontro.'));
   }
   elementos.filter(elemento => !elemento.paredeConjuntoId).forEach(aplicarMatrizApresentacao);
+  completarGruposResultados(elementos);
   elementosVista2D.push(...elementos.filter(elemento => !elemento.paredeConjuntoId));
   return { elementos, elementosVista2D, vinculos, parcelasCarga, modeloConjunto: true,
     elementoInicialSelecionadoId: elementos.find(elemento => elemento.tipo === 'PAREDE')?.id

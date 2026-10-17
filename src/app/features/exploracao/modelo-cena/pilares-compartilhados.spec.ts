@@ -1,4 +1,4 @@
-import { deduplicarPilaresCena, pilarNoPlano, pilaresCoincidentes } from './pilares-compartilhados';
+import { aplicarSecoesPilaresCompartilhados, deduplicarPilaresCena, pilarNoPlano, pilaresCoincidentes } from './pilares-compartilhados';
 import type { CenaAnalise } from './modelo-cena';
 
 describe('pilares compartilhados no modelo', () => {
@@ -43,5 +43,40 @@ describe('pilares compartilhados no modelo', () => {
     expect(elementos[0].resultados.map(resultado => resultado.valor)).toEqual(['2 kN', '3 kN']);
     expect(vinculos[0].destinoId).toBe('principal:pilar-2');
     expect(parcelasCarga[0].destinoId).toBe('principal:pilar-2');
+  });
+
+  it('recalcula o volume líquido da laje com a seção final do apoio compartilhado', () => {
+    const elementos = [
+      { id: 'laje-compartilhada', tipo: 'LAJE', rotulo: 'Laje compartilhada',
+        posicao: { x: 0, y: 0, largura: 100, altura: 10 },
+        geometriaEspacial: { x: 0, y: 2.7, z: -6, comprimento: 8, altura: .1,
+          profundidade: 6, esquematica: true },
+        quantitativoLajeCompartilhada: { comprimento: 8, profundidade: 6,
+          espessura: .1, materialMadeira: false },
+        resultados: [{ rotulo: 'Volume após recortes dos apoios', valor: '4.800,00 L',
+          natureza: 'QUANTITATIVO', grupo: 'QUANTITATIVOS', estadoVerificacao: 'NAO_SE_APLICA',
+          ordem: 1, destaque: 'COMPLEMENTAR', rastreabilidade: {
+            entrada: '', regra: '', fonte: '', hipotese: '', limitacao: '' } }] },
+      { id: 'pilar-encontro', tipo: 'PILAR', rotulo: 'Pilar compartilhado',
+        posicao: { x: 0, y: 0, largura: 1, altura: 1 },
+        geometriaEspacial: { x: .905, y: 0, z: -.295, comprimento: .19,
+          altura: 2.8, profundidade: .19, esquematica: false },
+        apoioCompartilhado: true, resultados: [] },
+    ] as unknown as CenaAnalise['elementos'];
+    const resultado = { codigoRegra: 'PILAR-GEO-001', alturaLivre: 2.8, posicao: 'CANTO',
+      menorDimensao: .3, maiorDimensao: .4, areaTeorica: .12, areaAdotada: .12,
+      coeficienteCorrecaoPosicao: 1, coeficienteAdicionalGammaN: 1,
+      solicitacaoVigaDeCalculo: 20, pesoProprioPilarCaracteristico: .84,
+      solicitacaoTotalDeCalculo: 28, parcelasSolicitacao: [], estadoVerificacaoEstrutural: 'NAO_VERIFICADO',
+      memoriaCalculo: '', fonte: '', limitacoes: '' };
+
+    aplicarSecoesPilaresCompartilhados(elementos, new Map([['pilar-encontro', resultado]]));
+
+    const laje = elementos[0];
+    expect(laje.recortesPlanta).toHaveLength(1);
+    expect(laje.resultados[0].valor).toBe('4.788,00 L');
+    expect(laje.resultados[0].rastreabilidade.regra).toContain('0,12 m² de seções dos apoios adotadas');
+    expect(elementos[1].resultados.filter(item => item.rotulo === 'Volume geométrico de concreto'))
+      .toHaveLength(1);
   });
 });

@@ -25,7 +25,7 @@ describe('App: configuração da estrutura', () => {
 
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({
       viga: {
-        largura: 0.12, fck: 25, cargaLajePorArea: 4,
+        largura: null, fck: 25, cargaLajePorArea: 4,
         areaInfluenciaLaje: 12, vaoLaje: 3, espessuraLaje: null, tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null, cargaAdicionalLinear: null, naturezaCargaAdicional: null,
       },
     }));

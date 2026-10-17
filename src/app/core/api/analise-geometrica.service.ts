@@ -6,6 +6,8 @@ import { obterConfiguracaoStructify } from './configuracao-api';
 import {
   AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
+  PilarCompartilhadoRequest,
+  ResultadoPilar,
   MaterialDisponivel,
   SolicitacoesVigasCompartilhadasRequest,
   SolicitacoesVigasCompartilhadasResponse,
@@ -27,6 +29,10 @@ export class AnaliseGeometricaService {
   ): Observable<SolicitacoesVigasCompartilhadasResponse> {
     return this.http.post<SolicitacoesVigasCompartilhadasResponse>(
       `${this.apiUrl}/api/vigas-compartilhadas/solicitacoes`, request);
+  }
+
+  calcularPilarCompartilhado(request: PilarCompartilhadoRequest): Observable<ResultadoPilar> {
+    return this.http.post<ResultadoPilar>(`${this.apiUrl}/api/pilares-compartilhados/predimensionamento`, request);
   }
 
   listarMateriais(): Observable<MaterialDisponivel[]> {

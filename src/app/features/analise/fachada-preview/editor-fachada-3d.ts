@@ -1680,9 +1680,12 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       malha.add(apoio);
       this.objetosInterativos.push(apoio);
     }
-    if (viga?.['largura'] != null) {
+    if (viga?.['largura'] != null || viga?.['fck'] != null || viga?.['cargaAdicionalLinear'] != null
+      || viga?.['larguraLaje'] != null || viga?.['espessuraLaje'] != null
+      || ((parede.valores?.['pilar'] as Record<string, unknown> | undefined)?.['incluir'] === true)) {
       const alturaViga = Math.min(0.22, Math.max(0.12, altura * 0.06));
-      const larguraViga = Math.max(espessura, medida(viga['largura'], viga['unidadeLargura']));
+      const larguraViga = viga?.['largura'] == null ? espessura
+        : Math.max(espessura, medida(viga['largura'], viga['unidadeLargura']));
       const apoio = new THREE.Mesh(
         new THREE.BoxGeometry(comprimento, alturaViga, larguraViga),
         new THREE.MeshStandardMaterial({ color: 0x68767d, roughness: 0.76 }));
