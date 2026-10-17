@@ -1,0 +1,17 @@
+@if (confirmacao(); as dados) {
+  <div class="fundo-confirmacao-pagina" (click)="cancelarAoClicarNoFundo($event)">
+    <section class="modal-confirmacao-pagina" role="alertdialog" aria-modal="true"
+      aria-labelledby="titulo-confirmacao-pagina" aria-describedby="mensagem-confirmacao-pagina">
+      <p class="sobrelinha-confirmacao">Confirmar ação</p>
+      <h2 id="titulo-confirmacao-pagina">{{ dados.titulo }}</h2>
+      <p id="mensagem-confirmacao-pagina">{{ dados.mensagem }}</p>
+      <div class="acoes-confirmacao-pagina">
+        <button type="button" class="botao-cancelar-confirmacao" (click)="cancelar.emit()">Cancelar</button>
+        <button type="button" [class.botao-perigo-confirmacao]="dados.perigosa"
+          [class.botao-confirmar-pagina]="!dados.perigosa" (click)="confirmar.emit()">
+          {{ dados.confirmar }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

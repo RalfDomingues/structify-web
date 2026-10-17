@@ -3,7 +3,7 @@ import { alinharAlturaParedePrincipal, alinharComprimentoParedePrincipal,
   alinharExtremidadeParalela, alinharExtremidadeProjetada, alinharOrigemProjetada,
   alinharOrigemParedeNaLaje, alinharProfundidadeParedeNaLaje,
   encaixarAlturaParedeNaLaje, encaixarAlturaParedePrincipal,
-  encaixarComprimentoParedePrincipal, encaixarExtremidadeParede,
+  encaixarComprimentoParedePrincipal, encaixarDimensoesParedeAdicional, encaixarExtremidadeParede,
   encaixarOrigemParede } from './encaixe-paredes';
 
 function parede(id: number, eixo: 'X' | 'Z', inicioX: number, inicioZ: number,
@@ -75,6 +75,29 @@ describe('encaixe de paredes no editor', () => {
     expect(alinharProfundidadeParedeNaLaje(lateral, 1.4, laje)).toBeNull();
     expect(alinharProfundidadeParedeNaLaje({ ...lateral, inicioX: 5 }, 1.855, laje)).toBeNull();
     expect(alinharProfundidadeParedeNaLaje(parede(3, 'Z', 4, -2, 0, -2), 4, laje)).toBeNull();
+  });
+
+  it('usa o mesmo encaixe da laje no guia e na dimensão confirmada', () => {
+    const lateral = { ...parede(1, 'X', 4, -.045, 4, -1.9), espessura: .09 };
+    const fundos = { ...parede(2, 'Z', 0, -1.955, 8, -1.955), espessura: .09 };
+    const dimensoes = encaixarDimensoesParedeAdicional(lateral, 1.855, 2.7,
+      principal, [lateral, fundos], {
+        inicioX: -.045, fimX: 8.045, inicioZ: -1.955, fimZ: .045,
+        nivelInferior: 2.795,
+      });
+    expect(dimensoes.comprimento).toBeCloseTo(1.91);
+    expect(dimensoes).toMatchObject({ altura: 2.795, guiaComprimento: '',
+      bordaLajeAtiva: true, nivelLajeAtivo: true });
+  });
+
+  it('explica o contato com outra parede quando não há borda de laje próxima', () => {
+    const lateral = parede(1, 'X', 4, 0, 4, -1.83);
+    const fundos = parede(2, 'Z', 0, -2, 8, -2);
+    const dimensoes = encaixarDimensoesParedeAdicional(lateral, 1.83, 2.8,
+      principal, [lateral, fundos], null);
+    expect(dimensoes).toEqual({ comprimento: 1.93, altura: 2.8,
+      guiaComprimento: 'Encaixe com a parede 2 ao soltar.',
+      bordaLajeAtiva: false, nivelLajeAtivo: false });
   });
 
   it('alinha a origem da parede dos fundos à borda distante da laje', () => {

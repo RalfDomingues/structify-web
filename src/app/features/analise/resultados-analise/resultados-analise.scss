@@ -7,6 +7,46 @@
   box-shadow: 0 0.7rem 2rem rgba(19, 38, 50, 0.055);
 }
 
+.resumo-distribuicao {
+  margin: 1.25rem 0;
+  padding: 1rem;
+  border: 1px solid #c8d8d2;
+  border-radius: 0.85rem;
+  background: #f3f8f6;
+}
+
+.resumo-distribuicao h3 { margin: 0.15rem 0 0.8rem; }
+.indicadores-distribuicao { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+.indicadores-distribuicao span { padding: 0.55rem 0.7rem; border-radius: 0.6rem; background: white; color: var(--texto-suave); }
+.indicadores-distribuicao strong { color: var(--texto); }
+.lista-elementos-distribuidos { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.65rem; }
+.lista-elementos-distribuidos article { display: grid; gap: 0.2rem; padding: 0.8rem; border: 1px solid var(--linha); border-radius: 0.7rem; background: var(--papel); }
+.lista-elementos-distribuidos span, .lista-elementos-distribuidos small { color: var(--texto-suave); }
+.lista-elementos-distribuidos strong { font-size: 1.05rem; }
+
+.avaliacao-configuracao {
+  display: grid;
+  grid-template-columns: 0.75rem 1fr;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  border: 1px solid #d5ddd9;
+  border-radius: 0.9rem;
+  background: #f7f9f8;
+}
+
+.avaliacao-configuracao h3 { margin: 0.1rem 0 0.35rem; }
+.indicador-avaliacao { width: 0.75rem; min-height: 100%; border-radius: 999px; background: #c29a21; }
+.avaliacao-configuracao.avaliacao-inadequada { border-color: #e3b7b0; background: #fff7f5; }
+.avaliacao-configuracao.avaliacao-inadequada .indicador-avaliacao { background: #bd3527; }
+.avaliacao-configuracao.avaliacao-revisao { border-color: #e2d19b; background: #fffaf0; }
+.avaliacao-configuracao.avaliacao-revisao .indicador-avaliacao { background: #b38622; }
+.avaliacao-configuracao.avaliacao-ressalvas { border-color: #e2d19b; background: #fffaf0; }
+.avaliacao-configuracao.avaliacao-coerente { border-color: #a9d3c3; background: #f3fbf7; }
+.avaliacao-configuracao.avaliacao-coerente .indicador-avaliacao { background: #20835f; }
+.motivos-avaliacao { margin-top: 0.75rem; }
+.motivos-avaliacao ul, .avaliacao-configuracao details ul { margin: 0.35rem 0 0; padding-left: 1.2rem; }
+
 .secao-resultados { padding: clamp(1.15rem, 3vw, 1.8rem); }
 .cabecalho-cartao { display: flex; gap: 0.9rem; align-items: flex-start; margin-bottom: 1.35rem; }
 .cabecalho-cartao p:last-child { margin-bottom: 0; }

@@ -14,9 +14,13 @@ export interface AberturaParedeAdicional {
   distanciaPiso: number;
 }
 
-export function aberturasParedeAdicional(parede: ParedeAdicionalProjeto): AberturaParedeAdicional[] {
-  const comprimento = parede.eixo === 'X'
+export function comprimentoParedeAdicional(parede: ParedeAdicionalProjeto): number {
+  return parede.eixo === 'X'
     ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX);
+}
+
+export function aberturasParedeAdicional(parede: ParedeAdicionalProjeto): AberturaParedeAdicional[] {
+  const comprimento = comprimentoParedeAdicional(parede);
   const medida = (valor: unknown, unidade: unknown): number =>
     typeof valor === 'number' && Number.isFinite(valor)
       ? converterParaMetros(valor, (unidade === 'cm' || unidade === 'mm' ? unidade : 'm') as UnidadeComprimento)
@@ -49,8 +53,7 @@ export function aberturasParedeAdicional(parede: ParedeAdicionalProjeto): Abertu
 
 export function contextoAberturasParedeAdicional(parede: ParedeAdicionalProjeto) {
   const pilar = parede.valores?.['pilar'] as Record<string, unknown> | undefined;
-  const comprimento = parede.eixo === 'X'
-    ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX);
+  const comprimento = comprimentoParedeAdicional(parede);
   return criarContextoGeometriaAberturas({
     comprimento, unidadeComprimento: 'm', altura: parede.altura, unidadeAltura: 'm',
     lajeConfigurada: false, espessuraLaje: null, unidadeEspessuraLaje: 'cm',

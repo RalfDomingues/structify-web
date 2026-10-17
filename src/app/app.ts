@@ -1,20 +1,19 @@
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
-import { AbstractControl, FormArray, FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterOutlet } from '@angular/router';
-import { forkJoin, of, switchMap, map, type Observable } from 'rxjs';
 
 import {
   AnaliseGeometricaResponse,
   MaterialDisponivel,
-  PilarCompartilhadoRequest,
   ResultadoPilar,
   SolicitacoesVigasCompartilhadasResponse,
   TipoAbertura,
 } from './core/api/analise-geometrica.models';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { mapearErroAnalise } from './core/api/mapear-erro-analise';
+import { analisarConjunto } from './features/analise/formulario-analise/analisar-conjunto';
 import { ResultadosAnaliseComponent } from './features/analise/resultados-analise/resultados-analise';
 import { ConfiguracaoParedeComponent } from './features/analise/configuracao-parede/configuracao-parede';
 import { EditorAberturasComponent } from './features/analise/editor-aberturas/editor-aberturas';
@@ -35,7 +34,8 @@ import {
 import { criarFormularioAnalise } from './features/analise/formulario-analise/formulario-analise';
 import { criarCenarioDemonstracao, criarCenarioCasa3d, criarParedesCasaDemonstracao, valoresFormularioLimpo } from './features/analise/formulario-analise/cenarios-formulario';
 import { ConfiguracaoAnalisada, mapearAnalise } from './features/analise/formulario-analise/mapear-analise';
-import { AnaliseParedeConjunto, distribuirCargaDaLaje, mapearParedeAdicionalParaAnalise, semDistribuirCargaDaLaje } from './features/analise/formulario-analise/analise-conjunto';
+import { AnaliseParedeConjunto } from './features/analise/formulario-analise/analise-conjunto';
+import { prepararAnaliseConjunto, prepararRequestReferenciaLaje } from './features/analise/formulario-analise/preparar-analise-conjunto';
 import { mensagemConflitoAberturas } from './features/analise/geometria-aberturas/mensagem-conflito-aberturas';
 import { adaptarAnaliseParaCena } from './features/exploracao/modelo-cena/adaptar-analise-para-cena';
 import { montarConjuntoCena, type LajeCompartilhada } from './features/exploracao/modelo-cena/montar-conjunto-cena';
@@ -47,15 +47,20 @@ import { PerfisLocaisService, type ProjetoLocal, type VersaoProjeto, type Snapsh
   type SnapshotParedeProjeto, type SnapshotCasaProjeto, type ParedeCasaProjeto } from './core/api/perfis-locais.service';
 import { ProjetosEditor, type ConteudoProjeto } from './features/analise/persistencia/projetos-editor';
 import { validarSnapshotProjeto } from './features/analise/persistencia/validar-snapshot-projeto';
+import { DialogoImportarProjetoComponent } from './features/analise/persistencia/dialogo-importar-projeto';
+import { ImportadorProjeto } from './features/analise/persistencia/importador-projeto';
+import { adaptarSnapshotProjeto } from './features/analise/persistencia/adaptar-snapshot-projeto';
+import { atualizarParedeAdicionalComSnapshot, normalizarParedeAdicional,
+  semLajeSecundaria } from './features/analise/persistencia/normalizar-parede-adicional';
+import { HistoricoProjeto } from './features/analise/persistencia/historico-projeto';
+import { criarDocumentoExportacaoProjeto } from './features/analise/persistencia/documento-exportacao-projeto';
+import { promoverParedeAdicional } from './features/analise/persistencia/promover-parede-adicional';
+import { DialogoConfirmacaoPaginaComponent } from './features/analise/persistencia/dialogo-confirmacao-pagina';
 import { EditorAberturas } from './features/analise/geometria-aberturas/editor-aberturas';
 import { criarCasaRetangular, atualizarParedeCasa } from './features/analise/casa/modelo-casa';
 import { detectarMalhaApoiosLaje } from './features/analise/casa/apoios-laje-casa';
-import { prepararVigasSuperioresConjunto } from './features/analise/casa/vigas-superiores-conjunto';
 import type { ParedeAdicionalProjeto } from './core/api/perfis-locais.service';
-import { rebasearParedesAposPromocao } from './features/analise/fachada-preview/geometria-parede-adicional';
 
-interface LinhaVersaoArvore { versao: VersaoProjeto; nivel: number; }
-interface DocumentoImportacao { snapshot: SnapshotProjeto; numeroVersao?: number; nomeProjeto?: string; }
 interface ConfirmacaoPagina {
   titulo: string;
   mensagem: string;
@@ -68,7 +73,6 @@ interface ConfirmacaoPagina {
   selector: 'app-root',
   imports: [
     MatButtonModule,
-    FormsModule,
     MatProgressSpinnerModule,
     ReactiveFormsModule,
     ConfiguracaoParedeComponent,
@@ -78,6 +82,8 @@ interface ConfirmacaoPagina {
     ResultadosAnaliseComponent,
     RouterOutlet,
     PerfisLocaisComponent,
+    DialogoImportarProjetoComponent,
+    DialogoConfirmacaoPaginaComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -127,6 +133,10 @@ export class App implements OnInit {
   protected readonly estadoSalvarProjeto = this.projetos.estadoSalvar;
   protected readonly alteracoesNaoSalvas = this.projetos.alteracoesNaoSalvas;
   protected readonly projetoAtual = signal<ProjetoLocal | null>(null);
+  private readonly historico = new HistoricoProjeto(
+    this.perfisLocaisService,
+    mensagem => this.mensagemHistorico.set(mensagem),
+  );
   protected readonly casa = signal<SnapshotCasaProjeto | null>(null);
   protected readonly paredesAdicionais = signal<ParedeAdicionalProjeto[]>([]);
   protected readonly paredeLivreAtivaId = signal<number | null>(null);
@@ -137,16 +147,15 @@ export class App implements OnInit {
   protected profundidadeCasa: number | null = null;
   protected readonly mensagemCasa = signal('');
   protected readonly projetoImportado = signal<ProjetoLocal | null>(null);
-  protected readonly versoesProjeto = signal<VersaoProjeto[]>([]);
-  protected readonly versaoAtualProjetoId = signal<string | null>(null);
+  protected readonly versoesProjeto = this.historico.versoes;
+  protected readonly versaoAtualProjetoId = this.historico.versaoAtualId;
   protected readonly mensagemHistorico = signal('');
-  protected readonly historicoProjeto = computed(() => this.construirArvoreVersoes(this.versoesProjeto()));
-  protected readonly modalImportacaoAberto = signal(false);
-  protected readonly importando = signal(false);
-  protected readonly mensagemImportacao = signal('');
+  protected readonly historicoProjeto = this.historico.arvoreVersoes;
+  protected readonly fluxoImportacaoProjeto = new ImportadorProjeto(this.perfisLocaisService);
+  protected readonly modalImportacaoAberto = this.fluxoImportacaoProjeto.aberto;
+  protected readonly importando = this.fluxoImportacaoProjeto.importando;
+  protected readonly mensagemImportacao = this.fluxoImportacaoProjeto.mensagem;
   protected readonly confirmacaoPagina = signal<ConfirmacaoPagina | null>(null);
-  protected nomeProjetoImportado = '';
-  private readonly documentoImportacao = signal<DocumentoImportacao | null>(null);
   protected readonly lajeCompartilhada = computed<LajeCompartilhada | null>(() => {
     const principalAnalise = this.analisesConjunto().find(item => item.id === null);
     const principal = principalAnalise?.configuracao;
@@ -171,11 +180,6 @@ export class App implements OnInit {
     const resultado = this.resultadoAnalise();
     return configuracao && resultado ? adaptarAnaliseParaCena(configuracao, resultado) : null;
   });
-
-  @HostListener('window:keydown.escape')
-  cancelarConfirmacaoComEscape(): void {
-    if (this.confirmacaoPagina()) this.cancelarConfirmacaoPagina();
-  }
 
   ngOnInit(): void {
     this.formularioDimensoes.valueChanges.subscribe(() => {
@@ -236,8 +240,7 @@ export class App implements OnInit {
     this.casa.set(null);
     this.paredesAdicionais.set([]);
     this.mensagemCasa.set('');
-    this.versoesProjeto.set([]);
-    this.versaoAtualProjetoId.set(null);
+    this.historico.limpar();
     this.mensagemHistorico.set('');
     this.revisaoFormulario++;
     this.sequenciaAnalise++;
@@ -270,11 +273,11 @@ export class App implements OnInit {
       });
       return;
     }
-    this.projetos.carregarVersao(versao, () => this.versaoAtualProjetoId.set(versao.id));
+    this.projetos.carregarVersao(versao, () => this.historico.marcarVersaoAtual(versao.id));
   }
 
   private carregarVersao(versao: VersaoProjeto): void {
-    this.projetos.carregarVersao(versao, () => this.versaoAtualProjetoId.set(versao.id));
+    this.projetos.carregarVersao(versao, () => this.historico.marcarVersaoAtual(versao.id));
   }
 
   private pedirConfirmacao(confirmacao: ConfirmacaoPagina): void {
@@ -288,133 +291,58 @@ export class App implements OnInit {
     confirmacao.executar();
   }
 
-  protected cancelarConfirmacaoPagina(evento?: MouseEvent): void {
-    if (evento && evento.target !== evento.currentTarget) return;
+  protected cancelarConfirmacaoPagina(): void {
     this.confirmacaoPagina.set(null);
   }
 
   private atualizarHistorico(): void {
-    const projeto = this.projetoAtual();
-    if (!projeto) return;
-    this.perfisLocaisService.listarVersoes(projeto).subscribe({
-      next: versoes => { if (this.projetoAtual()?.id === projeto.id) this.versoesProjeto.set(versoes); },
-      error: () => this.mensagemHistorico.set('Não foi possível atualizar o histórico deste projeto.'),
-    });
-    this.perfisLocaisService.obterVersaoAtual(projeto).subscribe({
-      next: versao => { if (this.projetoAtual()?.id === projeto.id) this.versaoAtualProjetoId.set(versao.id); },
-      error: () => this.versaoAtualProjetoId.set(null),
-    });
+    this.historico.atualizar(this.projetoAtual());
   }
 
   protected exportarVersaoAtual(): void {
     const versao = this.versoesProjeto().find(item => item.id === this.versaoAtualProjetoId());
     const projeto = this.projetoAtual();
     if (!versao || !projeto) return;
-    const arquivo = { schemaVersion: 1, nomeProjeto: projeto.nome, criadoEm: versao.criadoEm,
-      numeroVersao: versao.numeroVersao, versaoPaiId: versao.versaoPaiId, snapshot: versao.snapshot };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(arquivo, null, 2)], { type: 'application/json' }));
+    const documento = criarDocumentoExportacaoProjeto(projeto, versao);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(documento, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a'); link.href = url;
     const nomeArquivo = projeto.nome.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() || 'projeto';
     link.download = `${nomeArquivo}-v${versao.numeroVersao}.json`;
     link.click(); URL.revokeObjectURL(url);
   }
 
-  private construirArvoreVersoes(versoes: VersaoProjeto[]): LinhaVersaoArvore[] {
-    return [...versoes]
-      .sort((a, b) => b.numeroVersao - a.numeroVersao)
-      .map(versao => ({ versao, nivel: 0 }));
-  }
-
-  protected importarArquivo(evento: Event): void {
-    const arquivo = (evento.target as HTMLInputElement).files?.[0];
-    (evento.target as HTMLInputElement).value = '';
-    if (!arquivo || arquivo.size > 1_000_000) { this.mensagemHistorico.set('Selecione um JSON válido de até 1 MB.'); return; }
-    arquivo.text().then(texto => {
-      const documento: unknown = JSON.parse(texto);
-      if (!documento || typeof documento !== 'object') throw new Error('invalid');
-      const raiz = documento as Record<string, unknown>;
-      const snapshotBruto = raiz['snapshot'] as Record<string, unknown> | undefined;
-      const valoresBrutos = snapshotBruto?.['valores'] as Record<string, unknown> | undefined;
-      if (raiz['schemaVersion'] !== 1 || !snapshotBruto) throw new Error('invalid');
-      if ((snapshotBruto['schemaVersion'] === 1 || snapshotBruto['schemaVersion'] === 3) && valoresBrutos) {
-        const codigoMaterial = valoresBrutos['codigoMaterial'];
-        if (typeof codigoMaterial !== 'string' || !this.materiais().some(material => material.codigo === codigoMaterial)) {
-          const materialAtual = this.formularioDimensoes.controls.codigoMaterial.value || this.materiais()[0]?.codigo;
-          if (!materialAtual) {
-            this.mensagemHistorico.set('Importação cancelada. Escolha um material disponível e tente novamente.');
-            return;
-          }
-          this.pedirConfirmacao({
-            titulo: 'Material indisponível',
-            mensagem: `O arquivo usa um material que não está disponível. Deseja importar usando ${materialAtual}?`,
-            confirmar: 'Usar material disponível',
-            executar: () => {
-              valoresBrutos['codigoMaterial'] = materialAtual;
-              this.finalizarLeituraImportacao(documento);
-            },
-          });
-          return;
-        }
-      }
-      this.finalizarLeituraImportacao(documento);
-    }).catch(() => this.mensagemHistorico.set('O arquivo JSON é inválido ou incompatível.'));
-  }
-
-  private finalizarLeituraImportacao(documento: unknown): void {
-    if (!this.validarDocumentoImportado(documento)) {
-      this.mensagemHistorico.set('O arquivo JSON é inválido ou incompatível.');
+  protected async importarArquivo(evento: Event): Promise<void> {
+    const entrada = evento.target as HTMLInputElement;
+    const arquivo = entrada.files?.[0];
+    entrada.value = '';
+    const resultado = await this.fluxoImportacaoProjeto.prepararArquivo(
+      arquivo,
+      this.materiais(),
+      this.formularioDimensoes.controls.codigoMaterial.value || this.materiais()[0]?.codigo || null,
+    );
+    if (resultado.tipo === 'erro') {
+      this.mensagemHistorico.set(resultado.mensagem);
       return;
     }
-    if (documento.snapshot.schemaVersion === 2 && documento.snapshot.paredes.some(parede =>
-      !this.materiais().some(material => material.codigo === parede.valores['codigoMaterial']))) {
-      this.mensagemHistorico.set('O arquivo contém um material indisponível.');
-      return;
+    if (resultado.tipo === 'confirmar-material') {
+      this.pedirConfirmacao({
+        titulo: 'Material indisponível',
+        mensagem: `O arquivo usa um material que não está disponível. Deseja importar usando ${resultado.codigoMaterial}?`,
+        confirmar: 'Usar material disponível',
+        executar: () => this.fluxoImportacaoProjeto.confirmarSubstituicaoMaterial(resultado.codigoMaterial),
+      });
     }
-    this.documentoImportacao.set(documento);
-    this.nomeProjetoImportado = documento.nomeProjeto?.trim()
-      || `Projeto importado${documento.numeroVersao ? ` da V${documento.numeroVersao}` : ''}`;
-    this.mensagemImportacao.set('');
-    this.modalImportacaoAberto.set(true);
   }
 
-  protected confirmarImportacao(): void {
-    const documento = this.documentoImportacao();
-    const perfilId = this.perfisLocaisService.perfilAtualId();
-    const nome = this.nomeProjetoImportado.trim();
-    if (!documento || !perfilId || !nome || this.importando()) return;
-    this.importando.set(true);
-    this.mensagemImportacao.set('');
-    this.perfisLocaisService.criarProjeto(perfilId, nome).subscribe({
-      next: projeto => this.perfisLocaisService.salvarVersao(projeto, documento.snapshot, null).subscribe({
-        next: () => {
-          this.importando.set(false);
-          this.modalImportacaoAberto.set(false);
-          this.documentoImportacao.set(null);
-          this.projetoImportado.set(projeto);
-          this.mensagemHistorico.set(`Projeto “${projeto.nome}” importado.`);
-        },
-        error: () => this.perfisLocaisService.arquivarProjeto(perfilId, projeto.id).subscribe({
-          complete: () => { this.importando.set(false); this.mensagemImportacao.set('A API recusou os dados do arquivo. Revise o arquivo e tente novamente.'); },
-          error: () => { this.importando.set(false); this.mensagemImportacao.set('A API recusou os dados e não foi possível arquivar o projeto incompleto.'); },
-        }),
-      }),
-      error: () => { this.importando.set(false); this.mensagemImportacao.set('Não foi possível criar o projeto. Confira se o nome já existe.'); },
-    });
-  }
-
-  protected cancelarImportacaoAoClicarFora(evento: MouseEvent): void {
-    if (evento.target === evento.currentTarget && !this.importando()) this.modalImportacaoAberto.set(false);
-  }
-
-  private validarDocumentoImportado(valor: unknown): valor is { schemaVersion: number; snapshot: SnapshotProjeto; numeroVersao?: number; nomeProjeto?: string } {
-    if (!valor || typeof valor !== 'object') return false;
-    const documento = valor as Record<string, unknown>;
-    const snapshot = documento['snapshot'] as SnapshotProjeto | undefined;
-    return documento['schemaVersion'] === 1 && !!snapshot
-      && validarSnapshotProjeto(snapshot)
-      && (snapshot.schemaVersion === 2 ? snapshot.paredes.every(parede => parede.aberturas.length <= 100)
-        : snapshot.aberturas.length <= 100)
-      && (documento['nomeProjeto'] === undefined || typeof documento['nomeProjeto'] === 'string');
+  protected confirmarImportacao(nomeInformado: string): void {
+    this.fluxoImportacaoProjeto.confirmar(
+      nomeInformado,
+      this.perfisLocaisService.perfilAtualId(),
+      projeto => {
+        this.projetoImportado.set(projeto);
+        this.mensagemHistorico.set(`Projeto “${projeto.nome}” importado.`);
+      },
+    );
   }
 
   protected descartarRascunhoProjeto(projeto: ProjetoLocal): void {
@@ -467,7 +395,7 @@ export class App implements OnInit {
 
   protected atualizarParedesAdicionais(paredes: ParedeAdicionalProjeto[]): void {
     const base = this.paredePrincipalLivre ?? this.snapshotParedeAtual();
-    this.paredesAdicionais.set(paredes.map(parede => this.configurarParedeAdicional(parede, base)));
+    this.paredesAdicionais.set(paredes.map(parede => normalizarParedeAdicional(parede, base)));
     this.analisesConjunto.set([]);
     this.resultadoAnalise.set(null);
     this.configuracaoAnalisada.set(null);
@@ -476,26 +404,6 @@ export class App implements OnInit {
     if (ativa !== null && !paredes.some(parede => parede.id === ativa)) this.selecionarParedeLivre(null);
     this.revisaoFormulario++;
     this.alteracoesNaoSalvas.set(true);
-  }
-
-  private configurarParedeAdicional(parede: ParedeAdicionalProjeto,
-    base: SnapshotParedeProjeto): ParedeAdicionalProjeto {
-    const configurada = parede.valores && parede.aberturas ? parede : {
-      ...parede,
-      valores: { ...valoresFormularioLimpo(base.valores['codigoMaterial'] as string),
-        comprimento: this.comprimentoParedeAdicional(parede), altura: parede.altura,
-        espessura: parede.espessura * 100 },
-      aberturas: [],
-    };
-    return { ...configurada, valores: this.semLajeSecundaria(configurada.valores ?? {}) };
-  }
-
-  private semLajeSecundaria(valores: Record<string, unknown>): Record<string, unknown> {
-    const viga = valores['viga'];
-    if (!viga || typeof viga !== 'object') return valores;
-    return { ...valores, viga: { ...viga,
-      larguraLaje: null, espessuraLaje: null, cargaLajePorArea: null,
-      tipoUsoLaje: null, sobrecargaPersonalizadaLaje: null } };
   }
 
   protected selecionarParedeLivre(id: number | null): void {
@@ -509,7 +417,7 @@ export class App implements OnInit {
     const destino = id === null ? this.paredePrincipalLivre : this.paredesAdicionais().find(parede => parede.id === id);
     if (!destino) return;
     this.paredeLivreAtivaId.set(id);
-    this.restaurarRascunho({ valores: { ...(id === null ? destino.valores : this.semLajeSecundaria(destino.valores ?? {})), aberturas: [] } as unknown as ConteudoProjeto['valores'],
+    this.restaurarRascunho({ valores: { ...(id === null ? destino.valores : semLajeSecundaria(destino.valores ?? {})), aberturas: [] } as unknown as ConteudoProjeto['valores'],
       aberturas: destino.aberturas as ConteudoProjeto['aberturas'] }, false);
     const analise = this.analisesConjunto().find(item => item.id === id);
     this.resultadoAnalise.set(analise?.resultado ?? null);
@@ -518,11 +426,6 @@ export class App implements OnInit {
       this.paredePrincipalLivre = null;
       this.modeloParedePrincipal3d.set(null);
     }
-  }
-
-  private comprimentoParedeAdicional(parede: ParedeAdicionalProjeto): number {
-    return parede.eixo === 'X' ? Math.abs(parede.fimZ - parede.inicioZ)
-      : Math.abs(parede.fimX - parede.inicioX);
   }
 
   protected excluirParedePrincipal(): void {
@@ -535,30 +438,14 @@ export class App implements OnInit {
     this.sincronizarParedeAtiva();
     const [promovida, ...restantes] = this.paredesAdicionais();
     const base = this.paredePrincipalLivre ?? this.snapshotParedeAtual();
-    const configurada = this.configurarParedeAdicional(promovida, base);
-    const vigaPrincipal = base.valores['viga'] as Record<string, unknown> | undefined;
-    const vigaPromovida = configurada.valores?.['viga'] as Record<string, unknown> | undefined;
-    const comprimentoPrincipal = converterParaMetros(base.valores['comprimento'] as number,
-      base.valores['unidadeComprimento'] as 'm' | 'cm' | 'mm');
-    const profundidadeCompartilhada = vigaPrincipal?.['larguraLaje'] == null ? null
-      : converterParaMetros(vigaPrincipal['larguraLaje'] as number,
-        vigaPrincipal['unidadeLarguraLaje'] as 'm' | 'cm' | 'mm');
-    const valoresPromovidos = profundidadeCompartilhada !== null && vigaPromovida
-      ? { ...configurada.valores, viga: { ...vigaPromovida,
-        larguraLaje: promovida.eixo === 'X' ? comprimentoPrincipal : profundidadeCompartilhada,
-        unidadeLarguraLaje: 'm', espessuraLaje: vigaPrincipal?.['espessuraLaje'] ?? null,
-        unidadeEspessuraLaje: vigaPrincipal?.['unidadeEspessuraLaje'] ?? 'cm',
-        cargaLajePorArea: vigaPrincipal?.['cargaLajePorArea'] ?? null,
-        tipoUsoLaje: vigaPrincipal?.['tipoUsoLaje'] ?? null,
-        sobrecargaPersonalizadaLaje: vigaPrincipal?.['sobrecargaPersonalizadaLaje'] ?? null,
-      } } : configurada.valores;
-    this.paredesAdicionais.set(rebasearParedesAposPromocao(promovida, restantes));
+    const promocao = promoverParedeAdicional(promovida, restantes, base);
+    this.paredesAdicionais.set(promocao.paredesAdicionais);
     this.paredeLivreAtivaId.set(null);
     this.paredePrincipalLivre = null;
     this.modeloParedePrincipal3d.set(null);
     this.revisaoReferenciaEspacial.update(revisao => revisao + 1);
-    this.restaurarRascunho({ valores: { ...valoresPromovidos, aberturas: [] } as unknown as ConteudoProjeto['valores'],
-      aberturas: configurada.aberturas as ConteudoProjeto['aberturas'] }, false);
+    this.restaurarRascunho({ valores: { ...promocao.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+      aberturas: promocao.aberturas as ConteudoProjeto['aberturas'] }, false);
     this.alteracoesNaoSalvas.set(true);
     this.mensagemCasa.set('A parede adicional mais antiga agora é a parede principal.');
   }
@@ -574,21 +461,8 @@ export class App implements OnInit {
     const ativaLivre = this.paredeLivreAtivaId();
     if (ativaLivre !== null) {
       const conteudo = this.snapshotParedeAtual();
-      const comprimento = converterParaMetros(conteudo.valores['comprimento'] as number,
-        conteudo.valores['unidadeComprimento'] as 'm' | 'cm' | 'mm');
-      const altura = converterParaMetros(conteudo.valores['altura'] as number,
-        conteudo.valores['unidadeAltura'] as 'm' | 'cm' | 'mm');
-      const espessura = converterParaMetros(conteudo.valores['espessura'] as number,
-        conteudo.valores['unidadeEspessura'] as 'm' | 'cm' | 'mm');
-      this.paredesAdicionais.update(paredes => paredes.map(parede => {
-        if (parede.id !== ativaLivre) return parede;
-        const sentido = Math.sign(parede.eixo === 'X' ? parede.fimZ - parede.inicioZ : parede.fimX - parede.inicioX) || 1;
-        return { ...parede, valores: this.semLajeSecundaria(conteudo.valores), aberturas: conteudo.aberturas,
-          altura: Number.isFinite(altura) ? altura : parede.altura,
-          espessura: Number.isFinite(espessura) ? espessura : parede.espessura,
-          fimX: parede.eixo === 'Z' && Number.isFinite(comprimento) ? parede.inicioX + sentido * comprimento : parede.fimX,
-          fimZ: parede.eixo === 'X' && Number.isFinite(comprimento) ? parede.inicioZ + sentido * comprimento : parede.fimZ };
-      }));
+      this.paredesAdicionais.update(paredes => paredes.map(parede =>
+        parede.id === ativaLivre ? atualizarParedeAdicionalComSnapshot(parede, conteudo) : parede));
       return;
     }
     const casa = this.casa();
@@ -615,28 +489,14 @@ export class App implements OnInit {
     this.paredeLivreAtivaId.set(null);
     this.paredePrincipalLivre = null;
     this.modeloParedePrincipal3d.set(null);
-    if (snapshot.schemaVersion === 1) {
-      this.casa.set(null);
-      this.paredesAdicionais.set([]);
-      this.restaurarRascunho({ valores: { ...snapshot.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
-        aberturas: snapshot.aberturas as ConteudoProjeto['aberturas'] }, recalcular);
-      return;
-    }
-    if (snapshot.schemaVersion === 3) {
-      this.casa.set(null);
-      this.paredesAdicionais.set(snapshot.paredesAdicionais.map(parede =>
-        this.configurarParedeAdicional(parede, { schemaVersion: 1,
-          valores: snapshot.valores, aberturas: snapshot.aberturas })));
-      this.restaurarRascunho({ valores: { ...snapshot.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
-        aberturas: snapshot.aberturas as ConteudoProjeto['aberturas'] }, recalcular);
-      return;
-    }
-    this.paredesAdicionais.set([]);
-    this.casa.set(snapshot);
-    const parede = snapshot.paredes.find(item => item.id === snapshot.paredeAtivaId)!;
-    this.profundidadeCasa = snapshot.paredes.find(item => item.id === 'fundos')?.origemZ ?? null;
-    this.restaurarRascunho({ valores: { ...parede.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
-      aberturas: parede.aberturas as ConteudoProjeto['aberturas'] }, recalcular);
+    const estado = adaptarSnapshotProjeto(snapshot);
+    this.casa.set(estado.casa);
+    this.paredesAdicionais.set(estado.paredesAdicionais);
+    this.profundidadeCasa = estado.profundidadeCasa;
+    this.restaurarRascunho({
+      valores: { ...estado.paredeAtiva.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+      aberturas: estado.paredeAtiva.aberturas as ConteudoProjeto['aberturas'],
+    }, recalcular);
   }
 
   private restaurarRascunho(rascunho: ConteudoProjeto, recalcular: boolean): void {
@@ -728,31 +588,13 @@ export class App implements OnInit {
         return;
       }
       const principal = this.paredePrincipalLivre ?? this.snapshotParedeAtual();
-      const comprimentoPrincipal = converterParaMetros(principal.valores['comprimento'] as number,
-        principal.valores['unidadeComprimento'] as 'm' | 'cm' | 'mm');
-      const paredes = [
-        { id: null as number | null, rotulo: 'Parede principal', parede: {
-          id: 0, eixo: 'Z' as const, inicioX: 0, inicioZ: 0, fimX: comprimentoPrincipal,
-          fimZ: 0, baseY: 0, altura: 0, espessura: 0, sentido: 1 as const,
-          valores: principal.valores, aberturas: principal.aberturas } },
-        ...this.paredesAdicionais().map(parede => ({ id: parede.id as number | null,
-          rotulo: `Parede ${parede.id}`, parede })),
-      ];
-      const requisicoes = paredes.map(item => {
-        const material = this.materiais().find(opcao => opcao.codigo === item.parede.valores?.['codigoMaterial']);
-        const mapeada = item.id === this.paredeLivreAtivaId()
-          ? { configuracao, request }
-          : mapearParedeAdicionalParaAnalise(item.parede, material?.nome ?? String(item.parede.valores?.['codigoMaterial'] ?? ''));
-        return { ...item, configuracao: mapeada.configuracao, request: mapeada.request };
-      });
-      const principalRequest = requisicoes.find(item => item.id === null)!.request;
-      const haLaje = principalRequest.viga?.areaInfluenciaLaje != null
-        || principalRequest.estruturaMadeira?.pisoSuperior != null;
-      const malhaApoios = haLaje ? detectarMalhaApoiosLaje(
-        requisicoes[0].configuracao.comprimento,
-        requisicoes[0].configuracao.larguraLaje ?? 0,
-        this.paredesAdicionais(), principalRequest.codigoMaterial === 'TABUA_E_MATA_JUNTA',
-        principalRequest.espessura) : null;
+      const { requisicoes, principalRequest, haLaje, malhaApoios } = prepararAnaliseConjunto(
+        principal,
+        this.paredesAdicionais(),
+        this.paredeLivreAtivaId(),
+        this.materiais(),
+        { configuracao, request },
+      );
       if (haLaje && !malhaApoios) {
         this.enviandoAnalise.set(false);
         this.mensagemAnalise.set('A laje do conjunto exige contorno fechado e linhas de apoio internas contínuas. Revise as paredes antes de analisar.');
@@ -761,81 +603,18 @@ export class App implements OnInit {
         this.analiseGeometricaService.analisar(principalRequest).subscribe({ error: () => {} });
         return;
       }
-      const referenciaRequest = malhaApoios ? {
-        ...principalRequest,
-        ...(principalRequest.viga ? {
-          posicoesApoiosIntermediarios: malhaApoios.apoiosIntermediariosPorParede.get(null),
-          viga: { ...principalRequest.viga, vaoLaje: malhaApoios.vaoMaximo },
-        } : {}),
-        ...(malhaApoios.eixoHorizontalZ !== null && principalRequest.estruturaMadeira?.pisoSuperior ? {
-          estruturaMadeira: { ...principalRequest.estruturaMadeira,
-            pisoSuperior: { ...principalRequest.estruturaMadeira.pisoSuperior,
-              apoiosIntermediarios: [-malhaApoios.eixoHorizontalZ] } },
-        } : {}),
-      } : principalRequest;
-      const referenciaLaje: Observable<AnaliseGeometricaResponse | null> = haLaje
-        ? this.analiseGeometricaService.analisar(referenciaRequest) : of(null);
-      referenciaLaje.pipe(switchMap(resultadoLaje => {
-        const requestsDistribuidos = requisicoes.map(item => resultadoLaje
-          ? malhaApoios && principalRequest.viga?.fck != null
-            ? semDistribuirCargaDaLaje(item.request)
-            : distribuirCargaDaLaje(item.request, referenciaRequest, resultadoLaje, requisicoes.length,
-              malhaApoios ? malhaApoios.areasPorParedeMadeira.get(item.id) ?? 0 : undefined)
-          : item.request).map((requestParede, indice) => malhaApoios && requestParede.viga
-            ? { ...requestParede, posicoesApoiosIntermediarios:
-              malhaApoios.apoiosIntermediariosPorParede.get(requisicoes[indice].id) }
-            : requestParede);
-        return forkJoin(requestsDistribuidos.map(requestParede =>
-          this.analiseGeometricaService.analisar(requestParede))).pipe(
-          switchMap(resultados => {
-            if (!resultadoLaje || principalRequest.codigoMaterial === 'TABUA_E_MATA_JUNTA' || !malhaApoios)
-              return of({ resultadoLaje, resultados, requestsDistribuidos,
-                solicitacoesVigas: null as SolicitacoesVigasCompartilhadasResponse | null });
-            const analisesPreparacao = requisicoes.map((item, indice) => ({ id: item.id,
-              rotulo: item.rotulo, configuracao: item.configuracao, resultado: resultados[indice] }));
-            const preparacao = prepararVigasSuperioresConjunto(analisesPreparacao,
-              this.paredesAdicionais(), { comprimento: requisicoes[0].configuracao.comprimento,
-                profundidade: requisicoes[0].configuracao.larguraLaje ?? 0,
-                malhaApoios, resultado: resultadoLaje });
-            if (!preparacao?.request?.tramos.length)
-              return of({ resultadoLaje, resultados, requestsDistribuidos,
-                solicitacoesVigas: null as SolicitacoesVigasCompartilhadasResponse | null });
-            return this.analiseGeometricaService.calcularSolicitacoesVigasCompartilhadas(preparacao.request)
-              .pipe(map(solicitacoesVigas => ({ resultadoLaje, resultados, requestsDistribuidos, solicitacoesVigas })));
-          }));
-      })).pipe(switchMap(dados => {
-        const analisesParaCena = requisicoes.map((item, indice) => ({ id: item.id,
-          rotulo: item.rotulo, configuracao: item.configuracao, resultado: dados.resultados[indice] }));
-        const configuracao = requisicoes[0].configuracao;
-        const lajeParaCena: LajeCompartilhada | null = dados.resultadoLaje && malhaApoios
-          && principalRequest.viga?.fck != null ? {
-            comprimento: configuracao.comprimento, profundidade: configuracao.larguraLaje ?? 0,
-            espessura: configuracao.espessuraLaje ?? 0, altura: configuracao.altura,
-            espessuraParede: configuracao.espessura, madeira: false, malhaApoios,
-            resultado: dados.resultadoLaje, solicitacoesVigasCompartilhadas: dados.solicitacoesVigas,
-          } : null;
-        const cena = montarConjuntoCena(analisesParaCena, this.paredesAdicionais(), lajeParaCena);
-        const pedidos = cena.elementos.filter(elemento => elemento.tipo === 'PILAR'
-          && elemento.apoioCompartilhado && elemento.geometriaEspacial && elemento.resultadoPilar
-          && elemento.fckPilar && ((elemento.acoesVigasPilar?.length ?? 0) + (elemento.acoesLajePilar?.length ?? 0) > 0))
-          .map(elemento => {
-            const acoes = [
-              ...(elemento.acoesVigasPilar ?? []).filter(acao => !acao.codigo.startsWith('PESO_PROPRIO_PILAR'))
-                .map(acao => ({ codigo: acao.codigo, descricao: acao.descricao,
-                  valorCaracteristico: acao.valorCaracteristico, natureza: acao.natureza })),
-              ...(elemento.acoesLajePilar ?? []).map(acao => ({ codigo: acao.codigo,
-                descricao: acao.descricao, valorCaracteristico: acao.valorCaracteristico, natureza: acao.natureza })),
-            ];
-            return { id: elemento.id, request: {
-              alturaLivre: elemento.geometriaEspacial!.altura, fck: elemento.fckPilar!,
-              posicao: 'CANTO' as const, acoes,
-            } satisfies PilarCompartilhadoRequest };
-          });
-        if (!pedidos.length) return of({ ...dados, resultadosPilares: new Map<string, ResultadoPilar>() });
-        return forkJoin(pedidos.map(pedido => this.analiseGeometricaService
-          .calcularPilarCompartilhado(pedido.request).pipe(map(resultado => [pedido.id, resultado] as const))))
-          .pipe(map(resultados => ({ ...dados, resultadosPilares: new Map(resultados) })));
-      })).subscribe({
+      const referenciaRequest = malhaApoios
+        ? prepararRequestReferenciaLaje(principalRequest, malhaApoios)
+        : principalRequest;
+      analisarConjunto(
+        this.analiseGeometricaService,
+        requisicoes,
+        this.paredesAdicionais(),
+        malhaApoios,
+        principalRequest,
+        referenciaRequest,
+        haLaje,
+      ).subscribe({
         next: ({ resultadoLaje, resultados, requestsDistribuidos, solicitacoesVigas, resultadosPilares }) => {
           if (revisaoAnalisada !== this.revisaoFormulario || requisicaoAnalisada !== this.sequenciaAnalise) return;
           const semSuportePisoMadeira = requestsDistribuidos.some((requestParede, indice) =>

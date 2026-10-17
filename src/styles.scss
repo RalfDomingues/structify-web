@@ -5,130 +5,58 @@
 // custom components at https://material.angular.dev/guide/theming
 @use '@angular/material' as mat;
 
-html {
-  height: 100%;
-  @include mat.theme(
-    (
-      color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
-      ),
-      typography: Arial,
-      density: 0,
-    )
-  );
+/*
+ * A ordem é única para a folha global. Reset e tokens formam a base;
+ * estilos de componente Angular continuam encapsulados e prevalecem sobre ela.
+ */
+@layer reset, tokens;
+
+@layer tokens {
+  :root {
+    --azul: #154a72;
+    --azul-escuro: #0c2f4a;
+    --areia: #f4f0e7;
+    --papel: #fffdf8;
+    --linha: #d9d5ca;
+    --texto: #17242c;
+    --texto-suave: #5b6870;
+  }
+
+  html {
+    @include mat.theme(
+      (
+        color: (
+          primary: mat.$azure-palette,
+          tertiary: mat.$blue-palette,
+        ),
+        typography: Arial,
+        density: 0,
+      )
+    );
+  }
 }
+@layer reset {
+  html {
+    height: 100%;
+  }
 
-body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
-  color-scheme: light;
+  body {
+    color-scheme: light;
+    background-color: var(--mat-sys-surface);
+    color: var(--mat-sys-on-surface);
+    font-family: Arial, Helvetica, sans-serif;
+    margin: 0;
+    height: 100%;
+  }
 
-  // Set a default background, font and text colors for the application using
-  // Angular Material's system-level CSS variables. Learn more about these
-  // variables at https://material.angular.dev/guide/system-variables
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font-family: Arial, Helvetica, sans-serif;
-
-  // Reset the user agent margin.
-  margin: 0;
-  height: 100%;
+  @media (prefers-reduced-motion: reduce) {
+    html,
+    html *,
+    html *::before,
+    html *::after {
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
 }
-
-/* O diálogo é renderizado pelo componente raiz, mas seus estilos globais
-   ficam aqui para respeitar o limite de tamanho dos estilos por componente. */
-.fundo-confirmacao-pagina {
-  position: fixed;
-  inset: 0;
-  z-index: 130;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  background: rgba(9, 25, 37, .68);
-  backdrop-filter: blur(5px);
-  animation: aparecer-confirmacao-fundo .18s ease-out;
-}
-
-.modal-confirmacao-pagina {
-  position: relative;
-  box-sizing: border-box;
-  width: min(100%, 30rem);
-  padding: clamp(1.4rem, 4vw, 2rem);
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, .8);
-  border-radius: 1.1rem;
-  background: #fffefa;
-  box-shadow: 0 1.6rem 5rem rgba(4, 20, 31, .34), 0 .25rem .8rem rgba(4, 20, 31, .12);
-  color: #17242c;
-  animation: aparecer-confirmacao-modal .22s cubic-bezier(.2, .8, .2, 1);
-}
-
-.modal-confirmacao-pagina::before {
-  position: absolute;
-  inset: 0 0 auto;
-  height: .32rem;
-  background: linear-gradient(90deg, #0c2f4a, #2a7898 72%, #8db8bc);
-  content: '';
-}
-
-.sobrelinha-confirmacao { margin: 0 0 .35rem; color: #54717e; font-size: .72rem; font-weight: 750;
-  letter-spacing: .09em; text-transform: uppercase; }
-.modal-confirmacao-pagina h2 { margin: 0; color: #0c2f4a; font-size: clamp(1.35rem, 3vw, 1.65rem); line-height: 1.2; }
-.modal-confirmacao-pagina > p:last-of-type { margin: 1rem 0 0; color: #52636b; font-size: .95rem; line-height: 1.6; }
-.acoes-confirmacao-pagina { display: flex; justify-content: flex-end; gap: .65rem; margin-top: 1.35rem; padding-top: 1rem;
-  border-top: 1px solid #e5e8e6; }
-.botao-cancelar-confirmacao, .botao-confirmar-pagina, .botao-perigo-confirmacao { min-height: 2.8rem; padding: .65rem 1rem;
-  border: 1px solid #c7d0d2; border-radius: .5rem; background: #fffefa; color: #344952; font: inherit;
-  font-size: .88rem; font-weight: 750; cursor: pointer; transition: background .15s ease, transform .15s ease; }
-.botao-cancelar-confirmacao:hover { background: #f0f4f4; }
-.botao-confirmar-pagina { border-color: #0c2f4a; background: #0c2f4a; color: white; }
-.botao-confirmar-pagina:hover { transform: translateY(-1px); background: #154a72; }
-.botao-perigo-confirmacao { border-color: #8c3a32; background: #8c3a32; color: white; }
-.botao-perigo-confirmacao:hover { transform: translateY(-1px); background: #742d27; }
-
-@keyframes aparecer-confirmacao-fundo { from { opacity: 0; } to { opacity: 1; } }
-@keyframes aparecer-confirmacao-modal { from { opacity: 0; transform: translateY(.65rem) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
-
-@media (max-width: 430px) {
-  .acoes-confirmacao-pagina { flex-direction: column-reverse; }
-  .botao-cancelar-confirmacao, .botao-confirmar-pagina, .botao-perigo-confirmacao { width: 100%; }
-}
-/* You can add global styles to this file, and also import other style files */
-.resumo-distribuicao { margin: 1.25rem 0; padding: 1rem; border: 1px solid #c8d8d2; border-radius: .85rem; background: #f3f8f6; }
-.resumo-distribuicao h3 { margin: .15rem 0 .8rem; }
-.indicadores-distribuicao { display: flex; flex-wrap: wrap; gap: .55rem; }
-.indicadores-distribuicao span { padding: .55rem .7rem; border-radius: .6rem; background: white; color: var(--texto-secundario); }
-.indicadores-distribuicao strong { color: var(--texto); }
-.lista-elementos-distribuidos { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .65rem; }
-.lista-elementos-distribuidos article { display: grid; gap: .2rem; padding: .8rem; border: 1px solid var(--borda); border-radius: .7rem; background: var(--superficie); }
-.lista-elementos-distribuidos span, .lista-elementos-distribuidos small { color: var(--texto-secundario); }
-.lista-elementos-distribuidos strong { font-size: 1.05rem; }
-.avaliacao-configuracao { display: grid; grid-template-columns: .75rem 1fr; gap: 1rem; margin-bottom: 1.25rem; padding: 1rem; border: 1px solid #d5ddd9; border-radius: .9rem; background: #f7f9f8; }
-.avaliacao-configuracao h3 { margin: .1rem 0 .35rem; }
-.indicador-avaliacao { width: .75rem; min-height: 100%; border-radius: 999px; background: #c29a21; }
-.avaliacao-inadequada { border-color: #e3b7b0; background: #fff7f5; }
-.avaliacao-inadequada .indicador-avaliacao { background: #bd3527; }
-.avaliacao-revisao { border-color: #e2d19b; background: #fffaf0; }
-.avaliacao-revisao .indicador-avaliacao { background: #b38622; }
-.avaliacao-ressalvas { border-color: #e2d19b; background: #fffaf0; }
-.avaliacao-coerente { border-color: #a9d3c3; background: #f3fbf7; }
-.avaliacao-coerente .indicador-avaliacao { background: #20835f; }
-.motivos-avaliacao { margin-top: .75rem; }
-.motivos-avaliacao ul, .avaliacao-configuracao details ul { margin: .35rem 0 0; padding-left: 1.2rem; }
-app-root .parede-visual.redimensionando,app-root .abertura-visual.redimensionando{outline:.2rem solid #147d64;outline-offset:.12rem}
-app-root .alca-redimensionamento{position:absolute;z-index:8;width:1.15rem;height:1.15rem;padding:0;border:.14rem solid #fff;border-radius:50%;background:#147d64;box-shadow:0 0 0 .1rem #174d40;cursor:nwse-resize;touch-action:none}
-app-root .alca-redimensionamento:after{content:'↘';display:grid;place-items:center;color:#fff;font:800 .65rem/1 sans-serif}
-app-root .alca-redimensionamento:focus-visible{outline:.2rem solid #1b78b5;outline-offset:.18rem}
-app-root .alca-parede{right:-.75rem;top:-.75rem}
-app-root .alca-abertura{right:-.65rem;top:-.65rem}
-app-root .abertura-visual{cursor:grab;touch-action:none}
-app-root .abertura-visual.arrastando{cursor:grabbing;outline:.2rem solid #147d64;z-index:6}
-app-root .cota-abertura{position:absolute;left:50%;bottom:calc(100% + .35rem);transform:translateX(-50%);padding:.12rem .3rem;border-radius:.25rem;background:#173f36;color:#fff;font:700 .65rem/1.2 sans-serif;white-space:nowrap;opacity:0;pointer-events:none}
-app-root .abertura-visual:focus .cota-abertura,app-root .abertura-visual:hover .cota-abertura,app-root .abertura-visual.arrastando .cota-abertura{opacity:1}
-app-root .viga-visual{width:100%}
-app-root .menu-contexto { position:absolute; z-index:20; display:grid; border:1px solid #a7bbc9; background:#fff; box-shadow:0 .4rem 1rem #26323855; }
-app-root .menu-contexto button { padding:.65rem; border:0; background:#fff; color:#173b4d; font-weight:700; text-align:left; }
-app-root .menu-contexto .acao-excluir-menu { color:#92352d; }
-app-root .abertura-visual.selecionada { z-index:8; outline:.2rem solid #1b78b5; }

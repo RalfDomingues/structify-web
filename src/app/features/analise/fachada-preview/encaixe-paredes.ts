@@ -1,4 +1,59 @@
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
+import { limitarRetanguloNaFace, posicionarRetanguloForaDasReservas } from './geometria-parede-adicional';
+
+interface OrigemParedeNaFace {
+  eixo: 'X' | 'Z';
+  inicioX: number;
+  inicioZ: number;
+  espessura: number;
+  limiteMin: number;
+  limiteMax: number;
+  reservas: { inicio: number; fim: number }[];
+  pilares: { inicio: number; fim: number }[];
+  sobreParedeOriginal: boolean;
+}
+
+export function centralizarNoPilarEstreito(
+  valor: number, espessura: number, pilares: { inicio: number; fim: number }[],
+): number {
+  const pilar = pilares.find(faixa => faixa.fim - faixa.inicio < espessura
+    && valor >= faixa.inicio && valor <= faixa.fim);
+  return pilar ? (pilar.inicio + pilar.fim) / 2 : valor;
+}
+
+export function resolverOrigemParedeNaFace(
+  valor: number, gesto: OrigemParedeNaFace,
+  modelo: { comprimentoParede: number; espessuraMetros: number;
+    profundidadeLajeMetros: number; lajeConfigurada: boolean },
+  paredes: ParedeAdicionalProjeto[], aplicarEncaixe = false,
+): { valor: number; guia: string } {
+  const espessura = Math.max(0.08, modelo.espessuraMetros);
+  const profundidade = Math.max(0.1, modelo.profundidadeLajeMetros);
+  const laje = modelo.lajeConfigurada && gesto.eixo === 'X'
+    ? alinharOrigemParedeNaLaje(valor, gesto.inicioX, gesto.espessura, {
+      inicioX: -espessura / 2, fimX: modelo.comprimentoParede + espessura / 2,
+      inicioZ: espessura / 2 - profundidade,
+    }) : null;
+  const encaixe = encaixarOrigemParede(valor, gesto.eixo,
+    gesto.eixo === 'X' ? gesto.inicioX : gesto.inicioZ, paredes)
+    ?? alinharOrigemProjetada(valor, gesto.eixo, paredes);
+  const limitar = (candidato: number) => gesto.sobreParedeOriginal
+    ? posicionarRetanguloForaDasReservas(
+      centralizarNoPilarEstreito(candidato, gesto.espessura, gesto.pilares),
+      gesto.espessura, gesto.limiteMin, gesto.limiteMax, gesto.reservas)
+        ?? (gesto.eixo === 'X' ? gesto.inicioZ : gesto.inicioX)
+    : limitarRetanguloNaFace(candidato, gesto.espessura, gesto.limiteMin, gesto.limiteMax);
+  const alvo = laje ?? encaixe?.valor;
+  const candidatoLivre = aplicarEncaixe
+    ? gesto.sobreParedeOriginal ? Math.round(valor * 100) / 100 : Math.round(valor / 0.25) * 0.25
+    : valor;
+  const limitado = limitar(aplicarEncaixe && alvo != null ? alvo : candidatoLivre);
+  const alvoAcessivel = alvo != null && Math.abs(limitar(alvo) - alvo) < 0.001;
+  const guia = laje !== null && alvoAcessivel
+    ? 'Origem alinhada à borda da laje.'
+    : encaixe && alvoAcessivel ? `Origem alinhada à parede ${encaixe.alvo}.` : '';
+  return { valor: limitado, guia };
+}
 
 interface TrechoParede {
   eixo: 'X' | 'Z';
@@ -183,4 +238,39 @@ export function encaixarExtremidadeParede(
     }
   }
   return melhor ? { comprimento: melhor.comprimento, alvo: melhor.alvo } : null;
+}
+
+export interface EncaixeDimensoesParede {
+  comprimento: number;
+  altura: number;
+  guiaComprimento: string;
+  bordaLajeAtiva: boolean;
+  nivelLajeAtivo: boolean;
+}
+
+/** Usa a mesma prioridade de encaixe no guia durante o arraste e na confirmação. */
+export function encaixarDimensoesParedeAdicional(
+  parede: ParedeAdicionalProjeto, comprimento: number, altura: number,
+  principal: { comprimento: number; espessura: number },
+  outras: ParedeAdicionalProjeto[],
+  laje: { inicioX: number; fimX: number; inicioZ: number; fimZ: number;
+    nivelInferior: number } | null,
+): EncaixeDimensoesParede {
+  const borda = laje ? alinharProfundidadeParedeNaLaje(parede, comprimento, laje) : null;
+  const contato = borda === null
+    ? encaixarExtremidadeParede(parede, comprimento, principal, outras, 0.28) : null;
+  const alinhamento = borda === null && contato === null
+    ? alinharExtremidadeParalela(parede, comprimento, outras)
+      ?? alinharExtremidadeProjetada(parede, comprimento, outras) : null;
+  const alturaLaje = laje
+    ? encaixarAlturaParedeNaLaje(altura, parede.baseY, laje.nivelInferior) : null;
+  return {
+    comprimento: borda ?? contato?.comprimento ?? alinhamento?.comprimento ?? comprimento,
+    altura: alturaLaje ?? altura,
+    guiaComprimento: borda !== null ? '' : contato
+      ? `Encaixe com a ${contato.alvo === 'principal' ? 'parede principal' : `parede ${contato.alvo}`} ao soltar.`
+      : alinhamento ? `Ponta alinhada à parede ${alinhamento.alvo}.` : '',
+    bordaLajeAtiva: borda !== null,
+    nivelLajeAtivo: alturaLaje !== null,
+  };
 }

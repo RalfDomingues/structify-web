@@ -7,17 +7,44 @@ import type { MalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
 
 describe('cena de análise do conjunto', () => {
   it('preserva a faixa isolada como referência e mantém a verificação da laje compartilhada não verificada', () => {
-    const rastreabilidade = { entrada: '', regra: '', fonte: 'Perfil didático de faixa 1 m', hipotese: '', limitacao: '' };
+    const rastreabilidade = {
+      entrada: '',
+      regra: '',
+      fonte: 'Perfil didático de faixa 1 m',
+      hipotese: '',
+      limitacao: '',
+    };
     const referencia = [
-      { rotulo: 'Carga solicitante', valor: '47,25 kN', natureza: 'VERIFICACAO' as const,
-        grupo: 'VERIFICACAO' as const, estadoVerificacao: 'NAO_VERIFICADO', ordem: 1,
-        destaque: 'COMPLEMENTAR' as const, rastreabilidade },
-      { rotulo: 'Limite resistente', valor: '6,75 kN', natureza: 'VERIFICACAO' as const,
-        grupo: 'VERIFICACAO' as const, estadoVerificacao: 'NAO_ATENDIDO', ordem: 2,
-        destaque: 'COMPLEMENTAR' as const, rastreabilidade },
-      { rotulo: 'Dimensões da laje', valor: 'Altura 10 cm × Profundidade 6 m × Comprimento 8 m',
-        natureza: 'GEOMETRIA' as const, grupo: 'GEOMETRIA' as const, estadoVerificacao: 'NAO_SE_APLICA',
-        ordem: 3, destaque: 'COMPLEMENTAR' as const, rastreabilidade },
+      {
+        rotulo: 'Carga solicitante',
+        valor: '47,25 kN',
+        natureza: 'VERIFICACAO' as const,
+        grupo: 'VERIFICACAO' as const,
+        estadoVerificacao: 'NAO_VERIFICADO',
+        ordem: 1,
+        destaque: 'COMPLEMENTAR' as const,
+        rastreabilidade,
+      },
+      {
+        rotulo: 'Limite resistente',
+        valor: '6,75 kN',
+        natureza: 'VERIFICACAO' as const,
+        grupo: 'VERIFICACAO' as const,
+        estadoVerificacao: 'NAO_ATENDIDO',
+        ordem: 2,
+        destaque: 'COMPLEMENTAR' as const,
+        rastreabilidade,
+      },
+      {
+        rotulo: 'Dimensões da laje',
+        valor: 'Altura 10 cm × Profundidade 6 m × Comprimento 8 m',
+        natureza: 'GEOMETRIA' as const,
+        grupo: 'GEOMETRIA' as const,
+        estadoVerificacao: 'NAO_SE_APLICA',
+        ordem: 3,
+        destaque: 'COMPLEMENTAR' as const,
+        rastreabilidade,
+      },
     ];
     const compartilhados = [
       { ...referencia[0], valor: 'Não calculada', estadoVerificacao: 'NAO_VERIFICADO' },
@@ -27,170 +54,451 @@ describe('cena de análise do conjunto', () => {
 
     const resultados = recomporResultadosLajeCompartilhada(referencia, compartilhados);
 
-    expect(resultados.find(resultado => resultado.rotulo === 'Carga solicitante')?.valor)
-      .toBe('Não calculada');
-    expect(resultados.find(resultado => resultado.rotulo === 'Limite resistente')?.estadoVerificacao)
-      .toBe('NAO_VERIFICADO');
-    expect(resultados.find(resultado => resultado.rotulo === 'Referência da faixa isolada de 1 m'))
-      .toMatchObject({ valor: 'Solicitação 47,25 kN · limite 6,75 kN', estadoVerificacao: 'NAO_VERIFICADO' });
-    expect(resultados.find(resultado => resultado.rotulo === 'Dimensões da laje')?.valor)
-      .toBe('Altura 10 cm × Profundidade 6 m × Comprimento 8 m');
+    expect(resultados.find((resultado) => resultado.rotulo === 'Carga solicitante')?.valor).toBe(
+      'Não calculada',
+    );
+    expect(
+      resultados.find((resultado) => resultado.rotulo === 'Limite resistente')?.estadoVerificacao,
+    ).toBe('NAO_VERIFICADO');
+    expect(
+      resultados.find((resultado) => resultado.rotulo === 'Referência da faixa isolada de 1 m'),
+    ).toMatchObject({
+      valor: 'Solicitação 47,25 kN · limite 6,75 kN',
+      estadoVerificacao: 'NAO_VERIFICADO',
+    });
+    expect(resultados.find((resultado) => resultado.rotulo === 'Dimensões da laje')?.valor).toBe(
+      'Altura 10 cm × Profundidade 6 m × Comprimento 8 m',
+    );
   });
 
   it('posiciona resultados por parede e inclui uma única laje compartilhada', () => {
-    const resultado = { areaLiquida: 20, memoriaCalculoAberturas: 'área líquida',
-      estimativaMaterial: { quantidade: 100, unidade: 'un', aplicavel: true,
-        memoriaCalculo: 'estimativa', componentes: [] }, resultadosRegrasTecnicas: [],
+    const resultado = {
+      areaLiquida: 20,
+      memoriaCalculoAberturas: 'área líquida',
+      estimativaMaterial: {
+        quantidade: 100,
+        unidade: 'un',
+        aplicavel: true,
+        memoriaCalculo: 'estimativa',
+        componentes: [],
+      },
+      resultadosRegrasTecnicas: [],
     } as unknown as AnaliseGeometricaResponse;
-    const configuracao = { comprimento: 8, altura: 2.8, espessura: .09,
-      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [] };
+    const configuracao = {
+      comprimento: 8,
+      altura: 2.8,
+      espessura: 0.09,
+      material: 'Bloco cerâmico',
+      portas: 0,
+      janelas: 0,
+      aberturas: [],
+    };
     const analises = [
       { id: null, rotulo: 'Parede principal', configuracao, resultado },
       { id: 1, rotulo: 'Parede 1', configuracao: { ...configuracao, comprimento: 6 }, resultado },
     ] as AnaliseParedeConjunto[];
-    const paredes = [{ id: 1, eixo: 'X', inicioX: 8, inicioZ: 0,
-      fimX: 8, fimZ: -6 }] as ParedeAdicionalProjeto[];
-    const cena = montarConjuntoCena(analises, paredes, { comprimento: 8,
-      profundidade: 6, espessura: .1, altura: 2.8, espessuraParede: .09, madeira: false });
+    const paredes = [
+      { id: 1, eixo: 'X', inicioX: 8, inicioZ: 0, fimX: 8, fimZ: -6 },
+    ] as ParedeAdicionalProjeto[];
+    const cena = montarConjuntoCena(analises, paredes, {
+      comprimento: 8,
+      profundidade: 6,
+      espessura: 0.1,
+      altura: 2.8,
+      espessuraParede: 0.09,
+      madeira: false,
+    });
     expect(cena.modeloConjunto).toBe(true);
-    expect(cena.elementos.filter(elemento => elemento.tipo === 'LAJE')).toHaveLength(1);
-    expect(cena.elementos.find(elemento => elemento.id === '1:parede')?.transformacaoConjunto)
-      .toEqual({ x: 8, z: 0, rotacaoY: Math.PI / 2 });
-    expect(cena.elementos.find(elemento => elemento.id === 'laje-compartilhada')?.resultados[0].valor)
-      .toBe('Não calculada');
-    const resultadosLaje = cena.elementos.find(elemento => elemento.id === 'laje-compartilhada')!.resultados;
-    expect(Object.fromEntries(resultadosLaje.map(item => [item.rotulo, item.valor]))).toMatchObject({
-      'Carga solicitante': 'Não calculada', 'Limite resistente': 'Não calculado',
+    expect(cena.elementos.filter((elemento) => elemento.tipo === 'LAJE')).toHaveLength(1);
+    expect(
+      cena.elementos.find((elemento) => elemento.id === '1:parede')?.transformacaoConjunto,
+    ).toEqual({ x: 8, z: 0, rotacaoY: Math.PI / 2 });
+    expect(
+      cena.elementos.find((elemento) => elemento.id === 'laje-compartilhada')?.resultados[0].valor,
+    ).toBe('Não calculada');
+    const resultadosLaje = cena.elementos.find(
+      (elemento) => elemento.id === 'laje-compartilhada',
+    )!.resultados;
+    expect(
+      Object.fromEntries(resultadosLaje.map((item) => [item.rotulo, item.valor])),
+    ).toMatchObject({
+      'Carga solicitante': 'Não calculada',
+      'Limite resistente': 'Não calculado',
       'Dimensões da laje': 'Altura 10 cm × Profundidade 6 m × Comprimento 8 m',
-      'Área compartilhada': '48,00 m²', 'Volume geométrico de concreto': '4.800,00 L',
+      'Área compartilhada': '48,00 m²',
+      'Volume geométrico de concreto': '4.800,00 L',
       'Consumo estimado de concreto C25': 'Não calculado',
     });
-    expect(cena.elementos.find(elemento => elemento.id === 'laje-compartilhada')?.geometriaEspacial?.y)
-      .toBeCloseTo(2.7);
+    expect(
+      cena.elementos.find((elemento) => elemento.id === 'laje-compartilhada')?.geometriaEspacial?.y,
+    ).toBeCloseTo(2.7);
     for (const analise of analises) {
       const prefixo = analise.id === null ? 'principal' : String(analise.id);
       const individual = adaptarAnaliseParaCena(analise.configuracao, analise.resultado);
-      for (const elemento of individual.elementos.filter(item => item.tipo !== 'PILAR')) {
+      for (const elemento of individual.elementos.filter((item) => item.tipo !== 'PILAR')) {
         const id = `${prefixo}:${elemento.id}`;
-        const resultadosVista3D = cena.elementos.find(item => item.id === id)?.resultados ?? [];
+        const resultadosVista3D = cena.elementos.find((item) => item.id === id)?.resultados ?? [];
         for (const resultadoIndividual of elemento.resultados)
           expect(resultadosVista3D).toContainEqual(resultadoIndividual);
-        expect(cena.elementosVista2D?.find(item => item.id === id)?.resultados).toEqual(elemento.resultados);
+        expect(cena.elementosVista2D?.find((item) => item.id === id)?.resultados).toEqual(
+          elemento.resultados,
+        );
       }
     }
   });
 
   it('apresenta geometria, volume e lacunas de verificação nas vigas superiores da laje', () => {
-    const analise = { areaLiquida: 10, memoriaCalculoAberturas: '',
-      estimativaMaterial: { quantidade: 0, unidade: 'un', aplicavel: false,
-        memoriaCalculo: '', componentes: [] }, resultadosRegrasTecnicas: [],
+    const analise = {
+      areaLiquida: 10,
+      memoriaCalculoAberturas: '',
+      estimativaMaterial: {
+        quantidade: 0,
+        unidade: 'un',
+        aplicavel: false,
+        memoriaCalculo: '',
+        componentes: [],
+      },
+      resultadosRegrasTecnicas: [],
     } as unknown as AnaliseGeometricaResponse;
-    const configuracao = { comprimento: 4, altura: 2.8, espessura: .1,
-      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [] };
+    const configuracao = {
+      comprimento: 4,
+      altura: 2.8,
+      espessura: 0.1,
+      material: 'Bloco cerâmico',
+      portas: 0,
+      janelas: 0,
+      aberturas: [],
+    };
     const linhasApoio: NonNullable<MalhaApoiosLaje['linhasApoio']> = [
-      { idParede: null, eixo: 'Z', coordenada: 0, inicio: 0, fim: 4, largura: .35 },
-      { idParede: 1, eixo: 'Z', coordenada: -3, inicio: 0, fim: 4, largura: .12 },
-      { idParede: 2, eixo: 'X', coordenada: 0, inicio: -3, fim: 0, largura: .12 },
-      { idParede: 3, eixo: 'X', coordenada: 4, inicio: -3, fim: 0, largura: .12 },
+      { idParede: null, eixo: 'Z', coordenada: 0, inicio: 0, fim: 4, largura: 0.35 },
+      { idParede: 1, eixo: 'Z', coordenada: -3, inicio: 0, fim: 4, largura: 0.12 },
+      { idParede: 2, eixo: 'X', coordenada: 0, inicio: -3, fim: 0, largura: 0.12 },
+      { idParede: 3, eixo: 'X', coordenada: 4, inicio: -3, fim: 0, largura: 0.12 },
     ];
-    const malha = { tipo: 'PERIMETRO', largura: 4, profundidade: 3,
-      eixoVerticalX: null, eixoHorizontalZ: null, vaoMaximo: 4, maiorDesvioEncontro: 0,
-      areasPorParede: new Map([[null, 3], [1, 3], [2, 3], [3, 3]]),
-      apoiosIntermediariosPorParede: new Map([[null, []], [1, []], [2, []], [3, []]]),
-      areasPorParedeMadeira: new Map(), linhasApoio,
-      panos: [{ largura: 4, profundidade: 3, area: 12, inicioX: 0, inicioZ: -3, eixoBarrotes: 'X' }] } as MalhaApoiosLaje;
-    const cena = montarConjuntoCena([{ id: null, rotulo: 'Parede principal', configuracao,
-      resultado: analise }] as AnaliseParedeConjunto[], [], { comprimento: 4, profundidade: 3,
-      espessura: .1, altura: 2.8, espessuraParede: .1, madeira: false, malhaApoios: malha });
-    const viga = cena.elementos.find(elemento => elemento.id === 'viga-topo-1')!;
+    const malha = {
+      tipo: 'PERIMETRO',
+      largura: 4,
+      profundidade: 3,
+      eixoVerticalX: null,
+      eixoHorizontalZ: null,
+      vaoMaximo: 4,
+      maiorDesvioEncontro: 0,
+      areasPorParede: new Map([
+        [null, 3],
+        [1, 3],
+        [2, 3],
+        [3, 3],
+      ]),
+      apoiosIntermediariosPorParede: new Map([
+        [null, []],
+        [1, []],
+        [2, []],
+        [3, []],
+      ]),
+      areasPorParedeMadeira: new Map(),
+      linhasApoio,
+      panos: [
+        { largura: 4, profundidade: 3, area: 12, inicioX: 0, inicioZ: -3, eixoBarrotes: 'X' },
+      ],
+    } as MalhaApoiosLaje;
+    const cena = montarConjuntoCena(
+      [
+        { id: null, rotulo: 'Parede principal', configuracao, resultado: analise },
+      ] as AnaliseParedeConjunto[],
+      [],
+      {
+        comprimento: 4,
+        profundidade: 3,
+        espessura: 0.1,
+        altura: 2.8,
+        espessuraParede: 0.1,
+        madeira: false,
+        malhaApoios: malha,
+      },
+    );
+    const viga = cena.elementos.find((elemento) => elemento.id === 'viga-topo-1')!;
 
     expect(viga.rotulo).toBe('Viga superior da laje · frente');
-    expect(viga.resultados).toEqual(expect.arrayContaining([
-      expect.objectContaining({ rotulo: 'Dimensões da viga', valor: expect.stringContaining('Comprimento 4 m') }),
-      expect.objectContaining({ rotulo: 'Volume geométrico de concreto', valor: '0,56 m³' }),
-      expect.objectContaining({ rotulo: 'Consumo de concreto por composição', valor: 'Indisponível' }),
-      expect.objectContaining({ rotulo: 'Carga solicitante', valor: 'Indisponível' }),
-      expect.objectContaining({ rotulo: 'Limite resistente', valor: 'Indisponível' }),
-    ]));
+    expect(viga.resultados).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          rotulo: 'Dimensões da viga',
+          valor: expect.stringContaining('Comprimento 4 m'),
+        }),
+        expect.objectContaining({ rotulo: 'Volume geométrico de concreto', valor: '0,56 m³' }),
+        expect.objectContaining({
+          rotulo: 'Consumo de concreto por composição',
+          valor: 'Indisponível',
+        }),
+        expect.objectContaining({ rotulo: 'Carga solicitante', valor: 'Indisponível' }),
+        expect.objectContaining({ rotulo: 'Limite resistente', valor: 'Indisponível' }),
+      ]),
+    );
+  });
+
+  it('apresenta a conferência de conservação das ações para laje de concreto', () => {
+    const resultado = {
+      areaLiquida: 48,
+      memoriaCalculoAberturas: '',
+      estimativaMaterial: {
+        quantidade: 100,
+        unidade: 'un',
+        aplicavel: true,
+        memoriaCalculo: 'estimativa',
+        componentes: [],
+      },
+      resultadosRegrasTecnicas: [],
+      distribuicaoEstrutural: {
+        fonte: 'Análise estrutural de referência',
+        paineis: [
+          {
+            comprimento: 8,
+            resultadoViga: {
+              parcelasCarga: [
+                { codigo: 'LAJE_PERMANENTE_ADICIONAL', natureza: 'PERMANENTE', valor: 1.5 },
+                { codigo: 'LAJE_SOBRECARGA', natureza: 'VARIAVEL', valor: 2.25 },
+              ],
+            },
+          },
+        ],
+      },
+    } as unknown as AnaliseGeometricaResponse;
+    const configuracao = {
+      comprimento: 8,
+      altura: 2.8,
+      espessura: 0.1,
+      material: 'Bloco cerâmico',
+      portas: 0,
+      janelas: 0,
+      aberturas: [],
+    };
+    const malha: MalhaApoiosLaje = {
+      tipo: 'PERIMETRO',
+      largura: 8,
+      profundidade: 6,
+      eixoVerticalX: null,
+      eixoHorizontalZ: null,
+      vaoMaximo: 6,
+      maiorDesvioEncontro: 0,
+      areasPorParede: new Map([[null, 48]]),
+      areasPorParedeMadeira: new Map(),
+      apoiosIntermediariosPorParede: new Map([[null, []]]),
+      linhasApoio: [{ idParede: null, eixo: 'Z', coordenada: 0, inicio: 0, fim: 8, largura: 0.35 }],
+      panos: [
+        { largura: 8, profundidade: 6, area: 48, inicioX: 0, inicioZ: -6, eixoBarrotes: 'Z' },
+      ],
+    };
+    const cena = montarConjuntoCena(
+      [
+        { id: null, rotulo: 'Parede principal', configuracao, resultado },
+      ] as AnaliseParedeConjunto[],
+      [],
+      {
+        comprimento: 8,
+        profundidade: 6,
+        espessura: 0.1,
+        altura: 2.8,
+        espessuraParede: 0.1,
+        madeira: false,
+        malhaApoios: malha,
+        resultado,
+      },
+    );
+    const laje = cena.elementos.find((elemento) => elemento.id === 'laje-compartilhada');
+
+    expect(laje?.resultados).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          rotulo: 'Conservação geométrica das ações nos vãos superiores',
+          valor: expect.stringContaining('Área'),
+        }),
+      ]),
+    );
   });
 
   it('desenha barrotes do piso compartilhado de madeira sem atribuir cargas', () => {
-    const resultado = { areaLiquida: 10, memoriaCalculoAberturas: '', resultadosRegrasTecnicas: [],
-      casaAraucaria: { paineis: [], inventarioEstrutura: { pecas: [] },
-        solicitacoes: {} } } as unknown as AnaliseGeometricaResponse;
-    const configuracao = { comprimento: 8, altura: 2.8, espessura: .1,
-      material: 'Madeira', portas: 0, janelas: 0, aberturas: [] };
-    const cena = montarConjuntoCena([{ id: null, rotulo: 'Parede principal', configuracao,
-      resultado }] as AnaliseParedeConjunto[], [], { comprimento: 8,
-      profundidade: 6, espessura: .025, altura: 2.8, espessuraParede: .1, madeira: true });
-    const barrotes = cena.elementos.filter(elemento => elemento.id.startsWith('barrote-compartilhado-'));
+    const resultado = {
+      areaLiquida: 10,
+      memoriaCalculoAberturas: '',
+      resultadosRegrasTecnicas: [],
+      casaAraucaria: { paineis: [], inventarioEstrutura: { pecas: [] }, solicitacoes: {} },
+    } as unknown as AnaliseGeometricaResponse;
+    const configuracao = {
+      comprimento: 8,
+      altura: 2.8,
+      espessura: 0.1,
+      material: 'Madeira',
+      portas: 0,
+      janelas: 0,
+      aberturas: [],
+    };
+    const cena = montarConjuntoCena(
+      [
+        { id: null, rotulo: 'Parede principal', configuracao, resultado },
+      ] as AnaliseParedeConjunto[],
+      [],
+      {
+        comprimento: 8,
+        profundidade: 6,
+        espessura: 0.025,
+        altura: 2.8,
+        espessuraParede: 0.1,
+        madeira: true,
+      },
+    );
+    const barrotes = cena.elementos.filter((elemento) =>
+      elemento.id.startsWith('barrote-compartilhado-'),
+    );
     expect(barrotes).toHaveLength(16);
-    expect(barrotes[0].geometriaEspacial).toMatchObject({ comprimento: .08, altura: .2,
-      profundidade: 6, x: .21 });
+    expect(barrotes[0].geometriaEspacial).toMatchObject({
+      comprimento: 0.08,
+      altura: 0.2,
+      profundidade: 6,
+      x: 0.21,
+    });
     expect(barrotes[0].geometriaEspacial?.y).toBeCloseTo(2.6);
-    const assoalho = cena.elementos.find(elemento => elemento.id === 'laje-compartilhada');
+    const assoalho = cena.elementos.find((elemento) => elemento.id === 'laje-compartilhada');
     expect(assoalho?.geometriaEspacial?.y).toBeCloseTo(2.8);
-    expect(barrotes[0].geometriaEspacial!.y + barrotes[0].geometriaEspacial!.altura)
-      .toBeCloseTo(assoalho!.geometriaEspacial!.y);
-    expect(barrotes[0].resultados[0].rastreabilidade.limitacao)
-      .toContain('A distribuição por frechal é preliminar');
-    expect(barrotes[0].resultados.find(resultado => resultado.rotulo === 'Quantidade de peças')?.valor)
-      .toBe('1 un');
-    expect(assoalho?.resultados.find(resultado => resultado.rotulo === 'Dimensões da laje')?.valor)
-      .toBe('Altura 2,5 cm × Profundidade 6 m × Comprimento 8 m');
-    expect(assoalho?.resultados.find(resultado => resultado.rotulo === 'Tábuas de assoalho')?.valor)
-      .toBe('20 un');
+    expect(barrotes[0].geometriaEspacial!.y + barrotes[0].geometriaEspacial!.altura).toBeCloseTo(
+      assoalho!.geometriaEspacial!.y,
+    );
+    expect(barrotes[0].resultados[0].rastreabilidade.limitacao).toContain(
+      'A distribuição por frechal é preliminar',
+    );
+    expect(
+      barrotes[0].resultados.find((resultado) => resultado.rotulo === 'Quantidade de peças')?.valor,
+    ).toBe('1 un');
+    expect(
+      assoalho?.resultados.find((resultado) => resultado.rotulo === 'Dimensões da laje')?.valor,
+    ).toBe('Altura 2,5 cm × Profundidade 6 m × Comprimento 8 m');
+    expect(
+      assoalho?.resultados.find((resultado) => resultado.rotulo === 'Tábuas de assoalho')?.valor,
+    ).toBe('20 un');
     expect(cena.parcelasCarga).toHaveLength(0);
   });
 
   it('apresenta juntas candidatas na laje sem inferir transferência de carga', () => {
-    const resultado = { areaLiquida: 20, memoriaCalculoAberturas: '',
-      estimativaMaterial: { quantidade: 100, unidade: 'un', aplicavel: true,
-        memoriaCalculo: 'estimativa', componentes: [] }, resultadosRegrasTecnicas: [],
+    const resultado = {
+      areaLiquida: 20,
+      memoriaCalculoAberturas: '',
+      estimativaMaterial: {
+        quantidade: 100,
+        unidade: 'un',
+        aplicavel: true,
+        memoriaCalculo: 'estimativa',
+        componentes: [],
+      },
+      resultadosRegrasTecnicas: [],
     } as unknown as AnaliseGeometricaResponse;
-    const configuracao = { comprimento: 8, altura: 2.8, espessura: .1,
-      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [] };
+    const configuracao = {
+      comprimento: 8,
+      altura: 2.8,
+      espessura: 0.1,
+      material: 'Bloco cerâmico',
+      portas: 0,
+      janelas: 0,
+      aberturas: [],
+    };
     const paredes = [
-      { id: 1, eixo: 'Z', inicioX: 0, fimX: 4, inicioZ: 0, fimZ: 0, espessura: .1 },
-      { id: 2, eixo: 'X', inicioX: 2, fimX: 2, inicioZ: -1, fimZ: 1, espessura: .1 },
+      { id: 1, eixo: 'Z', inicioX: 0, fimX: 4, inicioZ: 0, fimZ: 0, espessura: 0.1 },
+      { id: 2, eixo: 'X', inicioX: 2, fimX: 2, inicioZ: -1, fimZ: 1, espessura: 0.1 },
     ] as ParedeAdicionalProjeto[];
     const analises = [
       { id: null, rotulo: 'Parede principal', configuracao, resultado },
-      ...paredes.map(parede => ({ id: parede.id, rotulo: `Parede ${parede.id}`, configuracao, resultado })),
+      ...paredes.map((parede) => ({
+        id: parede.id,
+        rotulo: `Parede ${parede.id}`,
+        configuracao,
+        resultado,
+      })),
     ] as AnaliseParedeConjunto[];
 
-    const cena = montarConjuntoCena(analises, paredes, { comprimento: 8, profundidade: 6,
-      espessura: .1, altura: 2.8, espessuraParede: .1, madeira: false });
-    const juntas = cena.elementos.find(elemento => elemento.id === 'laje-compartilhada')?.resultados
-      .find(item => item.rotulo === 'Juntas geométricas candidatas');
+    const cena = montarConjuntoCena(analises, paredes, {
+      comprimento: 8,
+      profundidade: 6,
+      espessura: 0.1,
+      altura: 2.8,
+      espessuraParede: 0.1,
+      madeira: false,
+    });
+    const juntas = cena.elementos
+      .find((elemento) => elemento.id === 'laje-compartilhada')
+      ?.resultados.find((item) => item.rotulo === 'Juntas geométricas candidatas');
 
-    expect(juntas?.valor).toContain('junta-1-2: paredes 1/2, cruzamento, sobreposição das geometrias');
+    expect(juntas?.valor).toContain(
+      'junta-1-2: paredes 1/2, cruzamento, sobreposição das geometrias',
+    );
     expect(juntas?.estadoVerificacao).toBe('NAO_VERIFICADO');
     expect(juntas?.rastreabilidade.limitacao).toContain('não confirma');
   });
 
   it('mantém explícito o trecho de madeira no eixo X sem reutilizar resultado do eixo Z', () => {
-    const resultado = { areaLiquida: 12, memoriaCalculoAberturas: '', resultadosRegrasTecnicas: [],
-      casaAraucaria: { paineis: [], inventarioEstrutura: { pecas: [] }, solicitacoes: {} } } as unknown as AnaliseGeometricaResponse;
-    const configuracao = { comprimento: 3, altura: 2.8, espessura: .1,
-      material: 'Madeira', portas: 0, janelas: 0, aberturas: [] };
-    const malha: MalhaApoiosLaje = { tipo: 'PERIMETRO', largura: 3, profundidade: 4,
-      eixoVerticalX: null, eixoHorizontalZ: null, vaoMaximo: 3, maiorDesvioEncontro: 0,
-      areasPorParede: new Map([[null, 12]]), areasPorParedeMadeira: new Map([[null, 12]]),
+    const resultado = {
+      areaLiquida: 12,
+      memoriaCalculoAberturas: '',
+      resultadosRegrasTecnicas: [],
+      casaAraucaria: { paineis: [], inventarioEstrutura: { pecas: [] }, solicitacoes: {} },
+    } as unknown as AnaliseGeometricaResponse;
+    const configuracao = {
+      comprimento: 3,
+      altura: 2.8,
+      espessura: 0.1,
+      material: 'Madeira',
+      portas: 0,
+      janelas: 0,
+      aberturas: [],
+    };
+    const malha: MalhaApoiosLaje = {
+      tipo: 'PERIMETRO',
+      largura: 3,
+      profundidade: 4,
+      eixoVerticalX: null,
+      eixoHorizontalZ: null,
+      vaoMaximo: 3,
+      maiorDesvioEncontro: 0,
+      areasPorParede: new Map([[null, 12]]),
+      areasPorParedeMadeira: new Map([[null, 12]]),
       apoiosIntermediariosPorParede: new Map(),
-      panos: [{ largura: 3, profundidade: 4, area: 12,
-        inicioX: 0, inicioZ: -4, eixoBarrotes: 'X' as const }] };
-    const analises = [{ id: null, rotulo: 'Parede principal', configuracao, resultado }] as unknown as AnaliseParedeConjunto[];
-    const cena = montarConjuntoCena(analises, [], { comprimento: 3, profundidade: 4,
-      espessura: .025, altura: 2.8, espessuraParede: .1, madeira: true, malhaApoios: malha });
-    const barrote = cena.elementos.find(elemento => elemento.id === 'barrote-compartilhado-1');
+      panos: [
+        {
+          largura: 3,
+          profundidade: 4,
+          area: 12,
+          inicioX: 0,
+          inicioZ: -4,
+          eixoBarrotes: 'X' as const,
+        },
+      ],
+    };
+    const analises = [
+      { id: null, rotulo: 'Parede principal', configuracao, resultado },
+    ] as unknown as AnaliseParedeConjunto[];
+    const cena = montarConjuntoCena(analises, [], {
+      comprimento: 3,
+      profundidade: 4,
+      espessura: 0.025,
+      altura: 2.8,
+      espessuraParede: 0.1,
+      madeira: true,
+      malhaApoios: malha,
+    });
+    const barrote = cena.elementos.find((elemento) => elemento.id === 'barrote-compartilhado-1');
 
-    expect(barrote?.geometriaEspacial).toMatchObject({ comprimento: 3, profundidade: .08 });
-    expect(barrote?.resultados.find(resultado => resultado.rotulo === 'Reações características do trecho')?.valor)
-      .toBe('Não associadas');
-    expect(barrote?.resultados.find(resultado => resultado.rotulo === 'Reações características do trecho')
-      ?.rastreabilidade.regra).toContain('orientação deste pano é X');
-    expect(barrote?.resultados.some(resultado => resultado.rotulo === 'Reações características do trecho (G/Q)'))
-      .toBe(false);
+    expect(barrote?.geometriaEspacial).toMatchObject({ comprimento: 3, profundidade: 0.08 });
+    expect(
+      barrote?.resultados.find(
+        (resultado) => resultado.rotulo === 'Reações características do trecho',
+      )?.valor,
+    ).toBe('Não associadas');
+    expect(
+      barrote?.resultados.find(
+        (resultado) => resultado.rotulo === 'Reações características do trecho',
+      )?.rastreabilidade.regra,
+    ).toContain('orientação deste pano é X');
+    expect(
+      barrote?.resultados.some(
+        (resultado) => resultado.rotulo === 'Reações características do trecho (G/Q)',
+      ),
+    ).toBe(false);
   });
 });
