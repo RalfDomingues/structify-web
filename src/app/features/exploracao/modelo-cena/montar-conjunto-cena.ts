@@ -549,19 +549,6 @@ export function montarConjuntoCena(
     const lajeReferencia = cenaReferencia?.elementos.find(elemento => elemento.tipo === 'LAJE');
     if (lajeReferencia) pisoCompartilhado.resultados = recomporResultadosLajeCompartilhada(
       lajeReferencia.resultados.map(resultado => ({ ...resultado })), pisoCompartilhado.resultados);
-    const lajeIncluidaEmVigaDaParede = elementos.some(elemento => elemento.tipo === 'VIGA'
-      && /^(principal|\d+):viga-/.test(elemento.id)
-      && elemento.resultados.some(resultado => resultado.natureza === 'SOLICITACAO'
-        && /laje/i.test(resultado.rotulo)));
-    if (!laje.madeira && laje.malhaApoios && lajeIncluidaEmVigaDaParede)
-      pisoCompartilhado.resultados.push(criarResultadoCena(
-        'Sobreposição de representação da carga da laje',
-        'A ação da laje aparece nas vigas calculadas por parede e nas vigas superiores propostas.',
-        'VERIFICACAO', 'NAO_VERIFICADO',
-        'A API distribui a ação da laje nas análises individuais das paredes; a cena também estima vigas superiores do conjunto.',
-        'As solicitações pertencem a representações com posições e papéis ainda não reconciliados. Não somar os resultados como elementos independentes.',
-        'Requisições e resultados da API por parede e estimativa geométrica das vigas superiores do conjunto.',
-        'A identidade física das vigas e o caminho de transferência da laje até as paredes ainda precisam ser definidos. Este aviso não corrige nem valida as solicitações individuais.'));
     if (descricaoReacoesAgrupadas) pisoCompartilhado.resultados.push(criarResultadoCena(
       'Reações características agrupadas por coordenada de apoio', descricaoReacoesAgrupadas,
       'SOLICITACAO', 'NAO_VERIFICADO',

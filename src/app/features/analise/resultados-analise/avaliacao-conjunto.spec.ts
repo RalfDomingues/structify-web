@@ -30,6 +30,48 @@ describe('avaliação global localizada', () => {
     expect(avaliacao.estado).toBe('CONFIGURACAO_COM_RESSALVAS');
     expect(avaliacao.secoes[0].impedimentos).toEqual([]);
   });
+
+  it('fica verde quando a falha isolada por painel é substituída pela verificação aprovada da laje compartilhada', () => {
+    const analises: AnaliseParedeConjunto[] = [{ id: null, rotulo: 'Parede principal',
+      resultado: { avaliacaoConfiguracao: { estado: 'CONFIGURACAO_INADEQUADA',
+        impedimentos: ['Laje do painel 1 não atende: solicitação 47,25 kN > limite resistente 6,75 kN.'],
+        ressalvas: [], criteriosAtendidos: [] } } } as unknown as AnaliseParedeConjunto];
+    const cena = { elementos: [
+      { id: 'principal:parede', tipo: 'PAREDE', resultados: [] },
+      { id: 'laje-compartilhada', tipo: 'LAJE', rotulo: 'Laje compartilhada', resultados: [
+        { rotulo: 'Carga solicitante', valor: '47,25 kN', estadoVerificacao: 'NAO_VERIFICADO' },
+        { rotulo: 'Limite resistente', valor: '60,00 kN', estadoVerificacao: 'ATENDIDO' },
+      ] },
+    ] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+
+    expect(avaliacao.estado).toBe('CONFIGURACAO_COERENTE');
+    expect(avaliacao.secoes[0].impedimentos).toEqual([]);
+    expect(avaliacao.secoes[0].ressalvas).toEqual([]);
+  });
+
+  it('não transforma a coexistência de vigas de níveis distintos em ressalva estrutural', () => {
+    const analises = [{ id: null, rotulo: 'Parede principal', resultado: {
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE', impedimentos: [],
+        ressalvas: [], criteriosAtendidos: ['Filtros preliminares atendidos'] },
+    } }] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [
+      { id: 'principal:parede', tipo: 'PAREDE', resultados: [] },
+      { id: 'laje-compartilhada', tipo: 'LAJE', resultados: [
+        { rotulo: 'Sobreposição de representação da carga da laje',
+          valor: 'A ação aparece nas vigas por parede e nas vigas superiores propostas.',
+          estadoVerificacao: 'NAO_VERIFICADO' },
+      ] },
+      { id: 'viga-topo-1', tipo: 'VIGA', resultados: [] },
+    ] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+
+    expect(avaliacao.estado).toBe('CONFIGURACAO_COERENTE');
+    expect(avaliacao.secoes[0].ressalvas).toEqual([]);
+    expect(avaliacao.secoes[0].impedimentos).toEqual([]);
+  });
   it('aponta somente a parede com erro e preserva os critérios da parede correta', () => {
     const analises = [
       { id: null, rotulo: 'Parede principal', resultado: { avaliacaoConfiguracao: {
@@ -110,7 +152,7 @@ describe('avaliação global localizada', () => {
     }]);
   });
 
-  it('classifica divisória sem apoio como vedação e preserva ressalva das vigas superiores', () => {
+  it('classifica divisória sem apoio como vedação sem criar pendência global fora do escopo', () => {
     const analises = [
       { id: null, rotulo: 'Parede principal', funcao: 'APOIO', resultado: {
         avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE', impedimentos: [],
@@ -129,6 +171,7 @@ describe('avaliação global localizada', () => {
     const avaliacao = avaliarConjunto(analises, cena);
     expect(avaliacao.secoes[1]).toMatchObject({ vedacao: true,
       estado: 'CONFIGURACAO_COERENTE', ressalvas: [] });
-    expect(avaliacao.secoes[0].estado).toBe('CONFIGURACAO_COM_RESSALVAS');
+    expect(avaliacao.secoes[0]).toMatchObject({ estado: 'CONFIGURACAO_COERENTE', ressalvas: [] });
+    expect(avaliacao.estado).toBe('CONFIGURACAO_COERENTE');
   });
 });

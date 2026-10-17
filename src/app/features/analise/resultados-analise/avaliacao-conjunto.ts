@@ -37,6 +37,11 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
         : referencia ? `${prefixo}${referencia[1].toLowerCase()}-${referencia[2]}` : '';
       return { texto, elementoId: id && elementos.some(elemento => elemento.id === id) ? id : primeiro };
     });
+    const lajeCompartilhada = cena?.elementos.find(elemento => elemento.id === 'laje-compartilhada');
+    const lajeCompartilhadaAprovada = lajeCompartilhada?.resultados.some(resultado =>
+      resultado.rotulo === 'Limite resistente' && resultado.estadoVerificacao === 'ATENDIDO') ?? false;
+    const impedimentosLajePainel = impedimentosApi.length > 0 && impedimentosApi.every(texto =>
+      /^Laje do painel \d+ não atende:/i.test(texto));
     for (const elemento of elementos) {
       if (possuiLajeCompartilhada && elemento.tipo === 'LAJE') continue;
       if (impedimentos.some(impedimento => impedimento.elementoId === elemento.id)) continue;
@@ -54,7 +59,9 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
       && texto === 'A análise não inclui vigas e pilares pré-dimensionados.'));
     return { id: analise.id, rotulo: analise.rotulo, vedacao,
       estado: impedimentos.length ? 'CONFIGURACAO_INADEQUADA' as const
-        : removeuFalhaDuplicadaLaje ? 'CONFIGURACAO_COM_RESSALVAS' as const
+        : removeuFalhaDuplicadaLaje && !lajeCompartilhadaAprovada ? 'CONFIGURACAO_COM_RESSALVAS' as const
+          : removeuFalhaDuplicadaLaje && lajeCompartilhadaAprovada && impedimentosLajePainel
+            && !ressalvas.length ? 'CONFIGURACAO_COERENTE' as const
           : vedacao && !ressalvas.length ? 'CONFIGURACAO_COERENTE' as const
             : avaliacao?.estado ?? 'CONFIGURACAO_COM_RESSALVAS',
       impedimentos, ressalvas,
@@ -73,27 +80,6 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
   if (secoes.length && desalinhamento) {
     secoes[0].ressalvas = [...secoes[0].ressalvas,
       `Há um desencontro de até ${desalinhamento.valor} entre paredes. A análise usou o contorno aproximado; ajuste os encaixes antes de considerar esses apoios conectados.`];
-    if (secoes[0].estado === 'CONFIGURACAO_COERENTE')
-      secoes[0].estado = 'CONFIGURACAO_COM_RESSALVAS';
-  }
-  if (secoes.length && cena?.elementos.some(elemento => elemento.id.startsWith('viga-topo-'))) {
-    secoes[0].ressalvas = [...secoes[0].ressalvas,
-      'As vigas superiores, seus apoios verticais e ligações ainda não possuem verificação resistente no conjunto.'];
-    if (secoes[0].estado === 'CONFIGURACAO_COERENTE')
-      secoes[0].estado = 'CONFIGURACAO_COM_RESSALVAS';
-  }
-  const alertaSobreposicaoLaje = laje?.resultados.find(resultado =>
-    resultado.rotulo === 'Sobreposição de representação da carga da laje');
-  if (secoes.length && alertaSobreposicaoLaje) {
-    secoes[0].ressalvas = [...secoes[0].ressalvas,
-      `${alertaSobreposicaoLaje.rotulo}: ${alertaSobreposicaoLaje.valor} Não some esses resultados antes de reconciliar as vigas.`];
-    if (secoes[0].estado === 'CONFIGURACAO_COERENTE')
-      secoes[0].estado = 'CONFIGURACAO_COM_RESSALVAS';
-  }
-  if (secoes.length && possuiLajeCompartilhada
-    && !cena?.elementos.some(elemento => elemento.id.startsWith('viga-topo-'))) {
-    secoes[0].ressalvas = [...secoes[0].ressalvas,
-      'No piso superior de madeira, barrotes, frechais, ligações e apoios internos da casa ainda não foram verificados como conjunto.'];
     if (secoes[0].estado === 'CONFIGURACAO_COERENTE')
       secoes[0].estado = 'CONFIGURACAO_COM_RESSALVAS';
   }
