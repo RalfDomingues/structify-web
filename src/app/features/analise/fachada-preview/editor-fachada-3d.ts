@@ -585,7 +585,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     const parede = this.paredeSelecionada();
     if (!parede || !this.modelo().lajeConfigurada) return null;
     const altura = encaixarAlturaParedeNaLaje(parede.altura, parede.baseY,
-      this.modelo().alturaParede);
+      this.nivelInferiorLaje());
     return altura !== null && Math.abs(altura - parede.altura) > 0.001 ? altura : null;
   }
   protected alinharParedeSelecionadaNaLaje(): void {
@@ -595,6 +595,10 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     const comprimento = parede.eixo === 'X'
       ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX);
     this.alterarDimensoes.emit({ alvo: 'PAREDE', indice: null, largura: comprimento, altura });
+  }
+  private nivelInferiorLaje(): number {
+    // A geometria da laje começa 5 mm abaixo do topo nominal da parede.
+    return this.modelo().alturaParede - 0.005;
   }
   protected excluirParedeSelecionada(): void {
     const id = this.paredeSelecionada()?.id;
@@ -1013,7 +1017,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         ? 'parede principal' : `parede ${encaixe.alvo}`} ao soltar.`
         : alinhamento ? `Ponta alinhada à parede ${alinhamento.alvo}.` : '');
       const alturaDesejada = Math.max(.5, g.altura + ponto.y - g.inicioY);
-      const nivelInferiorLaje = this.modelo().alturaParede;
+      const nivelInferiorLaje = this.nivelInferiorLaje();
       const alturaAlinhada = this.modelo().lajeConfigurada
         ? encaixarAlturaParedeNaLaje(alturaDesejada, g.dados.baseY, nivelInferiorLaje) : null;
       g.alturaNova = alturaDesejada;
@@ -1121,7 +1125,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         if (alinhamento) g.larguraNova = alinhamento.comprimento;
       }
       const alturaEncaixada = this.modelo().lajeConfigurada
-        ? encaixarAlturaParedeNaLaje(g.alturaNova, g.dados.baseY, this.modelo().alturaParede) : null;
+        ? encaixarAlturaParedeNaLaje(g.alturaNova, g.dados.baseY, this.nivelInferiorLaje()) : null;
       if (alturaEncaixada !== null) g.alturaNova = alturaEncaixada;
       if (Math.abs(g.larguraNova - g.comprimento) > .001
         || Math.abs(g.alturaNova - g.altura) > .001) {
@@ -1562,7 +1566,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         (gesto.sentido * (gesto.eixo === 'X' ? Math.sign(gesto.normal.x) || 1
           : Math.sign(gesto.normal.z) || 1)) as -1 | 1, gesto.comprimento);
       const alturaInicial = gesto.altura;
-      const nivelInferiorLaje = this.modelo().alturaParede;
+      const nivelInferiorLaje = this.nivelInferiorLaje();
       const alturaAlinhada = this.modelo().lajeConfigurada
         ? encaixarAlturaParedeNaLaje(alturaInicial, 0, nivelInferiorLaje) : null;
       const parede: ParedeAdicionalProjeto = { id: this.proximoIdParede++,
@@ -2428,7 +2432,10 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.quadroRenderizacao = requestAnimationFrame(() => {
       this.quadroRenderizacao = null;
       this.atualizarGeometriaTemporaria();
-      const mudou = this.controls?.update() ?? false;
+      // OrbitControls mantém deltas de amortecimento após o gesto de órbita.
+      // Atualizá-los enquanto o controle está bloqueado por um arraste de
+      // geometria move a câmera sob o cursor e faz a prévia parecer oscilar.
+      const mudou = this.controls?.enabled ? this.controls.update() : false;
       if (this.scene && this.camera && this.renderer) this.renderer.render(this.scene, this.camera);
       if (mudou) this.renderizar();
     });

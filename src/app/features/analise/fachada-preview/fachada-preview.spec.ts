@@ -243,7 +243,7 @@ describe('FachadaPreviewComponent', () => {
     expect(emitir).toHaveBeenCalledOnce();
     const dimensoes = emitir.mock.calls[0][0] as { largura: number; altura: number };
     expect(dimensoes.largura).toBeCloseTo(1.91);
-    expect(dimensoes.altura).toBe(2.364);
+    expect(dimensoes.altura).toBe(2.359);
     expect(editor.profundidadeLajeAtiva()).toBe(false);
   });
 
@@ -312,7 +312,7 @@ describe('FachadaPreviewComponent', () => {
     botao!.click();
 
     expect(emitir).toHaveBeenCalledWith({ alvo: 'PAREDE', indice: null,
-      largura: 4.271, altura: 2.364 });
+      largura: 4.271, altura: 2.359 });
 
     fixture.componentRef.setInput('paredesAdicionais', [{ id: 3, eixo: 'Z',
       inicioX: 4.301, fimX: 0.03, inicioZ: -1.955, fimZ: -1.955,

@@ -63,9 +63,9 @@ describe('encaixe de paredes no editor', () => {
       .toBeNull();
   });
 
-  it('alinha o topo à base da laje sem reduzir a altura pela espessura da laje', () => {
-    expect(encaixarAlturaParedeNaLaje(2.85, 0, 2.8)).toBe(2.8);
-    expect(encaixarAlturaParedeNaLaje(2.5, 0, 2.8)).toBeNull();
+  it('alinha o topo à face inferior efetiva da laje', () => {
+    expect(encaixarAlturaParedeNaLaje(2.85, 0, 2.795)).toBe(2.795);
+    expect(encaixarAlturaParedeNaLaje(2.5, 0, 2.795)).toBeNull();
   });
 
   it('alinha a ponta da parede à borda da profundidade da laje v18', () => {
