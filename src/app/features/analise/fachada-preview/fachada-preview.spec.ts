@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 import { EditorFachada3dComponent } from './editor-fachada-3d';
 import { FachadaPreviewComponent } from './fachada-preview';
+import { pilarCobreVisualmenteEditor } from './geometria-pilares-adicionais-editor';
 
 describe('FachadaPreviewComponent', () => {
   function criarComponente() {
@@ -216,6 +217,60 @@ describe('FachadaPreviewComponent', () => {
       largura: 5, altura: 3.5 });
   });
 
+  it('cancela e libera o redimensionamento 3D sem descartar a prévia de parede', async () => {
+    const fixture = criarComponente();
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
+    const runtime = editor.runtime;
+    const controlesOriginais = runtime.controls;
+    const renderizadorOriginal = runtime.renderer;
+    const cenaOriginal = runtime.scene;
+    const cameraOriginal = runtime.camera;
+    const controles = { enabled: false };
+    const liberarCaptura = vi.fn();
+    runtime.controls = controles;
+    runtime.renderer = { domElement: {
+      hasPointerCapture: vi.fn(() => true), releasePointerCapture: liberarCaptura,
+    } } as any;
+    runtime.scene = undefined;
+    runtime.camera = undefined;
+    const parede = new THREE.Mesh();
+    parede.scale.set(1.25, 1.5, 1);
+    editor.gestoParedeAdicional = { parede, comprimento: 4, altura: 3,
+      dados: { id: 2, eixo: 'Z', inicioX: 0, fimX: 4, inicioZ: -2, fimZ: -2,
+        espessura: .14, sentido: 1 }, inicioX: 4, inicioY: 3,
+      inversaInicial: new THREE.Matrix4(), plano: new THREE.Plane(),
+      larguraNova: 5, alturaNova: 4.5 };
+    editor.arrastando.set(true);
+    editor.encaixeAtivo.set('parede 2');
+    editor.pointerCancel({ pointerId: 17 } as PointerEvent);
+
+    expect(parede.scale.toArray()).toEqual([1, 1, 1]);
+    expect(editor.gestoParedeAdicional).toBeNull();
+    expect(editor.arrastando()).toBe(false);
+    expect(editor.encaixeAtivo()).toBe('');
+    expect(controles.enabled).toBe(true);
+    expect(liberarCaptura).toHaveBeenCalledWith(17);
+
+    const previaParede = { inicio: new THREE.Vector3(), atual: new THREE.Vector3(2, 0, -1) };
+    editor.gestoParede = previaParede;
+    editor.arrastandoPreviaParede = true;
+    controles.enabled = false;
+    liberarCaptura.mockClear();
+    editor.pointerCancel({ pointerId: 18 } as PointerEvent);
+
+    expect(editor.gestoParede).toBe(previaParede);
+    expect(editor.arrastandoPreviaParede).toBe(false);
+    expect(controles.enabled).toBe(true);
+    expect(liberarCaptura).toHaveBeenCalledWith(18);
+    runtime.controls = controlesOriginais;
+    runtime.renderer = renderizadorOriginal;
+    runtime.scene = cenaOriginal;
+    runtime.camera = cameraOriginal;
+  });
+
   it('indica a borda da laje durante o arraste e ajusta a profundidade ao soltar', async () => {
     const fixture = criarComponente();
     const modelo = fixture.componentInstance.modelo();
@@ -274,10 +329,11 @@ describe('FachadaPreviewComponent', () => {
     await fixture.whenStable();
     const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
     const emitir = vi.spyOn(editor.alterarDimensoes, 'emit');
-    const controles = editor.controls;
-    const renderizador = editor.renderer;
-    editor.controls = { enabled: false };
-    editor.renderer = { domElement: { hasPointerCapture: () => false } };
+    const runtime = editor.runtime;
+    const controles = runtime.controls;
+    const renderizador = runtime.renderer;
+    runtime.controls = { enabled: false } as any;
+    runtime.renderer = { domElement: { hasPointerCapture: () => false } } as any;
     editor.gesto = { alteracao: { tipo: 'DIMENSOES', alvo: 'PAREDE', indice: null,
       largura: 4.468, altura: 2.364 } };
 
@@ -285,8 +341,8 @@ describe('FachadaPreviewComponent', () => {
     editor.pointerUp({ button: 0, pointerId: 1 } as PointerEvent);
     expect(emitir).toHaveBeenCalledWith({ alvo: 'PAREDE', indice: null,
       largura: 4.35, altura: 2.38 });
-    editor.controls = controles;
-    editor.renderer = renderizador;
+    runtime.controls = controles;
+    runtime.renderer = renderizador;
   });
 
   it('permite corrigir explicitamente o topo da parede 3 da v18 sem alterar sua largura', async () => {
@@ -422,12 +478,7 @@ describe('FachadaPreviewComponent', () => {
   });
 
   it('não oculta pilar quando outro cobre apenas parte de sua seção', async () => {
-    const fixture = criarComponente();
-    fixture.componentInstance.modo3d.set(true);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
-    expect(editor.pilarCobreVisualmente(
+    expect(pilarCobreVisualmenteEditor(
       { x: 0, z: 0, larguraX: 0.2, larguraZ: 0.2, base: 0, topo: 2.3 },
       { x: 0.09, z: 0, larguraX: 0.2, larguraZ: 0.2, base: 0, topo: 2.4 },
     )).toBe(false);

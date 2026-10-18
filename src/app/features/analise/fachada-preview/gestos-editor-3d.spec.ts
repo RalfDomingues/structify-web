@@ -1,8 +1,68 @@
 import { arrastouComBotaoDireito, moverAbertura3d, redimensionarElemento3d,
-  resolverMovimentoAberturaAdicional, resolverPreviaDimensoesParedePrincipal,
+  decidirAcaoPointerDown3d, decidirPointerDownAdicaoParede3d, decidirPointerMove3d,
+  decidirPointerUp3d, resolverMovimentoAberturaAdicional, resolverPreviaDimensoesParedePrincipal,
   resolverSolturaAberturaAdicional, resolverSolturaPrincipal } from './gestos-editor-3d';
 
 describe('gestos do editor de fachada 3D', () => {
+  it('classifica os alvos de pointerDown sem mover efeitos do componente', () => {
+    expect(decidirAcaoPointerDown3d(null, null)).toEqual({ tipo: 'SEM_ALVO' });
+    expect(decidirAcaoPointerDown3d({ tipo: 'PAREDE' }, 'JANELA'))
+      .toEqual({ tipo: 'INSERIR_ABERTURA_PAREDE', acao: { tipo: 'PAREDE' }, tipoAbertura: 'JANELA' });
+    expect(decidirAcaoPointerDown3d({ tipo: 'PAREDE_ADICIONAL', id: 2 }, 'PORTA'))
+      .toEqual({ tipo: 'INSERIR_ABERTURA_PAREDE_ADICIONAL',
+        acao: { tipo: 'PAREDE_ADICIONAL', id: 2 }, tipoAbertura: 'PORTA' });
+    expect(decidirAcaoPointerDown3d({ tipo: 'REDIMENSIONAR_PAREDE_ADICIONAL', id: 2 }, null).tipo)
+      .toBe('REDIMENSIONAR_PAREDE_ADICIONAL');
+    expect(decidirAcaoPointerDown3d({ tipo: 'ABERTURA_ADICIONAL', id: 2, indice: 0 }, null).tipo)
+      .toBe('GESTO_ABERTURA_ADICIONAL');
+    expect(decidirAcaoPointerDown3d({ tipo: 'REDIMENSIONAR_ABERTURA_ADICIONAL', id: 2, indice: 0 }, null).tipo)
+      .toBe('GESTO_ABERTURA_ADICIONAL');
+    expect(decidirAcaoPointerDown3d({ tipo: 'PAREDE_ADICIONAL', id: 2 }, null).tipo)
+      .toBe('SELECIONAR_PAREDE');
+    expect(decidirAcaoPointerDown3d({ tipo: 'PILAR' }, null).tipo).toBe('ALVO_SEM_GESTO');
+    expect(decidirAcaoPointerDown3d({ tipo: 'VIGA' }, null).tipo).toBe('ALVO_SEM_GESTO');
+    expect(decidirAcaoPointerDown3d({ tipo: 'ABERTURA', indice: 0 }, null).tipo).toBe('GESTO_PRINCIPAL');
+    expect(decidirAcaoPointerDown3d({ tipo: 'REDIMENSIONAR_PAREDE' }, null).tipo).toBe('GESTO_PRINCIPAL');
+  });
+
+  it('preserva a prioridade entre mover a prévia e iniciar a adição da parede', () => {
+    expect(decidirPointerDownAdicaoParede3d({ gestoAtivo: true, hitNaPrevia: true,
+      hitPermiteIniciar: true })).toEqual({ tipo: 'MOVER_PREVIA', bloquearEvento: true });
+    expect(decidirPointerDownAdicaoParede3d({ gestoAtivo: true, hitNaPrevia: false,
+      hitPermiteIniciar: true })).toEqual({ tipo: 'IGNORAR', bloquearEvento: true });
+    expect(decidirPointerDownAdicaoParede3d({ gestoAtivo: false, hitNaPrevia: false,
+      hitPermiteIniciar: false })).toEqual({ tipo: 'INICIAR', bloquearEvento: false });
+  });
+
+  it('prioriza os gestos ativos na classificação de movimento e soltura', () => {
+    expect(decidirPointerMove3d({ arrastandoPreviaParede: true, gestoAberturaAdicional: true,
+      gestoParedeAdicional: true, gestoPrincipal: true })).toBe('PREVIA_PAREDE');
+    expect(decidirPointerMove3d({ arrastandoPreviaParede: false, gestoAberturaAdicional: true,
+      gestoParedeAdicional: true, gestoPrincipal: true })).toBe('ABERTURA_ADICIONAL');
+    expect(decidirPointerMove3d({ arrastandoPreviaParede: false, gestoAberturaAdicional: false,
+      gestoParedeAdicional: true, gestoPrincipal: true })).toBe('PAREDE_ADICIONAL');
+    expect(decidirPointerMove3d({ arrastandoPreviaParede: false, gestoAberturaAdicional: false,
+      gestoParedeAdicional: false, gestoPrincipal: true })).toBe('GESTO_PRINCIPAL');
+    expect(decidirPointerMove3d({ arrastandoPreviaParede: false, gestoAberturaAdicional: false,
+      gestoParedeAdicional: false, gestoPrincipal: false })).toBe('SEM_ACAO');
+
+    const estadoSemGesto = { botaoDireito: false, arrastandoPreviaParede: false,
+      gestoAberturaAdicional: false, gestoParedeAdicional: false,
+      gestoPrincipal: false, clicou: false };
+    expect(decidirPointerUp3d({ ...estadoSemGesto, botaoDireito: true,
+      arrastandoPreviaParede: true })).toBe('BOTAO_DIREITO');
+    expect(decidirPointerUp3d({ ...estadoSemGesto, arrastandoPreviaParede: true,
+      gestoAberturaAdicional: true })).toBe('PREVIA_PAREDE');
+    expect(decidirPointerUp3d({ ...estadoSemGesto, gestoAberturaAdicional: true,
+      gestoParedeAdicional: true })).toBe('ABERTURA_ADICIONAL');
+    expect(decidirPointerUp3d({ ...estadoSemGesto, gestoParedeAdicional: true,
+      gestoPrincipal: true })).toBe('PAREDE_ADICIONAL');
+    expect(decidirPointerUp3d({ ...estadoSemGesto, gestoPrincipal: true, clicou: true }))
+      .toBe('GESTO_PRINCIPAL');
+    expect(decidirPointerUp3d({ ...estadoSemGesto, clicou: true })).toBe('CLIQUE');
+    expect(decidirPointerUp3d(estadoSemGesto)).toBe('SEM_ACAO');
+  });
+
   it('diferencia clique direito do arraste de câmera', () => {
     expect(arrastouComBotaoDireito({ x: 100, y: 100 }, { x: 104, y: 104 })).toBe(false);
     expect(arrastouComBotaoDireito({ x: 100, y: 100 }, { x: 110, y: 100 })).toBe(true);
