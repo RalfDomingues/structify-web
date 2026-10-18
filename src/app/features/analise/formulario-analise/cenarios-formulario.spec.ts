@@ -1,5 +1,5 @@
 import { criarCenarioDemonstracao, criarCenarioCasa3d, criarParedesCasaDemonstracao, valoresFormularioLimpo } from './cenarios-formulario';
-import { aberturasParedeAdicional, posicaoValidaParedeAdicional } from '../fachada-preview/geometria-parede-adicional';
+import { aberturasParedeAdicional, posicaoValidaParedeAdicional } from '../casa/geometria-parede-adicional';
 
 describe('cenarios do formulario', () => {
   it('deve limpar valores residuais preservando o material inicial', () => {

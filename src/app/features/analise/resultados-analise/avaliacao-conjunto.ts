@@ -1,6 +1,6 @@
 import type { EstadoAvaliacao } from '../../../core/api/analise-geometrica.models';
 import type { CenaAnalise } from '../../exploracao/modelo-cena/modelo-cena';
-import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjunto';
+import type { AnaliseParedeConjunto } from '../modelos-analise';
 
 export interface SecaoAvaliacaoConjunto {
   id: number | null;

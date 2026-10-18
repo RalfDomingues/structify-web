@@ -119,9 +119,10 @@ describe('FachadaPreviewComponent', () => {
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Descartar prévia');
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Parar posicionamento');
-    editor.gestoParede = { eixo: 'Z', inicio: new THREE.Vector3(1, 0, 0),
-      comprimento: 0.5, altura: 2.8, espessura: 0.15, normal: new THREE.Vector3(0, 0, 1),
-      sentido: 1 };
+    editor.fluxoInsercaoParede.gesto = { eixo: 'Z', inicio: new THREE.Vector3(1, 0, 0),
+      fim: new THREE.Vector3(1.5, 0, 0), comprimento: 0.5, altura: 2.8, espessura: 0.15,
+      normal: new THREE.Vector3(0, 0, 1), sentido: 1, limiteMin: 0, limiteMax: 4,
+      reservas: [], pilares: [], profundidadeFace: 0, sobreParedeOriginal: false };
     editor.inicioParede.set(true);
 
     editor.confirmarParedePosicionada();
@@ -141,11 +142,12 @@ describe('FachadaPreviewComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.menu-contexto')?.textContent)
       .toContain('Adicionar parede');
 
-    const malha = editor.criarMalhaParedeAdicional({ id: 1, eixo: 'Z',
+    const malha = editor.estadoCena.criarMalhaParedeAdicional({ id: 1, eixo: 'Z',
       inicioX: 1, inicioZ: 0, fimX: 5, fimZ: 0, baseY: 0, altura: 2.8,
       espessura: 0.15, sentido: 1, valores: { codigoMaterial: 'BLOCO_CONCRETO' },
       aberturas: [{ tipo: 'JANELA', largura: 1, unidadeLargura: 'm', altura: 1,
-        unidadeAltura: 'm', centroHorizontal: 2, distanciaPiso: 0.8, unidadeDistanciaPiso: 'm' }] });
+        unidadeAltura: 'm', centroHorizontal: 2, distanciaPiso: 0.8, unidadeDistanciaPiso: 'm' }] },
+      editor.modelo(), editor.paredesAdicionais(), 1);
     expect((malha.material as THREE.MeshStandardMaterial).color.getHex()).toBe(0xadb6b9);
     const abertura = malha.children.find((filho: THREE.Object3D) =>
       filho.children.length > 5)!;
@@ -161,13 +163,16 @@ describe('FachadaPreviewComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
-    const malha = editor.criarMalhaParedeAdicional({ id: 2, eixo: 'Z',
+    const dados = { id: 2, eixo: 'Z' as const,
       inicioX: 1, inicioZ: 0, fimX: 5, fimZ: 0, baseY: 0, altura: 2.8,
       espessura: 0.15, sentido: 1, valores: {
         codigoMaterial: 'BLOCO_CONCRETO',
         pilar: { incluir: true, menorDimensao: 20, unidadeMenorDimensao: 'cm' },
         viga: { largura: 20, unidadeLargura: 'cm' },
-      }, aberturas: [] });
+      }, aberturas: [] };
+    editor.estadoCena.prepararPilaresCompartilhados(editor.modelo(), [dados]);
+    const malha = editor.estadoCena.criarMalhaParedeAdicional(dados,
+      editor.modelo(), [dados], 1);
     expect(malha.children.filter((filho: THREE.Object3D) =>
       filho.userData['acao']?.tipo === 'PILAR')).toHaveLength(2);
     expect(malha.children.filter((filho: THREE.Object3D) =>
@@ -183,11 +188,14 @@ describe('FachadaPreviewComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
-    const malha = editor.criarMalhaParedeAdicional({ id: 2, eixo: 'X',
+    const dados = { id: 2, eixo: 'X' as const,
       inicioX: 2, inicioZ: -.07, fimX: 2, fimZ: -3.07, baseY: 0,
       altura: 3, espessura: .14, sentido: -1,
       valores: { codigoMaterial: 'BLOCO_CERAMICO',
-        pilar: { incluir: true, menorDimensao: 20, unidadeMenorDimensao: 'cm' } }, aberturas: [] });
+        pilar: { incluir: true, menorDimensao: 20, unidadeMenorDimensao: 'cm' } }, aberturas: [] };
+    editor.estadoCena.prepararPilaresCompartilhados(editor.modelo(), [dados]);
+    const malha = editor.estadoCena.criarMalhaParedeAdicional(dados,
+      editor.modelo(), [dados], 1);
     const pilares = malha.children.filter((filho: THREE.Object3D) =>
       filho.userData['acao']?.tipo === 'PILAR') as THREE.Mesh[];
     expect(pilares).toHaveLength(2);
@@ -201,12 +209,12 @@ describe('FachadaPreviewComponent', () => {
     await fixture.whenStable();
     const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
     const parede = new THREE.Mesh();
-    editor.gestoParedeAdicional = { parede, comprimento: 4, altura: 3,
+    editor.fluxoGestosParedesAdicionais.gestoParede = { parede, comprimento: 4, altura: 3,
       dados: { id: 2, eixo: 'Z', inicioX: 0, fimX: 4, inicioZ: -2, fimZ: -2,
         espessura: .14, sentido: 1 },
       inicioX: 4, inicioY: 3, inversaInicial: new THREE.Matrix4(),
       plano: new THREE.Plane(), larguraNova: 4, alturaNova: 3 };
-    vi.spyOn(editor, 'intersectarPlanoGestoParedeAdicional')
+    vi.spyOn(editor.consultasInteracao, 'intersectarPlanoTransformado')
       .mockReturnValue(new THREE.Vector3(5, 3.5, 0));
     const emitir = vi.spyOn(editor.alterarDimensoes, 'emit');
     editor.pointerMove({ clientX: 0, clientY: 0 } as PointerEvent);
@@ -238,7 +246,7 @@ describe('FachadaPreviewComponent', () => {
     runtime.camera = undefined;
     const parede = new THREE.Mesh();
     parede.scale.set(1.25, 1.5, 1);
-    editor.gestoParedeAdicional = { parede, comprimento: 4, altura: 3,
+    editor.fluxoGestosParedesAdicionais.gestoParede = { parede, comprimento: 4, altura: 3,
       dados: { id: 2, eixo: 'Z', inicioX: 0, fimX: 4, inicioZ: -2, fimZ: -2,
         espessura: .14, sentido: 1 }, inicioX: 4, inicioY: 3,
       inversaInicial: new THREE.Matrix4(), plano: new THREE.Plane(),
@@ -248,21 +256,21 @@ describe('FachadaPreviewComponent', () => {
     editor.pointerCancel({ pointerId: 17 } as PointerEvent);
 
     expect(parede.scale.toArray()).toEqual([1, 1, 1]);
-    expect(editor.gestoParedeAdicional).toBeNull();
+    expect(editor.fluxoGestosParedesAdicionais.gestoParede).toBeNull();
     expect(editor.arrastando()).toBe(false);
     expect(editor.encaixeAtivo()).toBe('');
     expect(controles.enabled).toBe(true);
     expect(liberarCaptura).toHaveBeenCalledWith(17);
 
     const previaParede = { inicio: new THREE.Vector3(), atual: new THREE.Vector3(2, 0, -1) };
-    editor.gestoParede = previaParede;
-    editor.arrastandoPreviaParede = true;
+    editor.fluxoInsercaoParede.gesto = previaParede;
+    editor.fluxoInsercaoParede.arrastandoPrevia = true;
     controles.enabled = false;
     liberarCaptura.mockClear();
     editor.pointerCancel({ pointerId: 18 } as PointerEvent);
 
-    expect(editor.gestoParede).toBe(previaParede);
-    expect(editor.arrastandoPreviaParede).toBe(false);
+    expect(editor.fluxoInsercaoParede.gesto).toBe(previaParede);
+    expect(editor.fluxoInsercaoParede.arrastandoPreviaAtiva).toBe(false);
     expect(controles.enabled).toBe(true);
     expect(liberarCaptura).toHaveBeenCalledWith(18);
     runtime.controls = controlesOriginais;
@@ -282,18 +290,18 @@ describe('FachadaPreviewComponent', () => {
     await fixture.whenStable();
     const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
     const malha = new THREE.Mesh();
-    editor.gestoParedeAdicional = { parede: malha, comprimento: 1.8, altura: 2.364,
+    editor.fluxoGestosParedesAdicionais.gestoParede = { parede: malha, comprimento: 1.8, altura: 2.364,
       dados: { id: 1, eixo: 'X', inicioX: 4.346, fimX: 4.346,
         inicioZ: -0.045, fimZ: -1.845, baseY: 0, altura: 2.364,
         espessura: 0.09, sentido: -1 },
       inicioX: 1.8, inicioY: 2.364, inversaInicial: new THREE.Matrix4(),
       plano: new THREE.Plane(), larguraNova: 1.8, alturaNova: 2.364 };
-    vi.spyOn(editor, 'intersectarPlanoGestoParedeAdicional')
+    vi.spyOn(editor.consultasInteracao, 'intersectarPlanoTransformado')
       .mockReturnValue(new THREE.Vector3(1.86, 2.364, 0));
     const emitir = vi.spyOn(editor.alterarDimensoes, 'emit');
     editor.pointerMove({ clientX: 0, clientY: 0 } as PointerEvent);
     expect(editor.profundidadeLajeAtiva()).toBe(true);
-    expect(editor.gestoParedeAdicional.larguraNova).toBeCloseTo(1.86);
+    expect(editor.fluxoGestosParedesAdicionais.gestoParede.larguraNova).toBeCloseTo(1.86);
     editor.pointerUp({ button: 0, pointerId: 1 } as PointerEvent);
     expect(emitir).toHaveBeenCalledOnce();
     const dimensoes = emitir.mock.calls[0][0] as { largura: number; altura: number };
@@ -314,9 +322,9 @@ describe('FachadaPreviewComponent', () => {
     const gesto = { eixo: 'X', inicio: new THREE.Vector3(0.048, 0, -1.82),
       espessura: 0.09, limiteMin: -2.2, limiteMax: -0.045,
       sobreParedeOriginal: false, reservas: [], pilares: [] };
-    expect(editor.limitarNaFace(-1.82, gesto)).toBeCloseTo(-1.82);
+    expect(editor.fluxoInsercaoParede.limitarNaFace(-1.82, gesto)).toBeCloseTo(-1.82);
     expect(editor.encaixeAtivo()).toContain('borda da laje');
-    expect(editor.limitarNaFace(-1.82, gesto, true)).toBeCloseTo(-1.91);
+    expect(editor.fluxoInsercaoParede.limitarNaFace(-1.82, gesto, true)).toBeCloseTo(-1.91);
   });
 
   it('aplica os alinhamentos da parede principal apenas quando o arraste termina', async () => {
@@ -334,10 +342,13 @@ describe('FachadaPreviewComponent', () => {
     const renderizador = runtime.renderer;
     runtime.controls = { enabled: false } as any;
     runtime.renderer = { domElement: { hasPointerCapture: () => false } } as any;
-    editor.gesto = { alteracao: { tipo: 'DIMENSOES', alvo: 'PAREDE', indice: null,
-      largura: 4.468, altura: 2.364 } };
+    vi.spyOn(editor.consultasInteracao, 'intersectarPlano')
+      .mockReturnValue(new THREE.Vector3(0.1, 0.1, 0));
+    editor.fluxoGestoPrincipal.iniciar({ tipo: 'REDIMENSIONAR_PAREDE' }, { x: 0, y: 0 }, null,
+      { comprimento: 4.468, altura: 2.364 }, new THREE.Group());
 
     expect(emitir).not.toHaveBeenCalled();
+    editor.pointerMove({ clientX: 10, clientY: 10 } as PointerEvent);
     editor.pointerUp({ button: 0, pointerId: 1 } as PointerEvent);
     expect(emitir).toHaveBeenCalledWith({ alvo: 'PAREDE', indice: null,
       largura: 4.35, altura: 2.38 });
@@ -386,16 +397,16 @@ describe('FachadaPreviewComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
-    editor.lajeMalha = new THREE.Mesh();
+    editor.estadoCena.lajeMalha = new THREE.Mesh();
     const botao = fixture.nativeElement.querySelector('[aria-label="Ocultar laje na vista 3D"]') as HTMLButtonElement;
     expect(botao).not.toBeNull();
     botao.click();
     fixture.detectChanges();
     expect(editor.lajeVisivel()).toBe(false);
-    expect(editor.lajeMalha.visible).toBe(false);
+    expect(editor.estadoCena.lajeMalha.visible).toBe(false);
     expect(fixture.componentInstance.modelo().lajeConfigurada).toBe(true);
     (fixture.nativeElement.querySelector('[aria-label="Mostrar laje na vista 3D"]') as HTMLButtonElement).click();
-    expect(editor.lajeMalha.visible).toBe(true);
+    expect(editor.estadoCena.lajeMalha.visible).toBe(true);
   });
 
   it('mantém o pilar secundário quando o da fachada cobre apenas parte dele', async () => {
@@ -407,12 +418,15 @@ describe('FachadaPreviewComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
-    const malha = editor.criarMalhaParedeAdicional({ id: 2, eixo: 'X',
+    const dados = { id: 2, eixo: 'X' as const,
       inicioX: 2, inicioZ: 0.07, fimX: 2, fimZ: 4.07, baseY: 0,
       altura: 2.8, espessura: 0.15, sentido: 1,
       valores: { codigoMaterial: 'BLOCO_CONCRETO',
         pilar: { incluir: true, menorDimensao: 20, unidadeMenorDimensao: 'cm' } },
-      aberturas: [] });
+      aberturas: [] };
+    editor.estadoCena.prepararPilaresCompartilhados(editor.modelo(), [dados]);
+    const malha = editor.estadoCena.criarMalhaParedeAdicional(dados,
+      editor.modelo(), [dados], 1);
     const pilares = malha.children.filter((filho: THREE.Object3D) =>
       filho.userData['acao']?.tipo === 'PILAR') as THREE.Mesh[];
     expect(pilares).toHaveLength(2);
@@ -436,8 +450,8 @@ describe('FachadaPreviewComponent', () => {
         pilar: { incluir: true, menorDimensao: 25, unidadeMenorDimensao: 'cm' } }, aberturas: [] };
     const fundos = { ...divisoria, id: 2, eixo: 'Z' as const,
       inicioX: 8, inicioZ: -6, fimX: 0, fimZ: -6, sentido: -1 as const };
-    editor.prepararPilaresCompartilhados([fundos, divisoria]);
-    const config = editor.configuracoesPilaresAdicionais.get(5);
+    editor.estadoCena.prepararPilaresCompartilhados(editor.modelo(), [fundos, divisoria]);
+    const config = editor.estadoCena.configuracoesPilaresAdicionais.get(5);
     expect(config.compartilhados.has(0)).toBe(true);
     expect(config.compartilhados.has(1)).toBe(true);
     expect(config.faixas[0].inicio).toBeCloseTo(-0.125);
@@ -456,8 +470,8 @@ describe('FachadaPreviewComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
-    editor.prepararPilaresCompartilhados([]);
-    expect(editor.secoesPilaresSobLaje([], 2.359)).toHaveLength(0);
+    editor.estadoCena.prepararPilaresCompartilhados(editor.modelo(), []);
+    expect(editor.estadoCena.secoesPilaresSobLaje(editor.modelo(), [], 2.359)).toHaveLength(0);
   });
 
   it('desenha todo o pilar compartilhado quando as paredes têm alturas diferentes', async () => {
@@ -470,11 +484,11 @@ describe('FachadaPreviewComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent)).componentInstance as any;
-    editor.prepararPilaresCompartilhados([{ id: 1, eixo: 'X', inicioX: 0, inicioZ: 0,
+    editor.estadoCena.prepararPilaresCompartilhados(editor.modelo(), [{ id: 1, eixo: 'X', inicioX: 0, inicioZ: 0,
       fimX: 0, fimZ: -2, baseY: 0, altura: 2.41, espessura: 0.09, sentido: -1,
       valores: { pilar: { incluir: true, menorDimensao: 20, unidadeMenorDimensao: 'cm' } },
       aberturas: [] }]);
-    expect(editor.encontrosPilares[0].altura).toBeCloseTo(2.41);
+    expect(editor.estadoCena.encontrosPilares[0].altura).toBeCloseTo(2.41);
   });
 
   it('não oculta pilar quando outro cobre apenas parte de sua seção', async () => {
@@ -498,12 +512,13 @@ describe('FachadaPreviewComponent', () => {
       aberturas: [{ tipo: 'JANELA', largura: 1, unidadeLargura: 'm',
         altura: 1, unidadeAltura: 'm', centroHorizontal: 2,
         distanciaPiso: 0.8, unidadeDistanciaPiso: 'm' }] };
-    const parede = editor.criarMalhaParedeAdicional(dadosParede);
-    editor.gestoAberturaAdicional = { parede, dadosParede, grupo, indice: 0,
+    const parede = editor.estadoCena.criarMalhaParedeAdicional(dadosParede,
+      editor.modelo(), editor.paredesAdicionais(), 1);
+    editor.fluxoGestosParedesAdicionais.gestoAbertura = { parede, dadosParede, grupo, indice: 0,
       inicioX: 1, inicioY: 1, centro: 2, base: 0.8,
       largura: 1, altura: 1, comprimento: 4, alturaParede: 2.8,
       modo: 'MOVER', alteracao: null, dimensoes: null };
-    vi.spyOn(editor, 'intersectarPlanoParedeAdicional')
+    vi.spyOn(editor.consultasInteracao, 'intersectarPlanoParede')
       .mockReturnValue(new THREE.Vector3(1.5, 1.2, 0));
     const emit = vi.spyOn(editor.posicionarAbertura, 'emit');
     editor.pointerMove({ clientX: 0, clientY: 0 } as PointerEvent);
@@ -526,12 +541,13 @@ describe('FachadaPreviewComponent', () => {
       aberturas: [{ tipo: 'JANELA', largura: 1, unidadeLargura: 'm',
         altura: 1, unidadeAltura: 'm', centroHorizontal: 2,
         distanciaPiso: 0.8, unidadeDistanciaPiso: 'm' }] };
-    const parede = editor.criarMalhaParedeAdicional(dadosParede);
-    editor.gestoAberturaAdicional = { parede, dadosParede, grupo, indice: 0,
+    const parede = editor.estadoCena.criarMalhaParedeAdicional(dadosParede,
+      editor.modelo(), editor.paredesAdicionais(), 1);
+    editor.fluxoGestosParedesAdicionais.gestoAbertura = { parede, dadosParede, grupo, indice: 0,
       inicioX: 1, inicioY: 1, centro: 2, base: 0.8,
       largura: 1, altura: 1, comprimento: 4, alturaParede: 2.8,
       modo: 'REDIMENSIONAR', alteracao: null, dimensoes: null };
-    vi.spyOn(editor, 'intersectarPlanoParedeAdicional')
+    vi.spyOn(editor.consultasInteracao, 'intersectarPlanoParede')
       .mockReturnValue(new THREE.Vector3(1.2, 1.3, 0));
     const emit = vi.spyOn(editor.alterarDimensoes, 'emit');
     editor.pointerMove({ clientX: 0, clientY: 0 } as PointerEvent);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import { aberturasParedeAdicional } from './geometria-parede-adicional';
+import { aberturasParedeAdicional } from '../casa/geometria-parede-adicional';
 import { criarGeometriaParedeEditor } from './geometria-parede-editor';
 import { iniciarGestoAberturaAdicional, resolverMovimentoAberturaAdicional,
   type GestoAberturaAdicionalEmMovimento, type MovimentoAberturaAdicional3d } from './gestos-editor-3d';

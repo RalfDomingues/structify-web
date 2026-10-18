@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import { comprimentoParedeAdicional } from './geometria-parede-adicional';
+import { comprimentoParedeAdicional } from '../casa/geometria-parede-adicional';
 import { encaixarDimensoesParedeAdicional } from './encaixe-paredes';
 import { resolverPreviaDimensoesParedeAdicional } from './gestos-editor-3d';
 

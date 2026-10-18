@@ -1,6 +1,6 @@
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import { comprimentoParedeAdicional, contextoAberturasParedeAdicional } from './geometria-parede-adicional';
+import { comprimentoParedeAdicional, contextoAberturasParedeAdicional } from '../casa/geometria-parede-adicional';
 import { pilarNoPlano, pilaresCoincidentes, type PilarNoPlano } from '../../exploracao/modelo-cena/pilares-compartilhados';
 import { secaoPilarNaPlanta } from '../../exploracao/modelo-cena/recortes-laje';
 

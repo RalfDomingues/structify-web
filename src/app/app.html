@@ -62,21 +62,21 @@
       <app-configuracao-parede
         [formulario]="formularioDimensoes"
         [materiais]="materiais()"
-        [avisoEspessura]="avisoEspessuraMaterial()"
-        [madeiraSelecionada]="paredeDeMadeiraSelecionada()"
+        [avisoEspessura]="apresentacaoFormulario.avisoEspessuraMaterial()"
+        [madeiraSelecionada]="apresentacaoFormulario.paredeDeMadeiraSelecionada()"
       />
 
       <app-configuracao-estrutura
         [formulario]="formularioDimensoes"
-        [madeira]="estruturaDeMadeiraSelecionada()"
+        [madeira]="apresentacaoFormulario.paredeDeMadeiraSelecionada()"
         [vigaAberta]="secaoVigaAberta()"
         [lajeAberta]="secaoLajeAberta()"
         [paredeSecundaria]="paredeLivreAtivaId() !== null"
         [pilarAberto]="secaoPilarAberta()"
-        [mensagemViga]="mensagemConfiguracaoViga()"
-        [mensagemLaje]="mensagemConfiguracaoLaje()"
-        [mensagemPilar]="mensagemConfiguracaoPilar()"
-        [cargaPermanentePiso]="cargaPermanentePisoMadeira()"
+        [mensagemViga]="apresentacaoFormulario.mensagemConfiguracaoViga()"
+        [mensagemLaje]="apresentacaoFormulario.mensagemConfiguracaoLaje()"
+        [mensagemPilar]="apresentacaoFormulario.mensagemConfiguracaoPilar()"
+        [cargaPermanentePiso]="apresentacaoFormulario.cargaPermanentePisoMadeira()"
         (vigaAbertaChange)="secaoVigaAberta.set($event)"
         (lajeAbertaChange)="secaoLajeAberta.set($event)"
         (pilarAbertoChange)="secaoPilarAberta.set($event)"
@@ -88,8 +88,8 @@
           [formulario]="formularioDimensoes"
           [aberta]="secaoAberturasAberta()"
           [mensagem]="mensagemAberturas()"
-          [mensagemConflito]="mensagemConflitoAberturas()"
-          [alturaUtilMetros]="alturaUtilAberturasMetros()"
+          [mensagemConflito]="apresentacaoFormulario.mensagemConflitoAberturas()"
+          [alturaUtilMetros]="apresentacaoFormulario.alturaUtilAberturasMetros()"
           (abertaChange)="secaoAberturasAberta.set($event)"
           (adicionar)="adicionarAbertura($event)"
           (remover)="removerAbertura($event)"
@@ -114,7 +114,7 @@
       }
     </section>
 
-    <app-fachada-preview class="etapa-visualizacao" [modelo]="modeloFachadaPreview()" [modelo3d]="modeloParedePrincipal3d()" [paredeAtivaId]="paredeLivreAtivaId()"
+    <app-fachada-preview class="etapa-visualizacao" [modelo]="apresentacaoFormulario.modeloFachadaPreview()" [modelo3d]="modeloParedePrincipal3d()" [paredeAtivaId]="paredeLivreAtivaId()"
       [paredesAdicionais]="paredesAdicionais()" [analisesConjunto]="analisesConjunto()" (paredesAdicionaisAlteradas)="atualizarParedesAdicionais($event)" (excluirParedePrincipal)="excluirParedePrincipal()" (selecionarParede)="selecionarParedeLivre($event)"
       [preverPosicaoAbertura]="preverPosicaoAbertura"
       [podeInserirAberturaNoPonto]="podeInserirAberturaNoPonto"

@@ -5,7 +5,7 @@ import {
   comprimentoParedeAdicional,
   contextoAberturasParedeAdicional,
   reservaAberturaParedeAdicional,
-} from './geometria-parede-adicional';
+} from '../casa/geometria-parede-adicional';
 import { criarGeometriaParedeEditor } from './geometria-parede-editor';
 import { criarTexturaParedeEditor } from './textura-parede-editor';
 import { converterParaMetros } from '../../../shared/unidades/comprimento';

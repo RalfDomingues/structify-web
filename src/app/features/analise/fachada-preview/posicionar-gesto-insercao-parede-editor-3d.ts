@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import { coordenadaFaceParede } from './geometria-parede-adicional';
+import { coordenadaFaceParede } from '../casa/geometria-parede-adicional';
 import { resolverOrigemParedeNaFace } from './encaixe-paredes';
 import type { GestoParedeEditor3d } from './gesto-insercao-parede-editor-3d';
 

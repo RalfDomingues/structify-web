@@ -1,6 +1,6 @@
 import type { AnaliseGeometricaResponse, SolicitacoesVigasCompartilhadasRequest } from '../../../core/api/analise-geometrica.models';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjunto';
+import type { AnaliseParedeConjunto } from '../modelos-analise';
 import type { MalhaApoiosLaje } from './apoios-laje-casa';
 
 export interface LajeParaVigasConjunto {

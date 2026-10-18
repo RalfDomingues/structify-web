@@ -4,7 +4,7 @@ import type {
   SolicitacoesVigasCompartilhadasResponse,
 } from '../../../core/api/analise-geometrica.models';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import type { ConfiguracaoAnalisada } from '../../analise/formulario-analise/mapear-analise';
+import type { ConfiguracaoAnalisada } from '../../analise/modelos-analise';
 import type { AnaliseParedeConjunto } from '../../analise/formulario-analise/analise-conjunto';
 import { detectarMalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';

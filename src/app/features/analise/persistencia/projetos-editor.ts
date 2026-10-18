@@ -1,14 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { FormularioAnalise, ValoresFormularioAnalise } from '../formulario-analise/formulario-analise';
 import { PerfisLocaisService, ProjetoLocal, SnapshotProjeto, VersaoProjeto } from '../../../core/api/perfis-locais.service';
 import { lerRascunhoProjeto, removerRascunhoProjeto, rascunhoIgualAoSnapshot, RascunhoAbertura } from './rascunhos-projeto';
-import { validarSnapshotProjeto } from './validar-snapshot-projeto';
+import { validarSnapshotProjeto } from '../casa/validar-snapshot-projeto';
+import type { ConteudoProjeto } from '../formulario-analise/conteudo-projeto';
+import type { OperacoesFormularioProjeto } from './operacoes-formulario-projeto';
 
-export interface ConteudoProjeto {
-  valores: ValoresFormularioAnalise;
-  aberturas: RascunhoAbertura[];
-}
+export type { ConteudoProjeto } from '../formulario-analise/conteudo-projeto';
 
 export class ProjetosEditor {
   readonly estadoSalvar = signal<'ocioso' | 'salvando' | 'sucesso' | 'erro' | 'conflito'>('ocioso');
@@ -21,7 +19,7 @@ export class ProjetosEditor {
 
   constructor(
     private readonly service: PerfisLocaisService,
-    private readonly formulario: FormularioAnalise,
+    private readonly formulario: OperacoesFormularioProjeto,
     private readonly obterRevisao: () => number,
     private readonly restaurar: (conteudo: ConteudoProjeto, recalcular: boolean) => void,
     private readonly mensagem: (texto: string) => void,
@@ -168,7 +166,7 @@ export class ProjetosEditor {
     if (this.restaurarSnapshot) {
       this.restaurarSnapshot(snapshot, true);
     } else if (snapshot.schemaVersion === 1) {
-      this.restaurar({ valores: { ...snapshot.valores, aberturas: [] } as unknown as ValoresFormularioAnalise,
+      this.restaurar({ valores: { ...snapshot.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
         aberturas: snapshot.aberturas as RascunhoAbertura[] }, true);
     }
   }

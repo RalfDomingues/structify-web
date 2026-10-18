@@ -2,7 +2,7 @@ import type { AnaliseGeometricaRequest, MaterialDisponivel } from '../../../core
 import type { ParedeAdicionalProjeto, SnapshotParedeProjeto } from '../../../core/api/perfis-locais.service';
 import { converterParaMetros } from '../../../shared/unidades/comprimento';
 import { detectarMalhaApoiosLaje } from '../casa/apoios-laje-casa';
-import type { ConfiguracaoAnalisada } from './mapear-analise';
+import type { ConfiguracaoAnalisada } from '../modelos-analise';
 import { mapearParedeAdicionalParaAnalise } from './analise-conjunto';
 
 export interface RequisicaoParedeConjunto {

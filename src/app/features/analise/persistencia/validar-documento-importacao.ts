@@ -1,5 +1,5 @@
 import type { SnapshotProjeto } from '../../../core/api/perfis-locais.service';
-import { validarSnapshotProjeto } from './validar-snapshot-projeto';
+import { validarSnapshotProjeto } from '../casa/validar-snapshot-projeto';
 
 export interface DocumentoImportacao {
   schemaVersion: number;

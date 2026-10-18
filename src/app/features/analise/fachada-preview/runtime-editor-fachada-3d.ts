@@ -75,7 +75,7 @@ export class RuntimeEditorFachada3d {
     if (this.atualizarAposMoverCamera) {
       this.controls?.removeEventListener('change', this.atualizarAposMoverCamera);
     }
-    this.controls?.dispose();
+    if (typeof this.controls?.dispose === 'function') this.controls.dispose();
     this.controls = undefined;
     this.canvas = undefined;
     this.eventos = undefined;

@@ -1,20 +1,9 @@
 import { AberturaRequest, AnaliseGeometricaRequest } from '../../../core/api/analise-geometrica.models';
 import { converterParaMetros } from '../../../shared/unidades/comprimento';
 import { ValoresFormularioAnalise } from './formulario-analise';
+import type { ConfiguracaoAnalisada } from '../modelos-analise';
 
-export interface ConfiguracaoAnalisada {
-  comprimento: number;
-  altura: number;
-  espessura: number;
-  material: string;
-  portas: number;
-  janelas: number;
-  aberturas: AberturaRequest[];
-  areaLaje?: number | null;
-  comprimentoLaje?: number | null;
-  larguraLaje?: number | null;
-  espessuraLaje?: number | null;
-}
+export type { ConfiguracaoAnalisada } from '../modelos-analise';
 
 export function mapearAnalise(
   dimensoes: ValoresFormularioAnalise,

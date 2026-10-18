@@ -5,7 +5,7 @@ import { EditorFachada3dComponent } from './editor-fachada-3d';
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import { moverAberturaPeloTeclado } from './comandos-teclado-editor';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjunto';
+import type { AnaliseParedeConjunto } from '../modelos-analise';
 
 type MenuContextoFachada =
   | { alvo: 'PAREDE'; xPixels: number; yPixels: number; centroHorizontal: number; centroVertical: number }

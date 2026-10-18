@@ -1,16 +1,11 @@
 import type { AnaliseGeometricaRequest, AnaliseGeometricaResponse, AberturaRequest, ConsolidacaoMateriais } from '../../../core/api/analise-geometrica.models';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import { aberturasParedeAdicional } from '../fachada-preview/geometria-parede-adicional';
-import { mapearAnalise, type ConfiguracaoAnalisada } from './mapear-analise';
+import { aberturasParedeAdicional } from '../casa/geometria-parede-adicional';
+import { mapearAnalise } from './mapear-analise';
 import type { ValoresFormularioAnalise } from './formulario-analise';
+import type { AnaliseParedeConjunto, ConfiguracaoAnalisada } from '../modelos-analise';
 
-export interface AnaliseParedeConjunto {
-  id: number | null;
-  rotulo: string;
-  funcao?: 'APOIO' | 'VEDACAO';
-  configuracao: ConfiguracaoAnalisada;
-  resultado: AnaliseGeometricaResponse;
-}
+export type { AnaliseParedeConjunto } from '../modelos-analise';
 
 export function mapearParedeAdicionalParaAnalise(
   parede: ParedeAdicionalProjeto, nomeMaterial: string,

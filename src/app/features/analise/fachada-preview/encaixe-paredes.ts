@@ -1,5 +1,5 @@
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import { limitarRetanguloNaFace, posicionarRetanguloForaDasReservas } from './geometria-parede-adicional';
+import { limitarRetanguloNaFace, posicionarRetanguloForaDasReservas } from '../casa/geometria-parede-adicional';
 
 interface OrigemParedeNaFace {
   eixo: 'X' | 'Z';

@@ -2,14 +2,15 @@ import { Component, computed, input, output } from '@angular/core';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 import type { AnaliseGeometricaResponse, AvaliacaoConfiguracao } from '../../../core/api/analise-geometrica.models';
-import type { ConfiguracaoAnalisada } from '../formulario-analise/mapear-analise';
+import type { ConfiguracaoAnalisada } from '../modelos-analise';
 import { ResultadoPilarComponent } from '../resultado-pilar/resultado-pilar';
 import { ResultadoVigaComponent } from '../resultado-viga/resultado-viga';
 import { CaminhoCargasComponent } from '../../exploracao/caminho-cargas/caminho-cargas';
 import type { CenaAnalise } from '../../exploracao/modelo-cena/modelo-cena';
 import { formatarNumeroResultado } from '../../../shared/formatacao/numero-resultado';
 import { EstimativaMateriaisComponent } from './estimativa-materiais';
-import { AnaliseParedeConjunto, consolidarMateriaisConjunto, resumirConjunto } from '../formulario-analise/analise-conjunto';
+import { consolidarMateriaisConjunto, resumirConjunto } from '../formulario-analise/analise-conjunto';
+import type { AnaliseParedeConjunto } from '../modelos-analise';
 import type { LajeCompartilhada } from '../../exploracao/modelo-cena/montar-conjunto-cena';
 import { avaliarConjunto, somenteFalhasResistentes } from './avaliacao-conjunto';
 import type { SecaoAvaliacaoConjunto } from './avaliacao-conjunto';

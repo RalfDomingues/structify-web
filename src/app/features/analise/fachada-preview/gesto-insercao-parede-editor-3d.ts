@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import type { AcaoEditor3d } from './gestos-editor-3d';
-import { permiteIniciarParede3d } from './gestos-editor-3d';
+import { permiteIniciarParede3d } from './decisoes-pointer-editor-3d';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { AFASTAMENTO_OPERACIONAL_ABERTURAS } from '../geometria-aberturas/geometria-aberturas';
 import { coordenadaFaceParede, posicionarRetanguloForaDasReservas,
-  projetarParedePerpendicular } from './geometria-parede-adicional';
+  projetarParedePerpendicular } from '../casa/geometria-parede-adicional';
 import { centralizarNoPilarEstreito } from './encaixe-paredes';
 
 export interface GestoParedeEditor3d {
