@@ -34,6 +34,10 @@ import { centralizarNoPilarEstreito, encaixarAlturaParedeNaLaje,
 import {
   arrastouComBotaoDireito,
   criarParedeAdicionalDoGesto,
+  decidirAcaoPointerDown3d,
+  decidirPointerDownAdicaoParede3d,
+  decidirPointerMove3d,
+  decidirPointerUp3d,
   iniciarGestoAberturaAdicional,
   iniciarGestoPrincipal3d,
   permiteIniciarParede3d,
@@ -462,6 +466,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   protected readonly menuContexto = signal<MenuContexto3d | null>(null);
   protected falha = false;
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  /** Runtime exclusivo deste componente; reconstruções trocam a cena, não seus recursos de controle. */
   private renderer?: THREE.WebGLRenderer;
   private scene?: THREE.Scene;
   private camera?: THREE.PerspectiveCamera;
@@ -676,6 +681,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.descartarRuntime();
   }
 
+  /** Idempotente para limpar tanto uma inicialização parcial quanto a destruição normal. */
   private descartarRuntime(): void {
     const canvas = this.canvas().nativeElement;
     canvas.removeEventListener('pointerdown', this.pointerDown, true);
@@ -763,13 +769,17 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     if (this.adicionandoParede()) {
       const hitParede = this.intersecarHit(event);
       const acaoParede = hitParede?.object.userData['acao'] as Acao | undefined;
-      if (hitParede?.object.userData['previaParede'] === true
-        || permiteIniciarParede3d(acaoParede)) {
+      const decisao = decidirPointerDownAdicaoParede3d({
+        gestoAtivo: !!this.gestoParede,
+        hitNaPrevia: hitParede?.object.userData['previaParede'] === true,
+        hitPermiteIniciar: permiteIniciarParede3d(acaoParede),
+      });
+      if (decisao.bloquearEvento) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }
-      if (this.gestoParede) {
-        if (!hitParede || hitParede.object.userData['previaParede'] !== true) return;
+      if (decisao.tipo === 'MOVER_PREVIA') {
+        if (!hitParede || !this.gestoParede) return;
         this.arrastandoPreviaParede = true;
         this.deslocamentoParede.set(
           hitParede.point.x - this.gestoParede.inicio.x,
@@ -777,113 +787,124 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
           hitParede.point.z - this.gestoParede.inicio.z);
         this.capturarPonteiroGesto(event, false);
         this.atualizarPreviaParede(event);
-      } else this.iniciarArrasteParede(event);
+      } else if (decisao.tipo === 'INICIAR') this.iniciarArrasteParede(event);
       return;
     }
-    const acao = this.intersecar(event);
-    if (!acao) {
-      this.clicou = false;
-      return;
-    }
-    if (acao.tipo === 'PAREDE' && this.ferramenta()) {
-      this.canvas().nativeElement.parentElement?.focus();
-      this.selecionarParede.emit(null);
-      if (this.inserirNoPonto(event, this.ferramenta()!)) this.ferramenta.set(null);
-      return;
-    }
-    if (acao.tipo === 'PAREDE_ADICIONAL' && this.ferramenta()) {
-      const hit = this.intersecarHit(event);
-      if (hit) {
-        const local = hit.object.worldToLocal(hit.point.clone());
-        this.selecionarParede.emit(acao.id);
-        const evento = { tipo: this.ferramenta()!, centroHorizontal: local.x, centroVertical: local.y };
-        const valido = this.podeInserirAberturaNoPonto()(evento);
-        this.inserirAbertura.emit(evento);
-        if (valido) this.ferramenta.set(null);
+    const decisao = decidirAcaoPointerDown3d(this.intersecar(event), this.ferramenta());
+    switch (decisao.tipo) {
+      case 'SEM_ALVO':
+        this.clicou = false;
+        return;
+      case 'INSERIR_ABERTURA_PAREDE':
+        this.canvas().nativeElement.parentElement?.focus();
+        this.selecionarParede.emit(null);
+        if (this.inserirNoPonto(event, decisao.tipoAbertura)) this.ferramenta.set(null);
+        return;
+      case 'INSERIR_ABERTURA_PAREDE_ADICIONAL': {
+        const hit = this.intersecarHit(event);
+        if (hit) {
+          const local = hit.object.worldToLocal(hit.point.clone());
+          this.selecionarParede.emit(decisao.acao.id);
+          const evento = { tipo: decisao.tipoAbertura, centroHorizontal: local.x, centroVertical: local.y };
+          const valido = this.podeInserirAberturaNoPonto()(evento);
+          this.inserirAbertura.emit(evento);
+          if (valido) this.ferramenta.set(null);
+        }
+        return;
       }
-      return;
-    }
-    if (acao.tipo === 'REDIMENSIONAR_PAREDE_ADICIONAL') {
-      const parede = this.intersecarHit(event)?.object.parent;
-      const dados = this.paredesAdicionais().find(item => item.id === acao.id);
-      if (!(parede instanceof THREE.Mesh) || !dados) return;
-      const comprimento = comprimentoParedeAdicional(dados);
-      parede.updateWorldMatrix(true, false);
-      const inversaInicial = parede.matrixWorld.clone().invert();
-      const normal = new THREE.Vector3(0, 0, 1).transformDirection(parede.matrixWorld);
-      const origem = parede.localToWorld(new THREE.Vector3(0, 0, 0));
-      const plano = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origem);
-      const ponto = this.intersectarPlanoGestoParedeAdicional(event, plano, inversaInicial);
-      if (!ponto) return;
-      this.paredeSelecionada.set(dados);
-      this.aplicarSelecaoParedes();
-      this.selecionarParede.emit(acao.id);
-      this.gestoParedeAdicional = { parede, dados, comprimento, altura: dados.altura,
-        inicioX: ponto.x, inicioY: ponto.y, inversaInicial, plano,
-        larguraNova: comprimento, alturaNova: dados.altura };
-      this.nivelLajeAtivo.set(false);
-      this.profundidadeLajeAtiva.set(false);
-      this.capturarPonteiroGesto(event);
-      return;
-    }
-    if (acao.tipo === 'ABERTURA_ADICIONAL'
-      || acao.tipo === 'REDIMENSIONAR_ABERTURA_ADICIONAL') {
-      this.selecionarParede.emit(acao.id);
-      const hit = this.intersecarHit(event);
-      const grupo = hit?.object.parent;
-      const parede = grupo?.parent;
-      const dadosParede = this.paredesAdicionais().find(item => item.id === acao.id);
-      if (grupo instanceof THREE.Group && parede instanceof THREE.Mesh && dadosParede) {
-        const ponto = this.intersectarPlanoParedeAdicional(event, parede);
-        if (ponto) {
-          const dadosGesto = iniciarGestoAberturaAdicional(dadosParede, acao.indice, ponto,
-            acao.tipo === 'ABERTURA_ADICIONAL' ? 'MOVER' : 'REDIMENSIONAR');
-          if (dadosGesto) {
-            this.gestoAberturaAdicional = { ...dadosGesto, parede, grupo };
-            this.capturarPonteiroGesto(event);
+      case 'REDIMENSIONAR_PAREDE_ADICIONAL': {
+        const acao = decisao.acao;
+        const parede = this.intersecarHit(event)?.object.parent;
+        const dados = this.paredesAdicionais().find(item => item.id === acao.id);
+        if (!(parede instanceof THREE.Mesh) || !dados) return;
+        const comprimento = comprimentoParedeAdicional(dados);
+        parede.updateWorldMatrix(true, false);
+        const inversaInicial = parede.matrixWorld.clone().invert();
+        const normal = new THREE.Vector3(0, 0, 1).transformDirection(parede.matrixWorld);
+        const origem = parede.localToWorld(new THREE.Vector3(0, 0, 0));
+        const plano = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origem);
+        const ponto = this.intersectarPlanoGestoParedeAdicional(event, plano, inversaInicial);
+        if (!ponto) return;
+        this.paredeSelecionada.set(dados);
+        this.aplicarSelecaoParedes();
+        this.selecionarParede.emit(acao.id);
+        this.gestoParedeAdicional = { parede, dados, comprimento, altura: dados.altura,
+          inicioX: ponto.x, inicioY: ponto.y, inversaInicial, plano,
+          larguraNova: comprimento, alturaNova: dados.altura };
+        this.nivelLajeAtivo.set(false);
+        this.profundidadeLajeAtiva.set(false);
+        this.capturarPonteiroGesto(event);
+        return;
+      }
+      case 'GESTO_ABERTURA_ADICIONAL': {
+        const acao = decisao.acao;
+        this.selecionarParede.emit(acao.id);
+        const hit = this.intersecarHit(event);
+        const grupo = hit?.object.parent;
+        const parede = grupo?.parent;
+        const dadosParede = this.paredesAdicionais().find(item => item.id === acao.id);
+        if (grupo instanceof THREE.Group && parede instanceof THREE.Mesh && dadosParede) {
+          const ponto = this.intersectarPlanoParedeAdicional(event, parede);
+          if (ponto) {
+            const dadosGesto = iniciarGestoAberturaAdicional(dadosParede, acao.indice, ponto,
+              acao.tipo === 'ABERTURA_ADICIONAL' ? 'MOVER' : 'REDIMENSIONAR');
+            if (dadosGesto) {
+              this.gestoAberturaAdicional = { ...dadosGesto, parede, grupo };
+              this.capturarPonteiroGesto(event);
+            }
           }
         }
+        this.clicou = false;
+        return;
       }
-      this.clicou = false;
-      return;
-    }
-    if (acao.tipo === 'PAREDE' || acao.tipo === 'PAREDE_ADICIONAL') {
-      if (acao.tipo === 'PAREDE_ADICIONAL')
-        this.paredeSelecionada.set(this.paredesAdicionais().find(parede => parede.id === acao.id) ?? null);
-      else this.paredeSelecionada.set(null);
-      this.aplicarSelecaoParedes();
-      this.selecionarParede.emit(acao.tipo === 'PAREDE_ADICIONAL' ? acao.id : null);
-      this.clicou = true;
-      return;
+      case 'SELECIONAR_PAREDE': {
+        const acao = decisao.acao;
+        if (acao.tipo === 'PAREDE_ADICIONAL') {
+          const id = acao.id;
+          this.paredeSelecionada.set(this.paredesAdicionais().find(parede => parede.id === id) ?? null);
+        } else this.paredeSelecionada.set(null);
+        this.aplicarSelecaoParedes();
+        this.selecionarParede.emit(acao.tipo === 'PAREDE_ADICIONAL' ? acao.id : null);
+        this.clicou = true;
+        return;
+      }
+      case 'ALVO_SEM_GESTO':
+        this.clicou = false;
+        this.selecionarParede.emit(null);
+        this.canvas().nativeElement.parentElement?.focus();
+        event.preventDefault();
+        if (this.controls) this.controls.enabled = true;
+        return;
+      case 'GESTO_PRINCIPAL':
+        break;
     }
     this.clicou = false;
     this.selecionarParede.emit(null);
     this.capturarPonteiroGesto(event, false);
     this.canvas().nativeElement.parentElement?.focus();
-    const abertura =
-      'indice' in acao
-        ? this.modelo().aberturas.find((a) => a.indiceControle === acao.indice)
-        : null;
+    const indiceAbertura = 'indice' in decisao.acao ? decisao.acao.indice : null;
+    const abertura = indiceAbertura === null ? null
+      : this.modelo().aberturas.find(a => a.indiceControle === indiceAbertura);
     const hit = this.intersectarPlano(event);
     if (!hit) {
       this.soltarPonteiroGesto(event, false);
       return;
     }
-    if (acao.tipo === 'ABERTURA') {
-      this.aberturaSelecionada.set(acao.indice);
+    if (decisao.acao.tipo === 'ABERTURA') {
+      this.aberturaSelecionada.set(decisao.acao.indice);
       this.aplicarSelecao();
     }
     const grupo =
-      acao.tipo === 'REDIMENSIONAR_PAREDE'
+      decisao.acao.tipo === 'REDIMENSIONAR_PAREDE'
         ? this.grupoModelo
-        : 'indice' in acao
-          ? this.gruposAberturas.get(acao.indice)
+        : 'indice' in decisao.acao
+          ? this.gruposAberturas.get(decisao.acao.indice)
           : undefined;
     if (!grupo) {
       this.soltarPonteiroGesto(event, false);
       return;
     }
-    this.gesto = { ...iniciarGestoPrincipal3d(acao, hit, abertura,
+    this.gesto = { ...iniciarGestoPrincipal3d(decisao.acao, hit, abertura,
       { comprimento: this.modelo().comprimentoParede, altura: this.modelo().alturaParede }), grupo };
     this.arrastando.set(true);
     this.renderizar();
@@ -911,13 +932,19 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.quadrosReconstrucao.add(quadro);
   }
   private readonly pointerMove = (event: PointerEvent): void => {
+    const decisao = decidirPointerMove3d({
+      arrastandoPreviaParede: !!this.gestoParede && this.arrastandoPreviaParede,
+      gestoAberturaAdicional: this.gestoAberturaAdicional !== null,
+      gestoParedeAdicional: this.gestoParedeAdicional !== null,
+      gestoPrincipal: this.gesto !== null,
+    });
     if (arrastouComBotaoDireito(this.botaoDireitoInicio, { x: event.clientX, y: event.clientY }))
       this.botaoDireitoArrastou = true;
-    if (this.gestoParede && this.arrastandoPreviaParede) {
+    if (decisao === 'PREVIA_PAREDE' && this.gestoParede) {
       this.atualizarPreviaParede(event);
       return;
     }
-    if (this.gestoAberturaAdicional) {
+    if (decisao === 'ABERTURA_ADICIONAL' && this.gestoAberturaAdicional) {
       const g = this.gestoAberturaAdicional;
       const ponto = this.intersectarPlanoParedeAdicional(event, g.parede);
       if (!ponto) return;
@@ -937,7 +964,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       this.renderizar();
       return;
     }
-    if (this.gestoParedeAdicional) {
+    if (decisao === 'PAREDE_ADICIONAL' && this.gestoParedeAdicional) {
       const g = this.gestoParedeAdicional;
       const ponto = this.intersectarPlanoGestoParedeAdicional(event, g.plano, g.inversaInicial);
       if (!ponto) return;
@@ -953,7 +980,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       this.renderizar();
       return;
     }
-    if (!this.gesto) return;
+    if (decisao !== 'GESTO_PRINCIPAL' || !this.gesto) return;
     const hit = this.intersectarPlano(event);
     if (!hit) return;
     const g = this.gesto,
@@ -994,17 +1021,25 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.renderizar();
   };
   private readonly pointerUp = (event: PointerEvent): void => {
-    if (event.button === 2) {
+    const decisao = decidirPointerUp3d({
+      botaoDireito: event.button === 2,
+      arrastandoPreviaParede: this.arrastandoPreviaParede,
+      gestoAberturaAdicional: this.gestoAberturaAdicional !== null,
+      gestoParedeAdicional: this.gestoParedeAdicional !== null,
+      gestoPrincipal: this.gesto !== null,
+      clicou: this.clicou,
+    });
+    if (decisao === 'BOTAO_DIREITO') {
       if (arrastouComBotaoDireito(this.botaoDireitoInicio, { x: event.clientX, y: event.clientY }))
         this.botaoDireitoArrastou = true;
       return;
     }
-    if (this.arrastandoPreviaParede) {
+    if (decisao === 'PREVIA_PAREDE') {
       this.arrastandoPreviaParede = false;
       this.soltarPonteiroGesto(event, false);
       return;
     }
-    if (this.gestoAberturaAdicional) {
+    if (decisao === 'ABERTURA_ADICIONAL' && this.gestoAberturaAdicional) {
       const g = this.gestoAberturaAdicional;
       const intencoes = resolverSolturaAberturaAdicional(g);
       this.gestoAberturaAdicional = null;
@@ -1015,7 +1050,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         this.agendarReconstrucaoCena(() => !this.gestoAberturaAdicional);
       return;
     }
-    if (this.gestoParedeAdicional) {
+    if (decisao === 'PAREDE_ADICIONAL' && this.gestoParedeAdicional) {
       const g = this.gestoParedeAdicional;
       this.gestoParedeAdicional = null;
       this.encaixeAtivo.set('');
@@ -1036,7 +1071,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       }
       return;
     }
-    if (this.gesto) {
+    if (decisao === 'GESTO_PRINCIPAL' && this.gesto) {
       const alteracao = resolverSolturaPrincipal(this.gesto.alteracao, this.paredesAdicionais());
       this.gesto = null;
       this.encaixeAtivo.set('');
@@ -1058,7 +1093,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       if (alteracao) this.agendarReconstrucaoCena(() => !this.gesto);
       return;
     }
-    if (this.clicou) {
+    if (decisao === 'CLIQUE') {
       const acao = this.intersecar(event);
       if (acao?.tipo === 'PAREDE' && this.ferramenta()) {
         if (this.inserirNoPonto(event, this.ferramenta()!)) this.ferramenta.set(null);
