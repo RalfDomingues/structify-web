@@ -1,5 +1,5 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 
 import {
@@ -14,6 +14,9 @@ import { mapearErroAnalise } from './core/api/mapear-erro-analise';
 import { analisarConjunto } from './features/analise/formulario-analise/analisar-conjunto';
 import { ResultadosAnaliseComponent } from './features/analise/resultados-analise/resultados-analise';
 import { ConfiguracaoParedeComponent } from './features/analise/configuracao-parede/configuracao-parede';
+import { calcularAvisoEspessuraMaterial, calcularProporcaoVisualParede,
+  espessuraInformadaFormatada, materialEhConcreto, materialEhMadeira,
+  nomeMaterialSelecionado, visualizacaoParedeValida } from './features/analise/configuracao-parede/apresentacao-configuracao-parede';
 import { EditorAberturasComponent } from './features/analise/editor-aberturas/editor-aberturas';
 import { ConfiguracaoEstruturaComponent } from './features/analise/configuracao-estrutura/configuracao-estrutura';
 import { FachadaPreviewComponent } from './features/analise/fachada-preview/fachada-preview';
@@ -30,14 +33,14 @@ import {
   validarConfiguracaoViga,
 } from './features/analise/configuracao-estrutura/validar-configuracao-estrutura';
 import { criarFormularioAnalise } from './features/analise/formulario-analise/formulario-analise';
+import { observarAlteracoesFormulario } from './features/analise/formulario-analise/observar-alteracoes-formulario';
 import { criarCenarioDemonstracao, criarCenarioCasa3d, criarParedesCasaDemonstracao, valoresFormularioLimpo } from './features/analise/formulario-analise/cenarios-formulario';
 import { ConfiguracaoAnalisada, mapearAnalise } from './features/analise/formulario-analise/mapear-analise';
 import { AnaliseParedeConjunto } from './features/analise/formulario-analise/analise-conjunto';
 import { prepararAnaliseConjunto, prepararRequestReferenciaLaje } from './features/analise/formulario-analise/preparar-analise-conjunto';
 import { mensagemConflitoAberturas } from './features/analise/geometria-aberturas/mensagem-conflito-aberturas';
-import { adaptarAnaliseParaCena } from './features/exploracao/modelo-cena/adaptar-analise-para-cena';
-import { montarConjuntoCena, type LajeCompartilhada } from './features/exploracao/modelo-cena/montar-conjunto-cena';
-import { aplicarSecoesPilaresCompartilhados } from './features/exploracao/modelo-cena/pilares-compartilhados';
+import { criarCenaAnalise, criarLajeCompartilhadaAnalise } from './features/exploracao/modelo-cena/criar-cena-analise';
+import type { LajeCompartilhada } from './features/exploracao/modelo-cena/montar-conjunto-cena';
 import { converterParaMetros } from './shared/unidades/comprimento';
 import { formatarNumeroResultado } from './shared/formatacao/numero-resultado';
 import { PerfisLocaisComponent } from './perfis-locais';
@@ -56,7 +59,6 @@ import { promoverParedeAdicional } from './features/analise/persistencia/promove
 import { DialogoConfirmacaoPaginaComponent } from './features/analise/persistencia/dialogo-confirmacao-pagina';
 import { EditorAberturas } from './features/analise/geometria-aberturas/editor-aberturas';
 import { criarCasaRetangular, atualizarParedeCasa } from './features/analise/casa/modelo-casa';
-import { detectarMalhaApoiosLaje } from './features/analise/casa/apoios-laje-casa';
 import type { ParedeAdicionalProjeto } from './core/api/perfis-locais.service';
 
 interface ConfirmacaoPagina {
@@ -85,6 +87,7 @@ interface ConfirmacaoPagina {
   styleUrl: './app.scss',
 })
 export class App implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly analiseGeometricaService = inject(AnaliseGeometricaService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly perfisLocaisService = inject(PerfisLocaisService);
@@ -152,78 +155,54 @@ export class App implements OnInit {
   protected readonly importando = this.fluxoImportacaoProjeto.importando;
   protected readonly mensagemImportacao = this.fluxoImportacaoProjeto.mensagem;
   protected readonly confirmacaoPagina = signal<ConfirmacaoPagina | null>(null);
-  protected readonly lajeCompartilhada = computed<LajeCompartilhada | null>(() => {
-    const principalAnalise = this.analisesConjunto().find(item => item.id === null);
-    const principal = principalAnalise?.configuracao;
-    if (!principal?.larguraLaje || !principal.espessuraLaje) return null;
-    return { comprimento: principal.comprimento, profundidade: principal.larguraLaje,
-      espessura: principal.espessuraLaje, altura: principal.altura,
-      espessuraParede: principal.espessura,
-      madeira: !!principalAnalise?.resultado.casaAraucaria,
-      malhaApoios: detectarMalhaApoiosLaje(principal.comprimento, principal.larguraLaje,
-        this.paredesAdicionais(), !!principalAnalise?.resultado.casaAraucaria, principal.espessura),
-      resultado: this.resultadoLajeConjunto(),
-      solicitacoesVigasCompartilhadas: this.solicitacoesVigasCompartilhadas() };
-  });
+  protected readonly lajeCompartilhada = computed<LajeCompartilhada | null>(() =>
+    criarLajeCompartilhadaAnalise(this.analisesConjunto(), this.paredesAdicionais(),
+      this.resultadoLajeConjunto(), this.solicitacoesVigasCompartilhadas()));
   protected readonly cenaAnalise = computed(() => {
-    const analises = this.analisesConjunto();
-    if (analises.length) {
-      const cena = montarConjuntoCena(analises, this.paredesAdicionais(), this.lajeCompartilhada());
-      aplicarSecoesPilaresCompartilhados(cena.elementos, this.resultadosPilaresCompartilhados());
-      return cena;
-    }
-    const configuracao = this.configuracaoAnalisada();
-    const resultado = this.resultadoAnalise();
-    return configuracao && resultado ? adaptarAnaliseParaCena(configuracao, resultado) : null;
+    return criarCenaAnalise(this.analisesConjunto(), this.paredesAdicionais(), this.lajeCompartilhada(),
+      this.resultadosPilaresCompartilhados(), this.configuracaoAnalisada(), this.resultadoAnalise());
   });
 
   ngOnInit(): void {
-    this.formularioDimensoes.valueChanges.subscribe(() => {
-      this.sincronizarParedeAtiva();
-      this.revisaoFormulario++;
-      this.sequenciaAnalise++;
-      this.erroAnalise.set(false);
-      this.alteracoesNaoSalvas.set(true);
-      this.enviandoAnalise.set(false);
-      if (!this.resultadoAnalise()) return;
-      this.resultadoAnalise.set(null);
-      this.configuracaoAnalisada.set(null);
-      this.analisesConjunto.set([]);
-      this.mensagemAnalise.set('A configuração foi alterada. Analise novamente para atualizar os resultados.');
-    });
-    for (const campo of ['comprimento', 'unidadeComprimento', 'altura', 'unidadeAltura'] as const) {
-      const controle: AbstractControl = this.formularioDimensoes.controls[campo];
-      controle.valueChanges.subscribe(() => {
-        if (campo === 'comprimento' || campo === 'unidadeComprimento') this.sincronizarComprimentoLaje();
-        this.aberturas.controls.forEach((_, indice) => this.editorAberturas.revalidarPosicaoAbertura(indice));
-      });
-    }
-    this.formularioDimensoes.controls.codigoMaterial.valueChanges.subscribe(() => {
-      if (this.paredeDeMadeiraSelecionada()) {
-        this.formularioDimensoes.controls.viga.reset({
-          unidadeLargura: 'cm',
-          unidadeComprimentoLaje: 'm',
-          unidadeLarguraLaje: 'm',
-          unidadeEspessuraLaje: 'cm',
-        }, { emitEvent: false });
-        this.formularioDimensoes.controls.pilar.patchValue({ incluir: false }, { emitEvent: false });
-      }
-      this.sincronizarComprimentoLaje();
+    const revalidarPosicoesAberturas = () =>
       this.aberturas.controls.forEach((_, indice) => this.editorAberturas.revalidarPosicaoAbertura(indice));
-    });
-    for (const campo of ['incluir', 'menorDimensao', 'unidadeMenorDimensao'] as const) {
-      const controle: AbstractControl = this.formularioDimensoes.controls.pilar.controls[campo];
-      controle.valueChanges.subscribe(() => {
-        this.aberturas.controls.forEach((_, indice) => this.editorAberturas.revalidarPosicaoAbertura(indice));
-      });
-    }
-    for (const campo of ['comprimentoLaje', 'larguraLaje', 'espessuraLaje', 'unidadeEspessuraLaje'] as const) {
-      const controle: AbstractControl = this.formularioDimensoes.controls.viga.controls[campo];
-      controle.valueChanges.subscribe(() => {
+    observarAlteracoesFormulario(this.formularioDimensoes, this.destroyRef, {
+      aoAlterarFormulario: () => {
+        this.sincronizarParedeAtiva();
+        this.revisaoFormulario++;
+        this.sequenciaAnalise++;
+        this.erroAnalise.set(false);
+        this.alteracoesNaoSalvas.set(true);
+        this.enviandoAnalise.set(false);
+        if (!this.resultadoAnalise()) return;
+        this.resultadoAnalise.set(null);
+        this.configuracaoAnalisada.set(null);
+        this.analisesConjunto.set([]);
+        this.mensagemAnalise.set('A configuração foi alterada. Analise novamente para atualizar os resultados.');
+      },
+      aoAlterarDimensao: campo => {
+        if (campo === 'comprimento' || campo === 'unidadeComprimento') this.sincronizarComprimentoLaje();
+        revalidarPosicoesAberturas();
+      },
+      aoAlterarMaterial: () => {
+        if (this.paredeDeMadeiraSelecionada()) {
+          this.formularioDimensoes.controls.viga.reset({
+            unidadeLargura: 'cm',
+            unidadeComprimentoLaje: 'm',
+            unidadeLarguraLaje: 'm',
+            unidadeEspessuraLaje: 'cm',
+          }, { emitEvent: false });
+          this.formularioDimensoes.controls.pilar.patchValue({ incluir: false }, { emitEvent: false });
+        }
+        this.sincronizarComprimentoLaje();
+        revalidarPosicoesAberturas();
+      },
+      aoAlterarPilar: () => revalidarPosicoesAberturas(),
+      aoAlterarLaje: campo => {
         if (campo === 'larguraLaje') this.sincronizarComprimentoLaje();
-        this.aberturas.controls.forEach((_, indice) => this.editorAberturas.revalidarPosicaoAbertura(indice));
-      });
-    }
+        revalidarPosicoesAberturas();
+      },
+    });
     this.sincronizarComprimentoLaje();
     this.carregarMateriais();
   }
@@ -665,29 +644,8 @@ export class App implements OnInit {
 
   protected avisoEspessuraMaterial(): string {
     const dimensoes = this.formularioDimensoes.getRawValue();
-    const material = this.materiais().find((item) => item.codigo === dimensoes.codigoMaterial);
-    if (!material || dimensoes.espessura === null) {
-      return '';
-    }
-
-    const espessuraInformada = converterParaMetros(
-      dimensoes.espessura,
-      dimensoes.unidadeEspessura ?? 'cm',
-    );
-    if (Math.abs(espessuraInformada - material.espessuraNominalMetros) < 0.000001) {
-      return '';
-    }
-
-    if (material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA') {
-      return '';
-    }
-
-    const referencias = material.codigo === 'BLOCO_CERAMICO' ? [9, 11.5, 14] : [9, 14, 19];
-    const informadaCm = espessuraInformada * 100;
-    const referenciaCm = referencias.reduce((escolhida, candidata) =>
-      Math.abs(candidata - informadaCm) < Math.abs(escolhida - informadaCm) ? candidata : escolhida);
-    const categoriaVaoCm = [10, 15, 20].find((categoria) => categoria >= informadaCm) ?? 20;
-    return `Espessura informada: ${formatarNumeroResultado(informadaCm)} cm. Blocos e argamassa usam a composição SINAPI de ${formatarNumeroResultado(referenciaCm)} cm, a mais próxima para este material. Vergas e contravergas usam a categoria de ${formatarNumeroResultado(categoriaVaoCm)} cm. A geometria e a referência axial da parede usam a espessura informada.`;
+    return calcularAvisoEspessuraMaterial(this.materiais(), dimensoes.codigoMaterial,
+      dimensoes.espessura, dimensoes.unidadeEspessura);
   }
 
   protected get aberturas(): FormArray { return this.editorAberturas.aberturas; }
@@ -859,7 +817,7 @@ export class App implements OnInit {
 
   protected visualizacaoParedeValida(): boolean {
     const dimensoes = this.formularioDimensoes.getRawValue();
-    return (dimensoes.comprimento ?? 0) > 0 && (dimensoes.altura ?? 0) > 0;
+    return visualizacaoParedeValida(dimensoes.comprimento, dimensoes.altura);
   }
 
   protected mensagemConflitoAberturas(): string {
@@ -870,13 +828,12 @@ export class App implements OnInit {
 
   protected proporcaoVisualParede(): string {
     const dimensoes = this.formularioDimensoes.getRawValue();
-    const comprimento = converterParaMetros(dimensoes.comprimento ?? 1, dimensoes.unidadeComprimento ?? 'm');
-    const altura = converterParaMetros(dimensoes.altura ?? 1, dimensoes.unidadeAltura ?? 'm');
-    return `${Math.max(comprimento, 0.1)} / ${Math.max(altura, 0.1)}`;
+    return calcularProporcaoVisualParede(dimensoes.comprimento, dimensoes.unidadeComprimento,
+      dimensoes.altura, dimensoes.unidadeAltura);
   }
 
   protected paredeDeMadeiraSelecionada(): boolean {
-    return this.formularioDimensoes.controls.codigoMaterial.value === 'TABUA_E_MATA_JUNTA';
+    return materialEhMadeira(this.formularioDimensoes.controls.codigoMaterial.value);
   }
 
 	protected estruturaDeMadeiraSelecionada(): boolean {
@@ -884,17 +841,17 @@ export class App implements OnInit {
 	}
 
   protected paredeDeConcretoSelecionada(): boolean {
-    return this.formularioDimensoes.controls.codigoMaterial.value === 'BLOCO_CONCRETO';
+    return materialEhConcreto(this.formularioDimensoes.controls.codigoMaterial.value);
   }
 
   protected nomeMaterialSelecionado(): string {
     const codigo = this.formularioDimensoes.controls.codigoMaterial.value;
-    return this.materiais().find((material) => material.codigo === codigo)?.nome ?? 'Material não selecionado';
+    return nomeMaterialSelecionado(this.materiais(), codigo);
   }
 
   protected espessuraInformada(): string {
     const dimensoes = this.formularioDimensoes.getRawValue();
-    return `${dimensoes.espessura ?? '—'} ${dimensoes.unidadeEspessura ?? 'cm'}`;
+    return espessuraInformadaFormatada(dimensoes.espessura, dimensoes.unidadeEspessura);
   }
 
   protected vigaConfigurada(): boolean {

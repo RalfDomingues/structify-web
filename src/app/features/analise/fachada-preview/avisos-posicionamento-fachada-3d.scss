@@ -1,0 +1,31 @@
+.orientacao-parede {
+  margin: 0 0 .6rem;
+  padding: .55rem .7rem;
+  border-radius: .45rem;
+  background: #fff6d8;
+  color: #6c5200;
+  font-size: .82rem;
+}
+
+.orientacao-parede.encaixe {
+  background: #e4f6ee;
+  color: #145d40;
+}
+
+.avisos-encaixe {
+  display: grid;
+  grid-template-rows: repeat(2, 2.1rem);
+  gap: .25rem;
+  margin-bottom: .6rem;
+}
+
+.avisos-encaixe .orientacao-parede {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.avisos-encaixe .inativo {
+  visibility: hidden;
+}

@@ -1,0 +1,60 @@
+<div class="barra-editor" role="toolbar" aria-label="Ferramentas de edição 3D">
+  <button type="button" [class.ativo]="ferramenta() === 'JANELA'"
+    [attr.aria-pressed]="ferramenta() === 'JANELA'" (click)="ferramentaEscolhida.emit('JANELA')">
+    Inserir janela
+  </button>
+  <button type="button" [class.ativo]="ferramenta() === 'PORTA'"
+    [attr.aria-pressed]="ferramenta() === 'PORTA'" (click)="ferramentaEscolhida.emit('PORTA')">
+    Inserir porta
+  </button>
+  <button type="button" [disabled]="adicionandoParede()" (click)="adicionarParede.emit()">
+    Adicionar parede
+  </button>
+  @if (lajeConfigurada()) {
+    <button type="button" [attr.aria-pressed]="lajeVisivel()"
+      [attr.aria-label]="lajeVisivel() ? 'Ocultar laje na vista 3D' : 'Mostrar laje na vista 3D'"
+      (click)="alternarLaje.emit()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        @if (lajeVisivel()) {
+          <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+        } @else {
+          <path d="M2 12s3.6-6 10-6c2.1 0 3.9.6 5.3 1.5M22 12s-3.6 6-10 6c-2.1 0-3.9-.6-5.3-1.5" />
+          <path d="m3 3 18 18" />
+        }
+      </svg>
+      {{ lajeVisivel() ? 'Ocultar laje' : 'Mostrar laje' }}
+    </button>
+  }
+  @if (inicioParede()) {
+    <button type="button" class="confirmar-parede" (click)="confirmarParede.emit()">
+      Confirmar parede
+    </button>
+  }
+  @if (adicionandoParede()) {
+    <button type="button" (click)="descartarPrevia.emit()">Descartar prévia</button>
+  }
+  @if (quantidadeParedes()) {
+    <button type="button" (click)="desfazerUltimaParede.emit()">Desfazer última parede</button>
+  }
+  @if (paredeSelecionada()) {
+    @if (podeAlinharParede()) {
+      <button type="button" (click)="alinharParede.emit()">Alinhar topo à laje</button>
+    }
+    <button type="button" class="excluir" (click)="excluirParedeSelecionada.emit()">
+      Excluir parede selecionada
+    </button>
+  } @else if (!quantidadeParedes() && !adicionandoParede()) {
+    <button type="button" class="excluir" (click)="excluirParedePrincipal.emit()">
+      Excluir parede
+    </button>
+  }
+  @if (aberturaSelecionada()) {
+    <button type="button" class="excluir" (click)="excluirAbertura.emit()">Excluir abertura</button>
+  }
+  <span>Arraste portas e janelas para mover. Use a alça no canto da parede ou da abertura para redimensionar. Arraste o
+    fundo para orbitar; botão direito na parede para inserir; Shift + arraste para mover a vista; roda para zoom. A ponta
+    da parede encaixa quando chega perto de outra. Clique em uma abertura no desenho para movê-la com as setas ou
+    excluí-la com Delete.</span>
+</div>

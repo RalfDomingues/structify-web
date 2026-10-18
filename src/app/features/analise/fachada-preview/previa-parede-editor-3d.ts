@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { descartarRecursosMalhasEditor } from './recursos-cena-editor';
 
 interface DadosPreviaParede {
   eixo: 'X' | 'Z';
@@ -36,4 +37,33 @@ export function posicionarPreviaParedeEditor3d(
   grupo.position.set(dados.inicio.x, dados.inicio.y + dados.altura / 2, dados.inicio.z)
     .addScaledVector(dados.normal, 0.004);
   grupo.rotation.y = dados.eixo === 'X' ? Math.PI / 2 : 0;
+}
+
+export function anexarPreviaParedeEditor3d(
+  cena: THREE.Scene,
+  objetosInterativos: THREE.Object3D[],
+  previaAtual: THREE.Group | undefined,
+  dados: DadosPreviaParede,
+): THREE.Group {
+  let previa = previaAtual;
+  if (!previa) {
+    const criada = criarPreviaParedeEditor3d(dados);
+    previa = criada.grupo;
+    cena.add(previa);
+    objetosInterativos.unshift(...criada.alvosInterativos);
+  }
+  posicionarPreviaParedeEditor3d(previa, dados);
+  return previa;
+}
+
+export function removerPreviaParedeEditor3d(
+  cena: THREE.Scene | undefined,
+  objetosInterativos: THREE.Object3D[],
+  previa: THREE.Group | undefined,
+): void {
+  if (!previa) return;
+  objetosInterativos.splice(0, objetosInterativos.length,
+    ...objetosInterativos.filter(objeto => objeto.parent !== previa));
+  cena?.remove(previa);
+  descartarRecursosMalhasEditor([previa]);
 }
