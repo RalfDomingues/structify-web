@@ -1,7 +1,8 @@
 import { arrastouComBotaoDireito, moverAbertura3d, redimensionarElemento3d,
-  decidirAcaoPointerDown3d, decidirPointerDownAdicaoParede3d, decidirPointerMove3d,
-  decidirPointerUp3d, resolverMovimentoAberturaAdicional, resolverPreviaDimensoesParedePrincipal,
+  resolverMovimentoAberturaAdicional, resolverPreviaDimensoesParedePrincipal,
   resolverSolturaAberturaAdicional, resolverSolturaPrincipal } from './gestos-editor-3d';
+import { decidirAcaoPointerDown3d, decidirPointerDownAdicaoParede3d, decidirPointerMove3d,
+  decidirPointerUp3d } from './decisoes-pointer-editor-3d';
 
 describe('gestos do editor de fachada 3D', () => {
   it('classifica os alvos de pointerDown sem mover efeitos do componente', () => {

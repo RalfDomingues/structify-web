@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 
-import { PerfisLocaisService } from './core/api/perfis-locais.service';
+import { PerfisLocaisService } from '../../core/api/perfis-locais.service';
 import { PerfisLocaisComponent } from './perfis-locais';
 
 describe('PerfisLocaisComponent', () => {

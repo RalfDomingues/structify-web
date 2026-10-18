@@ -1,6 +1,5 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
 
 import {
   TipoAbertura,
@@ -19,9 +18,7 @@ import { FluxoConfiguracaoFormulario } from './features/analise/formulario-anali
 import { FluxoObservacaoFormularioAnalise } from './features/analise/formulario-analise/fluxo-observacao-formulario-analise';
 import { EstadoAnaliseFormulario } from './features/analise/formulario-analise/estado-analise-formulario';
 import { EstadoRevisaoFormulario } from './features/analise/formulario-analise/estado-revisao-formulario';
-import { criarCenaAnalise, criarLajeCompartilhadaAnalise } from './features/exploracao/modelo-cena/criar-cena-analise';
-import type { LajeCompartilhada } from './features/exploracao/modelo-cena/montar-conjunto-cena';
-import { PerfisLocaisComponent } from './perfis-locais';
+import { PerfisLocaisComponent } from './features/perfis-locais/perfis-locais';
 import { PerfisLocaisService, type ProjetoLocal, type VersaoProjeto, type SnapshotProjeto } from './core/api/perfis-locais.service';
 import { validarSnapshotProjeto } from './features/analise/casa/validar-snapshot-projeto';
 import { DialogoImportarProjetoComponent } from './features/analise/persistencia/dialogo-importar-projeto';
@@ -39,7 +36,6 @@ import type { ParedeAdicionalProjeto } from './core/api/perfis-locais.service';
 @Component({
   selector: 'app-root',
   imports: [
-    MatButtonModule,
     ReactiveFormsModule,
     ConfiguracaoParedeComponent,
     EditorAberturasComponent,
@@ -177,7 +173,7 @@ export class App implements OnInit {
   protected readonly paredeLivreAtivaId = this.estadoEditorCasa.paredeLivreAtivaId;
   protected readonly modeloParedePrincipal3d = this.estadoEditorCasa.modeloParedePrincipal3d;
   private readonly revisaoReferenciaEspacial = signal(0);
-  private readonly resultadosPilaresCompartilhados = this.estadoAnalise.resultadosPilaresCompartilhados;
+  protected readonly resultadosPilaresCompartilhados = this.estadoAnalise.resultadosPilaresCompartilhados;
   protected get profundidadeCasa(): number | null { return this.estadoEditorCasa.profundidadeCasa; }
   protected set profundidadeCasa(profundidade: number | null) { this.estadoEditorCasa.profundidadeCasa = profundidade; }
   protected readonly mensagemCasa = signal('');
@@ -207,14 +203,6 @@ export class App implements OnInit {
         ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0),
     },
   );
-  protected readonly lajeCompartilhada = computed<LajeCompartilhada | null>(() =>
-    criarLajeCompartilhadaAnalise(this.analisesConjunto(), this.paredesAdicionais(),
-      this.resultadoLajeConjunto(), this.solicitacoesVigasCompartilhadas()));
-  protected readonly cenaAnalise = computed(() => {
-    return criarCenaAnalise(this.analisesConjunto(), this.paredesAdicionais(), this.lajeCompartilhada(),
-      this.resultadosPilaresCompartilhados(), this.configuracaoAnalisada(), this.resultadoAnalise());
-  });
-
   ngOnInit(): void {
     this.fluxoObservacaoFormulario.conectar();
     this.fluxoConfiguracaoFormulario.carregarMateriais(

@@ -9,7 +9,8 @@ import { atualizarGestoRedimensionamentoParedeAdicionalEditor3d,
   type GestoRedimensionamentoParedeAdicionalEditor3d } from './gesto-redimensionamento-parede-adicional-editor';
 import { lajeParaEncaixeEditor } from './geometria-pilares-adicionais-editor';
 import type { ModeloFachadaPreview } from './projetar-fachada';
-import { resolverSolturaAberturaAdicional, type AcaoEditor3d } from './gestos-editor-3d';
+import { resolverSolturaAberturaAdicional } from './gestos-editor-3d';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 
 export interface ContextoFluxoGestosParedesAdicionaisEditor3d {
   modelo(): ModeloFachadaPreview;

@@ -10,7 +10,7 @@ import { criarGeometriaParedeEditor } from './geometria-parede-editor';
 import { criarTexturaParedeEditor } from './textura-parede-editor';
 import { converterParaMetros } from '../../../shared/unidades/comprimento';
 import type { ModeloFachadaPreview } from './projetar-fachada';
-import type { AcaoEditor3d } from './gestos-editor-3d';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 import { pilarNoPlano, type PilarNoPlano } from '../../exploracao/modelo-cena/pilares-compartilhados';
 
 type FaixaPilarEditor = { inicio: number; fim: number };

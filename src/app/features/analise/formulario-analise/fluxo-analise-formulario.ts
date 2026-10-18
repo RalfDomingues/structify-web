@@ -1,35 +1,21 @@
-import type {
-  MaterialDisponivel,
-} from '../../../core/api/analise-geometrica.models';
 import type { AnaliseGeometricaService } from '../../../core/api/analise-geometrica.service';
-import type {
-  ParedeAdicionalProjeto,
-  SnapshotParedeProjeto,
-  SnapshotProjeto,
-} from '../../../core/api/perfis-locais.service';
+import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { mapearErroAnalise } from '../../../core/api/mapear-erro-analise';
 import { ConsultaAberturasFormulario } from '../geometria-aberturas/consulta-aberturas-formulario';
 import { ApresentacaoFormularioAnalise } from './apresentacao-formulario-analise';
-import { prepararAnaliseConjunto, prepararRequestReferenciaLaje } from './preparar-analise-conjunto';
-import { analisarConjunto } from './analisar-conjunto';
-import { validarSnapshotProjeto } from '../casa/validar-snapshot-projeto';
+import { FluxoAnaliseConjunto, type DependenciasFluxoAnaliseConjunto } from './fluxo-analise-conjunto';
 import { FormularioAnalise } from './formulario-analise';
 import { mapearAnalise } from './mapear-analise';
-import type { ConfiguracaoAnalisada, AnaliseParedeConjunto } from '../modelos-analise';
 import { EstadoAnaliseFormulario } from './estado-analise-formulario';
-import type { EstadoRevisaoFormulario } from './estado-revisao-formulario';
 
-export interface DependenciasFluxoAnaliseFormulario {
-  estadoRevisao: EstadoRevisaoFormulario;
+export interface DependenciasFluxoAnaliseFormulario extends DependenciasFluxoAnaliseConjunto {
   obterParedesAdicionais(): ParedeAdicionalProjeto[];
-  obterParedeAtivaId(): number | null;
-  obterMateriais(): MaterialDisponivel[];
-  criarSnapshotAtual(): SnapshotProjeto;
-  obterParedePrincipalOuAtual(): SnapshotParedeProjeto;
 }
 
 /** Coordena validação, envio à API e atualização dos resultados da análise do formulário. */
 export class FluxoAnaliseFormulario {
+  private readonly fluxoAnaliseConjunto: FluxoAnaliseConjunto;
+
   constructor(
     private readonly formulario: FormularioAnalise,
     private readonly api: AnaliseGeometricaService,
@@ -37,7 +23,9 @@ export class FluxoAnaliseFormulario {
     private readonly apresentacao: ApresentacaoFormularioAnalise,
     readonly estado: EstadoAnaliseFormulario,
     private readonly dependencias: DependenciasFluxoAnaliseFormulario,
-  ) {}
+  ) {
+    this.fluxoAnaliseConjunto = new FluxoAnaliseConjunto(api, estado, dependencias);
+  }
 
   get enviandoAnalise() { return this.estado.enviandoAnalise; }
   get mensagemAnalise() { return this.estado.mensagemAnalise; }
@@ -105,7 +93,9 @@ export class FluxoAnaliseFormulario {
 
     const paredesAdicionais = this.dependencias.obterParedesAdicionais();
     if (paredesAdicionais.length) {
-      this.analisarConjunto(configuracao, request, paredesAdicionais, revisaoAnalisada, requisicaoAnalisada);
+      this.fluxoAnaliseConjunto.analisar(
+        configuracao, request, paredesAdicionais, revisaoAnalisada, requisicaoAnalisada,
+      );
       return;
     }
 
@@ -114,77 +104,6 @@ export class FluxoAnaliseFormulario {
         if (!this.requisicaoAtual(revisaoAnalisada, requisicaoAnalisada)) return;
         this.resultadoAnalise.set(resultado);
         this.configuracaoAnalisada.set(configuracao);
-        this.enviandoAnalise.set(false);
-      },
-      error: erro => {
-        if (!this.requisicaoAtual(revisaoAnalisada, requisicaoAnalisada)) return;
-        this.mensagemAnalise.set(mapearErroAnalise(erro));
-        this.enviandoAnalise.set(false);
-      },
-    });
-  }
-
-  private analisarConjunto(
-    configuracao: ConfiguracaoAnalisada,
-    request: ReturnType<typeof mapearAnalise>['request'],
-    paredesAdicionais: ParedeAdicionalProjeto[],
-    revisaoAnalisada: number,
-    requisicaoAnalisada: number,
-  ): void {
-    const snapshot = this.dependencias.criarSnapshotAtual();
-    if (snapshot.schemaVersion !== 3 || !validarSnapshotProjeto(snapshot)) {
-      this.enviandoAnalise.set(false);
-      this.mensagemAnalise.set('Revise as dimensões e aberturas de todas as paredes antes de analisar o conjunto.');
-      return;
-    }
-
-    const principal = this.dependencias.obterParedePrincipalOuAtual();
-    const paredeAtivaId = this.dependencias.obterParedeAtivaId();
-    const { requisicoes, principalRequest, haLaje, malhaApoios } = prepararAnaliseConjunto(
-      principal, paredesAdicionais, paredeAtivaId, this.dependencias.obterMateriais(), { configuracao, request },
-    );
-    if (haLaje && !malhaApoios) {
-      this.enviandoAnalise.set(false);
-      this.mensagemAnalise.set('A laje do conjunto exige contorno fechado e linhas de apoio internas contínuas. Revise as paredes antes de analisar.');
-      // A requisição de referência conserva a entrada inspecionável no DevTools,
-      // sem distribuir carga por uma malha de apoios que não foi reconhecida.
-      this.api.analisar(principalRequest).subscribe({ error: () => {} });
-      return;
-    }
-    const referenciaRequest = malhaApoios
-      ? prepararRequestReferenciaLaje(principalRequest, malhaApoios)
-      : principalRequest;
-    analisarConjunto(
-      this.api, requisicoes, paredesAdicionais, malhaApoios, principalRequest, referenciaRequest, haLaje,
-    ).subscribe({
-      next: ({ resultadoLaje, resultados, requestsDistribuidos, solicitacoesVigas, resultadosPilares }) => {
-        if (!this.requisicaoAtual(revisaoAnalisada, requisicaoAnalisada)) return;
-        const semSuportePisoMadeira = requestsDistribuidos.some((requestParede, indice) =>
-          requestParede.estruturaMadeira?.cargaPisoCompartilhadoPermanente != null
-          && !resultados[indice].casaAraucaria?.solicitacoes.frechais.some(frechal =>
-            frechal.parcelasCarga.some(parcela => parcela.codigo === 'PISO_SUPERIOR_G')));
-        if (semSuportePisoMadeira) {
-          this.enviandoAnalise.set(false);
-          this.mensagemAnalise.set('A API local precisa ser reiniciada para calcular a carga do piso compartilhado nos esteios de madeira.');
-          return;
-        }
-        const analises = requisicoes.map((item, indice) => ({
-          id: item.id,
-          rotulo: item.rotulo,
-          funcao: malhaApoios && principalRequest.viga?.fck != null
-            && !malhaApoios.areasPorParede.has(item.id) && !item.request.viga && !item.request.pilar
-            ? 'VEDACAO' as const : 'APOIO' as const,
-          configuracao: item.configuracao,
-          resultado: resultados[indice],
-        }));
-        this.analisesConjunto.set(analises);
-        this.resultadoLajeConjunto.set(resultadoLaje);
-        this.solicitacoesVigasCompartilhadas.set(solicitacoesVigas);
-        this.resultadosPilaresCompartilhados.set(resultadosPilares);
-        const ativa = analises.find(item => item.id === paredeAtivaId)!;
-        this.resultadoAnalise.set(ativa.resultado);
-        this.configuracaoAnalisada.set(ativa.configuracao);
-        this.erroAnalise.set(false);
         this.enviandoAnalise.set(false);
       },
       error: erro => {

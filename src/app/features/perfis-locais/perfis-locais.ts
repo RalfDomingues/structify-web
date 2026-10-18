@@ -3,10 +3,10 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { PerfisLocaisService, ProjetoLocal, VersaoProjeto } from './core/api/perfis-locais.service';
-import { FluxoPerfisLocais } from './features/perfis-locais/fluxo-perfis-locais';
-import { FluxoProjetosLocais } from './features/perfis-locais/fluxo-projetos-locais';
-import { FluxoNavegacaoPerfisProjetos } from './features/perfis-locais/fluxo-navegacao-perfis-projetos';
+import { PerfisLocaisService, ProjetoLocal, VersaoProjeto } from '../../core/api/perfis-locais.service';
+import { FluxoPerfisLocais } from './fluxo-perfis-locais';
+import { FluxoProjetosLocais } from './fluxo-projetos-locais';
+import { FluxoNavegacaoPerfisProjetos } from './fluxo-navegacao-perfis-projetos';
 
 export interface LinhaVersaoArvore { versao: VersaoProjeto; nivel: number; }
 

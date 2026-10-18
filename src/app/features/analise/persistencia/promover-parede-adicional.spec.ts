@@ -1,6 +1,6 @@
 import type { ParedeAdicionalProjeto, SnapshotParedeProjeto } from '../../../core/api/perfis-locais.service';
 import { valoresFormularioLimpo } from '../formulario-analise/cenarios-formulario';
-import { promoverParedeAdicional } from './promover-parede-adicional';
+import { promoverParedeAdicional } from '../casa/promover-parede-adicional';
 
 describe('promoção de parede adicional', () => {
   const valoresBase = valoresFormularioLimpo('BLOCO_CERAMICO') as unknown as Record<string, unknown>;

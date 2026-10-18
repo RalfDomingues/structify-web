@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ModeloFachadaPreview } from './projetar-fachada';
-import type { AcaoEditor3d } from './gestos-editor-3d';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 import { arrastouComBotaoDireito } from './gestos-editor-3d';
 import { resolverMenuContexto3d, type MenuContexto3d } from './menu-contexto-editor-3d';
 

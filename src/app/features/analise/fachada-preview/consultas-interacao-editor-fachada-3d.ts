@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ModeloFachadaPreview } from './projetar-fachada';
-import type { AcaoEditor3d } from './gestos-editor-3d';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 import type { RaycasterEditorFachada3d } from './raycaster-editor-fachada-3d';
 
 /** Centraliza consultas de ponteiro à cena e aos planos usados pelos gestos do editor. */

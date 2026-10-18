@@ -3,8 +3,9 @@ import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.ser
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import { aplicarMovimentoGestoPrincipalEditor3d } from './movimento-gesto-principal-editor-3d';
 import { iniciarGestoPrincipal3d, resolverSolturaPrincipal,
-  type AcaoEditor3d, type AlteracaoPendente3d, type GestoPrincipal3d }
+  type AlteracaoPendente3d, type GestoPrincipal3d }
   from './gestos-editor-3d';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 
 /** Possui o estado transitório e as transições do gesto sobre a parede principal. */
 export class FluxoGestoPrincipalEditor3d {

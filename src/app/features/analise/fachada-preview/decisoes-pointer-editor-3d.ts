@@ -1,5 +1,5 @@
 import { TipoAbertura } from '../../../core/api/analise-geometrica.models';
-import type { AcaoEditor3d } from './gestos-editor-3d';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 
 type AcaoParedePrincipal3d = Extract<AcaoEditor3d, { tipo: 'PAREDE' }>;
 type AcaoParedeAdicional3d = Extract<AcaoEditor3d, { tipo: 'PAREDE_ADICIONAL' }>;

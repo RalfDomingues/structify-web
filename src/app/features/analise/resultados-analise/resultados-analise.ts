@@ -1,7 +1,8 @@
 import { Component, computed, input, output } from '@angular/core';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
-import type { AnaliseGeometricaResponse, AvaliacaoConfiguracao } from '../../../core/api/analise-geometrica.models';
+import type { AnaliseGeometricaResponse, AvaliacaoConfiguracao, ResultadoPilar, SolicitacoesVigasCompartilhadasResponse } from '../../../core/api/analise-geometrica.models';
+import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import type { ConfiguracaoAnalisada } from '../modelos-analise';
 import { ResultadoPilarComponent } from '../resultado-pilar/resultado-pilar';
 import { ResultadoVigaComponent } from '../resultado-viga/resultado-viga';
@@ -11,10 +12,11 @@ import { formatarNumeroResultado } from '../../../shared/formatacao/numero-resul
 import { EstimativaMateriaisComponent } from './estimativa-materiais';
 import { consolidarMateriaisConjunto, resumirConjunto } from '../formulario-analise/analise-conjunto';
 import type { AnaliseParedeConjunto } from '../modelos-analise';
-import type { LajeCompartilhada } from '../../exploracao/modelo-cena/montar-conjunto-cena';
 import { avaliarConjunto, somenteFalhasResistentes } from './avaliacao-conjunto';
 import type { SecaoAvaliacaoConjunto } from './avaliacao-conjunto';
 import { signal } from '@angular/core';
+import { criarCenaAnalise, criarLajeCompartilhadaAnalise } from '../../exploracao/modelo-cena/criar-cena-analise';
+import type { LajeCompartilhada } from '../../exploracao/modelo-cena/montar-conjunto-cena';
 
 @Component({
   selector: 'app-resultados-analise',
@@ -28,10 +30,17 @@ export class ResultadosAnaliseComponent {
   readonly erroEntrada = input(false);
   readonly resultado = input<AnaliseGeometricaResponse | null>(null);
   readonly configuracao = input<ConfiguracaoAnalisada | null>(null);
-  readonly cena = input<CenaAnalise | null>(null);
   readonly analisesConjunto = input<AnaliseParedeConjunto[]>([]);
-  readonly lajeCompartilhada = input<LajeCompartilhada | null>(null);
+  readonly paredesAdicionais = input<ParedeAdicionalProjeto[]>([]);
   readonly resultadoLajeConjunto = input<AnaliseGeometricaResponse | null>(null);
+  readonly solicitacoesVigasCompartilhadas = input<SolicitacoesVigasCompartilhadasResponse | null>(null);
+  readonly resultadosPilaresCompartilhados = input<ReadonlyMap<string, ResultadoPilar>>(new Map());
+  protected readonly lajeCompartilhada = computed<LajeCompartilhada | null>(() =>
+    criarLajeCompartilhadaAnalise(this.analisesConjunto(), this.paredesAdicionais(),
+      this.resultadoLajeConjunto(), this.solicitacoesVigasCompartilhadas()));
+  protected readonly cena = computed<CenaAnalise | null>(() => criarCenaAnalise(
+    this.analisesConjunto(), this.paredesAdicionais(), this.lajeCompartilhada(),
+    this.resultadosPilaresCompartilhados(), this.configuracao(), this.resultado()));
   readonly paredeAtivaId = input<number | null>(null);
   readonly selecionarParede = output<number | null>();
   protected readonly resumoConjunto = computed(() => resumirConjunto(this.analisesConjunto()));

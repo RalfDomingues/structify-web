@@ -1,8 +1,8 @@
 import type { SnapshotCasaProjeto, SnapshotParedeProjeto, SnapshotProjeto } from '../../../core/api/perfis-locais.service';
 import { valoresFormularioLimpo } from '../formulario-analise/cenarios-formulario';
-import { adaptarSnapshotProjeto } from './adaptar-snapshot-projeto';
+import { adaptarSnapshotProjeto } from '../casa/adaptar-snapshot-casa';
 import { atualizarParedeAdicionalComSnapshot, comprimentoParedeAdicional,
-  normalizarParedeAdicional, semLajeSecundaria } from './normalizar-parede-adicional';
+  normalizarParedeAdicional, semLajeSecundaria } from '../casa/normalizar-parede-adicional';
 
 describe('adaptação de snapshots de projeto', () => {
   const valores = valoresFormularioLimpo('BLOCO_CERAMICO') as unknown as Record<string, unknown>;

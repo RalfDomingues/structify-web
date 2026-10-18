@@ -1,6 +1,6 @@
 import { criarCasaRetangular } from '../casa/modelo-casa';
 import { valoresFormularioLimpo } from '../formulario-analise/cenarios-formulario';
-import { validarSnapshotProjeto } from './validar-snapshot-projeto';
+import { validarSnapshotProjeto } from '../casa/validar-snapshot-projeto';
 
 describe('validação dos snapshots de casa e parede única', () => {
   const parede = {

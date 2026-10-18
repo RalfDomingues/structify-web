@@ -1,4 +1,4 @@
-import type { AcaoEditor3d } from './gestos-editor-3d';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 
 export type MenuContexto3d =
   | { alvo: 'PAREDE'; x: number; y: number; origemX: number; origemY: number;

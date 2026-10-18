@@ -36,7 +36,7 @@ import { type MenuContexto3d } from './menu-contexto-editor-3d';
 import { FluxoMenuContextoEditor3d } from './fluxo-menu-contexto-editor-3d';
 import { FluxoInteracaoPonteiroEditor3d } from './fluxo-interacao-ponteiro-editor-3d';
 import { converterParaMetros } from '../../../shared/unidades/comprimento';
-import type { AcaoEditor3d } from './gestos-editor-3d';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 
 type Acao = AcaoEditor3d;
 @Component({

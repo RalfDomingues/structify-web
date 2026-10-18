@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ModeloFachadaPreview } from './projetar-fachada';
-import type { AcaoEditor3d } from './gestos-editor-3d';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 import { permiteIniciarParede3d } from './decisoes-pointer-editor-3d';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { AFASTAMENTO_OPERACIONAL_ABERTURAS } from '../geometria-aberturas/geometria-aberturas';

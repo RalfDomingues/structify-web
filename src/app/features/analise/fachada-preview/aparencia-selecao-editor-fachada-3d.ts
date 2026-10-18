@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { AcaoEditor3d } from './gestos-editor-3d';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 
 /** Centraliza os efeitos visuais da seleção das aberturas e paredes do editor. */
 export class AparenciaSelecaoEditorFachada3d {

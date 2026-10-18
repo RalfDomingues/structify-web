@@ -8,7 +8,8 @@ import type { FluxoGestoPrincipalEditor3d } from './fluxo-gesto-principal-editor
 import { decidirAcaoPointerDown3d, decidirPointerDownAdicaoParede3d, decidirPointerMove3d,
   decidirPointerUp3d, permiteIniciarParede3d }
   from './decisoes-pointer-editor-3d';
-import type { AcaoEditor3d, AlteracaoPendente3d } from './gestos-editor-3d';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
+import type { AlteracaoPendente3d } from './gestos-editor-3d';
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import type { FluxoMenuContextoEditor3d } from './fluxo-menu-contexto-editor-3d';
 

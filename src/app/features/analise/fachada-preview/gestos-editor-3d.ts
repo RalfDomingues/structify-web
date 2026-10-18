@@ -1,36 +1,11 @@
 import { TipoAbertura } from '../../../core/api/analise-geometrica.models';
+import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { alinharAlturaParedePrincipal, alinharComprimentoParedePrincipal,
   encaixarAlturaParedeNaLaje, encaixarAlturaParedePrincipal, encaixarDimensoesParedeAdicional,
   encaixarComprimentoParedePrincipal } from './encaixe-paredes';
 import { aberturasParedeAdicional, comprimentoParedeAdicional, posicaoValidaParedeAdicional,
   projetarParedePerpendicular } from '../casa/geometria-parede-adicional';
-
-// Mantém os imports existentes enquanto as decisões de ponteiro vivem no módulo dedicado.
-export {
-  decidirAcaoPointerDown3d,
-  decidirPointerDownAdicaoParede3d,
-  decidirPointerMove3d,
-  decidirPointerUp3d,
-  permiteIniciarParede3d,
-} from './decisoes-pointer-editor-3d';
-export type {
-  DecisaoAcaoPointerDown3d,
-  DecisaoPointerMove3d,
-  DecisaoPointerUp3d,
-} from './decisoes-pointer-editor-3d';
-
-export type AcaoEditor3d =
-  | { tipo: 'PAREDE' }
-  | { tipo: 'VIGA' }
-  | { tipo: 'PILAR' }
-  | { tipo: 'PAREDE_ADICIONAL'; id: number }
-  | { tipo: 'ABERTURA_ADICIONAL'; id: number; indice: number }
-  | { tipo: 'REDIMENSIONAR_ABERTURA_ADICIONAL'; id: number; indice: number }
-  | { tipo: 'REDIMENSIONAR_PAREDE_ADICIONAL'; id: number }
-  | { tipo: 'ABERTURA'; indice: number }
-  | { tipo: 'REDIMENSIONAR_PAREDE' }
-  | { tipo: 'REDIMENSIONAR_ABERTURA'; indice: number };
 
 export interface PosicaoAbertura3d {
   indice: number;

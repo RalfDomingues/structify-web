@@ -1,4 +1,4 @@
-import { forkJoin, map, of, switchMap, type Observable } from 'rxjs';
+import { forkJoin, from, map, of, switchMap, type Observable } from 'rxjs';
 import type {
   AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
@@ -10,7 +10,7 @@ import type { AnaliseGeometricaService } from '../../../core/api/analise-geometr
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { prepararVigasSuperioresConjunto } from '../casa/vigas-superiores-conjunto';
 import type { MalhaApoiosLaje } from '../casa/apoios-laje-casa';
-import { montarConjuntoCena, type LajeCompartilhada } from '../../exploracao/modelo-cena/montar-conjunto-cena';
+import type { LajeCompartilhada } from '../../exploracao/modelo-cena/montar-conjunto-cena';
 import {
   distribuirCargaDaLaje,
   semDistribuirCargaDaLaje,
@@ -100,6 +100,8 @@ export function analisarConjunto(
         }));
     }),
     switchMap(dados => {
+      return from(import('../../exploracao/modelo-cena/montar-conjunto-cena')).pipe(
+        switchMap(({ montarConjuntoCena }) => {
       const analisesParaCena: AnaliseParedeConjunto[] = requisicoes.map((item, indice) => ({
         id: item.id,
         rotulo: item.rotulo,
@@ -161,6 +163,8 @@ export function analisarConjunto(
       return forkJoin(pedidos.map(pedido => api.calcularPilarCompartilhado(pedido.request).pipe(
         map(resultado => [pedido.id, resultado] as const),
       ))).pipe(map(resultados => ({ ...dados, resultadosPilares: new Map(resultados) })));
+        }),
+      );
     }),
   );
 }
