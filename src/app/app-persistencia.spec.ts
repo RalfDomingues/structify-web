@@ -6,7 +6,8 @@ import { NEVER, of, throwError } from 'rxjs';
 import { App } from './app';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { PerfisLocaisService } from './core/api/perfis-locais.service';
-import { validarSnapshotProjeto } from './features/analise/persistencia/validar-snapshot-projeto';
+import { validarSnapshotProjeto } from './features/analise/casa/validar-snapshot-projeto';
+import { aguardarAppPronta, prepararIntersectionObserverTeste } from './suporte-testes-app';
 
 describe('App: persistência de projetos', () => {
   const perfisLocaisServiceMock = {
@@ -21,6 +22,7 @@ describe('App: persistência de projetos', () => {
   };
 
   beforeEach(async () => {
+    prepararIntersectionObserverTeste();
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -35,7 +37,7 @@ describe('App: persistência de projetos', () => {
   it('ordena as versões de forma decrescente sem recuo e preserva os ramos', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const versao = (numeroVersao: number, versaoPaiId: string | null) => ({
       id: `v${numeroVersao}`, cenarioId: 'projeto-id', numeroVersao, versaoPaiId,
@@ -54,7 +56,7 @@ describe('App: persistência de projetos', () => {
     perfisLocaisServiceMock.salvarVersao.mockReturnValue(of({ id: 'versao-1' }));
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 5 });
     expect(app.alteracoesNaoSalvas()).toBe(true);
@@ -74,7 +76,7 @@ describe('App: persistência de projetos', () => {
       arquivado: false, criadoEm: '', atualizadoEm: '' };
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 15,
       codigoMaterial: 'BLOCO_CERAMICO' });
@@ -103,7 +105,7 @@ describe('App: persistência de projetos', () => {
   it('persiste a nova posição de uma janela arrastada na parede secundária', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8,
       codigoMaterial: 'BLOCO_CERAMICO' });
@@ -127,7 +129,7 @@ describe('App: persistência de projetos', () => {
   it('limpa o formulário ao excluir a única parede pelo editor', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 5, altura: 3, espessura: 15 });
 
@@ -142,7 +144,7 @@ describe('App: persistência de projetos', () => {
   it('promove a parede adicional mais antiga sem apagar as demais ao excluir a principal', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 15,
       codigoMaterial: 'BLOCO_CERAMICO' });
@@ -172,7 +174,7 @@ describe('App: persistência de projetos', () => {
   it('mantém a parede promovida como projeto de parede única quando não há outras', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 15,
       codigoMaterial: 'BLOCO_CERAMICO' });
@@ -192,7 +194,7 @@ describe('App: persistência de projetos', () => {
     TestBed.inject(AnaliseGeometricaService).analisar = vi.fn().mockReturnValue(NEVER);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 9,
       codigoMaterial: 'BLOCO_CERAMICO' });
@@ -240,7 +242,7 @@ describe('App: persistência de projetos', () => {
   it('cancela ou confirma a limpeza da casa sem afetar o modo de parede única', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 9,
       codigoMaterial: 'BLOCO_CERAMICO' });
@@ -262,7 +264,7 @@ describe('App: persistência de projetos', () => {
   it('impede salvar casa enquanto uma parede deixa o retângulo inválido', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 9,
       codigoMaterial: 'BLOCO_CERAMICO' });
@@ -279,7 +281,7 @@ describe('App: persistência de projetos', () => {
     const projeto = { id: 'projeto-id', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const valores = app.formularioDimensoes.getRawValue();
     const { aberturas: _aberturas, ...valoresSnapshot } = valores;
@@ -301,7 +303,7 @@ describe('App: persistência de projetos', () => {
     TestBed.inject(AnaliseGeometricaService).analisar = analisar;
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const { aberturas: _aberturas, ...valores } = app.formularioDimensoes.getRawValue();
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
@@ -354,7 +356,7 @@ describe('App: persistência de projetos', () => {
     const projeto = { id: 'projeto-invalido', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const { aberturas: _aberturas, ...valores } = app.formularioDimensoes.getRawValue();
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
@@ -376,7 +378,7 @@ describe('App: persistência de projetos', () => {
     const projeto = { id: 'projeto-indisponivel', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const valores = app.formularioDimensoes.getRawValue();
     localStorage.setItem('structify.rascunho.projeto-indisponivel', JSON.stringify({
@@ -397,7 +399,7 @@ describe('App: persistência de projetos', () => {
     const projeto = { id: 'projeto-sem-versao', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const valores = app.formularioDimensoes.getRawValue();
     localStorage.setItem('structify.rascunho.projeto-sem-versao', JSON.stringify({
@@ -416,7 +418,7 @@ describe('App: persistência de projetos', () => {
     const projeto = { id: 'projeto-abertura', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const valores = app.formularioDimensoes.getRawValue();
     const { aberturas: _aberturas, ...valoresSnapshot } = valores;
@@ -440,7 +442,7 @@ describe('App: persistência de projetos', () => {
     const projeto = { id: 'projeto-rascunho', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const valores = app.formularioDimensoes.getRawValue();
     localStorage.setItem('structify.rascunho.projeto-rascunho', JSON.stringify({
@@ -467,7 +469,7 @@ describe('App: persistência de projetos', () => {
     const projeto = { id: 'projeto-igual', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const valores = app.formularioDimensoes.getRawValue();
     const valoresSnapshot = Object.fromEntries(Object.entries(valores).filter(([chave]) => chave !== 'aberturas').reverse());
@@ -488,7 +490,7 @@ describe('App: persistência de projetos', () => {
     const projeto = { id: 'projeto-conflito', usuarioId: 'perfil-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const valores = app.formularioDimensoes.getRawValue();
     localStorage.setItem('structify.rascunho.projeto-conflito', JSON.stringify({

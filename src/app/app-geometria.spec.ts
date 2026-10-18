@@ -6,6 +6,7 @@ import { App } from './app';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { PerfisLocaisService } from './core/api/perfis-locais.service';
 import { aberturaDentroDaParede, retangulosSeInterceptam } from './features/analise/geometria-aberturas/geometria-aberturas';
+import { aguardarAppPronta, prepararIntersectionObserverTeste } from './suporte-testes-app';
 
 describe('App: geometria e visualização', () => {
   const seisPermutacoes = [
@@ -27,6 +28,7 @@ describe('App: geometria e visualização', () => {
   };
 
   beforeEach(async () => {
+    prepararIntersectionObserverTeste();
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -41,7 +43,7 @@ describe('App: geometria e visualização', () => {
   it('deve diferenciar bloco de concreto na visualização', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 4,
@@ -59,7 +61,7 @@ describe('App: geometria e visualização', () => {
   it('reflete uma abertura criada no desenho no formulário e no modelo visual', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9 });
 
@@ -74,7 +76,7 @@ describe('App: geometria e visualização', () => {
   it('deve preservar o valor digitado e apenas invalidar abertura maior que a parede', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8 });
     app.adicionarAbertura('PORTA');
@@ -95,7 +97,7 @@ describe('App: geometria e visualização', () => {
   it('deve manter aberturas automaticamente posicionadas sem sobreposição na prévia', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     app.adicionarAbertura('PORTA');
@@ -120,7 +122,7 @@ describe('App: geometria e visualização', () => {
   it('deve posicionar automaticamente uma nova abertura em uma região livre', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     app.adicionarAbertura('PORTA');
@@ -135,7 +137,7 @@ describe('App: geometria e visualização', () => {
   it('deve criar abertura visível com dimensões mínimas preenchidas', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     app.adicionarAbertura('JANELA');
@@ -152,7 +154,7 @@ describe('App: geometria e visualização', () => {
   it('deve manter novas aberturas incompletas dentro da parede e sem sobreposição visual', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 2, altura: 2 });
     app.adicionarAbertura('PORTA');
@@ -177,7 +179,7 @@ describe('App: geometria e visualização', () => {
   it('deve individualizar e separar tres aberturas proximas pela folga operacional', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 3, altura: 2.8 });
 
@@ -198,7 +200,7 @@ describe('App: geometria e visualização', () => {
   it('deve rejeitar uma porta quando as reservas locais não couberem ao lado da janela', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     app.adicionarAbertura('JANELA');
@@ -216,7 +218,7 @@ describe('App: geometria e visualização', () => {
   it('deve aceitar janela encostada ao teto e à parede direita após normalizar a posição', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 3.333, altura: 2.777 });
     app.adicionarAbertura('JANELA');
@@ -233,7 +235,7 @@ describe('App: geometria e visualização', () => {
   it('deve recusar uma nova abertura quando não houver região mínima livre', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 2, altura: 2 });
     app.adicionarAbertura('PORTA');
@@ -249,7 +251,7 @@ describe('App: geometria e visualização', () => {
   it('deve inserir uma janela na posição escolhida pelo menu da parede', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     fixture.detectChanges();
@@ -265,7 +267,7 @@ describe('App: geometria e visualização', () => {
   it('deve rejeitar inserção pelo menu quando a posição escolhida está ocupada', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     app.adicionarAbertura('PORTA');
@@ -279,7 +281,7 @@ describe('App: geometria e visualização', () => {
   it('deve excluir pelo menu somente a abertura selecionada e renumerar as restantes', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     app.adicionarAbertura('PORTA');
@@ -294,7 +296,7 @@ describe('App: geometria e visualização', () => {
   it('deve redimensionar a parede pelo teclado e manter os campos numéricos sincronizados', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     fixture.detectChanges();
@@ -312,7 +314,7 @@ describe('App: geometria e visualização', () => {
   it('deve redimensionar uma abertura individual pelo teclado sem alterar as demais', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     app.adicionarAbertura('PORTA');
@@ -333,7 +335,7 @@ describe('App: geometria e visualização', () => {
   it('deve invalidar a análise anterior ao redimensionar pelo desenho', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
     fixture.detectChanges();
@@ -352,7 +354,7 @@ describe('App: geometria e visualização', () => {
   it('deve mover uma janela da esquerda para a direita pelo desenho', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3 });
     app.adicionarAbertura('JANELA');
@@ -369,7 +371,7 @@ describe('App: geometria e visualização', () => {
   it('deve mover uma janela verticalmente e manter a porta apoiada no piso', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 4 });
     app.adicionarAbertura('JANELA');
@@ -392,7 +394,7 @@ describe('App: geometria e visualização', () => {
   it('deve reservar a contraverga quando uma janela for posicionada acima da porta', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 4, codigoMaterial: 'BLOCO_CERAMICO' });
     app.adicionarAbertura('PORTA');
@@ -410,7 +412,7 @@ describe('App: geometria e visualização', () => {
   it('deve desenhar o quadro da zona técnica maior que a janela', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
     app.adicionarAbertura('JANELA');
@@ -426,7 +428,7 @@ describe('App: geometria e visualização', () => {
   it('deve manter pilares extremos dentro do comprimento total da parede', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 8, altura: 3, codigoMaterial: 'BLOCO_CERAMICO',
@@ -442,7 +444,7 @@ describe('App: geometria e visualização', () => {
   it('deve aplicar a faixa do pilar às aberturas somente quando o pilar for informado', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
     app.adicionarAbertura('JANELA');
@@ -458,7 +460,7 @@ describe('App: geometria e visualização', () => {
   it('deve preservar 5 cm entre a contraverga e um pilar intermediario', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
     app.formularioDimensoes.controls.viga.patchValue({ largura: 12, fck: 25 });
@@ -475,7 +477,7 @@ describe('App: geometria e visualização', () => {
   it.each(seisPermutacoes)('deve manter tres aberturas validas na permutacao %s', async (_ordem, indices) => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 12, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
     app.formularioDimensoes.controls.viga.patchValue({ largura: 12, fck: 25 });
@@ -500,7 +502,7 @@ describe('App: geometria e visualização', () => {
   it.each(seisPermutacoes)('deve detectar contraverga junto ao pilar na permutacao %s', async (_ordem, indices) => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 12, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
     app.formularioDimensoes.controls.viga.patchValue({ largura: 12, fck: 25 });
@@ -523,7 +525,7 @@ describe('App: geometria e visualização', () => {
   it('deve impedir janela lateral cuja contraverga atravesse uma porta', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
     app.adicionarAbertura('PORTA');
@@ -541,7 +543,7 @@ describe('App: geometria e visualização', () => {
   it('deve representar cada abertura adicionada como uma instancia independente', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3 });
     app.adicionarAbertura('JANELA');
@@ -559,7 +561,7 @@ describe('App: geometria e visualização', () => {
   it('deve desenhar a viga quando largura e concreto forem informados', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3, viga: { largura: 12, fck: 25 } });
     fixture.detectChanges();
@@ -571,7 +573,7 @@ describe('App: geometria e visualização', () => {
   it('deve desenhar e remover a laje dentro da altura total da parede', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 8,
@@ -593,7 +595,7 @@ describe('App: geometria e visualização', () => {
   it('deve reservar a espessura da laje antes de posicionar as aberturas', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 8,
@@ -609,7 +611,7 @@ describe('App: geometria e visualização', () => {
   it('deve apresentar as aberturas depois da laje no fluxo de preenchimento', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const elementos = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.secao-laje, .secao-aberturas')];
 
     expect(elementos.map((elemento) => elemento.classList.contains('secao-laje'))).toEqual([true, false]);
@@ -618,7 +620,7 @@ describe('App: geometria e visualização', () => {
   it('deve bloquear a análise e manter as aberturas visíveis quando ultrapassarem a parede', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 24, altura: 24, espessura: 13 });
     app.adicionarAbertura('PORTA');

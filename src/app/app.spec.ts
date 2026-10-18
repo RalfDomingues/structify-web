@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 
 import { App } from './app';
-import { analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
+import { aguardarAppPronta, analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
 
 describe('App', () => {
   beforeEach(prepararAppTeste);
@@ -17,7 +17,7 @@ describe('App', () => {
   it('deve exibir a página inicial do Structify', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('Configure. Visualize. Compreenda.');
@@ -29,7 +29,7 @@ describe('App', () => {
   it('deve iniciar seções opcionais fechadas e abri-las ao carregar o cenário', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const compiled = fixture.nativeElement as HTMLElement;
     const secoes = compiled.querySelectorAll<HTMLDetailsElement>('.secao-objeto');
 
@@ -51,7 +51,7 @@ describe('App', () => {
   it('deve permitir espessura livre e alertar quando divergir do material', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const compiled = fixture.nativeElement as HTMLElement;
     const campoEspessura = compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input')[2];
@@ -77,7 +77,7 @@ describe('App', () => {
     analiseGeometricaServiceMock.analisar.mockReturnValue(resposta.asObservable());
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
     app.analisarParede();
@@ -96,7 +96,7 @@ describe('App', () => {
       .mockReturnValueOnce(segunda.asObservable());
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
     app.analisarParede();
@@ -110,7 +110,7 @@ describe('App', () => {
   it('deve enviar dimensões e exibir área e volume calculados', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     const compiled = fixture.nativeElement as HTMLElement;
     const inputs = compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input');
@@ -123,7 +123,7 @@ describe('App', () => {
 
     compiled.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith({
       comprimento: 4,
@@ -164,11 +164,11 @@ describe('App', () => {
   it('deve exibir totais de materiais com origem e separar volume sem composição', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
     app.analisarParede();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     app.resultadoAnalise.set({
       ...app.resultadoAnalise(),
       consolidacaoMateriais: {
@@ -222,13 +222,13 @@ describe('App', () => {
   ])('deve apresentar o estado $estado e sua orientação na interface', async (avaliacao) => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
     });
     app.analisarParede();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     const resultado = app.resultadoAnalise();
     app.resultadoAnalise.set({
@@ -252,7 +252,7 @@ describe('App', () => {
   it('deve converter unidades selecionadas para metros antes do envio', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
 
     app.formularioDimensoes.patchValue({
@@ -279,7 +279,7 @@ describe('App', () => {
   it('deve enviar aberturas informadas na análise', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     const compiled = fixture.nativeElement as HTMLElement;
     const botaoAdicionarPorta = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button')).find((botao) =>
@@ -304,7 +304,7 @@ describe('App', () => {
     inputsAbertura[1].dispatchEvent(new Event('input'));
     compiled.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith({
       comprimento: 4,
@@ -377,7 +377,7 @@ describe('App', () => {
   ])('deve montar corretamente o cenário $nome', async ({ material, entradas, esperado }) => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 8, unidadeComprimento: 'm', altura: 3, unidadeAltura: 'm',
@@ -413,7 +413,7 @@ describe('App', () => {
 
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     const compiled = fixture.nativeElement as HTMLElement;
     const inputs = compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input');
@@ -426,7 +426,7 @@ describe('App', () => {
 
     compiled.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     expect(compiled.textContent).toContain('A área total de aberturas não pode ser maior que a área da parede');
   });
@@ -445,7 +445,7 @@ describe('App', () => {
 		);
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
-		await fixture.whenStable();
+		await aguardarAppPronta(fixture);
 		const app = fixture.componentInstance as any;
 		app.formularioDimensoes.patchValue({
 			comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
@@ -453,7 +453,7 @@ describe('App', () => {
 
 		app.analisarParede();
 		fixture.detectChanges();
-		await fixture.whenStable();
+		await aguardarAppPronta(fixture);
 
 		expect(app.mensagemAnalise()).toBe(
 			'A largura da viga deve ser maior que zero A altura livre do pilar deve ser maior que zero',
@@ -467,7 +467,7 @@ describe('App', () => {
 		analiseGeometricaServiceMock.analisar.mockReturnValue(throwError(() => new Error('socket encerrado')));
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
-		await fixture.whenStable();
+		await aguardarAppPronta(fixture);
 		const app = fixture.componentInstance as any;
 		app.formularioDimensoes.patchValue({
 			comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
@@ -475,7 +475,7 @@ describe('App', () => {
 
 		app.analisarParede();
 		fixture.detectChanges();
-		await fixture.whenStable();
+		await aguardarAppPronta(fixture);
 
 		expect(app.mensagemAnalise()).toBe(
 			'Não foi possível calcular a análise. Verifique se a API está disponível.',
@@ -486,7 +486,7 @@ describe('App', () => {
 	it('deve carregar o preset correspondente ao material selecionado', async () => {
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
-		await fixture.whenStable();
+		await aguardarAppPronta(fixture);
 		const app = fixture.componentInstance as any;
 
 		for (const codigo of ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA']) {
@@ -509,7 +509,7 @@ describe('App', () => {
   it('deve restaurar todos os valores ao carregar o cenário repetidamente', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
       .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
@@ -530,7 +530,7 @@ describe('App', () => {
   it('deve limpar formulário, aberturas e resultado anterior', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.carregarCenarioDemonstracao();
     app.analisarParede();

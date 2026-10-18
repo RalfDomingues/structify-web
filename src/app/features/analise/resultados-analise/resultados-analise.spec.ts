@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.models';
+import { criarParedesCasaDemonstracao } from '../formulario-analise/cenarios-formulario';
 import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjunto';
 import { ResultadosAnaliseComponent } from './resultados-analise';
 
@@ -11,24 +12,20 @@ describe('leitura visual do conjunto', () => {
         unidade: 'm³', nomeMaterial: 'Concreto', componentes: [] }, resultadosRegrasTecnicas: [],
     } as unknown as AnaliseGeometricaResponse;
     const configuracao = { comprimento: 8, altura: 2.8, espessura: .09,
-      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [] };
+      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [],
+      larguraLaje: 6, espessuraLaje: .1 };
     const analise = { id: null, rotulo: 'Parede principal', configuracao, resultado } as AnaliseParedeConjunto;
-    const laje = { comprimento: 8, profundidade: 6, espessura: .1, madeira: false,
-      malhaApoios: { tipo: 'GRADE_INTERNA' } };
-    const cena = { elementos: [{ id: 'laje-compartilhada', tipo: 'LAJE', resultados: [
-      { rotulo: 'Volume após recortes dos apoios', valor: '4,798 m³' },
-    ] }] };
 
     fixture.componentRef.setInput('resultado', resultado);
     fixture.componentRef.setInput('resultadoLajeConjunto', resultado);
+    fixture.componentRef.setInput('configuracao', configuracao);
     fixture.componentRef.setInput('analisesConjunto', [analise]);
-    fixture.componentRef.setInput('lajeCompartilhada', laje);
-    fixture.componentRef.setInput('cena', cena);
+    fixture.componentRef.setInput('paredesAdicionais', criarParedesCasaDemonstracao('BLOCO_CERAMICO'));
     fixture.detectChanges();
 
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(texto).toContain('48,00 m² e 4,80 m³ geométricos brutos. O volume bruto aparece uma vez.');
-    expect(texto).toContain('Após recortes dos apoios modelados: 4,798 m³.');
+    expect(texto).toContain('Após recortes dos apoios modelados: 4.800,00 L.');
     expect(texto).toContain('contorno e das duas linhas internas');
   });
 
@@ -37,17 +34,22 @@ describe('leitura visual do conjunto', () => {
     const resultado = { areaBruta: 12, areaLiquida: 12, areaAberturas: 0, volume: .3,
       memoriaCalculoAberturas: '', estimativaMaterial: { aplicavel: false, quantidade: 0,
         unidade: 'm³', nomeMaterial: 'Madeira', componentes: [] }, resultadosRegrasTecnicas: [],
+      casaAraucaria: {
+        paineis: [], inventarioEstrutura: { pecas: [], memoriaCalculo: '', fonte: '', limitacoes: '' },
+        solicitacoes: { baldrames: [], frechais: [], cargasAxiaisPilares: [], memoriaCalculo: '', limitacoes: '' },
+        fonte: '', hipotese: '', limitacoes: '',
+      },
     } as unknown as AnaliseGeometricaResponse;
-    const configuracao = { comprimento: 4, altura: 2.8, espessura: .1,
-      material: 'Madeira', portas: 0, janelas: 0, aberturas: [] };
+    const configuracao = { comprimento: 8, altura: 2.8, espessura: .1,
+      material: 'Madeira', portas: 0, janelas: 0, aberturas: [],
+      larguraLaje: 6, espessuraLaje: .1 };
     const analise = { id: null, rotulo: 'Parede principal', configuracao, resultado } as AnaliseParedeConjunto;
-    const laje = { comprimento: 4, profundidade: 3, espessura: .1, madeira: true,
-      malhaApoios: { tipo: 'GRADE_INTERNA' } };
 
     fixture.componentRef.setInput('resultado', resultado);
     fixture.componentRef.setInput('resultadoLajeConjunto', resultado);
+    fixture.componentRef.setInput('configuracao', configuracao);
     fixture.componentRef.setInput('analisesConjunto', [analise]);
-    fixture.componentRef.setInput('lajeCompartilhada', laje);
+    fixture.componentRef.setInput('paredesAdicionais', criarParedesCasaDemonstracao('TABUA_E_MATA_JUNTA'));
     fixture.detectChanges();
 
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -62,13 +64,16 @@ describe('leitura visual do conjunto', () => {
       memoriaCalculoAberturas: 'Aberturas verificadas.',
       estimativaMaterial: { aplicavel: true, quantidade: 10, unidade: 'un',
         nomeMaterial: 'Bloco', componentes: [] },
+      resultadosRegrasTecnicas: [],
       avaliacaoConfiguracao: { estado, impedimentos, ressalvas: [],
         criteriosAtendidos: ['Geometria calculada'] },
     } as unknown as AnaliseGeometricaResponse);
+    const configuracao = { comprimento: 4, altura: 2.8, espessura: .1,
+      material: 'Madeira', portas: 0, janelas: 0, aberturas: [] };
     const analises = [
-      { id: null, rotulo: 'Parede principal', resultado: resultado('CONFIGURACAO_COERENTE') },
-      { id: 1, rotulo: 'Parede 1', resultado: resultado('CONFIGURACAO_COM_RESSALVAS') },
-      { id: 2, rotulo: 'Parede 2', resultado: resultado('CONFIGURACAO_INADEQUADA', ['Porta fora da parede']) },
+      { id: null, rotulo: 'Parede principal', configuracao, resultado: resultado('CONFIGURACAO_COERENTE') },
+      { id: 1, rotulo: 'Parede 1', configuracao, resultado: resultado('CONFIGURACAO_COM_RESSALVAS') },
+      { id: 2, rotulo: 'Parede 2', configuracao, resultado: resultado('CONFIGURACAO_INADEQUADA', ['Porta fora da parede']) },
     ] as AnaliseParedeConjunto[];
     fixture.componentRef.setInput('resultado', analises[0].resultado);
     fixture.componentRef.setInput('analisesConjunto', analises);

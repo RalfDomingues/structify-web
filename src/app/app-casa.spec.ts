@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 
 import { App } from './app';
-import { analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
+import { aguardarAppPronta, analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
+import { criarCenaAnalise, criarLajeCompartilhadaAnalise } from './features/exploracao/modelo-cena/criar-cena-analise';
 
 describe('App: casa e conjunto 3D', () => {
   beforeEach(prepararAppTeste);
@@ -10,7 +11,7 @@ describe('App: casa e conjunto 3D', () => {
   it('deve carregar um cenário de demonstração completo', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
 
     app.carregarCenarioDemonstracao();
@@ -43,7 +44,7 @@ describe('App: casa e conjunto 3D', () => {
   it('mantém o exemplo de fachada no fluxo de parede única', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const pagina = fixture.nativeElement as HTMLElement;
     const botoes = Array.from(pagina.querySelectorAll<HTMLButtonElement>('button'));
@@ -58,7 +59,7 @@ describe('App: casa e conjunto 3D', () => {
   it('analisa todas as paredes do exemplo 3D e preserva os resultados ao trocar de aba', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.carregarModelo3dDemonstracao();
     expect(app.criarSnapshotAtual().schemaVersion).toBe(3);
@@ -66,11 +67,16 @@ describe('App: casa e conjunto 3D', () => {
     expect(app.formularioDimensoes.controls.viga.controls.larguraLaje.value).toBe(6);
     expect(app.mensagemConflitoAberturas()).toBe('');
     app.analisarParede();
+    await aguardarAppPronta(fixture);
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(8);
     expect(app.analisesConjunto()).toHaveLength(7);
-    expect(app.lajeCompartilhada()).toMatchObject({ comprimento: 8, profundidade: 6 });
+    const laje = criarLajeCompartilhadaAnalise(app.analisesConjunto(), app.paredesAdicionais(),
+      app.resultadoLajeConjunto(), app.solicitacoesVigasCompartilhadas());
+    expect(laje).toMatchObject({ comprimento: 8, profundidade: 6 });
     expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0].viga.vaoLaje).toBe(3);
-    expect(app.cenaAnalise().elementos.filter((elemento: { tipo: string }) => elemento.tipo === 'LAJE')).toHaveLength(1);
+    const cena = criarCenaAnalise(app.analisesConjunto(), app.paredesAdicionais(), laje,
+      app.resultadosPilaresCompartilhados(), app.configuracaoAnalisada(), app.resultadoAnalise());
+    expect(cena?.elementos.filter((elemento: { tipo: string }) => elemento.tipo === 'LAJE')).toHaveLength(1);
     expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
       request.viga?.areaInfluenciaLaje)).toEqual([null, null, null, null, null, null, null]);
     expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
@@ -83,33 +89,37 @@ describe('App: casa e conjunto 3D', () => {
   it('analisa a malha parcial quando os apoios restantes ainda formam panos completos', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.carregarModelo3dDemonstracao();
     app.paredesAdicionais.set(app.paredesAdicionais().filter((parede: { id: number }) => parede.id !== 5));
     analiseGeometricaServiceMock.analisar.mockClear();
 
     app.analisarParede();
+    await aguardarAppPronta(fixture);
 
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(7);
     expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0]).toMatchObject({
       comprimento: 8, viga: { areaInfluenciaLaje: 48, vaoLaje: 3 },
     });
     expect(app.analisesConjunto()).toHaveLength(6);
-    expect(app.lajeCompartilhada().malhaApoios.tipo).toBe('GRADE_INTERNA');
+    const laje = criarLajeCompartilhadaAnalise(app.analisesConjunto(), app.paredesAdicionais(),
+      app.resultadoLajeConjunto(), app.solicitacoesVigasCompartilhadas());
+    expect(laje?.malhaApoios?.tipo).toBe('GRADE_INTERNA');
     expect(app.mensagemAnalise()).toBe('');
   });
 
   it('analisa uma casa tipo estúdio fechada sem exigir divisórias internas', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.carregarModelo3dDemonstracao();
     app.paredesAdicionais.set(app.paredesAdicionais().filter((parede: { id: number }) => parede.id <= 3));
     analiseGeometricaServiceMock.analisar.mockClear();
 
     app.analisarParede();
+    await aguardarAppPronta(fixture);
 
     expect(app.mensagemAnalise()).toBe('');
     expect(app.analisesConjunto()).toHaveLength(4);
@@ -121,7 +131,7 @@ describe('App: casa e conjunto 3D', () => {
   it('persiste o novo comprimento e a altura após redimensionar uma parede secundária no 3D', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.carregarModelo3dDemonstracao();
     app.selecionarParedeLivre(1);
@@ -134,7 +144,7 @@ describe('App: casa e conjunto 3D', () => {
   it('preserva a laje compartilhada ao promover uma parede perpendicular à principal', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.carregarModelo3dDemonstracao();
     app.excluirParedePrincipal();
@@ -147,7 +157,7 @@ describe('App: casa e conjunto 3D', () => {
   it('preserva a casa atual se a substituição pelo exemplo for cancelada', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.carregarCasaDemonstracao();
     app.formularioDimensoes.controls.altura.setValue(3.1);
@@ -161,7 +171,7 @@ describe('App: casa e conjunto 3D', () => {
   it('cria o exemplo de quatro paredes com o material de madeira selecionado', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.controls.codigoMaterial.setValue('TABUA_E_MATA_JUNTA');
     app.carregarCasaDemonstracao();

@@ -1,10 +1,48 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { of } from 'rxjs';
 
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { App } from './app';
 import { PerfisLocaisService } from './core/api/perfis-locais.service';
+
+class IntersectionObserverTeste implements IntersectionObserver {
+  readonly root = null;
+  readonly rootMargin = '0px';
+  readonly scrollMargin = '0px';
+  readonly thresholds: readonly number[] = [];
+
+  constructor(private readonly callback: IntersectionObserverCallback) {}
+
+  observe(alvo: Element): void {
+    setTimeout(() => this.callback(
+      [{ target: alvo, isIntersecting: true } as IntersectionObserverEntry], this,
+    ), 0);
+  }
+
+  unobserve(): void {}
+  disconnect(): void {}
+  takeRecords(): IntersectionObserverEntry[] { return []; }
+}
+
+function prepararIntersectionObserver(): void {
+  if (typeof globalThis.IntersectionObserver === 'undefined') {
+    globalThis.IntersectionObserver = IntersectionObserverTeste;
+  }
+}
+
+export function prepararIntersectionObserverTeste(): void {
+  prepararIntersectionObserver();
+}
+
+export async function aguardarAppPronta(fixture: ComponentFixture<App>): Promise<void> {
+  await fixture.whenStable();
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    await new Promise<void>(resolver => setTimeout(resolver, 0));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+}
 
 export const analiseGeometricaServiceMock = {
   analisar: vi.fn(),
@@ -22,6 +60,7 @@ export const perfisLocaisServiceMock = {
 };
 
 export async function prepararAppTeste(): Promise<void> {
+  prepararIntersectionObserver();
   analiseGeometricaServiceMock.analisar.mockReturnValue(
     of({
       area: 12,

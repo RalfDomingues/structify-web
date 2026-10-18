@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { App } from './app';
-import { analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
+import { aguardarAppPronta, analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
 
 describe('App: configuração da estrutura', () => {
   beforeEach(prepararAppTeste);
@@ -10,7 +10,7 @@ describe('App: configuração da estrutura', () => {
   it('deve usar o comprimento da parede como comprimento automático da laje', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
 
     app.formularioDimensoes.patchValue({
@@ -34,7 +34,7 @@ describe('App: configuração da estrutura', () => {
   it('deve sincronizar a laje quando o comprimento ou a unidade da parede mudar', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     const formulario = app.formularioDimensoes;
 
@@ -56,7 +56,7 @@ describe('App: configuração da estrutura', () => {
 	it('deve enviar estrutura e piso de madeira sem campos de concreto', async () => {
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
-		await fixture.whenStable();
+		await aguardarAppPronta(fixture);
 		const app = fixture.componentInstance as any;
 		app.formularioDimensoes.patchValue({
 			comprimento: 8, altura: 3, espessura: 10, codigoMaterial: 'TABUA_E_MATA_JUNTA',
@@ -76,7 +76,7 @@ describe('App: configuração da estrutura', () => {
 	it('não deve criar esteios ocultos quando o controle estiver desligado', async () => {
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
-		await fixture.whenStable();
+		await aguardarAppPronta(fixture);
 		const app = fixture.componentInstance as any;
 		app.formularioDimensoes.patchValue({
 			comprimento: 8, altura: 3, espessura: 10, codigoMaterial: 'TABUA_E_MATA_JUNTA',
@@ -91,7 +91,7 @@ describe('App: configuração da estrutura', () => {
   it('deve ignorar o comprimento legado da laje sem profundidade', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
@@ -106,7 +106,7 @@ describe('App: configuração da estrutura', () => {
   it('deve adotar C25 quando a largura da viga for informada sem concreto', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
@@ -123,7 +123,7 @@ describe('App: configuração da estrutura', () => {
   it('não deve calcular carga da laje sem suas duas dimensões', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
@@ -139,7 +139,7 @@ describe('App: configuração da estrutura', () => {
   it('deve remover somente os dados da viga e aceitar a análise da parede', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
@@ -157,7 +157,7 @@ describe('App: configuração da estrutura', () => {
   it('deve remover todos os dados da laje sem alterar a viga', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       viga: { largura: 12, fck: 25, comprimentoLaje: 5, larguraLaje: 3, cargaLajePorArea: 4 },
@@ -176,7 +176,7 @@ describe('App: configuração da estrutura', () => {
   it('deve remover todos os dados do pilar e permitir analisar sem esse elemento', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const app = fixture.componentInstance as any;
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
