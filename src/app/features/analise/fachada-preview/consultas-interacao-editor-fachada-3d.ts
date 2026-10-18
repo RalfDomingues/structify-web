@@ -18,7 +18,7 @@ export class ConsultasInteracaoEditorFachada3d {
     return (hit?.object.userData['acao'] as AcaoEditor3d | undefined) ?? null;
   }
 
-  intersecarHit(evento: MouseEvent): THREE.Intersection | null {
+  intersecarHit(evento: Pick<MouseEvent, 'clientX' | 'clientY'>): THREE.Intersection | null {
     const renderer = this.obterRenderer();
     const camera = this.obterCamera();
     if (!renderer || !camera) return null;

@@ -20,7 +20,8 @@ import type { ModeloFachadaPreview } from './projetar-fachada';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { contextoAberturasParedeAdicional,
   reservaAberturaParedeAdicional } from '../casa/geometria-parede-adicional';
-import { FluxoGestosParedesAdicionaisEditor3d } from './fluxo-gestos-paredes-adicionais-editor-3d';
+import { FluxoGestosParedesAdicionaisEditor3d, type ContextoFluxoGestosParedesAdicionaisEditor3d }
+  from './fluxo-gestos-paredes-adicionais-editor-3d';
 import { criarGeometriaParedeEditor } from './geometria-parede-editor';
 import { EstadoCenaEditorFachada3d } from './estado-cena-editor-fachada-3d';
 import { FluxoReconstrucaoCenaEditor3d } from './fluxo-reconstrucao-cena-editor-3d';
@@ -30,11 +31,13 @@ import { ComandosEditorFachada3d } from './comandos-editor-fachada-3d';
 import { RaycasterEditorFachada3d } from './raycaster-editor-fachada-3d';
 import { ConsultasInteracaoEditorFachada3d } from './consultas-interacao-editor-fachada-3d';
 import { FluxoGestoPrincipalEditor3d } from './fluxo-gesto-principal-editor-3d';
-import { FluxoInsercaoParedeEditor3d } from './fluxo-insercao-parede-editor-3d';
+import { FluxoInsercaoParedeEditor3d, type ContextoFluxoInsercaoParedeEditor3d }
+  from './fluxo-insercao-parede-editor-3d';
 import { decidirPointerMove3d, decidirPointerUp3d } from './decisoes-pointer-editor-3d';
 import { type MenuContexto3d } from './menu-contexto-editor-3d';
 import { FluxoMenuContextoEditor3d } from './fluxo-menu-contexto-editor-3d';
-import { FluxoInteracaoPonteiroEditor3d } from './fluxo-interacao-ponteiro-editor-3d';
+import { FluxoInteracaoPonteiroEditor3d, type ContextoInteracaoPonteiroEditor3d }
+  from './fluxo-interacao-ponteiro-editor-3d';
 import { converterParaMetros } from '../../../shared/unidades/comprimento';
 import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 
@@ -140,7 +143,8 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     new RaycasterEditorFachada3d(), () => this.renderer, () => this.camera,
     () => this.estadoCena.objetosInterativos, () => this.modelo());
   private readonly aparenciaSelecao = new AparenciaSelecaoEditorFachada3d();
-  private readonly contextoInsercaoParede = this.criarContextoInsercaoParede();
+  private readonly contextoInsercaoParede: ContextoFluxoInsercaoParedeEditor3d =
+    this.criarContextoInsercaoParede();
   private readonly fluxoInsercaoParede = new FluxoInsercaoParedeEditor3d(this.contextoInsercaoParede);
   private readonly fluxoMenuContexto = new FluxoMenuContextoEditor3d({
     renderer: () => this.renderer,
@@ -151,7 +155,8 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     definirMenu: menu => this.menuContexto.set(menu),
   });
   private readonly fluxoGestoPrincipal = new FluxoGestoPrincipalEditor3d();
-  private readonly contextoGestosParedes = this.criarContextoGestosParedesAdicionais();
+  private readonly contextoGestosParedes: ContextoFluxoGestosParedesAdicionaisEditor3d =
+    this.criarContextoGestosParedesAdicionais();
   private readonly fluxoGestosParedesAdicionais =
     new FluxoGestosParedesAdicionaisEditor3d(this.contextoGestosParedes);
   private readonly fluxoReconstrucaoCena = new FluxoReconstrucaoCenaEditor3d(
@@ -183,7 +188,8 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       obterMalhaParedePrincipal: () => this.estadoCena.paredeMalha,
       obterAlteracaoGestoPrincipal: () => this.fluxoGestoPrincipal.alteracao,
     });
-  private readonly contextoInteracaoPonteiro = this.criarContextoInteracaoPonteiro();
+  private readonly contextoInteracaoPonteiro: ContextoInteracaoPonteiroEditor3d =
+    this.criarContextoInteracaoPonteiro();
   private readonly fluxoInteracaoPonteiro =
     new FluxoInteracaoPonteiroEditor3d(this.contextoInteracaoPonteiro);
   private clicou = false;
@@ -309,7 +315,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.fluxoInteracaoPonteiro.executar(event);
   };
 
-  private criarContextoInteracaoPonteiro() {
+  private criarContextoInteracaoPonteiro(): ContextoInteracaoPonteiroEditor3d {
     return {
       rendererDisponivel: () => !!this.renderer,
       cameraDisponivel: () => !!this.camera,
@@ -414,8 +420,10 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     this.ferramenta.set(null);
     this.adicionandoParede.set(true);
     const retangulo = this.renderer.domElement.getBoundingClientRect();
-    this.fluxoInsercaoParede.iniciar({ clientX: retangulo.left + menu.origemX,
-      clientY: retangulo.top + menu.origemY } as PointerEvent);
+    this.fluxoInsercaoParede.iniciar({
+      clientX: retangulo.left + menu.origemX,
+      clientY: retangulo.top + menu.origemY,
+    });
   }
   protected confirmarParedePosicionada(): void {
     this.fluxoInsercaoParede.confirmar();
@@ -423,7 +431,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
   private cancelarAdicaoParede(): void {
     this.fluxoInsercaoParede.cancelar();
   }
-  private criarContextoInsercaoParede() {
+  private criarContextoInsercaoParede(): ContextoFluxoInsercaoParedeEditor3d {
     return {
       modelo: () => this.modelo(),
       paredes: () => this.paredesAdicionais(),
@@ -450,7 +458,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       renderizar: () => this.renderizar(),
     };
   }
-  private criarContextoGestosParedesAdicionais() {
+  private criarContextoGestosParedesAdicionais(): ContextoFluxoGestosParedesAdicionaisEditor3d {
     return {
       modelo: () => this.modelo(),
       paredes: () => this.paredesAdicionais(),

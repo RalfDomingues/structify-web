@@ -7,7 +7,7 @@ export class RaycasterEditorFachada3d {
   private readonly ponto = new THREE.Vector3();
 
   intersecarObjetos(
-    evento: MouseEvent,
+    evento: Pick<MouseEvent, 'clientX' | 'clientY'>,
     canvas: HTMLCanvasElement,
     camera: THREE.Camera,
     objetos: THREE.Object3D[],
@@ -49,7 +49,8 @@ export class RaycasterEditorFachada3d {
     return ponto?.applyMatrix4(inversa) ?? null;
   }
 
-  private definirRaio(evento: MouseEvent, canvas: HTMLCanvasElement, camera: THREE.Camera): void {
+  private definirRaio(evento: Pick<MouseEvent, 'clientX' | 'clientY'>,
+    canvas: HTMLCanvasElement, camera: THREE.Camera): void {
     const retangulo = canvas.getBoundingClientRect();
     this.ponteiro.set(
       ((evento.clientX - retangulo.left) / retangulo.width) * 2 - 1,

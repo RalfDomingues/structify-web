@@ -97,6 +97,13 @@ export class FluxoEdicaoCasa {
     this.contexto.definirMensagemCasa('A parede adicional mais antiga agora é a parede principal.');
   }
 
+  limparPeloUsuario(): void {
+    this.estadoCasa.limpar();
+    this.estadoAnalise.analisesConjunto.set([]);
+    this.contexto.definirMensagemCasa('');
+    this.restauradorFormulario.limparFormulario();
+  }
+
   sincronizarParedeAtiva(): void {
     this.estadoCasa.sincronizarParedeAtiva(this.restauradorFormulario.criarSnapshotParedeAtual());
   }

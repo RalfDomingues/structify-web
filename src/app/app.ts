@@ -341,18 +341,11 @@ export class App implements OnInit {
         mensagem: 'As quatro paredes da casa atual serão descartadas.',
         confirmar: 'Descartar e limpar',
         perigosa: true,
-        executar: () => this.limparCasaPeloUsuario(),
+        executar: () => this.fluxoEdicaoCasa.limparPeloUsuario(),
       });
       return;
     }
-    this.limparCasaPeloUsuario();
-  }
-
-  private limparCasaPeloUsuario(): void {
-    this.estadoEditorCasa.limpar();
-    this.analisesConjunto.set([]);
-    this.mensagemCasa.set('');
-    this.limparFormulario();
+    this.fluxoEdicaoCasa.limparPeloUsuario();
   }
 
   protected carregarCenarioDemonstracao(): void {

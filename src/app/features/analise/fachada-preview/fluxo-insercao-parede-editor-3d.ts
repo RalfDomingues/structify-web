@@ -13,7 +13,7 @@ export interface ContextoFluxoInsercaoParedeEditor3d {
   paredes(): ParedeAdicionalProjeto[];
   cena(): THREE.Scene | undefined;
   objetosInterativos(): THREE.Object3D[];
-  intersecarHit(evento: MouseEvent): THREE.Intersection | null;
+  intersecarHit(evento: Pick<MouseEvent, 'clientX' | 'clientY'>): THREE.Intersection | null;
   profundidadeCamera(): number;
   controlesDisponiveis(): boolean;
   intersecarPlanoVertical(evento: MouseEvent, eixo: 'X' | 'Z', coordenada: number): THREE.Vector3 | null;
@@ -44,7 +44,7 @@ export class FluxoInsercaoParedeEditor3d {
   get gestoAtivo(): boolean { return this.gesto !== null; }
   get arrastandoPreviaAtiva(): boolean { return this.arrastandoPrevia; }
 
-  iniciar(evento: PointerEvent): void {
+  iniciar(evento: Pick<MouseEvent, 'clientX' | 'clientY'>): void {
     const contexto = this.contexto;
     if (!contexto.controlesDisponiveis()) return;
     const modelo = contexto.modelo();
