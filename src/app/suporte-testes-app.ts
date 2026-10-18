@@ -1,10 +1,104 @@
-import { signal } from '@angular/core';
+import { signal, type Signal, type WritableSignal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import type { FormArray } from '@angular/forms';
 import { of } from 'rxjs';
 
+import type { AnaliseGeometricaResponse, ResultadoPilar, SolicitacoesVigasCompartilhadasResponse } from './core/api/analise-geometrica.models';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { App } from './app';
+import type { ParedeAdicionalProjeto, ProjetoLocal, SnapshotCasaProjeto, SnapshotParedeProjeto, SnapshotParedesLivresProjeto, SnapshotProjeto, VersaoProjeto } from './core/api/perfis-locais.service';
+import type { ConfiguracaoAnalisada, AnaliseParedeConjunto } from './features/analise/modelos-analise';
+import type { ConfirmacaoPagina } from './features/analise/confirmacao-pagina';
+import type { EditorAberturas } from './features/analise/geometria-aberturas/editor-aberturas';
+import type { ApresentacaoFormularioAnalise } from './features/analise/formulario-analise/apresentacao-formulario-analise';
+import type { FormularioAnalise } from './features/analise/formulario-analise/formulario-analise';
+import type { LinhaVersaoArvore } from './features/analise/persistencia/historico-projeto';
 import { PerfisLocaisService } from './core/api/perfis-locais.service';
+
+type SinalTeste<T> = WritableSignal<T>;
+
+/** Superfície tipada de acesso aos comandos e estados da página nos testes de integração. */
+export interface AppTeste {
+  formularioDimensoes: FormularioAnalise;
+  aberturas: FormArray;
+  editorAberturas: EditorAberturas;
+  casa: SinalTeste<SnapshotCasaProjeto | null>;
+  paredesAdicionais: SinalTeste<ParedeAdicionalProjeto[]>;
+  paredeLivreAtivaId: SinalTeste<number | null>;
+  profundidadeCasa: number | null;
+  resultadoAnalise: SinalTeste<AnaliseGeometricaResponse | null> & {
+    set(valor: Partial<AnaliseGeometricaResponse> | null): void;
+  };
+  analisesConjunto: SinalTeste<AnaliseParedeConjunto[]>;
+  resultadoLajeConjunto: SinalTeste<AnaliseGeometricaResponse | null>;
+  solicitacoesVigasCompartilhadas: SinalTeste<SolicitacoesVigasCompartilhadasResponse | null>;
+  resultadosPilaresCompartilhados: SinalTeste<ReadonlyMap<string, ResultadoPilar>>;
+  configuracaoAnalisada: SinalTeste<ConfiguracaoAnalisada | null> & {
+    set(valor: Partial<ConfiguracaoAnalisada> | null): void;
+  };
+  enviandoAnalise: SinalTeste<boolean>;
+  mensagemAnalise: SinalTeste<string>;
+  mensagemCasa: SinalTeste<string>;
+  mensagemAberturas: SinalTeste<string>;
+  secaoAberturasAberta: SinalTeste<boolean>;
+  secaoVigaAberta: SinalTeste<boolean>;
+  secaoLajeAberta: SinalTeste<boolean>;
+  secaoPilarAberta: SinalTeste<boolean>;
+  alteracoesNaoSalvas: SinalTeste<boolean>;
+  estadoSalvarProjeto: SinalTeste<'ocioso' | 'salvando' | 'sucesso' | 'erro' | 'conflito'>;
+  confirmacaoPagina: Signal<ConfirmacaoPagina | null>;
+  versoesProjeto: SinalTeste<VersaoProjeto[]>;
+  historicoProjeto: Signal<LinhaVersaoArvore[]>;
+  identificacaoAbertura: ApresentacaoFormularioAnalise['identificacaoAbertura'];
+  modeloFachadaPreview: ApresentacaoFormularioAnalise['modeloFachadaPreview'];
+  aberturasParaVisualizacao: ApresentacaoFormularioAnalise['aberturasParaVisualizacao'];
+  pilaresParaVisualizacao: ApresentacaoFormularioAnalise['pilaresParaVisualizacao'];
+  mensagemConflitoAberturas: ApresentacaoFormularioAnalise['mensagemConflitoAberturas'];
+  proporcaoVisualParede: ApresentacaoFormularioAnalise['proporcaoVisualParede'];
+  mensagemConfiguracaoLaje: ApresentacaoFormularioAnalise['mensagemConfiguracaoLaje'];
+  mensagemConfiguracaoViga: ApresentacaoFormularioAnalise['mensagemConfiguracaoViga'];
+  mensagemConfiguracaoPilar: ApresentacaoFormularioAnalise['mensagemConfiguracaoPilar'];
+  lajeConfigurada: ApresentacaoFormularioAnalise['lajeConfigurada'];
+  vigaConfigurada: ApresentacaoFormularioAnalise['vigaConfigurada'];
+  carregarCenarioDemonstracao(): void;
+  carregarCasaDemonstracao(): void;
+  carregarModelo3dDemonstracao(): void;
+  adicionarAbertura(tipo: 'PORTA' | 'JANELA'): void;
+  inserirAberturaNaPosicao(evento: { tipo: 'PORTA' | 'JANELA'; centroHorizontal: number; centroVertical: number }): void;
+  removerAbertura(indice: number): void;
+  aplicarAlteracaoDimensoes(evento: { alvo: 'PAREDE' | 'ABERTURA'; indice: number | null; largura: number; altura: number; relativo?: boolean }): void;
+  definirPosicaoAbertura(indice: number, centro: number, base: number): void;
+  analisarParede(): void;
+  criarSnapshotAtual(): SnapshotProjeto;
+  criarCasa(): void;
+  selecionarParedeCasa(id: string): void;
+  selecionarParedeLivre(id: number | null): void;
+  atualizarParedesAdicionais(paredes: ParedeAdicionalProjeto[]): void;
+  excluirParedePrincipal(): void;
+  selecionarProjeto(projeto: ProjetoLocal | null): void;
+  descartarRascunhoProjeto(projeto: ProjetoLocal): void;
+  salvarProjeto(solicitacao: { projeto: ProjetoLocal; recemCriado: boolean }): void;
+  restaurarSnapshotProjeto(snapshot: SnapshotProjeto, recalcular: boolean): void;
+  executarConfirmacaoPagina(): void;
+  cancelarConfirmacaoPagina(): void;
+  limparPeloUsuario(): void;
+  limparFormulario(): void;
+  removerDadosViga(): void;
+  removerDadosLaje(): void;
+  removerDadosPilar(): void;
+}
+
+export function acessarAppParaTeste(fixture: ComponentFixture<App>): AppTeste {
+  return fixture.componentInstance as unknown as AppTeste;
+}
+
+export function exigirSnapshotParedesLivres(snapshot: SnapshotProjeto): asserts snapshot is SnapshotParedesLivresProjeto {
+  if (snapshot.schemaVersion !== 3) throw new Error('Era esperado um snapshot de paredes livres.');
+}
+
+export function criarSnapshotParedeTeste(): SnapshotParedeProjeto {
+  return { schemaVersion: 1, valores: {}, aberturas: [] };
+}
 
 class IntersectionObserverTeste implements IntersectionObserver {
   readonly root = null;

@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import type { AbstractControl } from '@angular/forms';
 
 import { App } from './app';
-import { aguardarAppPronta, analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
+import { acessarAppParaTeste, aguardarAppPronta, analiseGeometricaServiceMock,
+  exigirSnapshotParedesLivres, prepararAppTeste } from './suporte-testes-app';
 import { criarCenaAnalise, criarLajeCompartilhadaAnalise } from './features/exploracao/modelo-cena/criar-cena-analise';
 
 describe('App: casa e conjunto 3D', () => {
@@ -12,7 +14,7 @@ describe('App: casa e conjunto 3D', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
 
     app.carregarCenarioDemonstracao();
 
@@ -34,7 +36,7 @@ describe('App: casa e conjunto 3D', () => {
     expect(app.aberturas.at(2).getRawValue()).toEqual(
       expect.objectContaining({ tipo: 'JANELA', largura: 1.2, altura: 1.2 }),
     );
-    expect(app.aberturas.controls.map((abertura: any) => abertura.get('centroHorizontal').value)).toEqual([
+    expect(app.aberturas.controls.map((abertura: AbstractControl) => abertura.get('centroHorizontal')!.value)).toEqual([
       1.775, 4.697, 6.3,
     ]);
     expect(app.mensagemConflitoAberturas()).toBe('');
@@ -45,7 +47,7 @@ describe('App: casa e conjunto 3D', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const pagina = fixture.nativeElement as HTMLElement;
     const botoes = Array.from(pagina.querySelectorAll<HTMLButtonElement>('button'));
     const fachada = botoes.find(botao => botao.textContent?.includes('Carregar fachada de exemplo'))!;
@@ -60,7 +62,7 @@ describe('App: casa e conjunto 3D', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.carregarModelo3dDemonstracao();
     expect(app.criarSnapshotAtual().schemaVersion).toBe(3);
     expect(app.paredesAdicionais()).toHaveLength(6);
@@ -90,7 +92,7 @@ describe('App: casa e conjunto 3D', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.carregarModelo3dDemonstracao();
     app.paredesAdicionais.set(app.paredesAdicionais().filter((parede: { id: number }) => parede.id !== 5));
     analiseGeometricaServiceMock.analisar.mockClear();
@@ -113,7 +115,7 @@ describe('App: casa e conjunto 3D', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.carregarModelo3dDemonstracao();
     app.paredesAdicionais.set(app.paredesAdicionais().filter((parede: { id: number }) => parede.id <= 3));
     analiseGeometricaServiceMock.analisar.mockClear();
@@ -132,11 +134,12 @@ describe('App: casa e conjunto 3D', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.carregarModelo3dDemonstracao();
     app.selecionarParedeLivre(1);
     app.aplicarAlteracaoDimensoes({ alvo: 'PAREDE', indice: null, largura: 5, altura: 3 });
     const snapshot = app.criarSnapshotAtual();
+    exigirSnapshotParedesLivres(snapshot);
     expect(snapshot.paredesAdicionais[0]).toMatchObject({ fimZ: -5, altura: 3 });
     expect(snapshot.paredesAdicionais[0].valores).toMatchObject({ comprimento: 5, altura: 3 });
   });
@@ -145,7 +148,7 @@ describe('App: casa e conjunto 3D', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.carregarModelo3dDemonstracao();
     app.excluirParedePrincipal();
     const valores = app.formularioDimensoes.getRawValue();
@@ -158,7 +161,7 @@ describe('App: casa e conjunto 3D', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.carregarCasaDemonstracao();
     app.formularioDimensoes.controls.altura.setValue(3.1);
     const confirmar = vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
@@ -172,7 +175,7 @@ describe('App: casa e conjunto 3D', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.controls.codigoMaterial.setValue('TABUA_E_MATA_JUNTA');
     app.carregarCasaDemonstracao();
     expect(app.casa()?.paredes).toHaveLength(4);

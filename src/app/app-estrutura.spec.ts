@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { App } from './app';
-import { aguardarAppPronta, analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
+import { acessarAppParaTeste, aguardarAppPronta, analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
 
 describe('App: configuração da estrutura', () => {
   beforeEach(prepararAppTeste);
@@ -11,7 +11,7 @@ describe('App: configuração da estrutura', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
 
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, unidadeEspessura: 'cm', codigoMaterial: 'BLOCO_CERAMICO',
@@ -35,7 +35,7 @@ describe('App: configuração da estrutura', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const formulario = app.formularioDimensoes;
 
     formulario.patchValue({
@@ -57,7 +57,7 @@ describe('App: configuração da estrutura', () => {
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
 		await aguardarAppPronta(fixture);
-		const app = fixture.componentInstance as any;
+		const app = acessarAppParaTeste(fixture);
 		app.formularioDimensoes.patchValue({
 			comprimento: 8, altura: 3, espessura: 10, codigoMaterial: 'TABUA_E_MATA_JUNTA',
 			pilar: { incluir: true, menorDimensao: 19, unidadeMenorDimensao: 'cm' },
@@ -77,7 +77,7 @@ describe('App: configuração da estrutura', () => {
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
 		await aguardarAppPronta(fixture);
-		const app = fixture.componentInstance as any;
+		const app = acessarAppParaTeste(fixture);
 		app.formularioDimensoes.patchValue({
 			comprimento: 8, altura: 3, espessura: 10, codigoMaterial: 'TABUA_E_MATA_JUNTA',
 			pilar: { incluir: false, menorDimensao: 19, unidadeMenorDimensao: 'cm' },
@@ -92,7 +92,7 @@ describe('App: configuração da estrutura', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
       viga: { comprimentoLaje: 5, larguraLaje: null, cargaLajePorArea: null },
@@ -107,7 +107,7 @@ describe('App: configuração da estrutura', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
       viga: { largura: 12, fck: null },
@@ -124,7 +124,7 @@ describe('App: configuração da estrutura', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
       viga: { cargaLajePorArea: 4, comprimentoLaje: null, larguraLaje: null },
@@ -140,7 +140,7 @@ describe('App: configuração da estrutura', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
       viga: { largura: 12, fck: 25 },
@@ -158,7 +158,7 @@ describe('App: configuração da estrutura', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
       viga: { largura: 12, fck: 25, comprimentoLaje: 5, larguraLaje: 3, cargaLajePorArea: 4 },
     });
@@ -177,7 +177,7 @@ describe('App: configuração da estrutura', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
       pilar: { alturaLivre: 2.8, menorDimensao: 19 },

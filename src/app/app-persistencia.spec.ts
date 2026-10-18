@@ -7,7 +7,8 @@ import { App } from './app';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { PerfisLocaisService } from './core/api/perfis-locais.service';
 import { validarSnapshotProjeto } from './features/analise/casa/validar-snapshot-projeto';
-import { aguardarAppPronta, prepararIntersectionObserverTeste } from './suporte-testes-app';
+import { acessarAppParaTeste, aguardarAppPronta, criarSnapshotParedeTeste,
+  exigirSnapshotParedesLivres, prepararIntersectionObserverTeste } from './suporte-testes-app';
 
 describe('App: persistência de projetos', () => {
   const perfisLocaisServiceMock = {
@@ -38,10 +39,10 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const versao = (numeroVersao: number, versaoPaiId: string | null) => ({
       id: `v${numeroVersao}`, cenarioId: 'projeto-id', numeroVersao, versaoPaiId,
-      autorId: 'perfil-id', formatoVersao: 1, snapshot: {}, criadoEm: '',
+      autorId: 'perfil-id', formatoVersao: 1, snapshot: criarSnapshotParedeTeste(), criadoEm: '',
     });
     app.versoesProjeto.set([
       versao(1, null), versao(2, 'v1'), versao(3, 'v2'), versao(4, 'v3'), versao(5, 'v2'),
@@ -57,7 +58,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 5 });
     expect(app.alteracoesNaoSalvas()).toBe(true);
     app.salvarProjeto({ projeto, recemCriado: false });
@@ -77,11 +78,11 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 15,
       codigoMaterial: 'BLOCO_CERAMICO' });
-    const paredeLivre = { id: 1, eixo: 'Z', inicioX: 1, inicioZ: 0, fimX: 5, fimZ: 0,
-      baseY: 0, altura: 2.8, espessura: 0.25, sentido: 1 };
+    const paredeLivre = { id: 1, eixo: 'Z' as const, inicioX: 1, inicioZ: 0, fimX: 5, fimZ: 0,
+      baseY: 0, altura: 2.8, espessura: 0.25, sentido: 1 as const };
     app.atualizarParedesAdicionais([paredeLivre]);
     perfisLocaisServiceMock.salvarVersao.mockReturnValue(of({ id: 'versao-livre' }));
     app.salvarProjeto({ projeto, recemCriado: false });
@@ -93,9 +94,10 @@ describe('App: persistência de projetos', () => {
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(4);
     app.formularioDimensoes.patchValue({ comprimento: 5, codigoMaterial: 'BLOCO_CONCRETO' });
     const editado = app.criarSnapshotAtual();
+    exigirSnapshotParedesLivres(editado);
     expect(editado.paredesAdicionais[0]).toMatchObject({ fimX: 6,
       valores: { comprimento: 5, codigoMaterial: 'BLOCO_CONCRETO' } });
-    expect(editado.valores.comprimento).toBe(8);
+    expect(editado.valores['comprimento']).toBe(8);
     app.selecionarParedeLivre(null);
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(8);
     app.atualizarParedesAdicionais([]);
@@ -106,7 +108,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8,
       codigoMaterial: 'BLOCO_CERAMICO' });
     app.atualizarParedesAdicionais([{ id: 1, eixo: 'Z', inicioX: 1, inicioZ: 0,
@@ -116,7 +118,8 @@ describe('App: persistência de projetos', () => {
     expect(app.formularioDimensoes.controls.aberturas.length).toBe(1);
     app.definirPosicaoAbertura(0, 2.5, 0.8);
     const snapshot = app.criarSnapshotAtual();
-    expect(snapshot.paredesAdicionais[0].aberturas[0]).toMatchObject({
+    exigirSnapshotParedesLivres(snapshot);
+    expect(snapshot.paredesAdicionais[0].aberturas?.[0]).toMatchObject({
       centroHorizontal: 2.5, distanciaPiso: 0.8,
     });
     app.restaurarSnapshotProjeto(snapshot, false);
@@ -130,7 +133,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 5, altura: 3, espessura: 15 });
 
     app.excluirParedePrincipal();
@@ -145,7 +148,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 15,
       codigoMaterial: 'BLOCO_CERAMICO' });
     app.atualizarParedesAdicionais([
@@ -175,7 +178,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 15,
       codigoMaterial: 'BLOCO_CERAMICO' });
     app.atualizarParedesAdicionais([{ id: 1, eixo: 'Z', inicioX: 1, inicioZ: 0,
@@ -195,12 +198,12 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 9,
       codigoMaterial: 'BLOCO_CERAMICO' });
     app.profundidadeCasa = 6;
     app.criarCasa();
-    expect(app.casa().paredes).toHaveLength(4);
+    expect(app.casa()!.paredes).toHaveLength(4);
     const contextoFrente = app.modeloFachadaPreview().contextoProjeto;
     app.alteracoesNaoSalvas.set(false);
     app.selecionarParedeCasa('direita');
@@ -223,11 +226,11 @@ describe('App: persistência de projetos', () => {
     app.selecionarProjeto(null);
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({ id: 'versao-casa', snapshot }));
     app.selecionarProjeto(projeto);
-    expect(app.casa().paredeAtivaId).toBe('direita');
+    expect(app.casa()!.paredeAtivaId).toBe('direita');
     expect(app.formularioDimensoes.controls.codigoMaterial.value).toBe('BLOCO_CONCRETO');
     expect(app.alteracoesNaoSalvas()).toBe(false);
 
-    const versaoParede = { schemaVersion: 1, valores: snapshot.paredes[0].valores,
+    const versaoParede = { schemaVersion: 1 as const, valores: snapshot.paredes[0].valores,
       aberturas: snapshot.paredes[0].aberturas };
     app.restaurarSnapshotProjeto(versaoParede, false);
     expect(app.casa()).toBeNull();
@@ -243,7 +246,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 9,
       codigoMaterial: 'BLOCO_CERAMICO' });
     app.profundidadeCasa = 6;
@@ -265,13 +268,14 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8, espessura: 9,
       codigoMaterial: 'BLOCO_CERAMICO' });
     app.profundidadeCasa = 6;
     app.criarCasa();
     app.formularioDimensoes.controls.comprimento.setValue(null);
-    app.salvarProjeto({ projeto: { id: 'casa-invalida' }, recemCriado: false });
+    app.salvarProjeto({ projeto: { id: 'casa-invalida', usuarioId: 'perfil-id', nome: 'Casa inválida',
+      arquivado: false, criadoEm: '', atualizadoEm: '' }, recemCriado: false });
     expect(perfisLocaisServiceMock.salvarVersao).not.toHaveBeenCalled();
     expect(app.mensagemCasa()).toContain('dimensões positivas');
     expect(app.casa()?.paredes).toHaveLength(4);
@@ -282,7 +286,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
     const { aberturas: _aberturas, ...valoresSnapshot } = valores;
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
@@ -304,7 +308,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const { aberturas: _aberturas, ...valores } = app.formularioDimensoes.getRawValue();
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
       id: 'versao-completa', snapshot: {
@@ -357,7 +361,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const { aberturas: _aberturas, ...valores } = app.formularioDimensoes.getRawValue();
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
       id: 'versao-invalida', snapshot: { schemaVersion: 1,
@@ -379,7 +383,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
     localStorage.setItem('structify.rascunho.projeto-indisponivel', JSON.stringify({
       valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: 'versao-1',
@@ -400,7 +404,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
     localStorage.setItem('structify.rascunho.projeto-sem-versao', JSON.stringify({
       valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: null,
@@ -419,7 +423,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
     const { aberturas: _aberturas, ...valoresSnapshot } = valores;
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
@@ -435,7 +439,7 @@ describe('App: persistência de projetos', () => {
     app.selecionarProjeto(projeto);
 
     expect(app.aberturas.length).toBe(1);
-    expect(app.aberturas.at(0).get('largura').value).toBe(0.2);
+    expect(app.aberturas.at(0).get('largura')!.value).toBe(0.2);
   });
 
   it('deve recuperar rascunho divergente sem sobrescreve-lo com a versao salva', async () => {
@@ -443,7 +447,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
     localStorage.setItem('structify.rascunho.projeto-rascunho', JSON.stringify({
       valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: 'versao-1',
@@ -470,7 +474,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
     const valoresSnapshot = Object.fromEntries(Object.entries(valores).filter(([chave]) => chave !== 'aberturas').reverse());
     localStorage.setItem('structify.rascunho.projeto-igual', JSON.stringify({
@@ -491,7 +495,7 @@ describe('App: persistência de projetos', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
     localStorage.setItem('structify.rascunho.projeto-conflito', JSON.stringify({
       valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: 'versao-1',

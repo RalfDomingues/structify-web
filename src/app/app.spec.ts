@@ -2,7 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 
 import { App } from './app';
-import { aguardarAppPronta, analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
+import type { AnaliseGeometricaResponse, TipoAbertura } from './core/api/analise-geometrica.models';
+import { acessarAppParaTeste, aguardarAppPronta, analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
+
+function tipoAberturaParaTeste(tipo: string): TipoAbertura {
+  if (tipo === 'PORTA' || tipo === 'JANELA') return tipo;
+  throw new Error(`Tipo de abertura inválido no cenário de teste: ${tipo}`);
+}
 
 describe('App', () => {
   beforeEach(prepararAppTeste);
@@ -52,7 +58,7 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     const compiled = fixture.nativeElement as HTMLElement;
     const campoEspessura = compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input')[2];
 
@@ -73,12 +79,12 @@ describe('App', () => {
   });
 
   it('deve ignorar resposta da analise iniciada antes de uma edicao', async () => {
-    const resposta = new Subject<any>();
+    const resposta = new Subject<Partial<AnaliseGeometricaResponse>>();
     analiseGeometricaServiceMock.analisar.mockReturnValue(resposta.asObservable());
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
     app.analisarParede();
     app.formularioDimensoes.patchValue({ comprimento: 5 });
@@ -89,22 +95,22 @@ describe('App', () => {
   });
 
   it('deve manter o resultado da analise mais recente quando respostas chegam fora de ordem', async () => {
-    const primeira = new Subject<any>();
-    const segunda = new Subject<any>();
+    const primeira = new Subject<Partial<AnaliseGeometricaResponse>>();
+    const segunda = new Subject<Partial<AnaliseGeometricaResponse>>();
     analiseGeometricaServiceMock.analisar
       .mockReturnValueOnce(primeira.asObservable())
       .mockReturnValueOnce(segunda.asObservable());
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
     app.analisarParede();
     app.analisarParede();
     segunda.next({ area: 12 });
     primeira.next({ area: 99 });
 
-    expect(app.resultadoAnalise().area).toBe(12);
+    expect(app.resultadoAnalise()!.area).toBe(12);
   });
 
   it('deve enviar dimensões e exibir área e volume calculados', async () => {
@@ -165,7 +171,7 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
     app.analisarParede();
     await aguardarAppPronta(fixture);
@@ -204,7 +210,7 @@ describe('App', () => {
 
   it.each([
     {
-      estado: 'CONFIGURACAO_COERENTE',
+      estado: 'CONFIGURACAO_COERENTE' as const,
       titulo: 'Configuração coerente',
       resumo: 'Nenhum impedimento foi encontrado pelos critérios implementados e aplicáveis a este cenário. Isso não representa aprovação estrutural.',
       classe: 'avaliacao-coerente',
@@ -212,7 +218,7 @@ describe('App', () => {
       ressalvas: [],
     },
     {
-      estado: 'CONFIGURACAO_INADEQUADA',
+      estado: 'CONFIGURACAO_INADEQUADA' as const,
       titulo: 'Configuração inadequada',
       resumo: 'Existem impedimentos que precisam ser corrigidos.',
       classe: 'avaliacao-inadequada',
@@ -223,7 +229,7 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
     });
@@ -253,7 +259,7 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
 
     app.formularioDimensoes.patchValue({
       comprimento: 400,
@@ -287,7 +293,7 @@ describe('App', () => {
     );
     botaoAdicionarPorta?.click();
     fixture.detectChanges();
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.aberturas.at(0).patchValue({ unidadeLargura: 'cm', unidadeAltura: 'mm' });
 
     const inputsParede = compiled.querySelectorAll<HTMLInputElement>('.grade-dimensoes > .campo-medida input');
@@ -378,13 +384,13 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
       comprimento: 8, unidadeComprimento: 'm', altura: 3, unidadeAltura: 'm',
       espessura: 9, unidadeEspessura: 'cm', codigoMaterial: material,
     });
     for (const entrada of entradas) {
-      app.adicionarAbertura(entrada.tipo);
+      app.adicionarAbertura(tipoAberturaParaTeste(entrada.tipo));
       app.aberturas.at(app.aberturas.length - 1).patchValue(entrada);
     }
 
@@ -446,7 +452,7 @@ describe('App', () => {
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
 		await aguardarAppPronta(fixture);
-		const app = fixture.componentInstance as any;
+		const app = acessarAppParaTeste(fixture);
 		app.formularioDimensoes.patchValue({
 			comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
 		});
@@ -468,7 +474,7 @@ describe('App', () => {
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
 		await aguardarAppPronta(fixture);
-		const app = fixture.componentInstance as any;
+		const app = acessarAppParaTeste(fixture);
 		app.formularioDimensoes.patchValue({
 			comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
 		});
@@ -487,7 +493,7 @@ describe('App', () => {
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
 		await aguardarAppPronta(fixture);
-		const app = fixture.componentInstance as any;
+		const app = acessarAppParaTeste(fixture);
 
 		for (const codigo of ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA']) {
 			app.formularioDimensoes.controls.codigoMaterial.setValue(codigo);
@@ -531,7 +537,7 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.carregarCenarioDemonstracao();
     app.analisarParede();
 
