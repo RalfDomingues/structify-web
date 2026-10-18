@@ -15,14 +15,18 @@
     (descartarRascunhoSolicitado)="descartarRascunhoProjeto($event)" />
 </header>
 
-<app-dialogo-importar-projeto [aberto]="modalImportacaoAberto()" [importando]="importando()"
-  [mensagem]="mensagemImportacao()" [nomeProjeto]="fluxoImportacaoProjeto.nomeProjeto()"
-  (nomeProjetoChange)="fluxoImportacaoProjeto.nomeProjeto.set($event)"
-  (confirmar)="confirmarImportacao($event)"
-  (cancelar)="fluxoImportacaoProjeto.cancelar()" />
+@defer (when modalImportacaoAberto()) {
+  <app-dialogo-importar-projeto [aberto]="modalImportacaoAberto()" [importando]="importando()"
+    [mensagem]="mensagemImportacao()" [nomeProjeto]="fluxoImportacaoProjeto.nomeProjeto()"
+    (nomeProjetoChange)="fluxoImportacaoProjeto.nomeProjeto.set($event)"
+    (confirmar)="confirmarImportacao($event)"
+    (cancelar)="fluxoImportacaoProjeto.cancelar()" />
+}
 
-<app-dialogo-confirmacao-pagina [confirmacao]="confirmacaoPagina()"
-  (confirmar)="executarConfirmacaoPagina()" (cancelar)="cancelarConfirmacaoPagina()" />
+@defer (when confirmacaoPagina()) {
+  <app-dialogo-confirmacao-pagina [confirmacao]="confirmacaoPagina()"
+    (confirmar)="executarConfirmacaoPagina()" (cancelar)="cancelarConfirmacaoPagina()" />
+}
 
 <main id="conteudo-principal" class="pagina-inicial">
   <section class="cabecalho-pagina" aria-labelledby="titulo-principal">
@@ -119,9 +123,26 @@
       (alterarDimensoes)="aplicarAlteracaoDimensoes($event)" />
   </form>
 
-  <app-resultados-analise [enviando]="enviandoAnalise()" [mensagem]="mensagemAnalise()"
-    [erroEntrada]="erroAnalise()" [resultado]="resultadoAnalise()" [configuracao]="configuracaoAnalisada()" [cena]="cenaAnalise()" [analisesConjunto]="analisesConjunto()" [lajeCompartilhada]="lajeCompartilhada()" [resultadoLajeConjunto]="resultadoLajeConjunto()" [paredeAtivaId]="paredeLivreAtivaId()" (selecionarParede)="selecionarParedeLivre($event)" />
+  @defer (when enviandoAnalise() || mensagemAnalise() || resultadoAnalise() || erroAnalise(); prefetch on idle) {
+    <app-resultados-analise [enviando]="enviandoAnalise()" [mensagem]="mensagemAnalise()"
+      [erroEntrada]="erroAnalise()" [resultado]="resultadoAnalise()" [configuracao]="configuracaoAnalisada()" [cena]="cenaAnalise()" [analisesConjunto]="analisesConjunto()" [lajeCompartilhada]="lajeCompartilhada()" [resultadoLajeConjunto]="resultadoLajeConjunto()" [paredeAtivaId]="paredeLivreAtivaId()" (selecionarParede)="selecionarParedeLivre($event)" />
+  } @placeholder {
+    <section class="cartao etapa-resultados" aria-labelledby="titulo-resultados">
+      <header class="cabecalho-cartao">
+        <span class="numero-etapa" aria-hidden="true">03</span>
+        <div>
+          <p class="rotulo">Resultados</p>
+          <h2 id="titulo-resultados">Quantitativos e recomendações</h2>
+          <p class="texto-apoio">Os valores essenciais aparecem primeiro. Memórias e referências podem ser abertas quando necessário.</p>
+          @if (enviandoAnalise()) {
+            <div class="estado-central-placeholder" role="status" aria-live="polite">
+              <span class="indicador-carregamento" aria-hidden="true"></span>
+              <p>Calculando áreas, materiais e resultados técnicos…</p>
+            </div>
+          }
+        </div>
+      </header>
+    </section>
+  }
 
 </main>
-
-<router-outlet />

@@ -1,8 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterOutlet } from '@angular/router';
 
 import {
   AnaliseGeometricaResponse,
@@ -73,14 +71,12 @@ interface ConfirmacaoPagina {
   selector: 'app-root',
   imports: [
     MatButtonModule,
-    MatProgressSpinnerModule,
     ReactiveFormsModule,
     ConfiguracaoParedeComponent,
     EditorAberturasComponent,
     ConfiguracaoEstruturaComponent,
     FachadaPreviewComponent,
     ResultadosAnaliseComponent,
-    RouterOutlet,
     PerfisLocaisComponent,
     DialogoImportarProjetoComponent,
     DialogoConfirmacaoPaginaComponent,

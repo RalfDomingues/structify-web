@@ -103,6 +103,12 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 }
 
 .etapa-configuracao, .etapa-visualizacao { padding: clamp(1.15rem, 3vw, 1.8rem); }
+.etapa-resultados { margin-top: 1.25rem; padding: clamp(1.15rem, 3vw, 1.8rem); }
+.etapa-resultados .texto-apoio { margin-bottom: 0; color: var(--texto-suave); font-size: 0.88rem; line-height: 1.5; }
+.estado-central-placeholder { display: grid; min-height: 14rem; place-items: center; align-content: center; gap: 0.65rem; padding: 1.5rem; color: var(--texto-suave); text-align: center; }
+.indicador-carregamento { width: 2rem; height: 2rem; border: 3px solid var(--linha); border-top-color: var(--azul); border-radius: 50%; animation: girar-indicador 0.8s linear infinite; }
+@keyframes girar-indicador { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .indicador-carregamento { animation: none; border-right-color: var(--azul); } }
 app-fachada-preview.etapa-visualizacao { padding: 0; overflow-anchor: none; }
 
 .cabecalho-cartao {
@@ -162,6 +168,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 0.2rem s
   .pagina-inicial { width: calc(100% - 1rem); padding-top: 1.25rem; }
   .barra-superior { padding-inline: 0.75rem; }
   .etapa-configuracao, .etapa-visualizacao { padding: 1rem; }
+  .etapa-resultados { padding: 1rem; }
   .acoes-formulario button { flex: 1 1 100%; }
 }
 
