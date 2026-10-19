@@ -86,6 +86,31 @@ describe('leitura visual do conjunto', () => {
     expect(secoes[2].textContent).toContain('Porta fora da parede');
   });
 
+  it('mostra o conflito do apoio somente na seção da parede afetada', () => {
+    const fixture = TestBed.createComponent(ResultadosAnaliseComponent);
+    const resultado = { areaBruta: 12, areaLiquida: 10, areaAberturas: 2, volume: 1,
+      memoriaCalculoAberturas: '', estimativaMaterial: { aplicavel: true, quantidade: 10,
+        unidade: 'un', nomeMaterial: 'Bloco', componentes: [] }, resultadosRegrasTecnicas: [],
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE', impedimentos: [],
+        ressalvas: [], criteriosAtendidos: ['Geometria calculada'] },
+    } as unknown as AnaliseGeometricaResponse;
+    const configuracao = { comprimento: 4, altura: 2.8, espessura: .1,
+      material: 'Bloco', portas: 0, janelas: 0, aberturas: [] };
+    const analises = [
+      { id: null, rotulo: 'Parede principal', configuracao, resultado },
+      { id: 2, rotulo: 'Parede 2', configuracao, resultado,
+        avisos: ['Apoio intermediário em 2 m omitido após conflito com abertura.'] },
+    ] as AnaliseParedeConjunto[];
+    fixture.componentRef.setInput('resultado', resultado);
+    fixture.componentRef.setInput('analisesConjunto', analises);
+    fixture.detectChanges();
+
+    const secoes = (fixture.nativeElement as HTMLElement).querySelectorAll('.avaliacao-parede');
+    expect(secoes[0].textContent).not.toContain('Apoio intermediário em 2 m');
+    expect(secoes[1].textContent).toContain('Apoio intermediário em 2 m');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.avaliacao-configuracao')).toBeNull();
+  });
+
   it('apresenta a falha de resistência como revisão do critério preliminar, sem afirmar falha da estrutura real', () => {
     const fixture = TestBed.createComponent(ResultadosAnaliseComponent);
     const resultado = { areaBruta: 12, areaLiquida: 12, areaAberturas: 0, volume: .3,

@@ -1,4 +1,4 @@
-import { forkJoin, from, map, of, switchMap, type Observable } from 'rxjs';
+import { catchError, forkJoin, from, map, of, switchMap, throwError, type Observable } from 'rxjs';
 import type {
   AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
@@ -24,6 +24,50 @@ export interface ResultadoAnaliseConjunto {
   requestsDistribuidos: AnaliseGeometricaRequest[];
   solicitacoesVigas: SolicitacoesVigasCompartilhadasResponse | null;
   resultadosPilares: Map<string, ResultadoPilar>;
+  avisosApoiosOmitidos: string[][];
+}
+
+interface ResultadoParedeComAvisos {
+  resultado: AnaliseGeometricaResponse;
+  request: AnaliseGeometricaRequest;
+  avisos: string[];
+}
+
+function analisarParede(api: AnaliseGeometricaService,
+  request: AnaliseGeometricaRequest): Observable<ResultadoParedeComAvisos> {
+  return api.analisar(request).pipe(
+    map(resultado => ({ resultado, request, avisos: [] })),
+    catchError(erro => {
+      const mensagem = erro && typeof erro === 'object' && 'error' in erro
+        && erro.error && typeof erro.error === 'object' && 'mensagem' in erro.error
+        ? String(erro.error.mensagem) : '';
+      const apoios = request.posicoesApoiosIntermediarios ?? [];
+      if (mensagem !== 'Um apoio intermediário coincide com uma abertura' || apoios.length === 0) {
+        return throwError(() => erro);
+      }
+      // Valida cada apoio isoladamente para retirar somente os que colidem com aberturas.
+      return forkJoin(apoios.map(apoio => api.analisar({ ...request,
+        posicoesApoiosIntermediarios: [apoio] }).pipe(
+        map(() => apoio),
+        catchError(erroApoio => {
+          const conflito = erroApoio && typeof erroApoio === 'object' && 'error' in erroApoio
+            && erroApoio.error && typeof erroApoio.error === 'object'
+            && 'mensagem' in erroApoio.error
+            && erroApoio.error.mensagem === 'Um apoio intermediário coincide com uma abertura';
+          return conflito ? of(null) : throwError(() => erroApoio);
+        }),
+      ))).pipe(switchMap(apoiosValidados => {
+        const apoiosValidos = apoiosValidados.filter((apoio): apoio is number => apoio !== null);
+        const requestRevisado = { ...request, posicoesApoiosIntermediarios: apoiosValidos };
+        return api.analisar(requestRevisado).pipe(map(resultado => ({ resultado,
+          request: requestRevisado,
+          avisos: apoiosValidados.flatMap((apoio, indice) => apoio === null ? [
+            `Apoio intermediário em ${apoios[indice]} m omitido após conflito com abertura; a ligação nesse ponto não foi verificada.`,
+          ] : []),
+        })));
+      }));
+    }),
+  );
 }
 
 export function analisarConjunto(
@@ -61,13 +105,18 @@ export function analisarConjunto(
           }
           : requestParede);
 
-      return forkJoin(requestsDistribuidos.map(requestParede => api.analisar(requestParede)))
-        .pipe(switchMap(resultados => {
+      return forkJoin(requestsDistribuidos.map((requestParede, indice) =>
+        analisarParede(api, requestParede)))
+        .pipe(switchMap(paredesAnalisadas => {
+          const resultados = paredesAnalisadas.map(item => item.resultado);
+          const requestsEfetivos = paredesAnalisadas.map(item => item.request);
+          const avisosApoiosOmitidos = paredesAnalisadas.map(item => item.avisos);
           if (!resultadoLaje || principalRequest.codigoMaterial === 'TABUA_E_MATA_JUNTA' || !malhaApoios) {
             return of({
               resultadoLaje,
               resultados,
-              requestsDistribuidos,
+              requestsDistribuidos: requestsEfetivos,
+              avisosApoiosOmitidos,
               solicitacoesVigas: null as SolicitacoesVigasCompartilhadasResponse | null,
             });
           }
@@ -88,13 +137,15 @@ export function analisarConjunto(
             return of({
               resultadoLaje,
               resultados,
-              requestsDistribuidos,
+              requestsDistribuidos: requestsEfetivos,
+              avisosApoiosOmitidos,
               solicitacoesVigas: null as SolicitacoesVigasCompartilhadasResponse | null,
             });
           }
           return api.calcularSolicitacoesVigasCompartilhadas(preparacao.request).pipe(
             map(solicitacoesVigas => ({
-              resultadoLaje, resultados, requestsDistribuidos, solicitacoesVigas,
+              resultadoLaje, resultados, requestsDistribuidos: requestsEfetivos,
+              avisosApoiosOmitidos, solicitacoesVigas,
             })),
           );
         }));

@@ -55,10 +55,14 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
         && impedimento.texto.includes(carga?.valor ?? ''))) impedimentos.push({ texto, elementoId: elemento.id });
     }
     const removeuFalhaDuplicadaLaje = impedimentos.length !== impedimentosApi.length;
-    const ressalvas = (avaliacao?.ressalvas ?? []).filter(texto => !(vedacao
-      && texto === 'A análise não inclui vigas e pilares pré-dimensionados.'));
+    const ressalvas = [
+      ...(avaliacao?.ressalvas ?? []).filter(texto => !(vedacao
+        && texto === 'A análise não inclui vigas e pilares pré-dimensionados.')),
+      ...(analise.avisos ?? []),
+    ];
     return { id: analise.id, rotulo: analise.rotulo, vedacao,
       estado: impedimentos.length ? 'CONFIGURACAO_INADEQUADA' as const
+        : (analise.avisos?.length ?? 0) > 0 ? 'CONFIGURACAO_COM_RESSALVAS' as const
         : removeuFalhaDuplicadaLaje && !lajeCompartilhadaAprovada ? 'CONFIGURACAO_COM_RESSALVAS' as const
           : removeuFalhaDuplicadaLaje && lajeCompartilhadaAprovada && impedimentosLajePainel
             && !ressalvas.length ? 'CONFIGURACAO_COERENTE' as const

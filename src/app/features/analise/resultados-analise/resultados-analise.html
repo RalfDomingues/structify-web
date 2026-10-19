@@ -69,7 +69,7 @@
                       <li>{{ motivo.texto }} @if (motivo.elementoId) { <button type="button" (click)="localizarProblema(motivo.elementoId)">Ver no modelo 3D</button> }</li>
                     }</ul>
                   }
-                  @if (secao.ressalvas.length) { <strong>Pontos de atenção</strong><ul>@for (motivo of secao.ressalvas; track motivo) { <li>{{ motivo }}</li> }</ul> }
+                  @if (secao.ressalvas.length) { <strong>Pontos de atenção</strong><ul>@for (motivo of secao.ressalvas; track motivo) { <li>{{ motivo }} @if (motivo.includes('apoio intermediário')) { Os resultados desta parede são parciais até a correção desta ligação. }</li> }</ul> }
                   @if (secao.criteriosAtendidos.length) { <details><summary>Critérios atendidos</summary><ul>@for (criterio of secao.criteriosAtendidos; track criterio) { <li>{{ criterio }}</li> }</ul></details> }
                 </section>
               }

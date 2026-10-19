@@ -64,7 +64,8 @@ export class FluxoAnaliseConjunto {
     analisarConjunto(
       this.api, requisicoes, paredesAdicionais, malhaApoios, principalRequest, referenciaRequest, haLaje,
     ).subscribe({
-      next: ({ resultadoLaje, resultados, requestsDistribuidos, solicitacoesVigas, resultadosPilares }) => {
+      next: ({ resultadoLaje, resultados, requestsDistribuidos, solicitacoesVigas, resultadosPilares,
+        avisosApoiosOmitidos }) => {
         if (!this.requisicaoAtual(revisaoAnalisada, requisicaoAnalisada)) return;
         const semSuportePisoMadeira = requestsDistribuidos.some((requestParede, indice) =>
           requestParede.estruturaMadeira?.cargaPisoCompartilhadoPermanente != null
@@ -83,11 +84,13 @@ export class FluxoAnaliseConjunto {
             ? 'VEDACAO' as const : 'APOIO' as const,
           configuracao: item.configuracao,
           resultado: resultados[indice],
+          avisos: avisosApoiosOmitidos[indice],
         }));
         this.estado.analisesConjunto.set(analises);
         this.estado.resultadoLajeConjunto.set(resultadoLaje);
         this.estado.solicitacoesVigasCompartilhadas.set(solicitacoesVigas);
         this.estado.resultadosPilaresCompartilhados.set(resultadosPilares);
+        this.estado.mensagemAnalise.set('');
         const ativa = analises.find(item => item.id === paredeAtivaId)!;
         this.estado.resultadoAnalise.set(ativa.resultado);
         this.estado.configuracaoAnalisada.set(ativa.configuracao);

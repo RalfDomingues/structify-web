@@ -25,4 +25,5 @@ export interface AnaliseParedeConjunto {
   funcao?: 'APOIO' | 'VEDACAO';
   configuracao: ConfiguracaoAnalisada;
   resultado: AnaliseGeometricaResponse;
+  avisos?: string[];
 }
