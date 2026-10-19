@@ -82,7 +82,7 @@ describe('App: casa e conjunto 3D', () => {
     expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
       request.viga?.areaInfluenciaLaje)).toEqual([null, null, null, null, null, null, null]);
     expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
-      request.posicoesApoiosIntermediarios)).toEqual([[4], [3], [4, 6], [3], [4, 6], [3], []]);
+      request.posicoesApoiosIntermediarios)).toEqual([[4], [3], [2, 4], [3], [4, 6], [3], []]);
     app.selecionarParedeLivre(2);
     expect(app.resultadoAnalise()).toEqual(app.analisesConjunto()[2].resultado);
     expect(app.configuracaoAnalisada()).toEqual(app.analisesConjunto()[2].configuracao);

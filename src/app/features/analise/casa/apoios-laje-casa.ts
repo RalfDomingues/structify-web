@@ -226,12 +226,18 @@ export function detectarMalhaApoiosLaje(largura: number, profundidade: number,
     && entre(linha.coordenada, -profundidade, 0));
   const apoiosIntermediariosPorParede = new Map<number | null, number[]>();
   for (const linha of linhasApoio) {
+    const parede = linha.idParede === null ? undefined : paredes.find(item => item.id === linha.idParede);
+    const inicioLongitudinal = linha.eixo === 'X' ? parede?.inicioZ ?? 0 : parede?.inicioX ?? 0;
+    const fimLongitudinal = linha.eixo === 'X' ? parede?.fimZ ?? inicioLongitudinal
+      : parede?.fimX ?? largura;
+    const sentidoLongitudinal = Math.sign(fimLongitudinal - inicioLongitudinal) || 1;
     const posicoes = linhasApoio.flatMap(outra => {
       if (linha.eixo === outra.eixo) return [];
       if (outra.coordenada < linha.inicio - tolerancia || outra.coordenada > linha.fim + tolerancia
         || linha.coordenada < outra.inicio - tolerancia || linha.coordenada > outra.fim + tolerancia) return [];
-      const posicao = outra.coordenada - linha.inicio;
-      return posicao > .001 && posicao < linha.fim - linha.inicio - .001 ? [posicao] : [];
+      const posicao = (outra.coordenada - inicioLongitudinal) * sentidoLongitudinal;
+      return posicao > .001 && posicao < Math.abs(fimLongitudinal - inicioLongitudinal) - .001
+        ? [posicao] : [];
     });
     apoiosIntermediariosPorParede.set(linha.idParede,
       [...new Set(posicoes.map(posicao => Math.round(posicao * 1e6) / 1e6))].sort((a, b) => a - b));

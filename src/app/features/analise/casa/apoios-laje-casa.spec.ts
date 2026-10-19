@@ -24,8 +24,19 @@ describe('apoios físicos da casa demonstrativa', () => {
     expect(malhaMadeira?.areasPorParedeMadeira.get(4)).toBeGreaterThan(0);
     expect(malhaMadeira?.areasPorParedeMadeira.get(6)).toBeGreaterThan(0);
     expect(Object.fromEntries(malha!.apoiosIntermediariosPorParede)).toEqual({
-      null: [4], 1: [3], 2: [4, 6], 3: [3], 4: [4, 6], 5: [3], 6: [],
+      null: [4], 1: [3], 2: [2, 4], 3: [3], 4: [4, 6], 5: [3], 6: [],
     });
+  });
+
+  it('converte cruzamentos para a coordenada local de uma parede desenhada no sentido decrescente', () => {
+    const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
+    const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, .09)!;
+    const paredeDeFundo = paredes.find(parede => parede.id === 2)!;
+
+    expect([paredeDeFundo.inicioX, paredeDeFundo.fimX]).toEqual([8, 0]);
+    // Os cruzamentos globais em x=4 e x=6 correspondem aos offsets locais 4 e 2
+    // medidos a partir do início da parede em x=8, não a 4 e 6 metros.
+    expect(malha.apoiosIntermediariosPorParede.get(2)).toEqual([2, 4]);
   });
 
   it('aceita estúdio sem divisórias estruturais, mas recusa uma malha interna incompleta', () => {

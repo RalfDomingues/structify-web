@@ -51,7 +51,8 @@ export function montarConjuntoCena(
   adicionarPisoCompartilhado(elementos, vinculos, analises, paredes, laje);
   elementos.filter(elemento => !elemento.paredeConjuntoId).forEach(aplicarMatrizApresentacao);
   completarGruposResultados(elementos);
-  elementosVista2D.push(...elementos.filter(elemento => !elemento.paredeConjuntoId));
+  elementosVista2D.push(...elementos.filter(elemento => elemento.tipo === 'VIGA'
+    && elemento.id.startsWith('viga-topo-') && elemento.paredeConjuntoId));
   return { elementos, elementosVista2D, vinculos, parcelasCarga, modeloConjunto: true,
     elementoInicialSelecionadoId: elementos.find(elemento => elemento.tipo === 'PAREDE')?.id
       ?? elementos[0]?.id ?? '' };

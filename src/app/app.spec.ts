@@ -519,7 +519,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
       .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
-    const valoresEsperados = ['8', '2.8', '9', '19', '', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
+    const valoresEsperados = ['8', '2.8', '9', '', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
 
     for (let clique = 0; clique < 3; clique++) {
       botao?.click();

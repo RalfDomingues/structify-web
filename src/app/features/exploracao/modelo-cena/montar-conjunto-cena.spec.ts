@@ -3,9 +3,52 @@ import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.ser
 import type { AnaliseParedeConjunto } from '../../analise/formulario-analise/analise-conjunto';
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 import { montarConjuntoCena, recomporResultadosLajeCompartilhada } from './montar-conjunto-cena';
+import { pilarNoPlano } from './pilares-compartilhados';
 import type { MalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
 
 describe('cena de análise do conjunto', () => {
+  it('posiciona no encontro global o apoio local devolvido pela análise de parede invertida', () => {
+    const resultadoPilar = {
+      alturaLivre: 2.8, menorDimensao: 0.19, maiorDimensao: 0.19, areaAdotada: 0.0361,
+      parcelasSolicitacao: [], estadoVerificacaoEstrutural: 'NAO_VERIFICADO',
+      memoriaCalculo: 'Resposta da análise HTTP.', fonte: 'PILAR-GEO-001', limitacoes: 'Preliminar.',
+      solicitacaoVigaDeCalculo: 0, pesoProprioPilarCaracteristico: 0,
+    };
+    const apoios = [0.095, 2, 4, 7.905].map((posicao, indice) => ({
+      indice: indice + 1, posicaoLongitudinal: posicao,
+      inicioHorizontal: Math.max(0, posicao - 0.095), fimHorizontal: Math.min(8, posicao + 0.095),
+      dimensaoLongitudinal: 0.19,
+      classificacao: indice === 0 || indice === 3 ? 'EXTREMIDADE' : 'INTERMEDIARIO',
+      paineisConectados: [], resultadoPilar,
+    }));
+    const analise = {
+      areaBruta: 22.4, areaLiquida: 16, volume: 1.44, memoriaCalculoAberturas: 'Parede de referência.',
+      estimativaMaterial: { quantidade: 517, unidade: 'un', aplicavel: true,
+        memoriaCalculo: 'Estimativa da API.', componentes: [] },
+      resultadosRegrasTecnicas: [],
+      distribuicaoEstrutural: { quantidadePaineis: 3, quantidadePilares: 4, pilares: apoios,
+        paineis: [0, 2, 4].map((inicio, indice) => ({ indice: indice + 1,
+          inicio, fim: [2, 4, 8][indice], comprimento: [2, 2, 4][indice], resultadoViga: null })) },
+    } as unknown as AnaliseGeometricaResponse;
+    const configuracao = { comprimento: 8, altura: 2.8, espessura: 0.09,
+      material: 'Bloco cerâmico', portas: 0, janelas: 3, aberturas: [] };
+    const paredeInvertida = { id: 2, eixo: 'Z' as const, inicioX: 8, inicioZ: -6,
+      fimX: 0, fimZ: -6, baseY: 0, altura: 2.8, espessura: 0.09, sentido: -1 as const,
+      valores: {}, aberturas: [] } as unknown as ParedeAdicionalProjeto;
+
+    const cena = montarConjuntoCena([{ id: 2, rotulo: 'Parede 2', configuracao, resultado: analise }],
+      [paredeInvertida], null);
+    const pilares = cena.elementos.filter(elemento => elemento.tipo === 'PILAR');
+    const centrosGlobais = pilares.map(pilar => pilarNoPlano(
+      pilar.geometriaEspacial!, pilar.transformacaoConjunto).x);
+
+    [7.905, 6, 4, 0.095].forEach((esperado, indice) => {
+      expect(centrosGlobais[indice]).toBeCloseTo(esperado, 6);
+      expect(pilarNoPlano(pilares[indice].geometriaEspacial!,
+        pilares[indice].transformacaoConjunto).z).toBeCloseTo(-6, 6);
+    });
+  });
+
   it('preserva a faixa isolada como referência e mantém a verificação da laje compartilhada não verificada', () => {
     const rastreabilidade = {
       entrada: '',
@@ -219,6 +262,9 @@ describe('cena de análise do conjunto', () => {
     const viga = cena.elementos.find((elemento) => elemento.id === 'viga-topo-1')!;
 
     expect(viga.rotulo).toBe('Viga superior da laje · frente');
+    expect(viga.paredeConjuntoId).toBe('principal');
+    expect(cena.elementosVista2D?.find((elemento) => elemento.id === viga.id)?.paredeConjuntoId)
+      .toBe('principal');
     expect(viga.resultados).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

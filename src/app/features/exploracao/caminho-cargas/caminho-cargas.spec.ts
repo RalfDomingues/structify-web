@@ -16,6 +16,9 @@ describe('CaminhoCargasComponent', () => {
         paredeConjuntoId: '1', geometriaEspacial: { x: 0, y: 0, z: -.045,
           comprimento: 6, altura: 2.8, profundidade: .09, esquematica: false } },
     ];
+    cena.elementos.push({ ...cena.elementos[1], id: 'viga-topo-1',
+      rotulo: 'Viga superior da laje · parede 1', paredeConjuntoId: '1' });
+    cena.elementosVista2D = [...cena.elementos];
     cena.elementoInicialSelecionadoId = 'principal:parede';
     fixture.componentRef.setInput('cena', cena);
     fixture.componentRef.setInput('configuracao', configuracaoDemo());
@@ -26,12 +29,14 @@ describe('CaminhoCargasComponent', () => {
     fixture.detectChanges();
     expect(raiz.querySelector('[data-id="principal:parede"]')).toBeTruthy();
     expect(raiz.querySelector('[data-id="1:parede"]')).toBeNull();
+    expect(raiz.querySelector('[data-id="viga-topo-1"]')).toBeNull();
     const parede1 = [...raiz.querySelectorAll<HTMLButtonElement>('.seletor-paredes button')]
       .find(botao => botao.textContent?.trim() === 'Parede 1')!;
     parede1.click();
     fixture.detectChanges();
     expect(raiz.querySelector('[data-id="1:parede"]')).toBeTruthy();
     expect(raiz.querySelector('[data-id="principal:parede"]')).toBeNull();
+    expect(raiz.querySelector('[data-id="viga-topo-1"]')).toBeTruthy();
     expect(raiz.querySelector('.painel-rastreabilidade h4')?.textContent).toContain('Parede 1');
     raiz.querySelector<HTMLButtonElement>('.seletor-vista button:nth-child(2)')!.click();
     fixture.detectChanges();

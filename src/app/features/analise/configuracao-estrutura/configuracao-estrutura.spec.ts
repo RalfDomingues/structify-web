@@ -21,12 +21,22 @@ describe('ConfiguracaoEstruturaComponent', () => {
     expect(elemento.textContent).toContain('A largura é escolhida automaticamente a partir de 12 cm');
   });
 
+  it('deve calcular a seção inicial dos pilares de concreto sem solicitar largura manual', () => {
+    const fixture = criarFixture();
+    const elemento = fixture.nativeElement as HTMLElement;
+
+    expect(elemento.querySelector('input[formControlName="menorDimensao"]')).toBeNull();
+    expect(elemento.textContent).toContain('A seção inicial de cada pilar é escolhida automaticamente');
+  });
+
   it('deve apresentar a configuracao propria da madeira sem oferecer viga de concreto', () => {
     const fixture = criarFixture(true);
 
     expect(fixture.nativeElement.textContent).toContain('Esteios de madeira');
     expect(fixture.nativeElement.textContent).toContain('Laje');
     expect(fixture.nativeElement.textContent).not.toContain('Primeira viga de concreto armado');
+    expect((fixture.nativeElement as HTMLElement).querySelector('input[formControlName="menorDimensao"]'))
+      .not.toBeNull();
   });
 
   it('deve mostrar o comprimento integral da parede sem permitir editar o comprimento da laje', () => {

@@ -59,8 +59,7 @@ export function mapearAnalise(
     } : null,
     ...(!estruturaMadeira && possuiPilar ? { pilar: {
       alturaLivre: configuracao.altura,
-      menorDimensao: pilar.menorDimensao == null ? null
-        : converterParaMetros(pilar.menorDimensao, pilar.unidadeMenorDimensao ?? 'cm'),
+      menorDimensao: null,
     } } : {}),
     ...(estruturaMadeira && possuiPilar ? { estruturaMadeira: {
       larguraPilar: converterParaMetros(pilar.menorDimensao ?? 0, pilar.unidadeMenorDimensao ?? 'cm'),
