@@ -52,7 +52,7 @@ export class FluxoInsercaoParedeEditor3d {
     if (!hit) return;
     const acao = hit.object.userData['acao'] as Parameters<typeof prepararGestoInsercaoParedeEditor3d>[1];
     const resultado = prepararGestoInsercaoParedeEditor3d(hit, acao,
-      contexto.profundidadeCamera(), modelo);
+      contexto.profundidadeCamera(), modelo, contexto.paredes());
     if (!resultado) return;
     if (resultado.tipo === 'SEM_ESPACO') {
       contexto.definirAviso('Não há espaço nesta face fora das áreas reservadas às aberturas. Escolha outra face.');

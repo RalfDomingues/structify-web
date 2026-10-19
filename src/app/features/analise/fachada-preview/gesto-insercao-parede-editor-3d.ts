@@ -4,7 +4,8 @@ import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 import { permiteIniciarParede3d } from './decisoes-pointer-editor-3d';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { AFASTAMENTO_OPERACIONAL_ABERTURAS } from '../geometria-aberturas/geometria-aberturas';
-import { coordenadaFaceParede, posicionarRetanguloForaDasReservas,
+import { aberturasParedeAdicional, comprimentoParedeAdicional, contextoAberturasParedeAdicional,
+  coordenadaFaceParede, reservaAberturaParedeAdicional, posicionarRetanguloForaDasReservas,
   projetarParedePerpendicular } from '../casa/geometria-parede-adicional';
 import { centralizarNoPilarEstreito } from './encaixe-paredes';
 
@@ -50,11 +51,34 @@ export function faixasReservadasAberturasEditorFachada(
   });
 }
 
+function reservasDaParedeHospedeira(
+  eixoFace: 'X' | 'Z', acao: AcaoEditor3d | undefined, modelo: ModeloFachadaPreview,
+  paredes: ParedeAdicionalProjeto[],
+): { inicio: number; fim: number }[] {
+  if (acao?.tipo !== 'PAREDE_ADICIONAL') {
+    return eixoFace === 'Z' ? faixasReservadasAberturasEditorFachada(modelo) : [];
+  }
+  const parede = paredes.find(item => item.id === acao.id);
+  if (!parede || parede.eixo !== eixoFace) return [];
+  const aberturas = aberturasParedeAdicional(parede);
+  const contexto = contextoAberturasParedeAdicional(parede);
+  const inicio = parede.eixo === 'X' ? parede.inicioZ : parede.inicioX;
+  const fim = parede.eixo === 'X' ? parede.fimZ : parede.fimX;
+  const sentido = Math.sign(fim - inicio) || 1;
+  return aberturas.map(abertura => reservaAberturaParedeAdicional(abertura, contexto))
+    .map(reserva => {
+      const a = inicio + sentido * reserva.esquerda;
+      const b = inicio + sentido * (reserva.esquerda + reserva.largura);
+      return { inicio: Math.min(a, b), fim: Math.max(a, b) };
+    });
+}
+
 export function prepararGestoInsercaoParedeEditor3d(
   hit: THREE.Intersection,
   acao: AcaoEditor3d | undefined,
   cameraZ: number,
   modelo: ModeloFachadaPreview,
+  paredesAdicionais: ParedeAdicionalProjeto[] = [],
 ): ResultadoPreparacaoGestoParede3d | null {
   if (!hit.face || !permiteIniciarParede3d(acao)) return null;
   hit.object.updateWorldMatrix(true, false);
@@ -70,7 +94,10 @@ export function prepararGestoInsercaoParedeEditor3d(
   const sobreParedeOriginal = eixo === 'Z' && acao.tipo !== 'PAREDE_ADICIONAL';
   const profundidadeFace = acao.tipo === 'VIGA'
     ? Math.max(0.08, modelo.espessuraMetros, modelo.larguraVigaMetros)
-    : Math.max(0.08, modelo.espessuraMetros);
+    : acao.tipo === 'PAREDE_ADICIONAL'
+      ? Math.max(0.08, modelo.espessuraMetros,
+        eixo === 'Z' ? limites.max.z - limites.min.z : limites.max.x - limites.min.x)
+      : Math.max(0.08, modelo.espessuraMetros);
   const pilares = sobreParedeOriginal ? faixasPilaresEditorFachada(modelo) : [];
   if (sobreParedeOriginal) {
     // A malha da parede tem furos nos pilares; o trilho inclui a parede inteira.
@@ -88,11 +115,14 @@ export function prepararGestoInsercaoParedeEditor3d(
     limiteMin = centroPilar - espessura / 2;
     limiteMax = centroPilar + espessura / 2;
   }
-  const reservas = sobreParedeOriginal ? faixasReservadasAberturasEditorFachada(modelo) : [];
+  const reservas = reservasDaParedeHospedeira(eixo, acao, modelo, paredesAdicionais);
   inicio.y = 0;
-  const centro = posicionarRetanguloForaDasReservas(
-    eixo === 'X' ? inicio.z : centralizarNoPilarEstreito(inicio.x, espessura, pilares),
-    espessura, limiteMin, limiteMax, reservas);
+  const posicaoInicial = eixo === 'X' ? inicio.z : centralizarNoPilarEstreito(inicio.x, espessura, pilares);
+  const centro = reservas.length
+    ? posicionarRetanguloForaDasReservas(posicaoInicial, espessura, limiteMin, limiteMax, reservas)
+    : sobreParedeOriginal ? posicionarRetanguloForaDasReservas(
+      posicaoInicial, espessura, limiteMin, limiteMax, reservas)
+      : Math.max(limiteMin + espessura / 2, Math.min(limiteMax - espessura / 2, posicaoInicial));
   if (centro === null) return { tipo: 'SEM_ESPACO' };
   if (eixo === 'X') inicio.z = centro;
   else {

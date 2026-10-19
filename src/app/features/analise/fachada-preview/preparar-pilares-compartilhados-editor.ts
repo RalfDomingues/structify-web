@@ -126,6 +126,98 @@ export function prepararPilaresCompartilhadosEditor(
       configuracao.compartilhados.add(indice);
     }
   }
+
+  // Um pilar no fim de uma parede transversal precisa ficar visível no plano
+  // da parede que o recebe. Sem esse encontro explícito, a coluna da divisória
+  // fica escondida dentro da parede hospedeira no editor, embora a análise a
+  // reconheça como apoio intermediário.
+  const hospedeiras: Array<{ id: number | null; eixo: 'X' | 'Z'; inicioX: number;
+    inicioZ: number; fimX: number; fimZ: number; base: number; altura: number; espessura: number;
+    faixas: FaixaPilarEditor[]; compartilhados: Set<number> }> = [
+    { id: null, eixo: 'Z', inicioX: 0, inicioZ: 0, fimX: modelo.comprimentoParede,
+      fimZ: 0, base: 0, altura: modelo.alturaParede, espessura: modelo.espessuraMetros,
+      faixas: faixasPrincipais, compartilhados: indicesPrincipaisCompartilhados },
+    ...paredes.map(parede => ({ id: parede.id, eixo: parede.eixo,
+      inicioX: parede.inicioX, inicioZ: parede.inicioZ, fimX: parede.fimX, fimZ: parede.fimZ,
+      base: parede.baseY, altura: parede.altura, espessura: parede.espessura,
+      faixas: configuracoesAdicionais.get(parede.id)!.faixas,
+      compartilhados: configuracoesAdicionais.get(parede.id)!.compartilhados })),
+  ];
+  for (const { parede } of adicionais) {
+    const configuracao = configuracoesAdicionais.get(parede.id)!;
+    const comprimento = comprimentoParedeAdicional(parede);
+    for (const lado of ['INICIO', 'FIM'] as const) {
+      const indice = configuracao.faixas.findIndex(faixa => lado === 'INICIO'
+        ? faixa.inicio <= 0.015 : faixa.fim >= comprimento - 0.015);
+      if (indice < 0 || configuracao.compartilhados.has(indice)) continue;
+      const x = lado === 'INICIO' ? parede.inicioX : parede.fimX;
+      const z = lado === 'INICIO' ? parede.inicioZ : parede.fimZ;
+      const suporte = posicaoPilarAdicional(parede, configuracao.faixas[indice]);
+      const hospedeira = hospedeiras.find(candidata => {
+        if (candidata.id === parede.id || candidata.eixo === parede.eixo
+          || Math.min(candidata.base + candidata.altura, parede.baseY + parede.altura)
+            <= Math.max(candidata.base, parede.baseY) + 0.015) return false;
+        const comprimentoHospedeira = candidata.eixo === 'X'
+          ? Math.abs(candidata.fimZ - candidata.inicioZ)
+          : Math.abs(candidata.fimX - candidata.inicioX);
+        const longitudinal = candidata.eixo === 'X' ? z : x;
+        const inicioLongitudinal = candidata.eixo === 'X' ? candidata.inicioZ : candidata.inicioX;
+        const fimLongitudinal = candidata.eixo === 'X' ? candidata.fimZ : candidata.fimX;
+        const sentido = Math.sign(fimLongitudinal - inicioLongitudinal) || 1;
+        const posicao = (longitudinal - inicioLongitudinal) * sentido;
+        if (posicao <= 0.015 || posicao >= comprimentoHospedeira - 0.015) return false;
+        const distanciaTransversal = candidata.eixo === 'X'
+          ? Math.abs(x - candidata.inicioX) : Math.abs(z - candidata.inicioZ);
+        return distanciaTransversal <= (candidata.espessura + parede.espessura) / 2 + 0.015;
+      });
+      if (!hospedeira) continue;
+      const xEncontro = hospedeira.eixo === 'X' ? hospedeira.inicioX : x;
+      const zEncontro = hospedeira.eixo === 'X' ? z : hospedeira.inicioZ;
+      let secao = Math.max(suporte.larguraX, suporte.larguraZ,
+        parede.espessura, hospedeira.espessura,
+        ...hospedeira.faixas.map(faixa => faixa.fim - faixa.inicio));
+      const comprimentoHospedeira = hospedeira.eixo === 'X'
+        ? Math.abs(hospedeira.fimZ - hospedeira.inicioZ)
+        : Math.abs(hospedeira.fimX - hospedeira.inicioX);
+      const coordenadaLongitudinal = hospedeira.eixo === 'X' ? z : x;
+      const coordenadaInicial = hospedeira.eixo === 'X' ? hospedeira.inicioZ : hospedeira.inicioX;
+      const sentidoHospedeira = Math.sign((hospedeira.eixo === 'X'
+        ? hospedeira.fimZ - hospedeira.inicioZ : hospedeira.fimX - hospedeira.inicioX)) || 1;
+      const centroFaixaHospedeira = (coordenadaLongitudinal - coordenadaInicial) * sentidoHospedeira;
+      const inicioHospedeira = centroFaixaHospedeira - secao / 2;
+      const fimHospedeira = centroFaixaHospedeira + secao / 2;
+      const indiceFaixaHospedeira = hospedeira.faixas.findIndex(faixa =>
+        faixa.inicio <= inicioHospedeira + 0.015 && faixa.fim >= fimHospedeira - 0.015);
+      // O pilar global substitui a alvenaria no seu volume. Recortar também a
+      // parede hospedeira evita duas superfícies ocupando o mesmo espaço (z-fighting).
+      // Reaproveita a faixa existente quando possível; caso contrário, registra
+      // uma faixa estrutural compartilhada para a malha da hospedeira.
+      if (indiceFaixaHospedeira >= 0) {
+        hospedeira.compartilhados.add(indiceFaixaHospedeira);
+      } else if (centroFaixaHospedeira > 0.015
+        && centroFaixaHospedeira < comprimentoHospedeira - 0.015) {
+        hospedeira.faixas.push({ inicio: inicioHospedeira, fim: fimHospedeira });
+        hospedeira.compartilhados.add(hospedeira.faixas.length - 1);
+      }
+      const inicioFaixa = lado === 'INICIO' ? -secao / 2 : comprimento - secao / 2;
+      configuracao.faixas[indice] = { inicio: inicioFaixa, fim: inicioFaixa + secao };
+      configuracao.compartilhados.add(indice);
+      const existente = encontros.find(encontro =>
+        Math.hypot(encontro.x - xEncontro, encontro.z - zEncontro) <= 0.015);
+      if (existente) {
+        existente.secao = Math.max(existente.secao, secao);
+        const topoExistente = existente.base + existente.altura;
+        existente.base = Math.min(existente.base, parede.baseY, hospedeira.base);
+        existente.altura = Math.max(topoExistente, parede.baseY + parede.altura,
+          hospedeira.base + hospedeira.altura) - existente.base;
+      } else {
+        const base = Math.min(parede.baseY, hospedeira.base);
+        encontros.push({ x: xEncontro, z: zEncontro, base,
+          altura: Math.max(parede.baseY + parede.altura, hospedeira.base + hospedeira.altura) - base,
+          secao });
+      }
+    }
+  }
   return { faixasPrincipais, indicesPrincipaisCompartilhados, configuracoesAdicionais, encontros };
 }
 

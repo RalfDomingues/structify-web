@@ -37,7 +37,7 @@ export function resolverOrigemParedeNaFace(
   const encaixe = encaixarOrigemParede(valor, gesto.eixo,
     gesto.eixo === 'X' ? gesto.inicioX : gesto.inicioZ, paredes)
     ?? alinharOrigemProjetada(valor, gesto.eixo, paredes);
-  const limitar = (candidato: number) => gesto.sobreParedeOriginal
+  const limitar = (candidato: number) => gesto.sobreParedeOriginal || gesto.reservas.length > 0
     ? posicionarRetanguloForaDasReservas(
       centralizarNoPilarEstreito(candidato, gesto.espessura, gesto.pilares),
       gesto.espessura, gesto.limiteMin, gesto.limiteMax, gesto.reservas)
@@ -49,7 +49,10 @@ export function resolverOrigemParedeNaFace(
     : valor;
   const limitado = limitar(aplicarEncaixe && alvo != null ? alvo : candidatoLivre);
   const alvoAcessivel = alvo != null && Math.abs(limitar(alvo) - alvo) < 0.001;
-  const guia = laje !== null && alvoAcessivel
+  const ajustePorAbertura = gesto.reservas.length > 0 && Math.abs(limitar(valor) - valor) > 0.001;
+  const guia = ajustePorAbertura
+    ? 'Posição ajustada para manter o apoio fora de uma abertura.'
+    : laje !== null && alvoAcessivel
     ? 'Origem alinhada à borda da laje.'
     : encaixe && alvoAcessivel ? `Origem alinhada à parede ${encaixe.alvo}.` : '';
   return { valor: limitado, guia };
