@@ -2,7 +2,6 @@ import { catchError, forkJoin, from, map, of, switchMap, throwError, type Observ
 import type {
   AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
-  PilarCompartilhadoRequest,
   ResultadoPilar,
   SolicitacoesVigasCompartilhadasResponse,
 } from '../../../core/api/analise-geometrica.models';
@@ -17,6 +16,7 @@ import {
   type AnaliseParedeConjunto,
 } from './analise-conjunto';
 import type { RequisicaoParedeConjunto } from './preparar-analise-conjunto';
+import { prepararPedidosPilaresConjunto } from './preparar-pedidos-pilares-conjunto';
 
 export interface ResultadoAnaliseConjunto {
   resultadoLaje: AnaliseGeometricaResponse | null;
@@ -175,40 +175,7 @@ export function analisarConjunto(
         }
         : null;
       const cena = montarConjuntoCena(analisesParaCena, paredesAdicionais, lajeParaCena);
-      const pedidos: Array<{ id: string; request: PilarCompartilhadoRequest }> = cena.elementos
-        .filter(elemento => elemento.tipo === 'PILAR'
-          && elemento.apoioCompartilhado
-          && elemento.geometriaEspacial
-          && elemento.resultadoPilar
-          && elemento.fckPilar
-          && ((elemento.acoesVigasPilar?.length ?? 0) + (elemento.acoesLajePilar?.length ?? 0) > 0))
-        .map(elemento => {
-          const acoes = [
-            ...(elemento.acoesVigasPilar ?? [])
-              .filter(acao => !acao.codigo.startsWith('PESO_PROPRIO_PILAR'))
-              .map(acao => ({
-                codigo: acao.codigo,
-                descricao: acao.descricao,
-                valorCaracteristico: acao.valorCaracteristico,
-                natureza: acao.natureza,
-              })),
-            ...(elemento.acoesLajePilar ?? []).map(acao => ({
-              codigo: acao.codigo,
-              descricao: acao.descricao,
-              valorCaracteristico: acao.valorCaracteristico,
-              natureza: acao.natureza,
-            })),
-          ];
-          return {
-            id: elemento.id,
-            request: {
-              alturaLivre: elemento.geometriaEspacial!.altura,
-              fck: elemento.fckPilar!,
-              posicao: 'CANTO',
-              acoes,
-            } satisfies PilarCompartilhadoRequest,
-          };
-        });
+      const pedidos = prepararPedidosPilaresConjunto(cena);
 
       if (!pedidos.length) return of({ ...dados, resultadosPilares: new Map<string, ResultadoPilar>() });
       return forkJoin(pedidos.map(pedido => api.calcularPilarCompartilhado(pedido.request).pipe(

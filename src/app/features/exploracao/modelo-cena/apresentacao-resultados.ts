@@ -42,22 +42,41 @@ export function completarGruposResultados(elementos: ElementoCena[]): void {
         const rotulos = verificacoes.map(resultado => resultado.rotulo.toLocaleLowerCase('pt-BR'));
         const resultadoCombinado = elemento.tipo !== 'APOIO'
           && rotulos.some(rotulo => rotulo.includes('carga e limite resistente'));
+        const vigaSuperiorComEsforcos = elemento.id.startsWith('viga-topo-')
+          && elemento.resultados.some(resultado => resultado.rotulo === 'Esforços característicos preliminares por vão');
         if (!resultadoCombinado && !rotulos.some(rotulo => rotulo.startsWith('carga solicitante'))) {
           elemento.resultados.push(resultadoIndisponivel(elemento, 'Carga solicitante', grupo.natureza,
-            'A análise disponível não calcula uma solicitação compatível para comparação neste elemento.'));
+            vigaSuperiorComEsforcos
+              ? 'A API informa reações, momentos e cortantes característicos por vão. Ainda não há uma solicitação de cálculo compatível com um limite resistente desta viga.'
+              : 'A análise disponível não calcula uma solicitação compatível para comparação neste elemento.'));
         }
         if (!resultadoCombinado && !rotulos.some(rotulo => rotulo.startsWith('limite resistente'))) {
           elemento.resultados.push(resultadoIndisponivel(elemento, 'Limite resistente', grupo.natureza,
-            'Não há regra aplicável que produza um limite resistente comparável para este elemento.'));
+            vigaSuperiorComEsforcos
+              ? 'O cálculo dos tramos da viga superior retorna esforços, mas não calcula sua capacidade resistente, ligações ou continuidade.'
+              : 'Não há regra aplicável que produza um limite resistente comparável para este elemento.'));
+        }
+        continue;
+      }
+      if (grupo.id === 'GEOMETRIA') {
+        if (!elemento.resultados.some(resultado => resultado.grupo === 'GEOMETRIA'
+          && resultado.rotulo.startsWith('Dimensões'))) {
+          elemento.resultados.push(resultadoIndisponivel(elemento, 'Dimensões', grupo.natureza,
+            'A análise disponível não fornece dimensões desta peça; uma posição ou área isolada não define suas dimensões.'));
         }
         continue;
       }
       if (elemento.resultados.some(resultado => resultado.grupo === grupo.id)) continue;
+      if (grupo.id === 'QUANTITATIVOS' && elemento.tipo === 'ABERTURA') {
+        const motivo = 'A abertura é um vazio na parede; seu volume não representa consumo de material. As peças de verga e contraverga têm quantitativos próprios.';
+        elemento.resultados.push(criarResultadoCena('Quantidade de materiais', 'Não se aplica',
+          'QUANTITATIVO', 'NAO_SE_APLICA', elemento.rotulo, motivo,
+          'Geometria da abertura informada no projeto.', motivo));
+        continue;
+      }
       const motivo = grupo.id === 'ACOES_SOLICITACOES'
         ? 'A análise disponível não calcula uma ação solicitante para este elemento.'
-        : grupo.id === 'GEOMETRIA'
-          ? 'A análise disponível não fornece dimensões ou geometria para este elemento.'
-          : 'A análise disponível não fornece quantitativo para este elemento.';
+        : 'A análise disponível não fornece quantidade de materiais para este elemento.';
       elemento.resultados.push(resultadoIndisponivel(elemento, `${grupo.rotulo} indisponíveis`,
         grupo.natureza, motivo));
     }

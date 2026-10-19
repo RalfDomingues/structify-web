@@ -1,6 +1,7 @@
 import type { EstadoAvaliacao } from '../../../core/api/analise-geometrica.models';
 import type { CenaAnalise } from '../../exploracao/modelo-cena/modelo-cena';
 import type { AnaliseParedeConjunto } from '../modelos-analise';
+import { detectarConflitosPilaresAberturasConjunto } from './conflitos-pilares-aberturas-conjunto';
 
 export interface SecaoAvaliacaoConjunto {
   id: number | null;
@@ -71,6 +72,12 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
       impedimentos, ressalvas,
       criteriosAtendidos: avaliacao?.criteriosAtendidos ?? [] };
   });
+  for (const conflito of detectarConflitosPilaresAberturasConjunto(cena)) {
+    const secao = secoes.find(item => (item.id === null ? 'principal' : String(item.id)) === conflito.paredeId);
+    if (!secao) continue;
+    secao.impedimentos.push({ texto: conflito.texto, elementoId: conflito.aberturaId });
+    secao.estado = 'CONFIGURACAO_INADEQUADA';
+  }
   const laje = cena?.elementos.find(elemento => elemento.id === 'laje-compartilhada');
   const limiteLaje = laje?.resultados.find(resultado => resultado.rotulo === 'Limite resistente'
     && resultado.estadoVerificacao === 'NAO_ATENDIDO');

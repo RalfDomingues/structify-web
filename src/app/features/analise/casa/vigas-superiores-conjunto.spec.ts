@@ -5,8 +5,53 @@ import { prepararVigasSuperioresConjunto } from './vigas-superiores-conjunto';
 import type { MalhaApoiosLaje } from './apoios-laje-casa';
 import { detectarMalhaApoiosLaje } from './apoios-laje-casa';
 import { criarParedesCasaDemonstracao } from '../formulario-analise/cenarios-formulario';
+import { versaoProjetoSalvoV21 } from './versao-projeto-salvo-v21';
 
 describe('preparação de perfis das vigas superiores', () => {
+  it('usa os apoios efetivos da parede 2 do snapshot v21 e não cria viga na parede 6 sem pilares', () => {
+    const paredes = versaoProjetoSalvoV21.snapshot.paredesAdicionais as unknown as ParedeAdicionalProjeto[];
+    const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, .09)!;
+    expect(malha.apoiosIntermediariosPorParede.get(2)).toEqual([4]);
+    // Variação do v21: encontro em x=6 planejado, mas omitido após rejeição da API.
+    malha.apoiosIntermediariosPorParede.set(2, [2, 4]);
+    const resultado = { distribuicaoEstrutural: { paineis: [{ comprimento: 8,
+      resultadoViga: { parcelasCarga: [
+        { codigo: 'LAJE_PERMANENTE_ADICIONAL', natureza: 'PERMANENTE', valor: 1.5 },
+        { codigo: 'LAJE_SOBRECARGA', natureza: 'VARIAVEL', valor: 2.25 },
+      ] } }] } } as unknown as AnaliseGeometricaResponse;
+    const resultadoParede2 = { distribuicaoEstrutural: { pilares: [
+      { posicaoLongitudinal: .095, classificacao: 'EXTREMIDADE' },
+      { posicaoLongitudinal: 4, classificacao: 'INTERMEDIARIO' },
+      { posicaoLongitudinal: 7.905, classificacao: 'EXTREMIDADE' },
+    ] } } as unknown as AnaliseGeometricaResponse;
+    const analises = [{ id: null, resultado }, ...paredes.map(parede => ({ id: parede.id,
+      resultado: parede.id === 2 ? resultadoParede2 : resultado }))] as unknown as AnaliseParedeConjunto[];
+
+    const preparacao = prepararVigasSuperioresConjunto(analises, paredes, {
+      comprimento: 8, profundidade: 6, malhaApoios: malha, resultado,
+    });
+    const vigaParede2 = preparacao?.vigas.find(viga => viga.idParedeApoio === 2);
+
+    expect(preparacao?.vigas).toHaveLength(6);
+    expect(vigaParede2?.vaos.map(vao => [vao.inicio, vao.fim])).toEqual([[0, 4], [4, 8]]);
+    expect(preparacao?.request?.tramos.filter(tramo =>
+      tramo.identificador.startsWith(`${vigaParede2?.identificador}:`))).toHaveLength(2);
+  });
+
+  it('converte o apoio local de uma parede invertida para a posição global da viga', () => {
+    const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
+    const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, .09)!;
+    const resultado = { distribuicaoEstrutural: { pilares: [{
+      posicaoLongitudinal: 2, classificacao: 'INTERMEDIARIO',
+    }] } } as unknown as AnaliseGeometricaResponse;
+    const analises = [{ id: 2, resultado }] as unknown as AnaliseParedeConjunto[];
+
+    const preparacao = prepararVigasSuperioresConjunto(analises, paredes, {
+      comprimento: 8, profundidade: 6, malhaApoios: malha, resultado,
+    });
+    expect(preparacao?.vigas.find(viga => viga.idParedeApoio === 2)?.vaos
+      .map(vao => [vao.inicio, vao.fim])).toEqual([[0, 6], [6, 8]]);
+  });
   it('monta os perfis G/Q por vão e conserva a área tributária do contorno', () => {
     const malha: MalhaApoiosLaje = {
       tipo: 'PERIMETRO', largura: 8, profundidade: 6,
@@ -101,6 +146,7 @@ describe('preparação de perfis das vigas superiores', () => {
 
     expect(preparacao?.vigas).toHaveLength(7);
     expect(vigaParede6).toMatchObject({ x: 6, z: -6, comprimento: 3, largura: .3, areaAtribuida: 4 });
+    expect(vigaParede6?.vaos.map(vao => [vao.inicio, vao.fim])).toEqual([[0, 3]]);
     expect(vigaParede6?.vaos.reduce((total, vao) => total + vao.area, 0)).toBeCloseTo(4);
     expect(preparacao?.vigas.reduce((total, viga) => total
       + viga.vaos.reduce((soma, vao) => soma + vao.area, 0), 0)).toBeCloseTo(48);

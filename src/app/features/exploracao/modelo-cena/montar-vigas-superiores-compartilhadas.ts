@@ -53,9 +53,9 @@ export function adicionarVigasSuperioresCompartilhadas(
       const paredeConjuntoId = vigaPreparada.idParedeApoio === null ? 'principal'
         : vigaPreparada.idParedeApoio === undefined ? undefined : String(vigaPreparada.idParedeApoio);
       const volumeViga = linha.comprimento * larguraViga * alturaViga;
-      elementos.push({ id, tipo: 'VIGA', rotulo: `Viga superior da laje · ${linha.nome}`,
+      elementos.push({ id, tipo: 'VIGA', rotulo: `Viga superior da laje · linha visual contínua · ${linha.nome}`,
         ...(paredeConjuntoId ? { paredeConjuntoId } : {}),
-        posicao: { x: 8, y: 9 + indice * 4, largura: 84, altura: 3 },
+        posicao: { x: 8, y: 9, largura: 84, altura: 3 },
         geometriaEspacial: linha.eixo === 'Z'
           ? { x: linha.x, y: basePiso - alturaViga, z: linha.z - larguraViga / 2,
             comprimento: linha.comprimento, altura: alturaViga,

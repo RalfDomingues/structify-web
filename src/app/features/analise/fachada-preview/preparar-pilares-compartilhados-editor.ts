@@ -3,6 +3,7 @@ import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.ser
 import { comprimentoParedeAdicional, contextoAberturasParedeAdicional } from '../casa/geometria-parede-adicional';
 import { pilarNoPlano, pilaresCoincidentes, type PilarNoPlano } from '../../exploracao/modelo-cena/pilares-compartilhados';
 import { secaoPilarNaPlanta } from '../../exploracao/modelo-cena/recortes-laje';
+import { pilarCobreVisualmenteEditor } from './geometria-pilares-adicionais-editor';
 
 export interface FaixaPilarEditor { inicio: number; fim: number; }
 export interface EncontroPilarEditor {
@@ -168,7 +169,11 @@ export function prepararPilaresCompartilhadosEditor(
         if (posicao <= 0.015 || posicao >= comprimentoHospedeira - 0.015) return false;
         const distanciaTransversal = candidata.eixo === 'X'
           ? Math.abs(x - candidata.inicioX) : Math.abs(z - candidata.inicioZ);
-        return distanciaTransversal <= (candidata.espessura + parede.espessura) / 2 + 0.015;
+        if (distanciaTransversal > (candidata.espessura + parede.espessura) / 2 + 0.015) return false;
+        // A coincidência parcial não substitui o volume do apoio transversal.
+        return !pilaresInternos.some(pilar => pilar.id === candidata.id
+          && pilaresCoincidentes(pilar.plano, suporte)
+          && !pilarCobreVisualmenteEditor(pilar.plano, suporte));
       });
       if (!hospedeira) continue;
       const xEncontro = hospedeira.eixo === 'X' ? hospedeira.inicioX : x;

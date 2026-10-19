@@ -84,15 +84,26 @@ function larguraTributariaNaPosicao(posicao: number, faixa: FaixaTributaria): nu
 }
 
 function areasTributariasPorVao(laje: LajeParaVigasConjunto, linha: LinhaApoio,
-  idParede: number | null | undefined, analise: AnaliseParedeConjunto | undefined): VaoVigaSuperiorPreparado[] {
+  idParede: number | null | undefined, analise: AnaliseParedeConjunto | undefined,
+  parede: ParedeAdicionalProjeto | undefined): VaoVigaSuperiorPreparado[] {
   const malha = laje.malhaApoios;
   if (!malha) return [];
   const apoiosDeclarados = idParede === undefined ? []
     : malha.apoiosIntermediariosPorParede.get(idParede) ?? [];
-  const apoiosDistribuidos = analise?.resultado.distribuicaoEstrutural?.pilares
-    ?.map(pilar => pilar.posicaoLongitudinal)
-    .filter(posicao => posicao > 0.001 && posicao < linha.comprimento - 0.001) ?? [];
-  const limites = [0, ...new Set((apoiosDeclarados.length ? apoiosDeclarados : apoiosDistribuidos)
+  const apoiosDistribuidos = analise?.resultado.distribuicaoEstrutural?.pilares;
+  // A resposta efetiva prevalece sobre a malha: um apoio planejado pode ter sido
+  // omitido pela API por coincidir com uma abertura. As extremidades não criam vãos.
+  const apoiosLocais = apoiosDistribuidos
+    ? apoiosDistribuidos.filter(pilar => pilar.classificacao === 'INTERMEDIARIO')
+      .map(pilar => pilar.posicaoLongitudinal)
+    : apoiosDeclarados;
+  const inicioParede = linha.eixo === 'Z' ? parede?.inicioX : parede?.inicioZ;
+  const fimParede = linha.eixo === 'Z' ? parede?.fimX : parede?.fimZ;
+  const inicioLinha = linha.eixo === 'Z' ? linha.x : linha.z;
+  const apoiosNaLinha = inicioParede === undefined || fimParede === undefined
+    ? apoiosLocais : apoiosLocais.map(posicao => inicioParede
+      + Math.sign(fimParede - inicioParede) * posicao - inicioLinha);
+  const limites = [0, ...new Set(apoiosNaLinha
     .filter(posicao => posicao > 0.001 && posicao < linha.comprimento - 0.001)
     .map(posicao => Math.round(posicao * 1e6) / 1e6)), linha.comprimento].sort((a, b) => a - b);
   const vaos = limites.slice(1).map((fim, indice) => ({
@@ -201,7 +212,8 @@ export function prepararVigasSuperioresConjunto(
     const idParedeApoio = linha.idParedeApoio !== undefined
       ? linha.idParedeApoio : idDaParedeDaLinha(linha, paredes);
     const analiseApoio = analises.find(analise => analise.id === idParedeApoio);
-    const areasVao = areasTributariasPorVao(laje, linha, idParedeApoio, analiseApoio);
+    const areasVao = areasTributariasPorVao(laje, linha, idParedeApoio, analiseApoio,
+      paredes.find(parede => parede.id === idParedeApoio));
     const largura = linha.largura ?? (indice >= 4 ? 0.6 : 0.35);
     const altura = 0.4;
     const faixas = faixasTributariasDaLinha(laje, linha);

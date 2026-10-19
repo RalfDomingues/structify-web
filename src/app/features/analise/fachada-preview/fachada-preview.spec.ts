@@ -198,8 +198,11 @@ describe('FachadaPreviewComponent', () => {
       editor.modelo(), [dados], 1);
     const pilares = malha.children.filter((filho: THREE.Object3D) =>
       filho.userData['acao']?.tipo === 'PILAR') as THREE.Mesh[];
-    expect(pilares).toHaveLength(2);
+    expect(pilares).toHaveLength(1);
     expect(pilares.every(pilar => (pilar.geometry as THREE.BoxGeometry).parameters.height === 3)).toBe(true);
+    expect(editor.estadoCena.encontrosPilares).toEqual(expect.arrayContaining([
+      expect.objectContaining({ x: 2, z: 0, base: 0, altura: 3 }),
+    ]));
   });
 
   it('redimensiona a parede secundária ao arrastar a alça e envia as novas medidas', async () => {

@@ -3,6 +3,62 @@ import { CenaAnalise } from '../modelo-cena/modelo-cena';
 import { CaminhoCargasComponent } from './caminho-cargas';
 
 describe('CaminhoCargasComponent', () => {
+  it('mostra os quatro campos ao selecionar cada tipo de elemento nas vistas 2D e 3D', async () => {
+    const fixture = TestBed.createComponent(CaminhoCargasComponent);
+    const tipos = ['PAREDE', 'ABERTURA', 'VERGA', 'CONTRAVERGA', 'LAJE', 'VIGA', 'APOIO', 'PILAR'] as const;
+    const modelo = criarCena().elementos[1].resultados[0];
+    const cena: CenaAnalise = {
+      elementos: tipos.map((tipo, indice) => ({
+        id: `elemento-${indice}`, tipo, rotulo: `Elemento ${indice}`,
+        posicao: { x: 5 + indice * 10, y: 15, largura: 8, altura: 40 },
+        geometriaEspacial: { x: indice, y: 0, z: 0, comprimento: .8,
+          altura: 2, profundidade: .2, esquematica: false },
+        resultados: [
+          { ...modelo, rotulo: 'Carga solicitante', valor: '10 kN', grupo: 'VERIFICACAO' as const },
+          { ...modelo, rotulo: 'Limite resistente', valor: '20 kN', grupo: 'VERIFICACAO' as const },
+          { ...modelo, rotulo: 'Dimensões da peça', valor: 'Comprimento 80 cm',
+            grupo: 'GEOMETRIA' as const, natureza: 'GEOMETRIA' as const },
+          { ...modelo, rotulo: 'Quantidade de materiais', valor: '1 un',
+            grupo: 'QUANTITATIVOS' as const, natureza: 'QUANTITATIVO' as const },
+        ],
+      })),
+      vinculos: [], parcelasCarga: [], elementoInicialSelecionadoId: 'elemento-0',
+    };
+    fixture.componentRef.setInput('cena', cena);
+    fixture.componentRef.setInput('configuracao', configuracaoDemo());
+    fixture.detectChanges();
+    const raiz = fixture.nativeElement as HTMLElement;
+    const conferirPainel = (indice: number) => {
+      const painel = raiz.querySelector('.painel-rastreabilidade')!;
+      expect(painel.querySelector('h4')?.textContent).toBe(`Elemento ${indice}`);
+      const grupos = [...painel.querySelectorAll<HTMLElement>('.grupo-resultados')];
+      expect(grupos).toHaveLength(3);
+      expect(grupos.flatMap(grupo => [...grupo.querySelectorAll('article')]
+        .map(artigo => [artigo.querySelector('strong')?.textContent?.trim(),
+          artigo.querySelector('.valor')?.textContent?.trim()])))
+        .toEqual(expect.arrayContaining([
+          ['Carga solicitante', '10 kN'], ['Limite resistente', '20 kN'],
+          ['Dimensões da peça', 'Comprimento 80 cm'], ['Quantidade de materiais', '1 un'],
+        ]));
+    };
+    for (const indice of tipos.keys()) {
+      raiz.querySelector<HTMLButtonElement>(`[data-id="elemento-${indice}"]`)!.click();
+      fixture.detectChanges();
+      conferirPainel(indice);
+    }
+    raiz.querySelector<HTMLButtonElement>('.seletor-vista button:nth-child(2)')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const botoes3D = raiz.querySelectorAll<HTMLButtonElement>('.lista-elementos-3d button');
+    expect(botoes3D).toHaveLength(tipos.length);
+    for (const indice of tipos.keys()) {
+      botoes3D[indice].click();
+      fixture.detectChanges();
+      conferirPainel(indice);
+    }
+  });
+
   it('restaura a vista 2D do conjunto com navegação por parede e mantém a vista 3D global', async () => {
     const fixture = TestBed.createComponent(CaminhoCargasComponent);
     const cena = criarCena();
@@ -11,7 +67,7 @@ describe('CaminhoCargasComponent', () => {
       { ...cena.elementos[0], id: 'principal:parede', rotulo: 'Parede principal · Painel 1',
         paredeConjuntoId: 'principal', geometriaEspacial: { x: 0, y: 0, z: -.045,
           comprimento: 8, altura: 2.8, profundidade: .09, esquematica: false } },
-      { ...cena.elementos[1], id: '1:viga', rotulo: 'Parede 1 · Viga 1', paredeConjuntoId: '1' },
+      { ...cena.elementos[1], id: '1:viga-1', rotulo: 'Parede 1 · Viga inferior · trecho 1', paredeConjuntoId: '1' },
       { ...cena.elementos[0], id: '1:parede', rotulo: 'Parede 1 · Painel 1',
         paredeConjuntoId: '1', geometriaEspacial: { x: 0, y: 0, z: -.045,
           comprimento: 6, altura: 2.8, profundidade: .09, esquematica: false } },
@@ -37,6 +93,9 @@ describe('CaminhoCargasComponent', () => {
     expect(raiz.querySelector('[data-id="1:parede"]')).toBeTruthy();
     expect(raiz.querySelector('[data-id="principal:parede"]')).toBeNull();
     expect(raiz.querySelector('[data-id="viga-topo-1"]')).toBeTruthy();
+    expect(raiz.querySelector('[data-id="viga-topo-1"]')?.getAttribute('data-viga')).toBe('superior');
+    expect(raiz.querySelector('[data-id="1:viga-1"]')?.getAttribute('data-viga')).toBe('inferior');
+    expect(raiz.textContent).toContain('tramos independentes');
     expect(raiz.querySelector('.painel-rastreabilidade h4')?.textContent).toContain('Parede 1');
     raiz.querySelector<HTMLButtonElement>('.seletor-vista button:nth-child(2)')!.click();
     fixture.detectChanges();

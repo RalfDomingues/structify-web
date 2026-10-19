@@ -3,6 +3,48 @@ import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjun
 import type { CenaAnalise } from '../../exploracao/modelo-cena/modelo-cena';
 
 describe('avaliação global localizada', () => {
+  it('marca o vão da parede invertida quando o pilar transversal termina junto à sua face', () => {
+    const analises = [null, 2, 6].map(id => ({ id, rotulo: id === null ? 'Principal' : `Parede ${id}`,
+      resultado: { avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE',
+        impedimentos: [], ressalvas: [], criteriosAtendidos: [] } } })) as unknown as AnaliseParedeConjunto[];
+    const abertura = { id: '2:janela-1', tipo: 'ABERTURA', rotulo: 'Parede 2 · Janela 1',
+      paredeConjuntoId: '2', transformacaoConjunto: { x: 8, z: -6, rotacaoY: Math.PI },
+      geometriaEspacial: { x: 1.2, y: .8, z: -.045, comprimento: 1.2,
+        altura: 1.2, profundidade: .09, esquematica: false }, resultados: [] };
+    const pilar = { id: '6:pilar-1', tipo: 'PILAR', rotulo: 'Parede 6 · Pilar 1',
+      paredeConjuntoId: '6', transformacaoConjunto: { x: 6, z: -3, rotacaoY: Math.PI / 2 },
+      geometriaEspacial: { x: 2.70, y: 0, z: -.125, comprimento: .25,
+        altura: 2.8, profundidade: .25, esquematica: false }, resultados: [] };
+    const cena = { modeloConjunto: true, elementos: [{ id: '2:parede', tipo: 'PAREDE', resultados: [] }],
+      elementosVista2D: [abertura, pilar] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+
+    expect(avaliacao.estado).toBe('CONFIGURACAO_INADEQUADA');
+    expect(avaliacao.secoes[1].impedimentos).toHaveLength(1);
+    expect(avaliacao.secoes[1].impedimentos[0]).toMatchObject({ elementoId: '2:janela-1' });
+    expect(avaliacao.secoes[1].impedimentos[0].texto).toContain('6:pilar-1');
+    expect(avaliacao.secoes[1].impedimentos[0].texto).toContain('x=6');
+    expect(avaliacao.secoes[0].impedimentos).toEqual([]);
+    expect(avaliacao.secoes[2].impedimentos).toEqual([]);
+  });
+
+  it('não indica conflito com pilar distante ou fora da altura da abertura', () => {
+    const analises = [{ id: null, rotulo: 'Principal', resultado: { avaliacaoConfiguracao: {
+      estado: 'CONFIGURACAO_COERENTE', impedimentos: [], ressalvas: [], criteriosAtendidos: [] } } }] as unknown as AnaliseParedeConjunto[];
+    const abertura = { id: 'principal:janela-1', tipo: 'ABERTURA', rotulo: 'Janela 1',
+      paredeConjuntoId: 'principal', geometriaEspacial: { x: 1, y: 1, z: -.045,
+        comprimento: 1, altura: 1, profundidade: .09, esquematica: false } };
+    const pilarLateral = { id: '6:pilar-1', tipo: 'PILAR', rotulo: 'Pilar lateral',
+      paredeConjuntoId: '6', geometriaEspacial: { x: 1.4, y: 0, z: .25,
+        comprimento: .2, altura: 2.8, profundidade: .2, esquematica: false } };
+    const pilarBaixo = { ...pilarLateral, id: '6:pilar-2', geometriaEspacial: {
+      ...pilarLateral.geometriaEspacial, y: 0, z: -.1, altura: .8 } };
+    const cena = { modeloConjunto: true, elementos: [],
+      elementosVista2D: [abertura, pilarLateral, pilarBaixo] } as unknown as CenaAnalise;
+
+    expect(avaliarConjunto(analises, cena).secoes[0].impedimentos).toEqual([]);
+  });
   it('identifica excesso no critério resistente sem confundir com impedimento geométrico', () => {
     const falhaResistente = 'Viga do painel 1 não atende: solicitação 79,57 kN > limite resistente 45,68 kN.';
 

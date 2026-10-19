@@ -5,8 +5,45 @@ import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 import { montarConjuntoCena, recomporResultadosLajeCompartilhada } from './montar-conjunto-cena';
 import { pilarNoPlano } from './pilares-compartilhados';
 import type { MalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
+import { detectarMalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
+import { criarParedesCasaDemonstracao } from '../../analise/formulario-analise/cenarios-formulario';
+import { auditarCamposCena } from './auditar-campos-cena';
 
 describe('cena de análise do conjunto', () => {
+  it('alinha a viga superior às paredes horizontal invertida e transversal na casa composta', () => {
+    const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
+    const malhaApoios = detectarMalhaApoiosLaje(8, 6, paredes, false, .09)!;
+    const resultado = { areaLiquida: 20, memoriaCalculoAberturas: '',
+      estimativaMaterial: { quantidade: 0, unidade: 'un', aplicavel: false,
+        memoriaCalculo: '', componentes: [] }, resultadosRegrasTecnicas: [] } as unknown as AnaliseGeometricaResponse;
+    const configuracao = { comprimento: 8, altura: 2.8, espessura: .09,
+      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [] };
+    const analises = [{ id: null, rotulo: 'Parede principal', configuracao, resultado },
+      ...paredes.map(parede => ({ id: parede.id, rotulo: `Parede ${parede.id}`,
+        configuracao: { ...configuracao, comprimento: parede.eixo === 'X'
+          ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX) },
+        resultado }))] as unknown as AnaliseParedeConjunto[];
+
+    const cena = montarConjuntoCena(analises, paredes, { comprimento: 8, profundidade: 6,
+      espessura: .15, altura: 2.8, espessuraParede: .09, madeira: false,
+      malhaApoios, resultado });
+    expect(auditarCamposCena(cena)).toEqual([]);
+    const vigaParede2 = cena.elementos.find(elemento => elemento.tipo === 'VIGA'
+      && elemento.paredeConjuntoId === '2' && elemento.id.startsWith('viga-topo-'))!;
+    const vigaParede6 = cena.elementos.find(elemento => elemento.tipo === 'VIGA'
+      && elemento.paredeConjuntoId === '6' && elemento.id.startsWith('viga-topo-'))!;
+
+    expect(vigaParede2.geometriaEspacial).toMatchObject({ x: 0, comprimento: 8 });
+    expect(vigaParede2.geometriaEspacial!.z + vigaParede2.geometriaEspacial!.profundidade / 2)
+      .toBeCloseTo(-6);
+    expect(vigaParede6.geometriaEspacial).toMatchObject({ z: -6, profundidade: 3 });
+    expect(vigaParede6.geometriaEspacial!.x + vigaParede6.geometriaEspacial!.comprimento / 2)
+      .toBeCloseTo(6);
+    expect([vigaParede2, vigaParede6].map(viga => viga.posicao.y)).toEqual([9, 9]);
+    expect(cena.elementosVista2D?.filter(elemento => elemento.id === vigaParede2.id
+      || elemento.id === vigaParede6.id)).toHaveLength(2);
+  });
+
   it('posiciona no encontro global o apoio local devolvido pela análise de parede invertida', () => {
     const resultadoPilar = {
       alturaLivre: 2.8, menorDimensao: 0.19, maiorDimensao: 0.19, areaAdotada: 0.0361,
@@ -151,6 +188,7 @@ describe('cena de análise do conjunto', () => {
       espessuraParede: 0.09,
       madeira: false,
     });
+    expect(auditarCamposCena(cena)).toEqual([]);
     expect(cena.modeloConjunto).toBe(true);
     expect(cena.elementos.filter((elemento) => elemento.tipo === 'LAJE')).toHaveLength(1);
     expect(
@@ -261,7 +299,9 @@ describe('cena de análise do conjunto', () => {
     );
     const viga = cena.elementos.find((elemento) => elemento.id === 'viga-topo-1')!;
 
-    expect(viga.rotulo).toBe('Viga superior da laje · frente');
+    expect(viga.rotulo).toBe('Viga superior da laje · linha visual contínua · frente');
+    expect(cena.elementos.filter(elemento => elemento.id.startsWith('viga-topo-'))
+      .every(elemento => elemento.posicao.y === 9)).toBe(true);
     expect(viga.paredeConjuntoId).toBe('principal');
     expect(cena.elementosVista2D?.find((elemento) => elemento.id === viga.id)?.paredeConjuntoId)
       .toBe('principal');
@@ -351,6 +391,8 @@ describe('cena de análise do conjunto', () => {
       },
     );
     const laje = cena.elementos.find((elemento) => elemento.id === 'laje-compartilhada');
+    expect(cena.elementos.find(elemento => elemento.id === 'principal:viga-1')?.rotulo)
+      .toBe('Parede principal · Viga inferior · trecho 1');
 
     expect(laje?.resultados).toEqual(
       expect.arrayContaining([

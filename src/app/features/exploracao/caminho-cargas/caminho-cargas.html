@@ -15,14 +15,14 @@
           (click)="selecionarParede(parede.id)">{{ parede.rotulo }}</button>
       }
     </nav>
-    <p class="texto-apoio">A altura desenhada de cada viga acompanha o vão calculado para seu painel. Selecione a viga para conferir o vão e a seção.</p>
+    <p class="texto-apoio">Na vista 2D, a viga inferior aparece por trechos entre apoios; a viga superior ocupa uma linha visual contínua. Os esforços da viga superior são calculados por tramos independentes, sem verificar continuidade estrutural. Selecione uma peça para conferir seus dados.</p>
   }
   <div class="conteudo-explorador">
     @if (vistaEfetiva() === '2D') {
     <div class="projecao" role="group" aria-label="Projeção esquemática 2D do caminho de cargas">
       @for (elemento of elementos2D(); track elemento.id) {
         <button type="button" class="elemento" [class.selecionado]="elementoSelecionado()?.id === elemento.id"
-          [attr.data-tipo]="elemento.tipo" [attr.data-id]="elemento.id" [attr.data-material]="classeMaterial(elemento.materialConjunto ?? configuracao().material)" [attr.aria-label]="elemento.rotulo" [style.left.%]="elemento.posicao.x" [style.top.%]="elemento.posicao.y"
+          [attr.data-tipo]="elemento.tipo" [attr.data-id]="elemento.id" [attr.data-viga]="elemento.id.startsWith('viga-topo-') ? 'superior' : elemento.tipo === 'VIGA' && elemento.id.includes(':viga-') ? 'inferior' : null" [attr.data-material]="classeMaterial(elemento.materialConjunto ?? configuracao().material)" [attr.aria-label]="elemento.rotulo" [style.left.%]="elemento.posicao.x" [style.top.%]="elemento.posicao.y"
           [style.width.%]="elemento.posicao.largura" [style.height.%]="elemento.posicao.altura"
           (click)="selecionar(elemento.id)" [attr.aria-pressed]="elementoSelecionado()?.id === elemento.id">
           <span class="rotulo-elemento" [class.rotulo-externo]="elemento.posicaoRotulo?.externo"

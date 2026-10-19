@@ -29,7 +29,7 @@
       @if (analisesConjunto().length > 0) {
         <section class="resumo-conjunto" aria-labelledby="titulo-conjunto">
           <p class="rotulo">Modelo 3D</p><h3 id="titulo-conjunto">Resultados de {{ analisesConjunto().length }} paredes</h3>
-          <p class="texto-apoio">As áreas somam as análises de cada parede. As cargas do piso são atribuídas aos apoios identificados, e as ações de vigas que chegam ao mesmo pilar nos lados conectados são somadas uma vez por parcela. A seção desse pilar compartilhado ainda não foi recalculada com a soma.</p>
+          <p class="texto-apoio">As áreas somam as análises de cada parede. As cargas do piso são atribuídas aos apoios identificados. Quando a API retorna o cálculo do pilar compartilhado, sua seção preliminar usa as ações reunidas e conta seu peso próprio uma vez. Ligações e estabilidade global não são verificadas.</p>
           @if (lajeCompartilhada()?.malhaApoios; as malha) {
             @if (malha.tipo === 'GRADE_INTERNA') {
               <p class="texto-apoio">Contorno fechado com duas linhas internas de apoio: a laje é dividida em quatro panos. Os apoios nos encontros ficam nas paredes.</p>

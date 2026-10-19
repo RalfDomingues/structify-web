@@ -2,6 +2,7 @@ import { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 import { criarResultadosParede } from './resultados-parede';
 import { alocarMaterialPaineis } from './alocar-material-paineis';
+import { auditarCamposCena } from './auditar-campos-cena';
 
 describe('adaptarAnaliseParaCena', () => {
 	it('adiciona geometria espacial da parede, do vazio, da viga, do pilar e da faixa de laje sem alterar resultados', () => {
@@ -13,6 +14,7 @@ describe('adaptarAnaliseParaCena', () => {
 				{ tipo: 'PORTA', largura: .9, altura: 2.1, quantidade: 1, centroHorizontal: 4.7 },
 				{ tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1, centroHorizontal: 2, distanciaPiso: .9 },
 			] }, analise);
+		expect(auditarCamposCena(cena)).toEqual([]);
 		const geometria = (id: string) => cena.elementos.find((elemento) => elemento.id === id)?.geometriaEspacial;
 
 		expect(geometria('parede')).toEqual({ x: 0, y: 0, z: -.045, comprimento: 8, altura: 2.8, profundidade: .09, esquematica: false });
@@ -254,6 +256,7 @@ describe('adaptarAnaliseParaCena', () => {
 		const cena = adaptarAnaliseParaCena({ comprimento: 4, altura: 3, espessura: .1,
 			material: 'Casa de Araucária', portas: 1, janelas: 0,
 			aberturas: [{ tipo: 'PORTA', largura: .8, altura: 2.1, quantidade: 1, centroHorizontal: 2, distanciaPiso: 0 }] }, analise);
+		expect(auditarCamposCena(cena)).toEqual([]);
 		const ids = new Set(cena.elementos.map((elemento) => elemento.id));
 		expect(['painel-1', 'baldrame-1', 'frechal-1', 'pilar-1', 'pilar-2',
 			'piso-superior', 'barrote-1'].every((id) => ids.has(id))).toBe(true);
@@ -706,6 +709,24 @@ describe('adaptarAnaliseParaCena', () => {
 			.toEqual(expect.arrayContaining([expect.objectContaining({ rotulo: 'Carga e limite resistente',
 				valor: 'Não se aplica', estadoVerificacao: 'NAO_SE_APLICA' })]));
 	});
+
+  it('posiciona trechos de viga inferior pelos vãos reais de painéis desiguais', () => {
+    const analise = criarAnaliseCompleta();
+    const viga = analise.distribuicaoEstrutural!.paineis[0].resultadoViga!;
+    analise.distribuicaoEstrutural!.quantidadePaineis = 2;
+    analise.distribuicaoEstrutural!.paineis = [
+      { indice: 1, inicio: 0, fim: 2, comprimento: 2, resultadoViga: { ...viga, vao: 2 } },
+      { indice: 2, inicio: 2, fim: 8, comprimento: 6, resultadoViga: { ...viga, vao: 6 } },
+    ];
+
+    const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 2.8, espessura: .09,
+      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [] }, analise);
+    const trechos = cena.elementos.filter(elemento => elemento.tipo === 'VIGA');
+
+    expect(trechos.map(trecho => trecho.posicao.x)).toEqual([8, 29]);
+    expect(trechos.map(trecho => trecho.posicao.largura)).toEqual([20.65, 62.65]);
+    expect(trechos.map(trecho => trecho.geometriaEspacial?.comprimento)).toEqual([2, 6]);
+  });
 
   it('deve manter elementos e vinculos validos em uma parede completa de oitenta metros', () => {
     const analise = criarAnaliseCompleta();

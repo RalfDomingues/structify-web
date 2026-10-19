@@ -106,8 +106,8 @@ export function adicionarPisoCompartilhado(
           'VERIFICACAO',
           'NAO_VERIFICADO',
           'Laje única apoiada em quatro paredes.',
-          'A distribuição da carga entre os apoios ainda não foi modelada.',
-          'Análise independente de cada parede, sem carga da laje.',
+          'A área tributária distribui ações às vigas e aos apoios reconhecidos, mas não calcula uma solicitação resistente do pano compartilhado.',
+          'Distribuição geométrica preliminar do conjunto; análise independente de cada parede.',
           'O valor da faixa de uma parede isolada não representa a laje compartilhada.',
         ),
         criarResultadoCena(
@@ -116,8 +116,8 @@ export function adicionarPisoCompartilhado(
           'VERIFICACAO',
           'NAO_VERIFICADO',
           'Laje única apoiada em quatro paredes.',
-          'A verificação estrutural do elemento compartilhado ainda não foi modelada.',
-          'Análise independente de cada parede, sem verificação da laje compartilhada.',
+          'Não há regra de resistência implementada para comparar o pano compartilhado às solicitações distribuídas.',
+          'Análise independente de cada parede; a referência de faixa isolada não verifica a laje compartilhada.',
           'Não há comparação válida de resistência para este elemento.',
         ),
         criarResultadoCena(

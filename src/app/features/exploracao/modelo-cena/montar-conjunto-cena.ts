@@ -63,6 +63,8 @@ function rotuloConjunto(parede: string, elemento: ElementoCena, material: string
     const painel = elemento.id.match(/:painel-(\d+)$/);
     return `${parede} · ${painel ? `Painel ${painel[1]}` : material}`;
   }
+  const trechoVigaInferior = elemento.tipo === 'VIGA' ? elemento.id.match(/^viga-(\d+)$/) : null;
+  if (trechoVigaInferior) return `${parede} · Viga inferior · trecho ${trechoVigaInferior[1]}`;
   const nome = elemento.rotulo.split(' · ')[0];
   return `${parede} · ${nome}`;
 }

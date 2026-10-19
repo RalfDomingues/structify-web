@@ -21,6 +21,8 @@
 .elemento[data-tipo=PAREDE] { font-size: clamp(.48rem, .85vw, .82rem); }
 .elemento[data-tipo=LAJE] { background: #dce8e5; }
 .elemento[data-tipo=VIGA] { background: #798b85; color: white; font-size: .7rem; }
+.elemento[data-viga=inferior] { border-style: dashed; background: repeating-linear-gradient(90deg, #798b85 0 1.2rem, #647873 1.2rem 1.35rem); }
+.elemento[data-viga=superior] { border-style: solid; border-color: #315866; background: #4e7885; }
 .elemento[data-id^=baldrame-] { background: #64452f; border-color: #3c281b; color: white; }
 .elemento[data-id^=frechal-] { background: #8a6038; border-color: #50371f; color: white; }
 .elemento[data-id^=baldrame-] .rotulo-elemento,
