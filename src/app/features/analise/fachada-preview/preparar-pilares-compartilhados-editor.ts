@@ -4,6 +4,7 @@ import { comprimentoParedeAdicional, contextoAberturasParedeAdicional } from '..
 import { pilarNoPlano, pilaresCoincidentes, type PilarNoPlano } from '../../exploracao/modelo-cena/pilares-compartilhados';
 import { secaoPilarNaPlanta } from '../../exploracao/modelo-cena/recortes-laje';
 import { pilarCobreVisualmenteEditor } from './geometria-pilares-adicionais-editor';
+import { apoiosPorEncontrosGeometricos, type SegmentoParede } from '../casa/apoios-encontros-paredes';
 
 export interface FaixaPilarEditor { inicio: number; fim: number; }
 export interface EncontroPilarEditor {
@@ -33,10 +34,30 @@ export function prepararPilaresCompartilhadosEditor(
   });
   const adicionais = paredes.map(parede => ({ parede,
     faixas: contextoAberturasParedeAdicional(parede).faixasPilares.map(faixa => ({ ...faixa })) }));
-  const faixasPrincipais = principais.map(faixa => ({ ...faixa }));
+  const segmentos: SegmentoParede[] = [{ id: null, eixo: 'Z', fixo: 0, inicio: 0,
+    fim: modelo.comprimentoParede, base: 0, topo: modelo.alturaParede,
+    estrutural: modelo.pilarConfigurado }, ...paredes.map(parede => ({
+      id: parede.id, eixo: parede.eixo,
+      fixo: parede.eixo === 'X' ? parede.inicioX : parede.inicioZ,
+      inicio: parede.eixo === 'X' ? parede.inicioZ : parede.inicioX,
+      fim: parede.eixo === 'X' ? parede.fimZ : parede.fimX,
+      base: parede.baseY, topo: parede.baseY + parede.altura,
+      estrutural: (parede.valores?.['pilar'] as { incluir?: boolean } | undefined)?.incluir === true,
+    }))];
+  const encontrosPropostos = apoiosPorEncontrosGeometricos(segmentos);
+  const redistribuir = (faixas: FaixaPilarEditor[], comprimento: number, apoios?: number[]) => {
+    if (!apoios?.length || faixas.length < 2) return faixas.map(faixa => ({ ...faixa }));
+    const largura = faixas[0].fim - faixas[0].inicio;
+    return [{ inicio: 0, fim: largura },
+      ...apoios.map(centro => ({ inicio: centro - largura / 2, fim: centro + largura / 2 })),
+      { inicio: comprimento - largura, fim: comprimento }];
+  };
+  const faixasPrincipais = redistribuir(principais, modelo.comprimentoParede,
+    encontrosPropostos.get(null));
   const indicesPrincipaisCompartilhados = new Set<number>();
   const configuracoesAdicionais = new Map<number, PilaresAdicionaisEditor>(adicionais.map(({ parede, faixas }) =>
-    [parede.id, { faixas: faixas.map(faixa => ({ ...faixa })), compartilhados: new Set<number>() }]));
+    [parede.id, { faixas: redistribuir(faixas, comprimentoParedeAdicional(parede),
+      encontrosPropostos.get(parede.id)), compartilhados: new Set<number>() }]));
   const encontros: EncontroPilarEditor[] = [];
 
   type Extremidade = { id: number | null; parede?: ParedeAdicionalProjeto; lado: 'INICIO' | 'FIM';
@@ -47,14 +68,17 @@ export function prepararPilaresCompartilhadosEditor(
       comprimento: modelo.comprimentoParede, faixas: faixasPrincipais, principal: true },
     { id: null, lado: 'FIM', x: modelo.comprimentoParede, z: 0, base: 0, altura: modelo.alturaParede,
       comprimento: modelo.comprimentoParede, faixas: faixasPrincipais, principal: true },
-    ...adicionais.flatMap(({ parede, faixas }) => [
+    ...adicionais.flatMap(({ parede }) => {
+      const faixas = configuracoesAdicionais.get(parede.id)!.faixas;
+      return [
       { id: parede.id, parede, lado: 'INICIO' as const, x: parede.inicioX, z: parede.inicioZ,
         base: parede.baseY, altura: parede.altura, comprimento: comprimentoParedeAdicional(parede),
         faixas, principal: false },
       { id: parede.id, parede, lado: 'FIM' as const, x: parede.fimX, z: parede.fimZ,
         base: parede.baseY, altura: parede.altura, comprimento: comprimentoParedeAdicional(parede),
         faixas, principal: false },
-    ]),
+      ];
+    }),
   ];
   const extremidadeComPilar = (ext: Extremidade) => ext.faixas.map((faixa, indice) => ({ faixa, indice }))
     .filter(({ faixa }) => ext.lado === 'INICIO' ? faixa.inicio <= 0.015 : faixa.fim >= ext.comprimento - 0.015);
@@ -90,9 +114,9 @@ export function prepararPilaresCompartilhadosEditor(
 
   // Encontro em T: a ponta da divisória deve ser recortada pela metade da
   // seção do pilar já presente no meio da outra parede, não pela seção inteira.
-  const pilaresInternos: Array<{ id: number | null; plano: PilarNoPlano; secao: number }> = [
-    ...faixasPrincipais.flatMap(faixa => faixa.inicio > 0.015
-      && faixa.fim < modelo.comprimentoParede - 0.015 ? [{ id: null,
+  const pilaresInternos: Array<{ id: number | null; indice: number; plano: PilarNoPlano; secao: number }> = [
+    ...faixasPrincipais.flatMap((faixa, indice) => faixa.inicio > 0.015
+      && faixa.fim < modelo.comprimentoParede - 0.015 ? [{ id: null, indice,
         plano: pilarNoPlano({ x: faixa.inicio, y: 0, z: -Math.max(modelo.espessuraMetros,
           faixa.fim - faixa.inicio) / 2, comprimento: faixa.fim - faixa.inicio,
           altura: modelo.alturaParede,
@@ -101,8 +125,8 @@ export function prepararPilaresCompartilhadosEditor(
     ...adicionais.flatMap(({ parede }) => {
       const configuracao = configuracoesAdicionais.get(parede.id)!;
       const comprimento = comprimentoParedeAdicional(parede);
-      return configuracao.faixas.flatMap(faixa => faixa.inicio > 0.015
-        && faixa.fim < comprimento - 0.015 ? [{ id: parede.id,
+      return configuracao.faixas.flatMap((faixa, indice) => faixa.inicio > 0.015
+        && faixa.fim < comprimento - 0.015 ? [{ id: parede.id, indice,
           plano: posicaoPilarAdicional(parede, faixa), secao: faixa.fim - faixa.inicio }] : []);
     }),
   ];
@@ -125,6 +149,12 @@ export function prepararPilaresCompartilhadosEditor(
       const inicio = lado === 'INICIO' ? -secao / 2 : comprimento - secao / 2;
       configuracao.faixas[indice] = { inicio, fim: inicio + secao };
       configuracao.compartilhados.add(indice);
+      if (encontro.id === null) indicesPrincipaisCompartilhados.add(encontro.indice);
+      else configuracoesAdicionais.get(encontro.id)?.compartilhados.add(encontro.indice);
+      const base = Math.min(parede.baseY, encontro.plano.base);
+      encontros.push({ x: encontroX, z: encontroZ, base,
+        altura: Math.max(parede.baseY + parede.altura, encontro.plano.topo) - base,
+        secao });
     }
   }
 

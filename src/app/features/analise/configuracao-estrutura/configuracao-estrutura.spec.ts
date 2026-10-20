@@ -18,7 +18,9 @@ describe('ConfiguracaoEstruturaComponent', () => {
     const elemento = fixture.nativeElement as HTMLElement;
 
     expect(elemento.querySelector('input[formControlName="largura"]')).toBeNull();
-    expect(elemento.textContent).toContain('A largura é escolhida automaticamente a partir de 12 cm');
+    expect(elemento.textContent).not.toContain('A largura é escolhida automaticamente a partir de 12 cm');
+    expect(elemento.textContent).not.toContain('Escolha a classe para incluir a viga');
+    expect(elemento.querySelector('mat-select[formControlName="fck"]')).not.toBeNull();
   });
 
   it('deve calcular a seção inicial dos pilares de concreto sem solicitar largura manual', () => {

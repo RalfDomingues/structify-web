@@ -168,6 +168,14 @@ export function adicionarVigasSuperioresCompartilhadas(
           `Esforços calculados pela API a partir do perfil tributário variável por trechos; inclui o peso próprio uniforme da seção ilustrativa (${formatarNumeroResultado(larguraViga)} × ${formatarNumeroResultado(alturaViga)} m, γ = 25 kN/m³).`,
           'Equilíbrio estático e relações entre carga, cortante e momento; aproximação de áreas tributárias do projeto baseada na NBR 6118:2023, 14.7.6.1.',
           'Estimativa característica de um tramo biapoiado; sem continuidade, torção, rigidez da placa, ações das divisórias superiores, combinações de cálculo, dimensionamento ou verificação normativa. Reações não foram agregadas nos pilares compartilhados.'));
+        if (solicitacoesPorVao.every(Boolean)) resultadoVigaTopo.resultados.push(criarResultadoCena(
+          'Carga solicitante',
+          `${formatarNumeroResultado(Math.max(...solicitacoesPorVao.map(item => item!.total.momentoMaximo)))} kN·m`,
+          'VERIFICACAO', 'NAO_VERIFICADO',
+          'Maior momento fletor característico entre os tramos independentes desta linha.',
+          'Máximo dos momentos totais G + Q retornados pela API para cada tramo da viga superior.',
+          'Solicitações de vigas compartilhadas calculadas pela API.',
+          'Momento característico preliminar; falta limite resistente comparável, combinação de projeto e verificação de continuidade.'));
       }
       vinculos.push({ origemId: 'laje-compartilhada', destinoId: id,
         rotulo: 'apoio geométrico proposto, reação ainda não verificada' });

@@ -10,6 +10,7 @@
 .conteudo-secao-recolhivel { padding-top: 1rem; }
 .texto-apoio { margin-bottom: 0; color: var(--texto-suave); font-size: .88rem; line-height: 1.5; }
 .grade-viga, .grade-laje { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; margin-top: .9rem; }
+.secao-viga > .conteudo-secao-recolhivel > .grade-viga > mat-form-field { align-self: start; min-width: 0; }
 .secao-pilar .grade-viga { row-gap: 1.15rem; margin-bottom: .25rem; }
 .campo-medida { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem; gap: .45rem; }
 .campo-medida mat-form-field { min-width: 0; }

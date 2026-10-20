@@ -29,7 +29,6 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
   const parcelasCarga: CenaAnalise['parcelasCarga'] = [];
   const distribuicao = analise.distribuicaoEstrutural;
   const quantidadePaineis = distribuicao?.quantidadePaineis ?? 1;
-  const larguraPainel = 84 / quantidadePaineis;
   const materiaisPorPainel = distribuicao && quantidadePaineis > 1
     ? alocarMaterialPaineis(configuracao, analise, distribuicao.paineis) : [];
 
@@ -41,9 +40,9 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
     const fimPainel = painel?.fimVedacao ?? painel?.fim ?? configuracao.comprimento;
     const cargaAlvenariaPainel = painel?.resultadoViga?.parcelasCarga
       .find((parcela) => parcela.codigo === 'PAREDE')?.valor;
-    const xPainel = possuiRecorteEstrutural ? 8 + inicioPainel / configuracao.comprimento * 84 : 8 + indice * larguraPainel;
-    const larguraPainelVisual = possuiRecorteEstrutural
-      ? (fimPainel - inicioPainel) / configuracao.comprimento * 84 : larguraPainel - .35;
+    const xPainel = 8 + inicioPainel / configuracao.comprimento * 84;
+    const larguraPainelVisual = (fimPainel - inicioPainel) / configuracao.comprimento * 84
+      - (possuiRecorteEstrutural ? 0 : .35);
     elementos.push({
       id: quantidadePaineis === 1 ? 'parede' : `painel-${indice + 1}`, tipo: 'PAREDE',
       rotulo: quantidadePaineis === 1 ? configuracao.material : `Painel ${indice + 1}`,
@@ -62,7 +61,7 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
   posicionarRotulosDosPaineis(elementos);
   const vigas = distribuicao?.paineis.map((painel) => painel.resultadoViga).filter((viga): viga is ResultadoViga => viga !== null) ?? [];
   if (vigas.length > 0) adicionarEstruturaConcretoCena(
-    elementos, vinculos, parcelasCarga, vigas, quantidadePaineis, larguraPainel, configuracao, analise,
+    elementos, vinculos, parcelasCarga, vigas, quantidadePaineis, configuracao, analise,
   );
 
   const pilares = distribuicao?.pilares ?? [];

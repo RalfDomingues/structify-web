@@ -19,7 +19,7 @@
 .elemento .rotulo-elemento.rotulo-compacto { min-width: 0; padding: .08rem; background: #f7f2e9d9; font-size: .5rem; writing-mode: horizontal-tb; white-space: nowrap; }
 .elemento:hover, .elemento.selecionado { outline: 3px solid #147d64; outline-offset: 2px; z-index: 5; }
 .elemento[data-tipo=PAREDE] { font-size: clamp(.48rem, .85vw, .82rem); }
-.elemento[data-tipo=LAJE] { background: #dce8e5; }
+.elemento[data-tipo=LAJE] { z-index: 0; background: #dce8e5; }
 .elemento[data-tipo=VIGA] { background: #798b85; color: white; font-size: .7rem; }
 .elemento[data-viga=inferior] { border-style: dashed; background: repeating-linear-gradient(90deg, #798b85 0 1.2rem, #647873 1.2rem 1.35rem); }
 .elemento[data-viga=superior] { border-style: solid; border-color: #315866; background: #4e7885; }
@@ -28,6 +28,10 @@
 .elemento[data-id^=baldrame-] .rotulo-elemento,
 .elemento[data-id^=frechal-] .rotulo-elemento { width: max-content; padding: .1rem .25rem; border-radius: .2rem; background: #172126d9; }
 .elemento[data-id^=barrote-] .rotulo-elemento { font-size: .48rem; transform: translate(-50%, -120%); background: #fffaf0ee; color: #172126; }
+.elemento[data-id^=barrote-compartilhado-] { z-index: 1; min-width: .35rem; }
+.elemento[data-id^=barrote-compartilhado-] .rotulo-elemento { display: none; }
+.elemento[data-id^=barrote-compartilhado-]:hover .rotulo-elemento,
+.elemento[data-id^=barrote-compartilhado-].selecionado .rotulo-elemento { display: block; }
 .elemento[data-tipo=PILAR] { background: #596970; color: white; font-size: .62rem; z-index: 7; }
 .elemento[data-tipo=PILAR] .rotulo-elemento { min-width: 1rem; padding: .3rem .08rem; border-radius: .25rem; background: #405159; writing-mode: vertical-rl; white-space: nowrap; box-shadow: 0 0 0 1px #ffffff42; }
 .elemento[data-tipo=APOIO] { clip-path: polygon(50% 0, 100% 100%, 0 100%); border-style: dashed; background: #d7dfdc; color: #25332e; font-size: 0; }

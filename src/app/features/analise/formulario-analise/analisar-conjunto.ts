@@ -8,6 +8,7 @@ import type {
 import type { AnaliseGeometricaService } from '../../../core/api/analise-geometrica.service';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { prepararVigasSuperioresConjunto } from '../casa/vigas-superiores-conjunto';
+import { apoiosPorEncontrosParedes } from '../casa/apoios-encontros-paredes';
 import type { MalhaApoiosLaje } from '../casa/apoios-laje-casa';
 import type { LajeCompartilhada } from '../../exploracao/modelo-cena/montar-conjunto-cena';
 import {
@@ -42,7 +43,9 @@ function analisarParede(api: AnaliseGeometricaService,
         && erro.error && typeof erro.error === 'object' && 'mensagem' in erro.error
         ? String(erro.error.mensagem) : '';
       const apoios = request.posicoesApoiosIntermediarios ?? [];
-      if (mensagem !== 'Um apoio intermediário coincide com uma abertura' || apoios.length === 0) {
+      const conflitoApoio = (texto: string) => texto === 'Um apoio intermediário coincide com uma abertura'
+        || texto.includes('atravessa pilar ou junta');
+      if (!conflitoApoio(mensagem) || apoios.length === 0) {
         return throwError(() => erro);
       }
       // Valida cada apoio isoladamente para retirar somente os que colidem com aberturas.
@@ -53,7 +56,7 @@ function analisarParede(api: AnaliseGeometricaService,
           const conflito = erroApoio && typeof erroApoio === 'object' && 'error' in erroApoio
             && erroApoio.error && typeof erroApoio.error === 'object'
             && 'mensagem' in erroApoio.error
-            && erroApoio.error.mensagem === 'Um apoio intermediário coincide com uma abertura';
+            && conflitoApoio(String(erroApoio.error.mensagem));
           return conflito ? of(null) : throwError(() => erroApoio);
         }),
       ))).pipe(switchMap(apoiosValidados => {
@@ -85,6 +88,7 @@ export function analisarConjunto(
 
   return referenciaLaje.pipe(
     switchMap(resultadoLaje => {
+      const apoiosEncontros = apoiosPorEncontrosParedes(requisicoes, paredesAdicionais);
       const requestsDistribuidos = requisicoes
         .map(item => resultadoLaje
           ? malhaApoios && principalRequest.viga?.fck != null
@@ -97,11 +101,14 @@ export function analisarConjunto(
               malhaApoios ? malhaApoios.areasPorParedeMadeira.get(item.id) ?? 0 : undefined,
             )
           : item.request)
-        .map((requestParede, indice) => malhaApoios && requestParede.viga
+        .map((requestParede, indice) => requestParede.viga || requestParede.estruturaMadeira
           ? {
             ...requestParede,
             posicoesApoiosIntermediarios:
-              malhaApoios.apoiosIntermediariosPorParede.get(requisicoes[indice].id),
+              (requestParede.viga
+                ? malhaApoios?.apoiosIntermediariosPorParede.get(requisicoes[indice].id)
+                : undefined)
+                ?? apoiosEncontros.get(requisicoes[indice].id),
           }
           : requestParede);
 

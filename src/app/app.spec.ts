@@ -44,7 +44,7 @@ describe('App', () => {
     expect(secoes[2].open).toBe(false);
 
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
-      .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
+      .find((elemento) => elemento.textContent?.includes('Criar casa 2D exemplo'));
     botao?.click();
     fixture.detectChanges();
 
@@ -518,7 +518,7 @@ describe('App', () => {
     await aguardarAppPronta(fixture);
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
-      .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
+      .find((elemento) => elemento.textContent?.includes('Criar casa 2D exemplo'));
     const valoresEsperados = ['8', '2.8', '9', '', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
 
     for (let clique = 0; clique < 3; clique++) {

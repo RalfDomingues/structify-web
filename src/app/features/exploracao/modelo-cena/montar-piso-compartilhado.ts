@@ -86,7 +86,7 @@ export function adicionarPisoCompartilhado(
       id: 'laje-compartilhada',
       tipo: 'LAJE',
       rotulo: laje.madeira ? 'Piso superior compartilhado' : 'Laje compartilhada',
-      posicao: { x: 8, y: 1, largura: 84, altura: 8 },
+      posicao: { x: 8, y: 1, largura: 84, altura: laje.madeira ? 16 : 8 },
       // Comprimento medido entre eixos: a laje avança meia espessura para
       // cada lado para alcançar as faces externas das paredes laterais.
       geometriaEspacial: {

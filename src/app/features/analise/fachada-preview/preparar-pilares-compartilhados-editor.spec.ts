@@ -5,6 +5,26 @@ import { posicaoPilarAdicionalEditor } from './geometria-pilares-adicionais-edit
 import { prepararPilaresCompartilhadosEditor } from './preparar-pilares-compartilhados-editor';
 
 describe('pilares compartilhados no editor da fachada', () => {
+  it('reprojeta apoios no encontro e abandona a posição ao afastar a parede', () => {
+    const modelo = { comprimentoParede: 16, alturaParede: 2.8, espessuraMetros: .09,
+      pilarConfigurado: true, pilares: [
+        { estilo: { left: '0', width: '1.1875' } },
+        { estilo: { left: '49.40625', width: '1.1875' } },
+        { estilo: { left: '98.8125', width: '1.1875' } },
+      ], aberturas: [] } as unknown as ModeloFachadaPreview;
+    const parede = { id: 1, eixo: 'X', inicioX: 5, fimX: 5, inicioZ: 0, fimZ: -3,
+      baseY: 0, altura: 2.8, espessura: .09,
+      valores: { pilar: { incluir: true, menorDimensao: 19, unidadeMenorDimensao: 'cm' } },
+      aberturas: [] } as unknown as ParedeAdicionalProjeto;
+    const alinhada = prepararPilaresCompartilhadosEditor(modelo, [parede], posicaoPilarAdicionalEditor);
+    expect(alinhada.faixasPrincipais.slice(1, -1).map(faixa =>
+      (faixa.inicio + faixa.fim) / 2)).toEqual([5, 10.5]);
+    const afastada = prepararPilaresCompartilhadosEditor(modelo,
+      [{ ...parede, inicioZ: -2, fimZ: -5 }], posicaoPilarAdicionalEditor);
+    expect(afastada.faixasPrincipais.slice(1, -1).map(faixa =>
+      (faixa.inicio + faixa.fim) / 2)).toEqual([8]);
+  });
+
   it('projeta no plano da parede hospedeira o pilar da ponta de uma parede transversal em T', () => {
     const valores = { codigoMaterial: 'BLOCO_CERAMICO',
       pilar: { incluir: true, menorDimensao: 25, unidadeMenorDimensao: 'cm' } };

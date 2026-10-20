@@ -31,6 +31,8 @@ export function montarConjuntoCena(
     elementos.push(...cena.elementos.filter(elemento => elemento.tipo !== 'LAJE').map(elemento => ({ ...elemento,
       id: `${idParede}:${elemento.id}`, rotulo: rotuloConjunto(analise.rotulo,
         elemento, analise.configuracao.material),
+      rotuloCurto: elemento.tipo === 'PAREDE' && analise.configuracao.material.includes('Araucária')
+        ? analise.rotulo : elemento.rotuloCurto,
       paredeConjuntoId: idParede, materialConjunto: analise.configuracao.material,
       transformacaoConjunto: transformacao })));
     vinculos.push(...cena.vinculos.map(vinculo => ({ ...vinculo,
@@ -47,12 +49,23 @@ export function montarConjuntoCena(
   // Na vista 2D, cada parede é analisada isoladamente e precisa manter seus apoios.
   const elementosVista2D = elementos.map(elemento => ({ ...elemento,
     posicao: { ...elemento.posicao }, resultados: [...elemento.resultados] }));
+  const comprimentoReferencia2D = Math.max(...analises.map(analise => analise.configuracao.comprimento));
+  for (const analise of analises) {
+    const idParede = analise.id === null ? 'principal' : String(analise.id);
+    const fator = analise.configuracao.comprimento / comprimentoReferencia2D;
+    for (const elemento of elementosVista2D.filter(item => item.paredeConjuntoId === idParede)) {
+      elemento.posicao.x = 8 + (elemento.posicao.x - 8) * fator;
+      elemento.posicao.largura *= fator;
+    }
+  }
   deduplicarPilaresCena(elementos, vinculos, parcelasCarga, !!laje?.malhaApoios);
   adicionarPisoCompartilhado(elementos, vinculos, analises, paredes, laje);
   elementos.filter(elemento => !elemento.paredeConjuntoId).forEach(aplicarMatrizApresentacao);
   completarGruposResultados(elementos);
   elementosVista2D.push(...elementos.filter(elemento => elemento.tipo === 'VIGA'
     && elemento.id.startsWith('viga-topo-') && elemento.paredeConjuntoId));
+  elementosVista2D.push(...elementos.filter(elemento => elemento.id === 'laje-compartilhada'
+    || elemento.id.startsWith('barrote-compartilhado-')));
   return { elementos, elementosVista2D, vinculos, parcelasCarga, modeloConjunto: true,
     elementoInicialSelecionadoId: elementos.find(elemento => elemento.tipo === 'PAREDE')?.id
       ?? elementos[0]?.id ?? '' };

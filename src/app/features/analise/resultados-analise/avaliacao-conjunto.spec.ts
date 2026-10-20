@@ -3,6 +3,23 @@ import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjun
 import type { CenaAnalise } from '../../exploracao/modelo-cena/modelo-cena';
 
 describe('avaliação global localizada', () => {
+  it('não repete a falha de um frechal já identificada pela API', () => {
+    const analises = [{ id: 4, rotulo: 'Parede 4', resultado: { avaliacaoConfiguracao: {
+      estado: 'CONFIGURACAO_INADEQUADA',
+      impedimentos: ['Frechal 1 não atende: solicitação 22,57 kN > limite resistente 19,62 kN.'],
+      ressalvas: [], criteriosAtendidos: [],
+    } } }] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [
+      { id: '4:painel-1', tipo: 'PAREDE', paredeConjuntoId: '4', resultados: [] },
+      { id: '4:frechal-1', tipo: 'VIGA', paredeConjuntoId: '4', resultados: [
+        { rotulo: 'Carga solicitante', valor: '22,58 kN' },
+        { rotulo: 'Limite resistente', valor: '19,62 kN', estadoVerificacao: 'NAO_ATENDIDO' },
+      ] },
+    ] } as unknown as CenaAnalise;
+    const impedimentos = avaliarConjunto(analises, cena).secoes[0].impedimentos;
+    expect(impedimentos).toHaveLength(1);
+    expect(impedimentos[0].elementoId).toBe('4:frechal-1');
+  });
   it('marca o vão da parede invertida quando o pilar transversal termina junto à sua face', () => {
     const analises = [null, 2, 6].map(id => ({ id, rotulo: id === null ? 'Principal' : `Parede ${id}`,
       resultado: { avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE',

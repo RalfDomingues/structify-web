@@ -67,7 +67,17 @@ export class CaminhoCargasComponent {
     return [...resultados].sort((a, b) => a.ordem - b.ordem);
   }
   protected resultadosDoGrupo(resultados: ResultadoCena[], grupo: GrupoResultadoCena): ResultadoCena[] {
-    return this.resultadosOrdenados(resultados.filter((resultado) => resultado.grupo === grupo));
+    const proprios = this.resultadosOrdenados(resultados.filter(resultado => resultado.grupo === grupo));
+    if (grupo === 'GEOMETRIA') return proprios.slice(0, 1);
+    if (grupo === 'QUANTITATIVOS') return [proprios.find(resultado =>
+      !/^(Não calculad[oa]|Indisponível)$/.test(resultado.valor)) ?? proprios[0]].filter(Boolean);
+    if (grupo !== 'ACOES_SOLICITACOES') return proprios;
+    const resumo = new Set(['GEOMETRIA', 'QUANTITATIVOS'].flatMap(id =>
+      this.resultadosDoGrupo(resultados, id as GrupoResultadoCena)));
+    const complementares = (['GEOMETRIA', 'QUANTITATIVOS'] as const).flatMap(id =>
+      this.resultadosOrdenados(resultados.filter(resultado => resultado.grupo === id))
+        .filter(resultado => !resumo.has(resultado)));
+    return [...proprios, ...complementares];
   }
   protected fonteParaExibicao(fonte: string): string {
     return /\b(?:ABNT|NBR|SINAPI|Melo|Rebello|Pinheiro|Giongo|Di Pietro)\b|\(\d{4}\)/i.test(fonte)

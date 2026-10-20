@@ -518,10 +518,12 @@ describe('adaptarAnaliseParaCena', () => {
   });
 
   it('deve usar rotulo externo quando as aberturas ocuparem todas as faixas candidatas', () => {
+    const analise = criarAnaliseCompleta();
+    analise.distribuicaoEstrutural = undefined;
     const cena = adaptarAnaliseParaCena(
       { comprimento: 4, altura: 3, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 1,
         aberturas: [{ tipo: 'JANELA', largura: 4, altura: 3, quantidade: 1, centroHorizontal: 2, distanciaPiso: 0 }] },
-      criarAnaliseCompleta(),
+      analise,
     );
 
     expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.posicaoRotulo)
@@ -722,8 +724,11 @@ describe('adaptarAnaliseParaCena', () => {
     const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 2.8, espessura: .09,
       material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [] }, analise);
     const trechos = cena.elementos.filter(elemento => elemento.tipo === 'VIGA');
+    const paineis = cena.elementos.filter(elemento => elemento.tipo === 'PAREDE');
 
     expect(trechos.map(trecho => trecho.posicao.x)).toEqual([8, 29]);
+    expect(paineis.map(painel => painel.posicao.x)).toEqual([8, 29]);
+    expect(paineis.map(painel => painel.posicao.largura)).toEqual([20.65, 62.65]);
     expect(trechos.map(trecho => trecho.posicao.largura)).toEqual([20.65, 62.65]);
     expect(trechos.map(trecho => trecho.geometriaEspacial?.comprimento)).toEqual([2, 6]);
   });

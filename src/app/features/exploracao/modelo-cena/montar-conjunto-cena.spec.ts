@@ -146,9 +146,10 @@ describe('cena de análise do conjunto', () => {
       valor: 'Solicitação 47,25 kN · limite 6,75 kN',
       estadoVerificacao: 'NAO_VERIFICADO',
     });
-    expect(resultados.find((resultado) => resultado.rotulo === 'Dimensões da laje')?.valor).toBe(
-      'Altura 10 cm × Profundidade 6 m × Comprimento 8 m',
-    );
+    expect(resultados.filter((resultado) => resultado.rotulo === 'Dimensões da laje'))
+      .toHaveLength(1);
+    expect(resultados.find((resultado) => resultado.rotulo === 'Dimensões da laje')?.valor)
+      .toBe('Geometria da laje única');
   });
 
   it('posiciona resultados por parede e inclui uma única laje compartilhada', () => {
@@ -191,6 +192,8 @@ describe('cena de análise do conjunto', () => {
     expect(auditarCamposCena(cena)).toEqual([]);
     expect(cena.modeloConjunto).toBe(true);
     expect(cena.elementos.filter((elemento) => elemento.tipo === 'LAJE')).toHaveLength(1);
+    expect(cena.elementosVista2D?.filter((elemento) => elemento.id === 'laje-compartilhada'))
+      .toHaveLength(1);
     expect(
       cena.elementos.find((elemento) => elemento.id === '1:parede')?.transformacaoConjunto,
     ).toEqual({ x: 8, z: 0, rotacaoY: Math.PI / 2 });
@@ -438,6 +441,10 @@ describe('cena de análise do conjunto', () => {
       elemento.id.startsWith('barrote-compartilhado-'),
     );
     expect(barrotes).toHaveLength(16);
+    expect(cena.elementosVista2D?.filter((elemento) =>
+      elemento.id.startsWith('barrote-compartilhado-'))).toHaveLength(16);
+    expect(barrotes[0].posicao.largura).toBeLessThan(2);
+    expect(barrotes[0].posicao.altura).toBeGreaterThan(10);
     expect(barrotes[0].geometriaEspacial).toMatchObject({
       comprimento: 0.08,
       altura: 0.2,
@@ -573,6 +580,8 @@ describe('cena de análise do conjunto', () => {
     const barrote = cena.elementos.find((elemento) => elemento.id === 'barrote-compartilhado-1');
 
     expect(barrote?.geometriaEspacial).toMatchObject({ comprimento: 3, profundidade: 0.08 });
+    expect(barrote?.posicao.largura).toBe(84);
+    expect(barrote?.posicao.altura).toBeLessThan(2);
     expect(
       barrote?.resultados.find(
         (resultado) => resultado.rotulo === 'Reações características do trecho',

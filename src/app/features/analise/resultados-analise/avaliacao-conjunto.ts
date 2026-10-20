@@ -33,7 +33,7 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
     const impedimentos = impedimentosApi.filter(texto =>
       !(possuiLajeCompartilhada && /^Laje do painel \d+ não atende:/i.test(texto))).map(texto => {
       const referenciaVigaPainel = texto.match(/\bViga do painel\s+(\d+)\b/i);
-      const referencia = texto.match(/\b(Porta|Janela|Verga|Contraverga|Viga|Pilar)\s+(\d+)\b/i);
+      const referencia = texto.match(/\b(Porta|Janela|Verga|Contraverga|Viga|Pilar|Frechal|Baldrame|Barrote|Esteio)\s+(\d+)\b/i);
       const id = referenciaVigaPainel ? `${prefixo}viga-${referenciaVigaPainel[1]}`
         : referencia ? `${prefixo}${referencia[1].toLowerCase()}-${referencia[2]}` : '';
       return { texto, elementoId: id && elementos.some(elemento => elemento.id === id) ? id : primeiro };

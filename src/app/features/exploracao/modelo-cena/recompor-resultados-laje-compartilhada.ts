@@ -19,7 +19,7 @@ export function recomporResultadosLajeCompartilhada(
           criarResultadoCena(
             'Referência da faixa isolada de 1 m',
             `Solicitação ${carga?.valor ?? 'não informada'} · limite ${limite?.valor ?? 'não informado'}`,
-            'VERIFICACAO',
+            'SOLICITACAO',
             'NAO_VERIFICADO',
             'Valores retornados pela análise individual da parede principal.',
             'Perfil unidirecional de referência para uma faixa de 1 m; preservado somente para rastreabilidade.',
@@ -30,7 +30,7 @@ export function recomporResultadosLajeCompartilhada(
           ),
         ]
       : [];
-  const resultadosGeometricos = resultadosReferencia.filter(
+  const resultadosReferenciaSemVerificacao = resultadosReferencia.filter(
     (resultado) => !rotulosVerificacaoFaixaLaje.has(resultado.rotulo),
   );
   const verificacoesCompartilhadas = resultadosCompartilhados.filter((resultado) =>
@@ -39,10 +39,21 @@ export function recomporResultadosLajeCompartilhada(
   const demaisResultadosCompartilhados = resultadosCompartilhados.filter(
     (resultado) => !rotulosVerificacaoFaixaLaje.has(resultado.rotulo),
   );
+  const referenciaPorRotulo = new Map(resultadosReferenciaSemVerificacao.map(resultado =>
+    [resultado.rotulo, resultado]));
+  const resultadosUnicos = demaisResultadosCompartilhados.map(resultado => {
+    const referencia = referenciaPorRotulo.get(resultado.rotulo);
+    if (referencia && /^(Não calculad[oa]|Indisponível)$/.test(resultado.valor)
+      && !/^(Não calculad[oa]|Indisponível)$/.test(referencia.valor)) return referencia;
+    return resultado;
+  });
+  const rotulosCompartilhados = new Set(demaisResultadosCompartilhados.map(resultado => resultado.rotulo));
+  const complementaresReferencia = resultadosReferenciaSemVerificacao.filter(resultado =>
+    !rotulosCompartilhados.has(resultado.rotulo));
   return [
-    ...resultadosGeometricos,
     ...verificacoesCompartilhadas,
-    ...demaisResultadosCompartilhados,
+    ...resultadosUnicos,
+    ...complementaresReferencia,
     ...resultadoFaixa,
   ];
 }

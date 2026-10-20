@@ -172,7 +172,14 @@ export function adicionarPisoMadeiraCompartilhado(
         tipo: 'VIGA',
         rotulo: `Barrote superior ${indiceBarrote} · pano ${indicePano + 1}`,
         materialConjunto: 'Madeira',
-        posicao: { x: 8 + (centroX / laje.comprimento) * 84 - 0.5, y: 10, largura: 1, altura: 5 },
+        posicao: pano.eixoBarrotes === 'X'
+          ? { x: 8 + pano.inicioX / laje.comprimento * 84,
+            y: 2 + (pano.inicioZ + centroTransversal + laje.profundidade) / laje.profundidade * 13,
+            largura: vao / laje.comprimento * 84, altura: Math.max(.5, .08 / laje.profundidade * 13) }
+          : { x: 8 + (centroX - .04) / laje.comprimento * 84,
+            y: 2 + (pano.inicioZ + laje.profundidade) / laje.profundidade * 13,
+            largura: Math.max(.5, .08 / laje.comprimento * 84),
+            altura: vao / laje.profundidade * 13 },
         geometriaEspacial: {
           x,
           y: basePiso - 0.2,

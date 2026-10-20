@@ -1,5 +1,6 @@
 import { consolidarMateriaisConjunto, distribuirCargaDaLaje, resumirConjunto, semDistribuirCargaDaLaje, type AnaliseParedeConjunto } from './analise-conjunto';
 import type { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.models';
+import type { MalhaApoiosLaje } from '../casa/apoios-laje-casa';
 
 describe('resumo do conjunto', () => {
   it('atribui um quarto da área da laje de concreto a cada parede', () => {
@@ -113,5 +114,25 @@ describe('resumo do conjunto', () => {
     expect(consolidacao?.totais.map(total => [total.material, total.quantidade])).toEqual([
       ['Tábuas de assoalho superior', 48], ['Barrotes do piso superior', 96],
     ]);
+    const malha = { panos: [
+      { eixoBarrotes: 'Z', largura: 4, profundidade: 3 },
+      { eixoBarrotes: 'X', largura: 2, profundidade: 3 },
+    ] } as MalhaApoiosLaje;
+    const comTrechos = consolidarMateriaisConjunto([], laje, malha);
+    expect(comTrechos?.totais.filter(total => total.material === 'Barrotes do piso superior')
+      .map(total => [total.unidade, total.quantidade])).toEqual([['m', 96], ['un', 14]]);
+  });
+  it('inclui somente a parcela da laje de concreto compartilhada no total do conjunto', () => {
+    const parcela = { origem: 'Laje (faixa de influência)', quantidade: 7941.6,
+      memoriaCalculo: '48 × 0,15 × 1,103', fonte: 'SINAPI', politicaPerdas: '10,3%' };
+    const referencia = { consolidacaoMateriais: { totais: [
+      { material: 'Concreto usinado bombeável C25', unidade: 'L', quantidade: 9000,
+        parcelas: [parcela, { ...parcela, origem: 'Viga 1', quantidade: 1058.4 }] },
+    ], volumesSemComposicao: [], limitacao: '' } } as unknown as AnaliseGeometricaResponse;
+    const consolidacao = consolidarMateriaisConjunto([], referencia);
+    expect(consolidacao?.totais).toHaveLength(1);
+    expect(consolidacao?.totais[0].quantidade).toBe(7941.6);
+    expect(consolidacao?.totais[0].parcelas.map(item => item.origem))
+      .toEqual(['Laje compartilhada · Laje (faixa de influência)']);
   });
 });

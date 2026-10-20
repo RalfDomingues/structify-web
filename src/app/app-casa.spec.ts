@@ -50,7 +50,7 @@ describe('App: casa e conjunto 3D', () => {
     const app = acessarAppParaTeste(fixture);
     const pagina = fixture.nativeElement as HTMLElement;
     const botoes = Array.from(pagina.querySelectorAll<HTMLButtonElement>('button'));
-    const fachada = botoes.find(botao => botao.textContent?.includes('Carregar fachada de exemplo'))!;
+    const fachada = botoes.find(botao => botao.textContent?.includes('Criar casa 2D exemplo'))!;
 
     fachada.click();
     expect(app.casa()).toBeNull();

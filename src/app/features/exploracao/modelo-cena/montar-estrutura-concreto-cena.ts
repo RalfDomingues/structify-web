@@ -14,7 +14,7 @@ import { ConstrutorVinculosCena } from './construtor-vinculos-cena';
 
 export function adicionarEstruturaConcretoCena(elementos: ElementoCena[], vinculos: ConstrutorVinculosCena,
   parcelasCarga: CenaAnalise['parcelasCarga'], vigas: ResultadoViga[], quantidadePaineis: number,
-  larguraPainel: number, configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse): void {
+  configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse): void {
   const possuiLaje = vigas[0].parcelasCarga.some((parcela) => parcela.codigo.startsWith('LAJE_'));
   if (possuiLaje) elementos.push(criarElementoLaje(configuracao, analise, vigas[0]));
 

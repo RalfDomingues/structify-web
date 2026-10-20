@@ -51,7 +51,8 @@ export class ResultadosAnaliseComponent {
       && analises.every(analise => analise.configuracao.material === analises[0].configuracao.material);
   });
   protected readonly consolidacaoConjunto = computed(() =>
-    consolidarMateriaisConjunto(this.analisesConjunto(), this.resultadoLajeConjunto()));
+    consolidarMateriaisConjunto(this.analisesConjunto(), this.resultadoLajeConjunto(),
+      this.lajeCompartilhada()?.malhaApoios));
   protected readonly avaliacaoConjunto = computed(() =>
     avaliarConjunto(this.analisesConjunto(), this.cena()));
   protected somenteFalhasResistentes(impedimentos: string[]): boolean {

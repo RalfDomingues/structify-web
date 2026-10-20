@@ -22,6 +22,18 @@ describe('operações puras de aberturas', () => {
     expect(contexto.faixasPilares[0]).toEqual({ inicio: 0, fim: 0.2 });
   });
 
+  it('propõe pilares de 19 cm quando a largura automática ainda não veio da análise', () => {
+    const contexto = criarContextoGeometriaAberturas({
+      comprimento: 8, unidadeComprimento: 'm', altura: 2.8, unidadeAltura: 'm',
+      lajeConfigurada: false, espessuraLaje: null, unidadeEspessuraLaje: 'cm',
+      madeira: false, pilarConfigurado: true, menorDimensaoPilar: null,
+      unidadeMenorDimensaoPilar: 'cm',
+    });
+    expect(contexto.faixasPilares).toHaveLength(3);
+    expect(contexto.faixasPilares[0]).toEqual({ inicio: 0, fim: 0.19 });
+    expect(contexto.faixasPilares[1].inicio).toBeCloseTo(4 - 0.095);
+  });
+
   it('converte dimensões de portas e janelas para metros', () => {
     expect(mapearAberturasDoFormulario([{
       tipo: 'JANELA', largura: 120, unidadeLargura: 'cm', altura: 800, unidadeAltura: 'mm',

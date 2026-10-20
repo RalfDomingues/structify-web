@@ -1,6 +1,7 @@
 import type { AnaliseGeometricaRequest, AnaliseGeometricaResponse, AberturaRequest, ConsolidacaoMateriais } from '../../../core/api/analise-geometrica.models';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { aberturasParedeAdicional } from '../casa/geometria-parede-adicional';
+import type { MalhaApoiosLaje } from '../casa/apoios-laje-casa';
 import { mapearAnalise } from './mapear-analise';
 import type { ValoresFormularioAnalise } from './formulario-analise';
 import type { AnaliseParedeConjunto, ConfiguracaoAnalisada } from '../modelos-analise';
@@ -79,15 +80,38 @@ export function resumirConjunto(analises: AnaliseParedeConjunto[]) {
 }
 
 export function consolidarMateriaisConjunto(analises: AnaliseParedeConjunto[],
-  lajeCompartilhada?: AnaliseGeometricaResponse | null): ConsolidacaoMateriais | null {
+  lajeCompartilhada?: AnaliseGeometricaResponse | null,
+  malhaApoios?: MalhaApoiosLaje | null): ConsolidacaoMateriais | null {
   const consolidados = analises.flatMap(analise => analise.resultado.consolidacaoMateriais
     ? [{ rotulo: analise.rotulo, consolidacao: analise.resultado.consolidacaoMateriais }] : []);
   if (lajeCompartilhada?.casaAraucaria?.pisoSuperior && lajeCompartilhada.consolidacaoMateriais) {
+    const trechosBarrotes = malhaApoios?.panos.reduce((soma, pano) => soma
+      + Math.ceil((pano.eixoBarrotes === 'X' ? pano.profundidade : pano.largura) / .5), 0);
     consolidados.push({ rotulo: 'Piso superior compartilhado', consolidacao: {
       ...lajeCompartilhada.consolidacaoMateriais,
-      totais: lajeCompartilhada.consolidacaoMateriais.totais.filter(total =>
-        total.material === 'Tábuas de assoalho superior' || total.material === 'Barrotes do piso superior'),
+      totais: [
+        ...lajeCompartilhada.consolidacaoMateriais.totais.filter(total =>
+          total.material === 'Tábuas de assoalho superior' || total.material === 'Barrotes do piso superior'),
+        ...(trechosBarrotes ? [{ material: 'Barrotes do piso superior', unidade: 'un',
+          quantidade: trechosBarrotes, parcelas: [{ origem: 'Trechos representados nos panos',
+            quantidade: trechosBarrotes,
+            memoriaCalculo: 'Soma de teto(largura transversal de cada pano / 0,5 m).',
+            fonte: 'Malha geométrica do piso compartilhado.',
+            politicaPerdas: 'Sem perdas ou emendas adicionais.' }] }] : []),
+      ],
       volumesSemComposicao: [],
+    } });
+  } else if (lajeCompartilhada?.consolidacaoMateriais) {
+    const referencia = lajeCompartilhada.consolidacaoMateriais;
+    consolidados.push({ rotulo: 'Laje compartilhada', consolidacao: {
+      ...referencia,
+      totais: referencia.totais.flatMap(total => {
+        const parcelas = total.parcelas.filter(parcela => parcela.origem.startsWith('Laje ('));
+        return parcelas.length ? [{ ...total, parcelas,
+          quantidade: parcelas.reduce((soma, parcela) => soma + parcela.quantidade, 0) }] : [];
+      }),
+      volumesSemComposicao: referencia.volumesSemComposicao.filter(volume =>
+        volume.elemento.startsWith('Laje (')),
     } });
   }
   if (!consolidados.length) return null;
