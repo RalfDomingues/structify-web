@@ -4,8 +4,9 @@ import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 import { aplicarMatrizApresentacao, completarGruposResultados } from './apresentacao-resultados';
 import { adicionarPisoCompartilhado, type LajeCompartilhada } from './montar-piso-compartilhado';
 export { recomporResultadosLajeCompartilhada, type LajeCompartilhada } from './montar-piso-compartilhado';
-import type { CenaAnalise, ElementoCena } from './modelo-cena';
-import { deduplicarPilaresCena } from './pilares-compartilhados';
+import type { CenaAnalise, CorrelacaoAnaliseParedeCena, ElementoCena } from './modelo-cena';
+import { deduplicarPilaresCena, pilarNoPlano } from './pilares-compartilhados';
+import { formatarNumeroResultado } from '../../../shared/formatacao/numero-resultado';
 
 
 function transformacaoParede(parede: ParedeAdicionalProjeto | undefined) {
@@ -28,13 +29,30 @@ export function montarConjuntoCena(
     const parede = paredes.find(item => item.id === analise.id);
     const transformacao = transformacaoParede(parede);
     const cena = adaptarAnaliseParaCena(analise.configuracao, analise.resultado);
-    elementos.push(...cena.elementos.filter(elemento => elemento.tipo !== 'LAJE').map(elemento => ({ ...elemento,
+    elementos.push(...cena.elementos.filter(elemento => elemento.tipo !== 'LAJE').map(elemento => {
+      const indicePilar = elemento.id.match(/^pilar-(\d+)$/)?.[1];
+      const apoio = indicePilar ? analise.resultado.distribuicaoEstrutural?.pilares
+        .find(pilar => String(pilar.indice) === indicePilar) : undefined;
+      const plano = apoio && elemento.geometriaEspacial
+        ? pilarNoPlano(elemento.geometriaEspacial, transformacao) : undefined;
+      const correlacao: CorrelacaoAnaliseParedeCena | undefined = analise.requestEfetivo ? {
+        idParede: analise.id, rotuloParede: analise.rotulo,
+        requestEfetivo: analise.requestEfetivo, resposta: analise.resultado,
+        avisos: [...(analise.avisos ?? [])],
+        ...(apoio && plano ? { apoioCorrespondente: { indice: apoio.indice,
+          posicaoLocal: apoio.posicaoLongitudinal, classificacao: apoio.classificacao,
+          paineisConectados: [...apoio.paineisConectados],
+          coordenadaGlobal: { x: formatarNumeroResultado(plano.x), z: formatarNumeroResultado(plano.z) } } } : {}),
+      } : undefined;
+      return { ...elemento,
       id: `${idParede}:${elemento.id}`, rotulo: rotuloConjunto(analise.rotulo,
         elemento, analise.configuracao.material),
       rotuloCurto: elemento.tipo === 'PAREDE' && analise.configuracao.material.includes('Araucária')
         ? analise.rotulo : elemento.rotuloCurto,
       paredeConjuntoId: idParede, materialConjunto: analise.configuracao.material,
-      transformacaoConjunto: transformacao })));
+      transformacaoConjunto: transformacao,
+      ...(correlacao ? { correlacoesAnaliseParede: [correlacao] } : {}),
+    }; }));
     vinculos.push(...cena.vinculos.map(vinculo => ({ ...vinculo,
       origemId: vinculo.origemId === 'laje' || vinculo.origemId === 'piso-superior'
         ? 'laje-compartilhada' : `${idParede}:${vinculo.origemId}`,

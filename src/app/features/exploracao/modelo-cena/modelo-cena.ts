@@ -1,4 +1,4 @@
-import type { ResultadoPilar } from '../../../core/api/analise-geometrica.models';
+import type { AnaliseGeometricaRequest, AnaliseGeometricaResponse, ResultadoPilar } from '../../../core/api/analise-geometrica.models';
 
 export type TipoElementoCena = 'PAREDE' | 'ABERTURA' | 'VERGA' | 'CONTRAVERGA' | 'LAJE' | 'VIGA' | 'APOIO' | 'PILAR';
 export type NaturezaResultadoCena = 'GEOMETRIA' | 'QUANTITATIVO' | 'SOLICITACAO' | 'VERIFICACAO';
@@ -17,6 +17,16 @@ export interface RastreabilidadeCena {
   fonte: string;
   hipotese: string;
   limitacao: string;
+}
+
+export interface CorrelacaoAnaliseParedeCena {
+  idParede: number | null;
+  rotuloParede: string;
+  requestEfetivo: AnaliseGeometricaRequest;
+  resposta: AnaliseGeometricaResponse;
+  avisos: string[];
+  apoioCorrespondente?: { indice: number; posicaoLocal: number; classificacao: string;
+    paineisConectados: number[]; coordenadaGlobal: { x: string; z: string } };
 }
 
 export interface ResultadoCena {
@@ -67,6 +77,9 @@ export interface ElementoCena {
   fckPilar?: number;
   apoioCompartilhado?: boolean;
   paredeConjuntoId?: string;
+  /** Paredes nas extremidades que recebem este elemento compartilhado. */
+  paredesConjuntoIds?: string[];
+  correlacoesAnaliseParede?: CorrelacaoAnaliseParedeCena[];
   materialConjunto?: string;
   transformacaoConjunto?: { x: number; z: number; rotacaoY: number };
 }

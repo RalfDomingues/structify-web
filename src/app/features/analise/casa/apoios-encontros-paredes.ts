@@ -10,11 +10,13 @@ export interface SegmentoParede {
   base: number;
   topo: number;
   estrutural: boolean;
+  /** Espessura da parede, usada apenas nos encontros físicos do editor. */
+  espessura?: number;
 }
 
 const tolerancia = 0.015;
-const dentro = (valor: number, a: number, b: number) =>
-  valor >= Math.min(a, b) - tolerancia && valor <= Math.max(a, b) + tolerancia;
+const dentro = (valor: number, a: number, b: number, margem = tolerancia) =>
+  valor >= Math.min(a, b) - margem && valor <= Math.max(a, b) + margem;
 
 /** Prioriza os encontros reais e completa apenas os vãos que excedem 7 m. */
 export function apoiosPorEncontrosParedes(
@@ -44,13 +46,16 @@ export function apoiosPorEncontrosGeometricos(segmentos: SegmentoParede[]): Map<
   for (const segmento of segmentos.filter(item => item.estrutural)) {
     const comprimento = Math.abs(segmento.fim - segmento.inicio);
     const sentido = Math.sign(segmento.fim - segmento.inicio) || 1;
+    const margemPonta = segmento.espessura ? segmento.espessura / 2 + tolerancia : tolerancia;
     const contatos = segmentos.filter(outro => outro !== segmento && outro.estrutural
       && outro.eixo !== segmento.eixo
       && Math.min(segmento.topo, outro.topo) > Math.max(segmento.base, outro.base) + tolerancia
-      && dentro(outro.fixo, segmento.inicio, segmento.fim)
-      && dentro(segmento.fixo, outro.inicio, outro.fim))
+      && dentro(outro.fixo, segmento.inicio, segmento.fim,
+        outro.espessura ? outro.espessura / 2 + tolerancia : tolerancia)
+      && dentro(segmento.fixo, outro.inicio, outro.fim,
+        segmento.espessura ? segmento.espessura / 2 + tolerancia : tolerancia))
       .map(outro => (outro.fixo - segmento.inicio) * sentido)
-      .filter(posicao => posicao > tolerancia && posicao < comprimento - tolerancia)
+      .filter(posicao => posicao > margemPonta && posicao < comprimento - margemPonta)
       .sort((a, b) => a - b)
       .filter((posicao, indice, valores) => !indice || posicao - valores[indice - 1] > tolerancia);
     if (!contatos.length) continue;

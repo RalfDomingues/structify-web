@@ -1,4 +1,4 @@
-import { catchError, forkJoin, from, map, of, switchMap, throwError, type Observable } from 'rxjs';
+import { forkJoin, from, map, of, switchMap, type Observable } from 'rxjs';
 import type {
   AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
@@ -12,12 +12,13 @@ import { apoiosPorEncontrosParedes } from '../casa/apoios-encontros-paredes';
 import type { MalhaApoiosLaje } from '../casa/apoios-laje-casa';
 import type { LajeCompartilhada } from '../../exploracao/modelo-cena/montar-conjunto-cena';
 import {
+  correlacionarParedesAnalisadas,
   distribuirCargaDaLaje,
   semDistribuirCargaDaLaje,
-  type AnaliseParedeConjunto,
 } from './analise-conjunto';
 import type { RequisicaoParedeConjunto } from './preparar-analise-conjunto';
 import { prepararPedidosPilaresConjunto } from './preparar-pedidos-pilares-conjunto';
+import { analisarParedeConjunto } from './analisar-parede-conjunto';
 
 export interface ResultadoAnaliseConjunto {
   resultadoLaje: AnaliseGeometricaResponse | null;
@@ -26,51 +27,6 @@ export interface ResultadoAnaliseConjunto {
   solicitacoesVigas: SolicitacoesVigasCompartilhadasResponse | null;
   resultadosPilares: Map<string, ResultadoPilar>;
   avisosApoiosOmitidos: string[][];
-}
-
-interface ResultadoParedeComAvisos {
-  resultado: AnaliseGeometricaResponse;
-  request: AnaliseGeometricaRequest;
-  avisos: string[];
-}
-
-function analisarParede(api: AnaliseGeometricaService,
-  request: AnaliseGeometricaRequest): Observable<ResultadoParedeComAvisos> {
-  return api.analisar(request).pipe(
-    map(resultado => ({ resultado, request, avisos: [] })),
-    catchError(erro => {
-      const mensagem = erro && typeof erro === 'object' && 'error' in erro
-        && erro.error && typeof erro.error === 'object' && 'mensagem' in erro.error
-        ? String(erro.error.mensagem) : '';
-      const apoios = request.posicoesApoiosIntermediarios ?? [];
-      const conflitoApoio = (texto: string) => texto === 'Um apoio intermediário coincide com uma abertura'
-        || texto.includes('atravessa pilar ou junta');
-      if (!conflitoApoio(mensagem) || apoios.length === 0) {
-        return throwError(() => erro);
-      }
-      // Valida cada apoio isoladamente para retirar somente os que colidem com aberturas.
-      return forkJoin(apoios.map(apoio => api.analisar({ ...request,
-        posicoesApoiosIntermediarios: [apoio] }).pipe(
-        map(() => apoio),
-        catchError(erroApoio => {
-          const conflito = erroApoio && typeof erroApoio === 'object' && 'error' in erroApoio
-            && erroApoio.error && typeof erroApoio.error === 'object'
-            && 'mensagem' in erroApoio.error
-            && conflitoApoio(String(erroApoio.error.mensagem));
-          return conflito ? of(null) : throwError(() => erroApoio);
-        }),
-      ))).pipe(switchMap(apoiosValidados => {
-        const apoiosValidos = apoiosValidados.filter((apoio): apoio is number => apoio !== null);
-        const requestRevisado = { ...request, posicoesApoiosIntermediarios: apoiosValidos };
-        return api.analisar(requestRevisado).pipe(map(resultado => ({ resultado,
-          request: requestRevisado,
-          avisos: apoiosValidados.flatMap((apoio, indice) => apoio === null ? [
-            `Apoio intermediário em ${apoios[indice]} m omitido após conflito com abertura; a ligação nesse ponto não foi verificada.`,
-          ] : []),
-        })));
-      }));
-    }),
-  );
 }
 
 export function analisarConjunto(
@@ -113,7 +69,7 @@ export function analisarConjunto(
           : requestParede);
 
       return forkJoin(requestsDistribuidos.map((requestParede, indice) =>
-        analisarParede(api, requestParede)))
+        analisarParedeConjunto(api, requestParede)))
         .pipe(switchMap(paredesAnalisadas => {
           const resultados = paredesAnalisadas.map(item => item.resultado);
           const requestsEfetivos = paredesAnalisadas.map(item => item.request);
@@ -128,12 +84,8 @@ export function analisarConjunto(
             });
           }
 
-          const analisesPreparacao = requisicoes.map((item, indice) => ({
-            id: item.id,
-            rotulo: item.rotulo,
-            configuracao: item.configuracao,
-            resultado: resultados[indice],
-          }));
+          const analisesPreparacao = correlacionarParedesAnalisadas(requisicoes,
+            requestsEfetivos, resultados, avisosApoiosOmitidos);
           const preparacao = prepararVigasSuperioresConjunto(analisesPreparacao, paredesAdicionais, {
             comprimento: requisicoes[0].configuracao.comprimento,
             profundidade: requisicoes[0].configuracao.larguraLaje ?? 0,
@@ -160,12 +112,8 @@ export function analisarConjunto(
     switchMap(dados => {
       return from(import('../../exploracao/modelo-cena/montar-conjunto-cena')).pipe(
         switchMap(({ montarConjuntoCena }) => {
-      const analisesParaCena: AnaliseParedeConjunto[] = requisicoes.map((item, indice) => ({
-        id: item.id,
-        rotulo: item.rotulo,
-        configuracao: item.configuracao,
-        resultado: dados.resultados[indice],
-      }));
+      const analisesParaCena = correlacionarParedesAnalisadas(
+        requisicoes, dados.requestsDistribuidos, dados.resultados, dados.avisosApoiosOmitidos);
       const configuracao = requisicoes[0].configuracao;
       const lajeParaCena: LajeCompartilhada | null = dados.resultadoLaje && malhaApoios
         && principalRequest.viga?.fck != null

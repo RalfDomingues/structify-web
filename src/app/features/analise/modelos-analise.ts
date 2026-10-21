@@ -1,5 +1,6 @@
 import type {
   AberturaRequest,
+  AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
 } from '../../core/api/analise-geometrica.models';
 
@@ -24,6 +25,8 @@ export interface AnaliseParedeConjunto {
   rotulo: string;
   funcao?: 'APOIO' | 'VEDACAO';
   configuracao: ConfiguracaoAnalisada;
+  /** Corpo efetivamente analisado pela API, após ajustes por conflitos de apoio. */
+  requestEfetivo?: AnaliseGeometricaRequest;
   resultado: AnaliseGeometricaResponse;
   avisos?: string[];
 }

@@ -16,6 +16,7 @@ export type DecisaoAcaoPointerDown3d =
   | { tipo: 'INSERIR_ABERTURA_PAREDE'; acao: AcaoParedePrincipal3d; tipoAbertura: TipoAbertura }
   | { tipo: 'INSERIR_ABERTURA_PAREDE_ADICIONAL'; acao: AcaoParedeAdicional3d; tipoAbertura: TipoAbertura }
   | { tipo: 'REDIMENSIONAR_PAREDE_ADICIONAL'; acao: AcaoRedimensionarParedeAdicional3d }
+  | { tipo: 'MOVER_PAREDE_ADICIONAL'; acao: AcaoParedeAdicional3d }
   | { tipo: 'GESTO_ABERTURA_ADICIONAL'; acao: AcaoAberturaAdicional3d }
   | { tipo: 'SELECIONAR_PAREDE'; acao: AcaoParedePrincipal3d | AcaoParedeAdicional3d }
   | { tipo: 'ALVO_SEM_GESTO'; acao: AcaoSemGesto3d }
@@ -34,7 +35,9 @@ export function decidirAcaoPointerDown3d(
     return { tipo: 'REDIMENSIONAR_PAREDE_ADICIONAL', acao };
   if (acao.tipo === 'ABERTURA_ADICIONAL' || acao.tipo === 'REDIMENSIONAR_ABERTURA_ADICIONAL')
     return { tipo: 'GESTO_ABERTURA_ADICIONAL', acao };
-  if (acao.tipo === 'PAREDE' || acao.tipo === 'PAREDE_ADICIONAL')
+  if (acao.tipo === 'PAREDE_ADICIONAL')
+    return { tipo: 'MOVER_PAREDE_ADICIONAL', acao };
+  if (acao.tipo === 'PAREDE')
     return { tipo: 'SELECIONAR_PAREDE', acao };
   if (acao.tipo === 'VIGA' || acao.tipo === 'PILAR')
     return { tipo: 'ALVO_SEM_GESTO', acao };

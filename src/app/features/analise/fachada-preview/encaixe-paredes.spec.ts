@@ -2,6 +2,7 @@ import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.ser
 import { alinharAlturaParedePrincipal, alinharComprimentoParedePrincipal,
   alinharExtremidadeParalela, alinharExtremidadeProjetada, alinharOrigemProjetada,
   alinharOrigemParedeNaLaje, alinharProfundidadeParedeNaLaje,
+  encaixarDeslocamentoParedeAdicional,
   encaixarAlturaParedeNaLaje, encaixarAlturaParedePrincipal,
   encaixarComprimentoParedePrincipal, encaixarDimensoesParedeAdicional, encaixarExtremidadeParede,
   encaixarOrigemParede } from './encaixe-paredes';
@@ -20,6 +21,48 @@ describe('encaixe de paredes no editor', () => {
     expect(encaixarOrigemParede(3.83, 'Z', -3, [interna])).toEqual({ valor: 4, alvo: 5 });
     expect(encaixarOrigemParede(3.6, 'Z', -3, [interna])).toBeNull();
     expect(encaixarOrigemParede(3.83, 'Z', -8, [interna])).toBeNull();
+  });
+
+  it('alinha as faces de paredes paralelas ao mover sem alterar o comprimento', () => {
+    const movida = parede(1, 'Z', 0, -1.8, 8, -1.8);
+    const vizinha = { ...parede(2, 'Z', 2, -2, 6, -2), espessura: .2 };
+
+    const encaixe = encaixarDeslocamentoParedeAdicional(movida, 0, 0, [movida, vizinha]);
+    expect(encaixe).toMatchObject({ deltaX: 0, guia: 'Face alinhada à parede 2.' });
+    expect(encaixe.deltaZ).toBeCloseTo(-.03);
+    expect(encaixarDeslocamentoParedeAdicional(movida, 0, .5, [movida, vizinha]))
+      .toEqual({ deltaX: 0, deltaZ: .5, guia: '' });
+    expect(encaixarDeslocamentoParedeAdicional(movida, 0, 0, [movida,
+      parede(3, 'X', 4, -2, 4, 0)]).guia).toBe('');
+    const transversal = parede(3, 'X', 4, 0, 4, -6);
+    const paralela = parede(4, 'X', 3.83, -1, 3.83, -5);
+    const encaixeTransversal = encaixarDeslocamentoParedeAdicional(
+      transversal, 0, 0, [transversal, paralela]);
+    expect(encaixeTransversal.deltaX).toBeCloseTo(-.03);
+    expect(encaixeTransversal.deltaZ).toBe(0);
+    expect(encaixeTransversal.guia).toBe('Face alinhada à parede 4.');
+  });
+
+  it('recupera o encaixe de uma ponta transversal depois de afastar a parede', () => {
+    const movida = parede(1, 'X', 4, 0, 4, -2);
+    const hospedeira = parede(2, 'Z', 0, -2, 8, -2);
+
+    const encaixe = encaixarDeslocamentoParedeAdicional(movida, .15, .25,
+      [movida, hospedeira]);
+
+    expect(encaixe.deltaX).toBeCloseTo(.15);
+    expect(encaixe.deltaZ).toBeCloseTo(.07);
+    expect(encaixe.guia).toBe('Encaixe com a parede 2.');
+  });
+
+  it('reconhece a parede principal como alvo ao reconectar uma transversal', () => {
+    const movida = parede(1, 'X', 4, -2.2, 4, -.2);
+
+    const encaixe = encaixarDeslocamentoParedeAdicional(movida, 0, .1, [],
+      { comprimento: 8, espessura: .14 });
+
+    expect(encaixe.deltaZ).toBeCloseTo(.13);
+    expect(encaixe.guia).toBe('Encaixe com a parede principal.');
   });
 
   it('atravessa a folga curta para unir a parede interna à parede dos fundos', () => {
@@ -97,7 +140,19 @@ describe('encaixe de paredes no editor', () => {
       principal, [lateral, fundos], null);
     expect(dimensoes).toEqual({ comprimento: 1.93, altura: 2.8,
       guiaComprimento: 'Encaixe com a parede 2 ao soltar.',
+      guiaAltura: 'Topo alinhado à parede 2.',
       bordaLajeAtiva: false, nivelLajeAtivo: false });
+  });
+
+  it('alinha o topo de uma parede adicional à cota de outra parede próxima', () => {
+    const movida = { ...parede(1, 'X', 4, 0, 4, -3), altura: 2.65 };
+    const vizinha = { ...parede(2, 'X', 6, 0, 6, -3), altura: 2.8 };
+
+    const resultado = encaixarDimensoesParedeAdicional(movida, 3, 2.7,
+      principal, [movida, vizinha], null);
+
+    expect(resultado.altura).toBeCloseTo(2.8);
+    expect(resultado.guiaAltura).toBe('Topo alinhado à parede 2.');
   });
 
   it('alinha a origem da parede dos fundos à borda distante da laje', () => {

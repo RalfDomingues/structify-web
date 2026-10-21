@@ -167,10 +167,11 @@ export function adicionarPisoMadeiraCompartilhado(
           ),
         );
       }
-      elementos.push({
+      const elementoBarrote: ElementoCena = {
         id: `barrote-compartilhado-${indiceBarrote}`,
         tipo: 'VIGA',
         rotulo: `Barrote superior ${indiceBarrote} · pano ${indicePano + 1}`,
+        paredesConjuntoIds: [],
         materialConjunto: 'Madeira',
         posicao: pano.eixoBarrotes === 'X'
           ? { x: 8 + pano.inicioX / laje.comprimento * 84,
@@ -190,7 +191,8 @@ export function adicionarPisoMadeiraCompartilhado(
           esquematica: false,
         },
         resultados: resultadosBarrote,
-      });
+      };
+      elementos.push(elementoBarrote);
       vinculos.push({
         origemId: 'laje-compartilhada',
         destinoId: idBarrote,
@@ -217,6 +219,10 @@ export function adicionarPisoMadeiraCompartilhado(
         if (idApoio === undefined) continue;
         const paredeApoio = paredeCenaNoPonto(elementos, idApoio, extremo.x, extremo.z);
         if (paredeApoio) {
+          if (paredeApoio.paredeConjuntoId
+            && !elementoBarrote.paredesConjuntoIds!.includes(paredeApoio.paredeConjuntoId)) {
+            elementoBarrote.paredesConjuntoIds!.push(paredeApoio.paredeConjuntoId);
+          }
           vinculos.push({
             origemId: idBarrote,
             destinoId: paredeApoio.id,

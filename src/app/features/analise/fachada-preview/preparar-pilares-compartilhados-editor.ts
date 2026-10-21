@@ -36,12 +36,13 @@ export function prepararPilaresCompartilhadosEditor(
     faixas: contextoAberturasParedeAdicional(parede).faixasPilares.map(faixa => ({ ...faixa })) }));
   const segmentos: SegmentoParede[] = [{ id: null, eixo: 'Z', fixo: 0, inicio: 0,
     fim: modelo.comprimentoParede, base: 0, topo: modelo.alturaParede,
-    estrutural: modelo.pilarConfigurado }, ...paredes.map(parede => ({
+    estrutural: modelo.pilarConfigurado, espessura: modelo.espessuraMetros }, ...paredes.map(parede => ({
       id: parede.id, eixo: parede.eixo,
       fixo: parede.eixo === 'X' ? parede.inicioX : parede.inicioZ,
       inicio: parede.eixo === 'X' ? parede.inicioZ : parede.inicioX,
       fim: parede.eixo === 'X' ? parede.fimZ : parede.fimX,
       base: parede.baseY, topo: parede.baseY + parede.altura,
+      espessura: parede.espessura,
       estrutural: (parede.valores?.['pilar'] as { incluir?: boolean } | undefined)?.incluir === true,
     }))];
   const encontrosPropostos = apoiosPorEncontrosGeometricos(segmentos);
@@ -116,7 +117,9 @@ export function prepararPilaresCompartilhadosEditor(
   // seção do pilar já presente no meio da outra parede, não pela seção inteira.
   const pilaresInternos: Array<{ id: number | null; indice: number; plano: PilarNoPlano; secao: number }> = [
     ...faixasPrincipais.flatMap((faixa, indice) => faixa.inicio > 0.015
-      && faixa.fim < modelo.comprimentoParede - 0.015 ? [{ id: null, indice,
+      && faixa.fim < modelo.comprimentoParede - 0.015
+      && !encontrosPropostos.get(null)?.some(centro => Math.abs(centro - (faixa.inicio + faixa.fim) / 2) <= 0.015)
+      ? [{ id: null, indice,
         plano: pilarNoPlano({ x: faixa.inicio, y: 0, z: -Math.max(modelo.espessuraMetros,
           faixa.fim - faixa.inicio) / 2, comprimento: faixa.fim - faixa.inicio,
           altura: modelo.alturaParede,
@@ -126,7 +129,9 @@ export function prepararPilaresCompartilhadosEditor(
       const configuracao = configuracoesAdicionais.get(parede.id)!;
       const comprimento = comprimentoParedeAdicional(parede);
       return configuracao.faixas.flatMap((faixa, indice) => faixa.inicio > 0.015
-        && faixa.fim < comprimento - 0.015 ? [{ id: parede.id, indice,
+        && faixa.fim < comprimento - 0.015
+        && !encontrosPropostos.get(parede.id)?.some(centro => Math.abs(centro - (faixa.inicio + faixa.fim) / 2) <= 0.015)
+        ? [{ id: parede.id, indice,
           plano: posicaoPilarAdicional(parede, faixa), secao: faixa.fim - faixa.inicio }] : []);
     }),
   ];

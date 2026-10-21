@@ -174,12 +174,13 @@ export function resolverPreviaDimensoesParedeAdicional(
   paredes: ParedeAdicionalProjeto[],
   laje: Parameters<typeof encaixarDimensoesParedeAdicional>[5],
 ): { largura: number; altura: number; guiaComprimento: string;
-  bordaLajeAtiva: boolean; nivelLajeAtivo: boolean } {
+  guiaAltura: string; bordaLajeAtiva: boolean; nivelLajeAtivo: boolean } {
   const largura = Math.max(.5, gesto.comprimento + ponto.x - gesto.inicioX);
   const altura = Math.max(.5, gesto.altura + ponto.y - gesto.inicioY);
   const encaixe = encaixarDimensoesParedeAdicional(gesto.dados, largura, altura,
     principal, paredes, laje);
   return { largura, altura, guiaComprimento: encaixe.guiaComprimento,
+    guiaAltura: encaixe.guiaAltura,
     bordaLajeAtiva: encaixe.bordaLajeAtiva, nivelLajeAtivo: encaixe.nivelLajeAtivo };
 }
 

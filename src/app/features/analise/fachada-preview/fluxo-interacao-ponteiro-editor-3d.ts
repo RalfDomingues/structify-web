@@ -101,6 +101,9 @@ export class FluxoInteracaoPonteiroEditor3d {
       case 'REDIMENSIONAR_PAREDE_ADICIONAL':
         contexto.fluxoGestosParedes.iniciarRedimensionamentoParede(evento, decisao.acao.id);
         return;
+      case 'MOVER_PAREDE_ADICIONAL':
+        contexto.fluxoGestosParedes.iniciarMovimentoParede(evento, decisao.acao.id);
+        return;
       case 'GESTO_ABERTURA_ADICIONAL':
         contexto.fluxoGestosParedes.iniciarGestoAbertura(evento, decisao.acao);
         contexto.definirClique(false);

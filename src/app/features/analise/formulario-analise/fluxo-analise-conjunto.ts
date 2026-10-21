@@ -10,6 +10,7 @@ import type {
 } from '../../../core/api/perfis-locais.service';
 import { mapearErroAnalise } from '../../../core/api/mapear-erro-analise';
 import { validarSnapshotProjeto } from '../casa/validar-snapshot-projeto';
+import { correlacionarParedesAnalisadas } from './analise-conjunto';
 import { analisarConjunto } from './analisar-conjunto';
 import { prepararAnaliseConjunto, prepararRequestReferenciaLaje } from './preparar-analise-conjunto';
 import { EstadoAnaliseFormulario } from './estado-analise-formulario';
@@ -76,16 +77,11 @@ export class FluxoAnaliseConjunto {
           this.estado.mensagemAnalise.set('A API local precisa ser reiniciada para calcular a carga do piso compartilhado nos esteios de madeira.');
           return;
         }
-        const analises = requisicoes.map((item, indice) => ({
-          id: item.id,
-          rotulo: item.rotulo,
-          funcao: malhaApoios && principalRequest.viga?.fck != null
+        const funcoes = requisicoes.map(item => malhaApoios && principalRequest.viga?.fck != null
             && !malhaApoios.areasPorParede.has(item.id) && !item.request.viga && !item.request.pilar
-            ? 'VEDACAO' as const : 'APOIO' as const,
-          configuracao: item.configuracao,
-          resultado: resultados[indice],
-          avisos: avisosApoiosOmitidos[indice],
-        }));
+            ? 'VEDACAO' as const : 'APOIO' as const);
+        const analises = correlacionarParedesAnalisadas(requisicoes, requestsDistribuidos,
+          resultados, avisosApoiosOmitidos, funcoes);
         this.estado.analisesConjunto.set(analises);
         this.estado.resultadoLajeConjunto.set(resultadoLaje);
         this.estado.solicitacoesVigasCompartilhadas.set(solicitacoesVigas);

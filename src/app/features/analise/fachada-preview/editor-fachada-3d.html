@@ -38,7 +38,7 @@
         [class.inserindo]="ferramenta() !== null"
         [class.adicionando]="adicionandoParede()"
         [class.arrastando]="arrastando()"
-        aria-label="Editor tridimensional da parede. Use Adicionar parede e clique na parede para iniciar uma nova."
+        aria-label="Editor tridimensional da parede. Arraste uma parede adicional para reposicioná-la. Use Adicionar parede e clique na parede hospedeira para inserir outra."
       ></canvas>
       @if (menuContexto(); as menu) {
         <app-menu-contexto-fachada-3d [menu]="menu" [style.left.px]="menu.x" [style.top.px]="menu.y"
@@ -53,6 +53,6 @@
       />
     </div>
     <div class="rodape">
-      <span class="dica">Arraste para orbitar · Shift + arraste para mover · roda para zoom</span
+      <span class="dica">Arraste uma parede para reposicioná-la · arraste o fundo para orbitar · Shift + arraste para mover a câmera · roda para zoom</span
       ><button type="button" (click)="reenquadrar()">Reenquadrar</button>
     </div>

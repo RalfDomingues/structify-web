@@ -475,6 +475,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       soltar: (evento: PointerEvent) => this.soltarPonteiroGesto(evento),
       definirArrastando: (valor: boolean) => this.arrastando.set(valor),
       definirEncaixe: (valor: string) => this.encaixeAtivo.set(valor),
+      definirAlturaReferencia: (valor: string) => this.alturaReferenciaAtiva.set(valor),
       definirNivelLaje: (valor: boolean) => this.nivelLajeAtivo.set(valor),
       definirProfundidadeLaje: (valor: boolean) => this.profundidadeLajeAtiva.set(valor),
       habilitarControles: () => this.runtime.habilitarControles(),
@@ -483,6 +484,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
         this.posicionarAbertura.emit(posicao),
       emitirDimensoes: (dimensoes: { alvo: 'PAREDE' | 'ABERTURA'; indice: number | null;
         largura: number; altura: number }) => this.alterarDimensoes.emit(dimensoes),
+      emitirParedes: (paredes: ParedeAdicionalProjeto[]) => this.atualizarParedes(paredes),
       agendarReconstrucao: (podeReconstruir?: () => boolean) => this.agendarReconstrucaoCena(podeReconstruir),
     };
   }

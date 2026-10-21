@@ -37,8 +37,10 @@ export class CaminhoCargasComponent {
     return [...paredes].map(([id, rotulo]) => ({ id, rotulo }));
   });
   protected readonly elementos2D = computed(() => this.cena().modeloConjunto
-    ? (this.cena().elementosVista2D ?? this.cena().elementos).filter(elemento => !elemento.paredeConjuntoId
-      || elemento.paredeConjuntoId === this.paredeSelecionadaId())
+    ? (this.cena().elementosVista2D ?? this.cena().elementos).filter(elemento =>
+      elemento.paredeConjuntoId === this.paredeSelecionadaId()
+      || elemento.paredesConjuntoIds?.includes(this.paredeSelecionadaId())
+      || (!elemento.paredeConjuntoId && elemento.paredesConjuntoIds === undefined))
     : this.cena().elementos);
   protected readonly elementoSelecionadoId = signal('');
   protected readonly idSelecionadoEfetivo = computed(() => this.elementoSelecionado()?.id ?? '');

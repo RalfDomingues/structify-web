@@ -5,6 +5,7 @@ import type { MalhaApoiosLaje } from '../casa/apoios-laje-casa';
 import { mapearAnalise } from './mapear-analise';
 import type { ValoresFormularioAnalise } from './formulario-analise';
 import type { AnaliseParedeConjunto, ConfiguracaoAnalisada } from '../modelos-analise';
+import type { RequisicaoParedeConjunto } from './preparar-analise-conjunto';
 
 export type { AnaliseParedeConjunto } from '../modelos-analise';
 
@@ -27,6 +28,29 @@ export function semDistribuirCargaDaLaje(request: AnaliseGeometricaRequest): Ana
     ...(request.estruturaMadeira ? { estruturaMadeira: { ...request.estruturaMadeira,
       pisoSuperior: null } } : {}),
   };
+}
+
+/** Mantém cada request efetivo ligado à resposta, ao ID e aos avisos da mesma parede. */
+export function correlacionarParedesAnalisadas(
+  requisicoes: RequisicaoParedeConjunto[],
+  requestsEfetivos: AnaliseGeometricaRequest[],
+  resultados: AnaliseGeometricaResponse[],
+  avisos: string[][],
+  funcoes: Array<AnaliseParedeConjunto['funcao']> = [],
+): AnaliseParedeConjunto[] {
+  if (requestsEfetivos.length !== requisicoes.length || resultados.length !== requisicoes.length
+    || avisos.length !== requisicoes.length || (funcoes.length && funcoes.length !== requisicoes.length)) {
+    throw new Error('Não foi possível correlacionar as requisições e respostas de todas as paredes.');
+  }
+  return requisicoes.map((item, indice) => ({
+    id: item.id,
+    rotulo: item.rotulo,
+    funcao: funcoes[indice],
+    configuracao: item.configuracao,
+    requestEfetivo: requestsEfetivos[indice],
+    resultado: resultados[indice],
+    avisos: avisos[indice],
+  }));
 }
 
 /** Transfere somente a área tributária declarada para o apoio desta parede. */

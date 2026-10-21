@@ -8,6 +8,8 @@ import type { MalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
 import { detectarMalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
 import { criarParedesCasaDemonstracao } from '../../analise/formulario-analise/cenarios-formulario';
 import { auditarCamposCena } from './auditar-campos-cena';
+import { adicionarPisoMadeiraCompartilhado } from './montar-piso-madeira-compartilhado';
+import type { ElementoCena } from './modelo-cena';
 
 describe('cena de análise do conjunto', () => {
   it('alinha a viga superior às paredes horizontal invertida e transversal na casa composta', () => {
@@ -73,7 +75,10 @@ describe('cena de análise do conjunto', () => {
       fimX: 0, fimZ: -6, baseY: 0, altura: 2.8, espessura: 0.09, sentido: -1 as const,
       valores: {}, aberturas: [] } as unknown as ParedeAdicionalProjeto;
 
-    const cena = montarConjuntoCena([{ id: 2, rotulo: 'Parede 2', configuracao, resultado: analise }],
+    const requestEfetivo = { comprimento: 8, altura: 2.8, espessura: .09, codigoMaterial: 'CERAMICO',
+      aberturas: [], viga: null, pilar: null, posicoesApoiosIntermediarios: [2, 4] };
+    const cena = montarConjuntoCena([{ id: 2, rotulo: 'Parede 2', configuracao, resultado: analise,
+      requestEfetivo, avisos: ['Apoio extremo estimado.'] }],
       [paredeInvertida], null);
     const pilares = cena.elementos.filter(elemento => elemento.tipo === 'PILAR');
     const centrosGlobais = pilares.map(pilar => pilarNoPlano(
@@ -84,6 +89,11 @@ describe('cena de análise do conjunto', () => {
       expect(pilarNoPlano(pilares[indice].geometriaEspacial!,
         pilares[indice].transformacaoConjunto).z).toBeCloseTo(-6, 6);
     });
+    const apoioCorrelacionado = pilares[1].correlacoesAnaliseParede?.[0];
+    expect(apoioCorrelacionado).toMatchObject({ idParede: 2, rotuloParede: 'Parede 2',
+      requestEfetivo, avisos: ['Apoio extremo estimado.'],
+      apoioCorrespondente: { indice: 2, posicaoLocal: 2, coordenadaGlobal: { x: '6,00', z: '-6,00' } } });
+    expect(apoioCorrelacionado?.resposta).toBe(analise);
   });
 
   it('preserva a faixa isolada como referência e mantém a verificação da laje compartilhada não verificada', () => {
@@ -470,6 +480,54 @@ describe('cena de análise do conjunto', () => {
       assoalho?.resultados.find((resultado) => resultado.rotulo === 'Tábuas de assoalho')?.valor,
     ).toBe('20 un');
     expect(cena.parcelasCarga).toHaveLength(0);
+  });
+
+  it('associa cada barrote compartilhado às paredes nos extremos do trecho', () => {
+    const elementos = [
+      { id: 'principal:parede', tipo: 'PAREDE', rotulo: 'Parede principal', paredeConjuntoId: 'principal',
+        posicao: { x: 8, y: 18, largura: 84, altura: 50 },
+        geometriaEspacial: { x: 0, y: 0, z: -.05, comprimento: 8, altura: 2.8,
+          profundidade: .1, esquematica: false }, transformacaoConjunto: { x: 0, z: 0, rotacaoY: 0 }, resultados: [] },
+      { id: '1:parede', tipo: 'PAREDE', rotulo: 'Parede 1', paredeConjuntoId: '1',
+        posicao: { x: 8, y: 18, largura: 42, altura: 50 },
+        geometriaEspacial: { x: 0, y: 0, z: -.05, comprimento: 4, altura: 2.8,
+          profundidade: .1, esquematica: false }, transformacaoConjunto: { x: 0, z: -6, rotacaoY: 0 }, resultados: [] },
+    ] as unknown as ElementoCena[];
+    const parede = ({ id: 1, eixo: 'Z', inicioX: 0, inicioZ: -6, fimX: 4, fimZ: -6,
+      baseY: 0, altura: 2.8, espessura: .1, sentido: 1, valores: {}, aberturas: [] }) as unknown as ParedeAdicionalProjeto;
+    const laje = ({ comprimento: 8, profundidade: 6, madeira: true, malhaApoios: null, resultado: null }) as unknown as import('./laje-compartilhada').LajeCompartilhada;
+
+    adicionarPisoMadeiraCompartilhado(elementos, [], [parede], laje, 2.8);
+
+    const barrotes = elementos.filter(elemento => elemento.id.startsWith('barrote-compartilhado-'));
+    expect(barrotes).toHaveLength(16);
+    expect(barrotes.filter(barrote => barrote.paredesConjuntoIds?.includes('principal'))).toHaveLength(16);
+    expect(barrotes.filter(barrote => barrote.paredesConjuntoIds?.includes('1'))).toHaveLength(8);
+    expect(barrotes.find(barrote => barrote.id === 'barrote-compartilhado-9')?.paredesConjuntoIds)
+      .toEqual(['principal']);
+  });
+
+  it('associa os barrotes orientados no eixo X às paredes de apoio dos extremos', () => {
+    const paredeCena = (id: number, x: number): ElementoCena => ({
+      id: `${id}:parede`, tipo: 'PAREDE', rotulo: `Parede ${id}`, paredeConjuntoId: String(id),
+      posicao: { x: 8, y: 18, largura: 42, altura: 50 },
+      geometriaEspacial: { x: 0, y: 0, z: -.05, comprimento: 6, altura: 2.8,
+        profundidade: .1, esquematica: false },
+      transformacaoConjunto: { x, z: 0, rotacaoY: Math.PI / 2 }, resultados: [],
+    });
+    const elementos = [paredeCena(2, 0), paredeCena(3, 4)];
+    const paredes = [0, 4].map((x, indice) => ({ id: indice + 2, eixo: 'X' as const,
+      inicioX: x, inicioZ: 0, fimX: x, fimZ: -6, baseY: 0, altura: 2.8,
+      espessura: .1, sentido: -1, valores: {}, aberturas: [] })) as unknown as ParedeAdicionalProjeto[];
+    const laje = ({ comprimento: 4, profundidade: 6, madeira: true,
+      malhaApoios: null, resultado: null }) as unknown as import('./laje-compartilhada').LajeCompartilhada;
+
+    adicionarPisoMadeiraCompartilhado(elementos, [], paredes, laje, 2.8);
+
+    const barrotes = elementos.filter(elemento => elemento.id.startsWith('barrote-compartilhado-'));
+    expect(barrotes).toHaveLength(12);
+    expect(barrotes.every(barrote => barrote.paredesConjuntoIds?.includes('2')
+      && barrote.paredesConjuntoIds.includes('3'))).toBe(true);
   });
 
   it('apresenta juntas candidatas na laje sem inferir transferência de carga', () => {

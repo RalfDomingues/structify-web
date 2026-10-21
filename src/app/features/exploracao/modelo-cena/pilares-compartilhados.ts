@@ -71,6 +71,8 @@ export function deduplicarPilaresCena(
       transformacao: elemento.transformacaoConjunto ?? { x: 0, z: 0, rotacaoY: 0 },
     });
     encontrado.rotulo += ` + ${elemento.rotulo}`;
+    encontrado.correlacoesAnaliseParede = [...(encontrado.correlacoesAnaliseParede ?? []),
+      ...(elemento.correlacoesAnaliseParede ?? [])];
     encontrado.resultados.push(...elemento.resultados.map(resultado => ({ ...resultado,
       rotulo: `${elemento.rotulo} · ${resultado.rotulo}` })));
     if (elemento.acoesVigasPilar?.length) {

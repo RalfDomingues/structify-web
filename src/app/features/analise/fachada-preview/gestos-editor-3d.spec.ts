@@ -19,7 +19,7 @@ describe('gestos do editor de fachada 3D', () => {
     expect(decidirAcaoPointerDown3d({ tipo: 'REDIMENSIONAR_ABERTURA_ADICIONAL', id: 2, indice: 0 }, null).tipo)
       .toBe('GESTO_ABERTURA_ADICIONAL');
     expect(decidirAcaoPointerDown3d({ tipo: 'PAREDE_ADICIONAL', id: 2 }, null).tipo)
-      .toBe('SELECIONAR_PAREDE');
+      .toBe('MOVER_PAREDE_ADICIONAL');
     expect(decidirAcaoPointerDown3d({ tipo: 'PILAR' }, null).tipo).toBe('ALVO_SEM_GESTO');
     expect(decidirAcaoPointerDown3d({ tipo: 'VIGA' }, null).tipo).toBe('ALVO_SEM_GESTO');
     expect(decidirAcaoPointerDown3d({ tipo: 'ABERTURA', indice: 0 }, null).tipo).toBe('GESTO_PRINCIPAL');

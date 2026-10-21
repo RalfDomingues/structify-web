@@ -1,8 +1,25 @@
-import { consolidarMateriaisConjunto, distribuirCargaDaLaje, resumirConjunto, semDistribuirCargaDaLaje, type AnaliseParedeConjunto } from './analise-conjunto';
-import type { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.models';
+import { correlacionarParedesAnalisadas, consolidarMateriaisConjunto, distribuirCargaDaLaje,
+  resumirConjunto, semDistribuirCargaDaLaje, type AnaliseParedeConjunto } from './analise-conjunto';
+import type { AnaliseGeometricaRequest, AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.models';
 import type { MalhaApoiosLaje } from '../casa/apoios-laje-casa';
+import type { RequisicaoParedeConjunto } from './preparar-analise-conjunto';
 
-describe('resumo do conjunto', () => {
+describe('análise do conjunto', () => {
+  it('mantém a requisição efetiva, a resposta e o aviso vinculados à parede correta', () => {
+    const configuracao = { comprimento: 8 } as AnaliseParedeConjunto['configuracao'];
+    const requestEfetivo = { comprimento: 8, posicoesApoiosIntermediarios: [2, 6] };
+    const resultado = { areaLiquida: 21 } as AnaliseGeometricaResponse;
+    const avisos = ['Apoio intermediário em 4 m omitido após conflito com abertura.'];
+    const requisicoes = [{ id: 6, rotulo: 'Parede 6', configuracao,
+      parede: {}, request: { comprimento: 8 } }] as unknown as RequisicaoParedeConjunto[];
+
+    const [analise] = correlacionarParedesAnalisadas(requisicoes,
+      [requestEfetivo as unknown as AnaliseGeometricaRequest], [resultado], [avisos], ['APOIO']);
+
+    expect(analise).toMatchObject({ id: 6, rotulo: 'Parede 6', requestEfetivo,
+      resultado, avisos, funcao: 'APOIO' });
+  });
+
   it('atribui um quarto da área da laje de concreto a cada parede', () => {
     const principal = { comprimento: 8, altura: 2.8, espessura: .09,
       codigoMaterial: 'BLOCO_CERAMICO', aberturas: [],

@@ -74,6 +74,14 @@ describe('CaminhoCargasComponent', () => {
     ];
     cena.elementos.push({ ...cena.elementos[1], id: 'viga-topo-1',
       rotulo: 'Viga superior da laje · parede 1', paredeConjuntoId: '1' });
+    cena.elementos.push(
+      { ...cena.elementos[1], id: 'barrote-principal', rotulo: 'Barrote do pano principal',
+        paredeConjuntoId: undefined, paredesConjuntoIds: ['principal'] },
+      { ...cena.elementos[1], id: 'barrote-parede-1', rotulo: 'Barrote do pano da parede 1',
+        paredeConjuntoId: undefined, paredesConjuntoIds: ['1'] },
+      { ...cena.elementos[1], id: 'barrote-sem-apoio', rotulo: 'Barrote sem parede associada',
+        paredeConjuntoId: undefined, paredesConjuntoIds: [] },
+    );
     cena.elementosVista2D = [...cena.elementos];
     cena.elementoInicialSelecionadoId = 'principal:parede';
     fixture.componentRef.setInput('cena', cena);
@@ -86,6 +94,9 @@ describe('CaminhoCargasComponent', () => {
     expect(raiz.querySelector('[data-id="principal:parede"]')).toBeTruthy();
     expect(raiz.querySelector('[data-id="1:parede"]')).toBeNull();
     expect(raiz.querySelector('[data-id="viga-topo-1"]')).toBeNull();
+    expect(raiz.querySelector('[data-id="barrote-principal"]')).toBeTruthy();
+    expect(raiz.querySelector('[data-id="barrote-parede-1"]')).toBeNull();
+    expect(raiz.querySelector('[data-id="barrote-sem-apoio"]')).toBeNull();
     const parede1 = [...raiz.querySelectorAll<HTMLButtonElement>('.seletor-paredes button')]
       .find(botao => botao.textContent?.trim() === 'Parede 1')!;
     parede1.click();
@@ -93,6 +104,9 @@ describe('CaminhoCargasComponent', () => {
     expect(raiz.querySelector('[data-id="1:parede"]')).toBeTruthy();
     expect(raiz.querySelector('[data-id="principal:parede"]')).toBeNull();
     expect(raiz.querySelector('[data-id="viga-topo-1"]')).toBeTruthy();
+    expect(raiz.querySelector('[data-id="barrote-principal"]')).toBeNull();
+    expect(raiz.querySelector('[data-id="barrote-parede-1"]')).toBeTruthy();
+    expect(raiz.querySelector('[data-id="barrote-sem-apoio"]')).toBeNull();
     expect(raiz.querySelector('[data-id="viga-topo-1"]')?.getAttribute('data-viga')).toBe('superior');
     expect(raiz.querySelector('[data-id="1:viga-1"]')?.getAttribute('data-viga')).toBe('inferior');
     expect(raiz.textContent).toContain('tramos independentes');

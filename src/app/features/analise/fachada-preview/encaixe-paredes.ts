@@ -64,6 +64,107 @@ interface TrechoParede {
   espessura: number;
 }
 
+/** Alinha faces de paredes paralelas sem alterar seu comprimento ou orientação. */
+export function encaixarDeslocamentoParedeAdicional(
+  parede: ParedeAdicionalProjeto,
+  deltaX: number,
+  deltaZ: number,
+  outras: ParedeAdicionalProjeto[],
+  principal?: { comprimento: number; espessura: number },
+  tolerancia = 0.22,
+): { deltaX: number; deltaZ: number; guia: string } {
+  type Alvo = { id: number | 'principal'; eixo: 'X' | 'Z'; inicioX: number; inicioZ: number;
+    fimX: number; fimZ: number; espessura: number };
+  const alvos: Alvo[] = outras.filter(outra => outra.id !== parede.id).map(outra => ({
+    id: outra.id, eixo: outra.eixo, inicioX: outra.inicioX, inicioZ: outra.inicioZ,
+    fimX: outra.fimX, fimZ: outra.fimZ, espessura: outra.espessura,
+  }));
+  if (principal) alvos.push({ id: 'principal', eixo: 'Z', inicioX: 0, inicioZ: 0,
+    fimX: principal.comprimento, fimZ: 0, espessura: principal.espessura });
+
+  const variavel = (eixo: 'X' | 'Z') => eixo === 'X' ? 'z' : 'x';
+  const coordenada = (ponto: { x: number; z: number }, eixo: 'x' | 'z') => ponto[eixo];
+  const inicioOriginal = { x: parede.inicioX, z: parede.inicioZ };
+  const fimOriginal = { x: parede.fimX, z: parede.fimZ };
+  const transladar = (ponto: { x: number; z: number }) => ({ x: ponto.x + deltaX, z: ponto.z + deltaZ });
+  const inicioAtual = transladar(inicioOriginal);
+  const fimAtual = transladar(fimOriginal);
+  const eixoLongitudinal = variavel(parede.eixo);
+  const eixoFixo = eixoLongitudinal === 'x' ? 'z' : 'x';
+  const deslocamentoFixo = eixoFixo === 'x' ? deltaX : deltaZ;
+  const deslocamentoLongitudinal = eixoLongitudinal === 'x' ? deltaX : deltaZ;
+  const fixo = coordenada(inicioOriginal, eixoFixo) + deslocamentoFixo;
+  const menor = Math.min(coordenada(inicioOriginal, eixoLongitudinal) + deslocamentoLongitudinal,
+    coordenada(fimOriginal, eixoLongitudinal) + deslocamentoLongitudinal);
+  const maior = Math.max(coordenada(inicioOriginal, eixoLongitudinal) + deslocamentoLongitudinal,
+    coordenada(fimOriginal, eixoLongitudinal) + deslocamentoLongitudinal);
+  const candidatos: Array<{ deltaX: number; deltaZ: number; distancia: number; guia: string }> = [];
+  const adicionarCandidato = (pontoAtual: { x: number; z: number }, pontoAlvo: { x: number; z: number },
+    guia: string) => {
+    const ajusteX = pontoAlvo.x - pontoAtual.x;
+    const ajusteZ = pontoAlvo.z - pontoAtual.z;
+    const distancia = Math.hypot(ajusteX, ajusteZ);
+    if (distancia <= tolerancia) candidatos.push({ deltaX: deltaX + ajusteX,
+      deltaZ: deltaZ + ajusteZ, distancia, guia });
+  };
+  const nomeAlvo = (id: Alvo['id']) => id === 'principal' ? 'parede principal' : `parede ${id}`;
+
+  for (const alvo of alvos) {
+    const eixoAlvoLongitudinal = variavel(alvo.eixo);
+    const eixoAlvoFixo = eixoAlvoLongitudinal === 'x' ? 'z' : 'x';
+    const inicioAlvo = { x: alvo.inicioX, z: alvo.inicioZ };
+    const fimAlvo = { x: alvo.fimX, z: alvo.fimZ };
+    if (alvo.eixo === parede.eixo) {
+      const inicioAlvoLongo = coordenada(inicioAlvo, eixoLongitudinal);
+      const fimAlvoLongo = coordenada(fimAlvo, eixoLongitudinal);
+      const sobreposicao = Math.min(maior, Math.max(inicioAlvoLongo, fimAlvoLongo))
+        - Math.max(menor, Math.min(inicioAlvoLongo, fimAlvoLongo));
+      if (sobreposicao > 0) {
+        const centroAlvo = coordenada(inicioAlvo, eixoFixo);
+        const meiaEspessura = (parede.espessura + alvo.espessura) / 2;
+        for (const face of [centroAlvo - meiaEspessura, centroAlvo + meiaEspessura]) {
+          const ajuste = face - fixo;
+          if (Math.abs(ajuste) <= tolerancia) {
+            candidatos.push({ deltaX: deltaX + (eixoFixo === 'x' ? ajuste : 0),
+              deltaZ: deltaZ + (eixoFixo === 'z' ? ajuste : 0), distancia: Math.abs(ajuste),
+              guia: `Face alinhada à ${nomeAlvo(alvo.id)}.` });
+          }
+        }
+      }
+
+      // Uma parede retirada do encontro pode voltar por qualquer uma das pontas.
+      for (const pontoAtual of [inicioAtual, fimAtual]) {
+        for (const pontoAlvo of [inicioAlvo, fimAlvo]) {
+          adicionarCandidato(pontoAtual, pontoAlvo, `Ponta alinhada à ${nomeAlvo(alvo.id)}.`);
+        }
+      }
+      continue;
+    }
+
+    // Uma ponta transversal volta a encaixar na face da parede hospedeira.
+    for (const [pontoAtual, sentidoSaida] of [[inicioAtual, -Math.sign(
+      coordenada(fimOriginal, eixoLongitudinal) - coordenada(inicioOriginal, eixoLongitudinal))],
+      [fimAtual, Math.sign(coordenada(fimOriginal, eixoLongitudinal)
+        - coordenada(inicioOriginal, eixoLongitudinal))]] as const) {
+      const inicioAlvoLongo = coordenada(inicioAlvo, eixoAlvoLongitudinal);
+      const fimAlvoLongo = coordenada(fimAlvo, eixoAlvoLongitudinal);
+      const minimo = Math.min(inicioAlvoLongo, fimAlvoLongo);
+      const maximo = Math.max(inicioAlvoLongo, fimAlvoLongo);
+      const longitudinalAtual = coordenada(pontoAtual, eixoAlvoLongitudinal);
+      const longitudinalAlvo = Math.max(minimo, Math.min(maximo, longitudinalAtual));
+      if (Math.abs(longitudinalAtual - longitudinalAlvo) > tolerancia) continue;
+      const normalAlvo = coordenada(inicioAlvo, eixoAlvoFixo) - sentidoSaida * alvo.espessura / 2;
+      const pontoAlvo = { ...pontoAtual,
+        [eixoAlvoLongitudinal]: longitudinalAlvo, [eixoAlvoFixo]: normalAlvo };
+      adicionarCandidato(pontoAtual, pontoAlvo, `Encaixe com a ${nomeAlvo(alvo.id)}.`);
+    }
+  }
+
+  const melhor = candidatos.sort((a, b) => a.distancia - b.distancia)[0];
+  return melhor ? { deltaX: melhor.deltaX, deltaZ: melhor.deltaZ, guia: melhor.guia }
+    : { deltaX, deltaZ, guia: '' };
+}
+
 /** Alinha o ponto inicial com o eixo de uma parede perpendicular já desenhada. */
 export function encaixarOrigemParede(
   valor: number, eixoDaFace: 'X' | 'Z', coordenadaFixa: number, outras: ParedeAdicionalProjeto[],
@@ -247,6 +348,7 @@ export interface EncaixeDimensoesParede {
   comprimento: number;
   altura: number;
   guiaComprimento: string;
+  guiaAltura: string;
   bordaLajeAtiva: boolean;
   nivelLajeAtivo: boolean;
 }
@@ -267,12 +369,22 @@ export function encaixarDimensoesParedeAdicional(
       ?? alinharExtremidadeProjetada(parede, comprimento, outras) : null;
   const alturaLaje = laje
     ? encaixarAlturaParedeNaLaje(altura, parede.baseY, laje.nivelInferior) : null;
+  const alturaOutraParede = alturaLaje === null ? outras
+    .filter(outra => outra.id !== parede.id
+      && Math.abs(outra.baseY + outra.altura - (parede.baseY + altura)) <= 0.22
+      && outra.baseY + outra.altura - parede.baseY >= 0.5)
+    .sort((a, b) => Math.abs(a.baseY + a.altura - (parede.baseY + altura))
+      - Math.abs(b.baseY + b.altura - (parede.baseY + altura)))[0] : undefined;
+  const alturaParede = alturaOutraParede
+    ? alturaOutraParede.baseY + alturaOutraParede.altura - parede.baseY : null;
   return {
     comprimento: borda ?? contato?.comprimento ?? alinhamento?.comprimento ?? comprimento,
-    altura: alturaLaje ?? altura,
+    altura: alturaLaje ?? alturaParede ?? altura,
     guiaComprimento: borda !== null ? '' : contato
       ? `Encaixe com a ${contato.alvo === 'principal' ? 'parede principal' : `parede ${contato.alvo}`} ao soltar.`
       : alinhamento ? `Ponta alinhada à parede ${alinhamento.alvo}.` : '',
+    guiaAltura: alturaOutraParede
+      ? `Topo alinhado à parede ${alturaOutraParede.id}.` : '',
     bordaLajeAtiva: borda !== null,
     nivelLajeAtivo: alturaLaje !== null,
   };

@@ -71,7 +71,10 @@ export function criarParedesCasaDemonstracao(codigoMaterial: string): ParedeAdic
       ? [porta(1.3), porta(5), porta(7)] // quarto 1, quarto 2, banheiro; apoio em x = 2 m
       : geometria.id === 5 ? [porta(1.5)] // passagem sala → cozinha
         : geometria.id === 6 ? []
-          : geometria.id === 2 ? [janela(1.8), janela(5.25), janela(7, 0.6)]
+          : geometria.id === 2 ? [
+            janela(3, .8), // centralizada entre os apoios de 2 m e 4 m, com folga para verga e contraverga
+            janela(5.25), janela(7, 0.6),
+          ]
             : geometria.id === 1 ? [janela(1.5)] : [janela(4.5)];
     return { ...geometria, baseY: 0, altura: 2.8, espessura: cenario.valores.espessura / 100,
       sentido: (geometria.eixo === 'X' ? Math.sign(geometria.fimZ - geometria.inicioZ)
