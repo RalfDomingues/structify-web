@@ -5,6 +5,7 @@ import type { ResultadoPilar } from '../../../core/api/analise-geometrica.models
 import { formatarDimensoes } from '../../../shared/formatacao/dimensao-linear';
 import { aplicarMatrizApresentacao, completarGruposResultados } from './apresentacao-resultados';
 import { recortarPlantaLaje, secaoPilarNaPlanta } from './recortes-laje';
+import { consumoConcretoC25Litros } from '../../analise/formulario-analise/consumo-concreto-c25';
 
 export interface PilarNoPlano {
   x: number;
@@ -165,6 +166,12 @@ export function aplicarSecoesPilaresCompartilhados(
         `V = área adotada × altura = ${formatarNumeroResultado(volume)} m³ × 1000 L/m³.`,
         'Geometria derivada da seção preliminar adotada.',
         'Estimativa geométrica; não inclui perdas, armadura, formas ou detalhamento executivo.'),
+      ...(pilar.fckPilar === 25 ? [criarResultadoCena('Consumo estimado de concreto C25',
+        `${formatarNumeroResultado(consumoConcretoC25Litros(volume))} L`,
+        'QUANTITATIVO', 'NAO_SE_APLICA', 'Seção final do apoio físico compartilhado.',
+        `${formatarNumeroResultado(volume)} m³ × 1,103 m³/m³ × 1000 L/m³.`,
+        'CAIXA/SINAPI, Caderno Técnico Concretagem para Estruturas de Concreto Armado, concreto usinado bombeável C25.',
+        '10,3% de perdas e sobras incorporadas; sem acréscimo adicional.')] : []),
       criarResultadoCena('Carga recebida das vigas',
         `${formatarNumeroResultado(resultado.solicitacaoVigaDeCalculo)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
         'Soma das ações características das vigas conectadas com os coeficientes do modelo.',

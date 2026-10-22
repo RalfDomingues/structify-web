@@ -2,6 +2,7 @@ import { correlacionarParedesAnalisadas, consolidarMateriaisConjunto, distribuir
   resumirConjunto, semDistribuirCargaDaLaje, type AnaliseParedeConjunto } from './analise-conjunto';
 import type { AnaliseGeometricaRequest, AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.models';
 import type { MalhaApoiosLaje } from '../casa/apoios-laje-casa';
+import type { CenaAnalise } from '../../exploracao/modelo-cena/modelo-cena';
 import type { RequisicaoParedeConjunto } from './preparar-analise-conjunto';
 
 describe('análise do conjunto', () => {
@@ -151,5 +152,73 @@ describe('análise do conjunto', () => {
     expect(consolidacao?.totais[0].quantidade).toBe(7941.6);
     expect(consolidacao?.totais[0].parcelas.map(item => item.origem))
       .toEqual(['Laje compartilhada · Laje (faixa de influência)']);
+  });
+  it('conta uma vez cada esteio físico e substitui a referência dos barrotes pelos trechos', () => {
+    const parcela = (origem: string, quantidade: number) => ({ origem, quantidade,
+      memoriaCalculo: 'Referência', fonte: 'API', politicaPerdas: 'Sem perdas' });
+    const analises = [0, 1].map(indice => ({ rotulo: `Parede ${indice}`, resultado: {
+      consolidacaoMateriais: { totais: [
+        { material: 'Esteios de madeira', unidade: 'un', quantidade: 2,
+          parcelas: [parcela('Esteios', 2)] },
+        { material: 'Tábuas de fechamento', unidade: 'un', quantidade: 10,
+          parcelas: [parcela('Parede', 10)] },
+      ], volumesSemComposicao: [], limitacao: '' },
+    } })) as unknown as AnaliseParedeConjunto[];
+    const laje = { casaAraucaria: { pisoSuperior: { area: 12 } }, consolidacaoMateriais: {
+      totais: [{ material: 'Barrotes do piso superior', unidade: 'un', quantidade: 4,
+        parcelas: [parcela('Piso', 4)] }], volumesSemComposicao: [], limitacao: '',
+    } } as unknown as AnaliseGeometricaResponse;
+    const malha = { panos: [{ eixoBarrotes: 'Z', largura: 2, profundidade: 3 },
+      { eixoBarrotes: 'X', largura: 2, profundidade: 3 }] } as MalhaApoiosLaje;
+    const cena = { elementos: [0, 1, 2].map(indice => ({ id: `pilar-${indice}`,
+      tipo: 'PILAR', rotulo: `Esteio ${indice}` })) } as CenaAnalise;
+    const total = consolidarMateriaisConjunto(analises, laje, malha, cena)!;
+    expect(total.totais.find(item => item.material === 'Esteios de madeira')?.quantidade).toBe(3);
+    expect(total.totais.find(item => item.material === 'Tábuas de fechamento')?.quantidade).toBe(20);
+    expect(total.totais.filter(item => item.material === 'Barrotes do piso superior')
+      .map(item => [item.unidade, item.quantidade])).toEqual([['un', 10]]);
+    expect(total.totais.flatMap(item => item.parcelas).filter(item => item.origem.includes('Trechos representados')))
+      .toHaveLength(1);
+    for (const item of total.totais) {
+      expect(item.parcelas.reduce((soma, parcela) => soma + parcela.quantidade, 0))
+        .toBeCloseTo(item.quantidade, 6);
+    }
+  });
+  it('troca pilares repetidos pelas seções únicas e inclui vigas superiores no C25', () => {
+    const parcela = (origem: string, quantidade: number) => ({ origem, quantidade,
+      memoriaCalculo: 'API', fonte: 'SINAPI', politicaPerdas: '10,3%' });
+    const analises = [0, 1].map(indice => ({ rotulo: `Parede ${indice}`,
+      requestEfetivo: { viga: { fck: 25 } }, resultado: {
+      consolidacaoMateriais: { totais: [{ material: 'Concreto usinado bombeável C25', unidade: 'L',
+        quantidade: 500, parcelas: [parcela('Viga 1', 300), parcela('Pilar 1', 200)] }],
+        volumesSemComposicao: [], limitacao: '' },
+    } })) as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [
+      { id: 'pilar-unico', tipo: 'PILAR', rotulo: 'Pilar compartilhado', fckPilar: 25,
+        resultadoPilar: { areaAdotada: .04, alturaLivre: 2.5 } },
+      { id: 'viga-topo-1', tipo: 'VIGA', rotulo: 'Viga superior 1',
+        geometriaEspacial: { comprimento: 4, altura: .5, profundidade: .2 } },
+      { id: 'viga-topo-2', tipo: 'VIGA', rotulo: 'Viga superior 2',
+        geometriaEspacial: { comprimento: 3, altura: .4, profundidade: .2 } },
+    ] } as CenaAnalise;
+    const total = consolidarMateriaisConjunto(analises, null, null, cena)!;
+    const concreto = total.totais.find(item => item.material === 'Concreto usinado bombeável C25')!;
+    expect(concreto.quantidade).toBeCloseTo(600 + (0.1 + 0.4 + 0.24) * 1103, 6);
+    expect(concreto.parcelas.filter(item => item.origem.includes('Pilar'))).toHaveLength(1);
+    expect(concreto.parcelas.filter(item => item.origem.includes('Viga superior'))).toHaveLength(2);
+    expect(concreto.parcelas.reduce((soma, item) => soma + item.quantidade, 0))
+      .toBeCloseTo(concreto.quantidade, 6);
+  });
+  it('não atribui consumo C25 a viga de outra classe de concreto', () => {
+    const analises = [{ rotulo: 'Parede principal', requestEfetivo: { viga: { fck: 30 } },
+      resultado: { consolidacaoMateriais: { totais: [], volumesSemComposicao: [], limitacao: '' } },
+    }] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [{ id: 'viga-topo-1', tipo: 'VIGA', rotulo: 'Viga superior',
+      geometriaEspacial: { comprimento: 4, altura: .5, profundidade: .2 } }] } as CenaAnalise;
+    const total = consolidarMateriaisConjunto(analises, null, null, cena)!;
+    expect(total.totais.find(item => item.material === 'Concreto usinado bombeável C25')).toBeUndefined();
+    expect(total.volumesSemComposicao).toEqual([expect.objectContaining({
+      elemento: 'Vigas superiores compartilhadas · Viga superior', volume: .4,
+    })]);
   });
 });

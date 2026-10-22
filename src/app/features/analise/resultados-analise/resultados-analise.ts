@@ -52,7 +52,7 @@ export class ResultadosAnaliseComponent {
   });
   protected readonly consolidacaoConjunto = computed(() =>
     consolidarMateriaisConjunto(this.analisesConjunto(), this.resultadoLajeConjunto(),
-      this.lajeCompartilhada()?.malhaApoios));
+      this.lajeCompartilhada()?.malhaApoios, this.cena()));
   protected readonly avaliacaoConjunto = computed(() =>
     avaliarConjunto(this.analisesConjunto(), this.cena()));
   protected somenteFalhasResistentes(impedimentos: string[]): boolean {

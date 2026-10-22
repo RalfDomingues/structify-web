@@ -38,6 +38,13 @@ function montarViga(estados: Array<{ md: number | null; mrd: number | null; aten
 }
 
 describe('comparação das vigas superiores por vão', () => {
+  it('mostra na peça o mesmo consumo C25 incluído no montante global', () => {
+    const resultados = montarViga([{ md: 20, mrd: 35.76, atende: true }]);
+    expect(resultados.find(item => item.rotulo === 'Volume geométrico de concreto')?.valor)
+      .toBe('1,12 m³');
+    expect(resultados.find(item => item.rotulo === 'Consumo de concreto por composição')?.valor)
+      .toBe('1.235,36 L');
+  });
   it('descreve os dois panos reais na memória do apoio proposto', () => {
     const apoio = montarViga([{ md: 20, mrd: 35.76, atende: true }])
       .find(item => item.rotulo === 'Apoio proposto');
@@ -45,13 +52,17 @@ describe('comparação das vigas superiores por vão', () => {
     expect(apoio?.rastreabilidade.regra).not.toContain('quatro panos');
   });
 
-  it('reprova a viga quando somente um de dois vãos excede o limite', () => {
-    expect(montarViga([{ md: 38, mrd: 35.76, atende: false },
-      { md: 20, mrd: 35.76, atende: true }]).find(item => item.rotulo === 'Limite resistente')?.estadoVerificacao)
-      .toBe('NAO_ATENDIDO');
+  it('propaga a reprovação informada pela API em um dos dois vãos', () => {
+    const resultados = montarViga([{ md: 38, mrd: 35.76, atende: false },
+      { md: 20, mrd: 35.76, atende: true }]);
+    expect(resultados.find(item => item.rotulo === 'Carga solicitante')?.valor)
+      .toBe('vão 1: 38,00 kN·m; vão 2: 20,00 kN·m');
+    expect(resultados.find(item => item.rotulo === 'Limite resistente'))
+      .toMatchObject({ valor: 'vão 1: 35,76 kN·m; vão 2: 35,76 kN·m',
+        estadoVerificacao: 'NAO_ATENDIDO' });
   });
 
-  it('aprova todos os vãos quando cada solicitação cabe na resistência', () => {
+  it('propaga a aprovação informada pela API para todos os vãos calculados', () => {
     expect(montarViga([{ md: 20, mrd: 35.76, atende: true },
       { md: 35.76, mrd: 35.76, atende: true }]).find(item => item.rotulo === 'Limite resistente')?.estadoVerificacao)
       .toBe('ATENDIDO');

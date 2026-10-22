@@ -7,6 +7,7 @@ import type { CenaAnalise, ElementoCena } from './modelo-cena';
 import { pilarNoPlano } from './pilares-compartilhados';
 import type { LajeCompartilhada } from './laje-compartilhada';
 import type { PreparacaoVigasSuperiores } from '../../analise/casa/vigas-superiores-conjunto';
+import { consumoConcretoC25Litros } from '../../analise/formulario-analise/consumo-concreto-c25';
 
 export interface ResultadoVigasCompartilhadas {
   areaAtribuidaPorVaos: number;
@@ -84,11 +85,18 @@ export function adicionarVigasSuperioresCompartilhadas(
             `V = ${formatarNumeroResultado(linha.comprimento)} × ${formatarNumeroResultado(larguraViga)} × ${formatarNumeroResultado(alturaViga)} = ${formatarNumeroResultado(volumeViga)} m³.`,
             'Geometria da malha de apoios e seção ilustrativa do projeto.',
             'Volume bruto geométrico; não desconta encontros, perdas ou armadura.'),
-          criarResultadoCena('Consumo de concreto por composição', 'Indisponível',
-            'QUANTITATIVO', 'NAO_SE_APLICA', 'Viga superior proposta no conjunto.',
-            'A composição de materiais retornada pela API não possui uma parcela específica para esta viga superior.',
-            'Composição de materiais da análise individual não inclui esta peça compartilhada.',
-            'O volume geométrico acima não deve ser confundido com consumo SINAPI ou quantidade de compra.'),
+          acoesPorArea?.fck === 25
+            ? criarResultadoCena('Consumo de concreto por composição',
+              `${formatarNumeroResultado(consumoConcretoC25Litros(volumeViga))} L`,
+              'QUANTITATIVO', 'NAO_SE_APLICA', 'Viga superior proposta no conjunto.',
+              `${formatarNumeroResultado(volumeViga)} m³ × 1,103 m³/m³ × 1000 L/m³.`,
+              'CAIXA/SINAPI, Caderno Técnico Concretagem para Estruturas de Concreto Armado, concreto usinado bombeável C25.',
+              '10,3% de perdas e sobras já incorporadas; seção preliminar sem desconto de encontros.')
+            : criarResultadoCena('Consumo de concreto por composição', 'Indisponível',
+              'QUANTITATIVO', 'NAO_SE_APLICA', 'Viga superior proposta no conjunto.',
+              'A composição de consumo C25 só se aplica quando a classe C25 está confirmada.',
+              'Composição CAIXA/SINAPI de concreto C25.',
+              'O volume geométrico não equivale ao consumo quando a classe do concreto é outra ou desconhecida.'),
           criarResultadoCena('Função da peça', 'Apoio superior da laje',
             'GEOMETRIA', 'NAO_VERIFICADO', 'Linha de apoio alinhada a parede da planta.',
             laje.malhaApoios.tipo === 'PERIMETRO'

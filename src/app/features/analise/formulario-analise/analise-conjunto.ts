@@ -6,6 +6,8 @@ import { mapearAnalise } from './mapear-analise';
 import type { ValoresFormularioAnalise } from './formulario-analise';
 import type { AnaliseParedeConjunto, ConfiguracaoAnalisada } from '../modelos-analise';
 import type { RequisicaoParedeConjunto } from './preparar-analise-conjunto';
+import type { CenaAnalise } from '../../exploracao/modelo-cena/modelo-cena';
+import { consumoConcretoC25Litros } from './consumo-concreto-c25';
 
 export type { AnaliseParedeConjunto } from '../modelos-analise';
 
@@ -105,9 +107,37 @@ export function resumirConjunto(analises: AnaliseParedeConjunto[]) {
 
 export function consolidarMateriaisConjunto(analises: AnaliseParedeConjunto[],
   lajeCompartilhada?: AnaliseGeometricaResponse | null,
-  malhaApoios?: MalhaApoiosLaje | null): ConsolidacaoMateriais | null {
+  malhaApoios?: MalhaApoiosLaje | null,
+  cena?: CenaAnalise | null): ConsolidacaoMateriais | null {
+  const pilaresFisicos = cena?.elementos.filter(elemento => elemento.tipo === 'PILAR') ?? [];
+  const temEsteios = analises.some(analise => analise.resultado.consolidacaoMateriais?.totais
+    .some(total => total.material === 'Esteios de madeira'));
+  const substituirEsteios = temEsteios && pilaresFisicos.length > 0;
+  const pilaresConcreto = pilaresFisicos.filter(pilar => pilar.fckPilar === 25);
+  const substituirPilaresConcreto = pilaresConcreto.length > 0
+    && pilaresConcreto.every(pilar => !!pilar.resultadoPilar);
+  const fckVigasSuperiores = analises.find(analise => analise.requestEfetivo?.viga)?.requestEfetivo?.viga?.fck;
   const consolidados = analises.flatMap(analise => analise.resultado.consolidacaoMateriais
-    ? [{ rotulo: analise.rotulo, consolidacao: analise.resultado.consolidacaoMateriais }] : []);
+    ? [{ rotulo: analise.rotulo, consolidacao: {
+      ...analise.resultado.consolidacaoMateriais,
+      totais: analise.resultado.consolidacaoMateriais.totais.flatMap(total => {
+        if (substituirEsteios && total.material === 'Esteios de madeira') return [];
+        if (!substituirPilaresConcreto || total.material !== 'Concreto usinado bombeável C25') return [total];
+        const parcelas = total.parcelas.filter(parcela => !/^Pilar \d+\b/.test(parcela.origem));
+        return parcelas.length ? [{ ...total, parcelas,
+          quantidade: parcelas.reduce((soma, parcela) => soma + parcela.quantidade, 0) }] : [];
+      }),
+    } }] : []);
+  if (substituirEsteios) {
+    const quantidade = pilaresFisicos.length;
+    consolidados.push({ rotulo: 'Apoios físicos do conjunto', consolidacao: {
+      totais: [{ material: 'Esteios de madeira', unidade: 'un', quantidade,
+        parcelas: [{ origem: 'Esteios compartilhados', quantidade,
+          memoriaCalculo: `${quantidade} apoios físicos distintos após reunir encontros de paredes.`,
+          fonte: 'Malha estrutural do conjunto.', politicaPerdas: 'Sem perdas adicionais.' }] }],
+      volumesSemComposicao: [], limitacao: '',
+    } });
+  }
   if (lajeCompartilhada?.casaAraucaria?.pisoSuperior && lajeCompartilhada.consolidacaoMateriais) {
     const trechosBarrotes = malhaApoios?.panos.reduce((soma, pano) => soma
       + Math.ceil((pano.eixoBarrotes === 'X' ? pano.profundidade : pano.largura) / .5), 0);
@@ -115,7 +145,9 @@ export function consolidarMateriaisConjunto(analises: AnaliseParedeConjunto[],
       ...lajeCompartilhada.consolidacaoMateriais,
       totais: [
         ...lajeCompartilhada.consolidacaoMateriais.totais.filter(total =>
-          total.material === 'Tábuas de assoalho superior' || total.material === 'Barrotes do piso superior'),
+          total.material === 'Tábuas de assoalho superior'
+          || (total.material === 'Barrotes do piso superior'
+            && (!trechosBarrotes || total.unidade !== 'un'))),
         ...(trechosBarrotes ? [{ material: 'Barrotes do piso superior', unidade: 'un',
           quantidade: trechosBarrotes, parcelas: [{ origem: 'Trechos representados nos panos',
             quantidade: trechosBarrotes,
@@ -137,6 +169,43 @@ export function consolidarMateriaisConjunto(analises: AnaliseParedeConjunto[],
       volumesSemComposicao: referencia.volumesSemComposicao.filter(volume =>
         volume.elemento.startsWith('Laje (')),
     } });
+  }
+  if (cena) {
+    const fonteC25 = 'CAIXA/SINAPI, Caderno Técnico Concretagem para Estruturas de Concreto Armado, concreto usinado bombeável C25: 1,103 m³/m³.';
+    const perdasC25 = '10,3% de perdas e sobras incorporadas no coeficiente; sem acréscimo adicional.';
+    const parcelas = [
+      ...pilaresConcreto.filter(pilar => substituirPilaresConcreto)
+        .map(pilar => ({ origem: pilar.rotulo,
+          volume: pilar.resultadoPilar!.areaAdotada * pilar.resultadoPilar!.alturaLivre })),
+      ...cena.elementos.filter(elemento => elemento.id.startsWith('viga-topo-')
+        && elemento.geometriaEspacial && fckVigasSuperiores === 25)
+        .map(viga => ({ origem: viga.rotulo,
+        volume: viga.geometriaEspacial!.comprimento * viga.geometriaEspacial!.altura
+          * viga.geometriaEspacial!.profundidade })),
+    ].filter(parcela => Number.isFinite(parcela.volume) && parcela.volume > 0);
+    if (parcelas.length) {
+      consolidados.push({ rotulo: 'Estrutura física compartilhada', consolidacao: {
+        totais: [{ material: 'Concreto usinado bombeável C25', unidade: 'L',
+          quantidade: parcelas.reduce((soma, parcela) => soma + consumoConcretoC25Litros(parcela.volume), 0),
+          parcelas: parcelas.map(parcela => ({ origem: parcela.origem,
+            quantidade: consumoConcretoC25Litros(parcela.volume),
+            memoriaCalculo: `${parcela.volume} m³ geométricos × 1,103 m³/m³ × 1000 L/m³.`,
+            fonte: fonteC25, politicaPerdas: perdasC25 })) }],
+        volumesSemComposicao: [], limitacao: '',
+      } });
+    }
+    const vigasSemComposicao = cena.elementos.filter(elemento => elemento.id.startsWith('viga-topo-')
+      && elemento.geometriaEspacial && fckVigasSuperiores !== 25);
+    if (vigasSemComposicao.length) {
+      consolidados.push({ rotulo: 'Vigas superiores compartilhadas', consolidacao: {
+        totais: [], volumesSemComposicao: vigasSemComposicao.map(viga => ({
+          elemento: viga.rotulo,
+          volume: viga.geometriaEspacial!.comprimento * viga.geometriaEspacial!.altura
+            * viga.geometriaEspacial!.profundidade,
+          memoriaCalculo: 'Volume geométrico da viga; composição C25 não aplicável sem fck 25 MPa.',
+        })), limitacao: '',
+      } });
+    }
   }
   if (!consolidados.length) return null;
   const totais = new Map<string, ConsolidacaoMateriais['totais'][number]>();

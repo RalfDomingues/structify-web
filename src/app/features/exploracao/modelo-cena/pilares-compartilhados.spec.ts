@@ -61,6 +61,7 @@ describe('pilares compartilhados no modelo', () => {
           ordem: 1, destaque: 'COMPLEMENTAR', rastreabilidade: {
             entrada: '', regra: '', fonte: '', hipotese: '', limitacao: '' } }] },
       { id: 'pilar-encontro', tipo: 'PILAR', rotulo: 'Pilar compartilhado',
+        fckPilar: 25,
         posicao: { x: 0, y: 0, largura: 1, altura: 1 },
         geometriaEspacial: { x: .905, y: 0, z: -.295, comprimento: .19,
           altura: 2.8, profundidade: .19, esquematica: false },
@@ -81,5 +82,7 @@ describe('pilares compartilhados no modelo', () => {
     expect(laje.resultados[0].rastreabilidade.regra).toContain('0,12 m² de seções dos apoios adotadas');
     expect(elementos[1].resultados.filter(item => item.rotulo === 'Volume geométrico de concreto'))
       .toHaveLength(1);
+    expect(elementos[1].resultados.find(item => item.rotulo === 'Consumo estimado de concreto C25')?.valor)
+      .toBe('370,61 L');
   });
 });
