@@ -3,6 +3,28 @@ import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjun
 import type { CenaAnalise } from '../../exploracao/modelo-cena/modelo-cena';
 
 describe('avaliação global localizada', () => {
+  it('aponta a viga superior reprovada mesmo com outro vão sem cálculo', () => {
+    const analises = [{ id: null, rotulo: 'Parede principal', resultado: {
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE', impedimentos: [],
+        ressalvas: [], criteriosAtendidos: [] },
+    } }] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [
+      { id: 'principal:parede', tipo: 'PAREDE', resultados: [] },
+      { id: 'viga-topo-1', tipo: 'VIGA', rotulo: 'Viga superior da laje',
+        paredeConjuntoId: 'principal', resultados: [
+          { rotulo: 'Carga solicitante', valor: 'vão 1: 38,00 kN·m; vão 2: Não calculado' },
+          { rotulo: 'Limite resistente', valor: 'vão 1: 35,76 kN·m; vão 2: Não calculado',
+            estadoVerificacao: 'NAO_ATENDIDO' },
+        ] },
+    ] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+
+    expect(avaliacao.estado).toBe('CONFIGURACAO_INADEQUADA');
+    expect(avaliacao.secoes[0].impedimentos).toHaveLength(1);
+    expect(avaliacao.secoes[0].impedimentos[0].elementoId).toBe('viga-topo-1');
+  });
+
   it('não repete a falha de um frechal já identificada pela API', () => {
     const analises = [{ id: 4, rotulo: 'Parede 4', resultado: { avaliacaoConfiguracao: {
       estado: 'CONFIGURACAO_INADEQUADA',
@@ -100,6 +122,69 @@ describe('avaliação global localizada', () => {
       { id: 'laje-compartilhada', tipo: 'LAJE', rotulo: 'Laje compartilhada', resultados: [
         { rotulo: 'Carga solicitante', valor: '47,25 kN', estadoVerificacao: 'NAO_VERIFICADO' },
         { rotulo: 'Limite resistente', valor: '60,00 kN', estadoVerificacao: 'ATENDIDO' },
+      ] },
+    ] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+
+    expect(avaliacao.estado).toBe('CONFIGURACAO_COERENTE');
+    expect(avaliacao.secoes[0].impedimentos).toEqual([]);
+    expect(avaliacao.secoes[0].ressalvas).toEqual([]);
+  });
+
+  it('considera coerente a laje atendida com a armadura proposta no pré-dimensionamento', () => {
+    const analises = [{ id: null, rotulo: 'Parede principal', resultado: {
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_INADEQUADA',
+        impedimentos: ['Laje do painel 1 não atende: solicitação 47,25 kN > limite resistente 6,75 kN.'],
+        ressalvas: [], criteriosAtendidos: [] },
+    } }] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [
+      { id: 'principal:parede', tipo: 'PAREDE', resultados: [] },
+      { id: 'laje-compartilhada', tipo: 'LAJE', rotulo: 'Laje compartilhada', resultados: [
+        { rotulo: 'Carga solicitante', valor: '16,05 kN·m/m' },
+        { rotulo: 'Limite resistente', valor: '18,35 kN·m/m (armadura proposta)',
+          estadoVerificacao: 'ATENDIDO' },
+      ] },
+    ] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+
+    expect(avaliacao.estado).toBe('CONFIGURACAO_COERENTE');
+    expect(avaliacao.secoes[0].impedimentos).toEqual([]);
+    expect(avaliacao.secoes[0].ressalvas).toEqual([]);
+  });
+
+  it('reprova o conjunto quando a laje compartilhada não comporta a solicitação', () => {
+    const analises = [{ id: null, rotulo: 'Parede principal', resultado: {
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE', impedimentos: [],
+        ressalvas: [], criteriosAtendidos: [] },
+    } }] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [{ id: 'laje-compartilhada', tipo: 'LAJE',
+      rotulo: 'Laje compartilhada', resultados: [
+        { rotulo: 'Carga solicitante', valor: '120,00 kN·m/m' },
+        { rotulo: 'Limite resistente', valor: '18,35 kN·m/m (armadura proposta)',
+          estadoVerificacao: 'NAO_ATENDIDO' },
+      ] }] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+
+    expect(avaliacao.estado).toBe('CONFIGURACAO_INADEQUADA');
+    expect(avaliacao.secoes[0].impedimentos).toEqual([expect.objectContaining({
+      elementoId: 'laje-compartilhada', texto: expect.stringContaining('120,00 kN·m/m'),
+    })]);
+  });
+
+  it('considera coerente a viga superior atendida com seção proposta no pré-dimensionamento', () => {
+    const analises = [{ id: null, rotulo: 'Parede principal', resultado: {
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE',
+        impedimentos: [], ressalvas: [], criteriosAtendidos: [] },
+    } }] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [
+      { id: 'principal:parede', tipo: 'PAREDE', resultados: [] },
+      { id: 'viga-topo-1', tipo: 'VIGA', resultados: [
+        { rotulo: 'Carga solicitante', valor: 'vão 1: 43,90 kN·m' },
+        { rotulo: 'Limite resistente', valor: 'vão 1: 48,00 kN·m',
+          estadoVerificacao: 'ATENDIDO' },
       ] },
     ] } as unknown as CenaAnalise;
 
@@ -232,5 +317,90 @@ describe('avaliação global localizada', () => {
       estado: 'CONFIGURACAO_COERENTE', ressalvas: [] });
     expect(avaliacao.secoes[0]).toMatchObject({ estado: 'CONFIGURACAO_COERENTE', ressalvas: [] });
     expect(avaliacao.estado).toBe('CONFIGURACAO_COERENTE');
+  });
+
+  it('aponta a viga superior compartilhada quando qualquer vão excede o limite', () => {
+    const analises = [{ id: null, rotulo: 'Parede principal', resultado: {
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE', impedimentos: [],
+        ressalvas: [], criteriosAtendidos: [] },
+    } }] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [
+      { id: 'principal:parede', tipo: 'PAREDE', resultados: [] },
+      { id: 'viga-topo-1', tipo: 'VIGA', rotulo: 'Viga superior da laje', resultados: [
+        { rotulo: 'Carga solicitante', valor: 'vão 1: 38,00 kN·m; vão 2: 20,00 kN·m' },
+        { rotulo: 'Limite resistente', valor: 'vão 1: 35,76 kN·m; vão 2: 35,76 kN·m',
+          estadoVerificacao: 'NAO_ATENDIDO' },
+      ] },
+    ] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+
+    expect(avaliacao.estado).toBe('CONFIGURACAO_INADEQUADA');
+    expect(avaliacao.secoes[0].impedimentos).toEqual([expect.objectContaining({
+      elementoId: 'viga-topo-1', texto: expect.stringContaining('38,00 kN·m'),
+    })]);
+  });
+
+  it('atribui a falha de uma viga superior à parede de apoio correspondente', () => {
+    const resposta = { avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE',
+      impedimentos: [], ressalvas: [], criteriosAtendidos: [] } };
+    const analises = [
+      { id: null, rotulo: 'Parede principal', resultado: resposta },
+      { id: 2, rotulo: 'Parede 2', resultado: resposta },
+    ] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [{ id: 'viga-topo-3', tipo: 'VIGA', paredeConjuntoId: '2',
+      rotulo: 'Viga superior lateral', resultados: [
+        { rotulo: 'Carga solicitante', valor: '42,00 kN·m' },
+        { rotulo: 'Limite resistente', valor: '35,00 kN·m', estadoVerificacao: 'NAO_ATENDIDO' },
+      ] }] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+
+    expect(avaliacao.secoes[0].impedimentos).toEqual([]);
+    expect(avaliacao.secoes[1].impedimentos).toEqual([expect.objectContaining({
+      elementoId: 'viga-topo-3',
+    })]);
+  });
+
+  it('sinaliza a API antiga sem transformar o resultado da V27 em reprovação estrutural', () => {
+    const analises = [{ id: null, rotulo: 'Parede principal', resultado: {
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE', impedimentos: [],
+        ressalvas: [], criteriosAtendidos: [] },
+    } }, { id: 4, rotulo: 'Parede 4', resultado: {
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE', impedimentos: [],
+        ressalvas: [], criteriosAtendidos: [] },
+    } }] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [{ id: 'viga-topo-2', tipo: 'VIGA', paredeConjuntoId: '4',
+      rotulo: 'Viga superior',
+      resultados: [
+        { rotulo: 'Carga solicitante', valor: 'vão 1: 142,92 kN·m' },
+        { rotulo: 'Limite resistente', valor: 'vão 1: Não calculado (atualizar API)',
+          estadoVerificacao: 'NAO_VERIFICADO' },
+      ] }] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+
+    expect(avaliacao.estado).toBe('CONFIGURACAO_COM_RESSALVAS');
+    expect(avaliacao.secoes[1].impedimentos).toEqual([]);
+    expect(avaliacao.secoes[1].estado).toBe('CONFIGURACAO_COM_RESSALVAS');
+    expect(avaliacao.secoes[1].ressalvas).toEqual([expect.stringContaining('Reinicie a API')]);
+  });
+
+  it('não omite a falha resistente de outro elemento compartilhado', () => {
+    const analises = [{ id: null, rotulo: 'Parede principal', resultado: {
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE', impedimentos: [],
+        ressalvas: [], criteriosAtendidos: [] },
+    } }] as unknown as AnaliseParedeConjunto[];
+    const cena = { elementos: [{ id: 'barrote-compartilhado-1', tipo: 'VIGA',
+      rotulo: 'Barrote do piso', resultados: [
+        { rotulo: 'Carga solicitante', valor: '12,00 kN' },
+        { rotulo: 'Limite resistente', valor: '10,00 kN', estadoVerificacao: 'NAO_ATENDIDO' },
+      ] }] } as unknown as CenaAnalise;
+
+    const avaliacao = avaliarConjunto(analises, cena);
+
+    expect(avaliacao.secoes[0].impedimentos).toEqual([expect.objectContaining({
+      elementoId: 'barrote-compartilhado-1',
+    })]);
   });
 });

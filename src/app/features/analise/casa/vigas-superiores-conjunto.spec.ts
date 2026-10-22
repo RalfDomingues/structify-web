@@ -28,7 +28,7 @@ describe('preparação de perfis das vigas superiores', () => {
       resultado: parede.id === 2 ? resultadoParede2 : resultado }))] as unknown as AnaliseParedeConjunto[];
 
     const preparacao = prepararVigasSuperioresConjunto(analises, paredes, {
-      comprimento: 8, profundidade: 6, malhaApoios: malha, resultado,
+      comprimento: 8, profundidade: 6, fck: 25, malhaApoios: malha, resultado,
     });
     const vigaParede2 = preparacao?.vigas.find(viga => viga.idParedeApoio === 2);
 
@@ -40,6 +40,8 @@ describe('preparação de perfis das vigas superiores', () => {
 
   it('converte o apoio local de uma parede invertida para a posição global da viga', () => {
     const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
+    const parede2 = paredes.find(parede => parede.id === 2)!;
+    parede2.valores = { ...parede2.valores, viga: { largura: 12, unidadeLargura: 'cm' } };
     const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, .09)!;
     const resultado = { distribuicaoEstrutural: { pilares: [{
       posicaoLongitudinal: 2, classificacao: 'INTERMEDIARIO',
@@ -47,10 +49,12 @@ describe('preparação de perfis das vigas superiores', () => {
     const analises = [{ id: 2, resultado }] as unknown as AnaliseParedeConjunto[];
 
     const preparacao = prepararVigasSuperioresConjunto(analises, paredes, {
-      comprimento: 8, profundidade: 6, malhaApoios: malha, resultado,
+      comprimento: 8, profundidade: 6, fck: 25, malhaApoios: malha, resultado,
     });
     expect(preparacao?.vigas.find(viga => viga.idParedeApoio === 2)?.vaos
       .map(vao => [vao.inicio, vao.fim])).toEqual([[0, 6], [6, 8]]);
+    expect(preparacao?.vigas.find(viga => viga.idParedeApoio === 2)?.altura).toBe(.6);
+    expect(preparacao?.vigas.find(viga => viga.idParedeApoio === 2)?.largura).toBe(.19);
   });
   it('monta os perfis G/Q por vão e conserva a área tributária do contorno', () => {
     const malha: MalhaApoiosLaje = {
@@ -72,17 +76,19 @@ describe('preparação de perfis das vigas superiores', () => {
       configuracao: { comprimento: 8 }, resultado }] as unknown as AnaliseParedeConjunto[]);
 
     const preparacao = prepararVigasSuperioresConjunto(analises, [] as ParedeAdicionalProjeto[], {
-      comprimento: 8, profundidade: 6, malhaApoios: malha, resultado,
+      comprimento: 8, profundidade: 6, fck: 25, malhaApoios: malha, resultado,
     });
 
     expect(preparacao?.vigas).toHaveLength(4);
+    expect(preparacao?.vigas.every(viga => viga.altura >= .6)).toBe(true);
+    expect(preparacao?.request?.tramos[0].altura).toBe(.8);
     expect(preparacao?.vigas.reduce((total, viga) => total + viga.vaos.reduce((soma, vao) => soma + vao.area, 0), 0))
       .toBeCloseTo(48);
     expect(preparacao?.request?.tramos).toHaveLength(4);
     const primeiroTrecho = preparacao?.request?.tramos[0].trechos[0];
     expect(primeiroTrecho).toMatchObject({ inicio: 0, fim: 3, variavelInicio: 0, variavelFim: 4.5 });
-    expect(primeiroTrecho?.permanenteInicio).toBeCloseTo(3.5);
-    expect(primeiroTrecho?.permanenteFim).toBeCloseTo(6.5);
+    expect(primeiroTrecho?.permanenteInicio).toBeCloseTo(7);
+    expect(primeiroTrecho?.permanenteFim).toBeCloseTo(10);
   });
 
   it('conserva as áreas dos quatro panos de concreto com apoios internos', () => {
@@ -113,7 +119,7 @@ describe('preparação de perfis das vigas superiores', () => {
         configuracao: { comprimento: 8 }, resultado }))] as unknown as AnaliseParedeConjunto[];
 
     const preparacao = prepararVigasSuperioresConjunto(analises, paredes, {
-      comprimento: 8, profundidade: 6, malhaApoios: malha, resultado,
+      comprimento: 8, profundidade: 6, fck: 25, malhaApoios: malha, resultado,
     });
 
     expect(preparacao?.vigas).toHaveLength(6);
@@ -140,12 +146,13 @@ describe('preparação de perfis das vigas superiores', () => {
         configuracao: { comprimento: 8 }, resultado }))] as unknown as AnaliseParedeConjunto[];
 
     const preparacao = prepararVigasSuperioresConjunto(analises, paredes, {
-      comprimento: 8, profundidade: 6, malhaApoios: malha, resultado,
+      comprimento: 8, profundidade: 6, fck: 25, malhaApoios: malha, resultado,
     });
     const vigaParede6 = preparacao?.vigas.find(viga => viga.idParedeApoio === 6);
 
     expect(preparacao?.vigas).toHaveLength(7);
-    expect(vigaParede6).toMatchObject({ x: 6, z: -6, comprimento: 3, largura: .3, areaAtribuida: 4 });
+    expect(vigaParede6).toMatchObject({ x: 6, z: -6, comprimento: 3, largura: .3,
+      altura: .4, areaAtribuida: 4 });
     expect(vigaParede6?.vaos.map(vao => [vao.inicio, vao.fim])).toEqual([[0, 3]]);
     expect(vigaParede6?.vaos.reduce((total, vao) => total + vao.area, 0)).toBeCloseTo(4);
     expect(preparacao?.vigas.reduce((total, viga) => total
@@ -172,7 +179,7 @@ describe('preparação de perfis das vigas superiores', () => {
         configuracao: { comprimento: 8 }, resultado }))] as unknown as AnaliseParedeConjunto[];
 
     const preparacao = prepararVigasSuperioresConjunto(analises, paredes, {
-      comprimento: 8, profundidade: 6, malhaApoios: malha, resultado,
+      comprimento: 8, profundidade: 6, fck: 25, malhaApoios: malha, resultado,
     });
     const vigaParede7 = preparacao?.vigas.find(viga => viga.idParedeApoio === 7);
 

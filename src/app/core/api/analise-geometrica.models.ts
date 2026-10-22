@@ -11,7 +11,7 @@ export interface AnaliseGeometricaRequest {
 }
 
 export interface SolicitacoesVigasCompartilhadasRequest {
-  tramos: Array<{ identificador: string; comprimento: number;
+  tramos: Array<{ identificador: string; comprimento: number; largura: number; altura: number; fck: number;
     trechos: Array<{ inicio: number; fim: number; permanenteInicio: number; permanenteFim: number;
       variavelInicio: number; variavelFim: number }> }>;
 }
@@ -19,7 +19,16 @@ export interface SolicitacoesVigasCompartilhadasRequest {
 export interface SolicitacoesVigasCompartilhadasResponse {
   tramos: Array<{ identificador: string;
     permanente: SolicitacaoVigaCompartilhada; variavel: SolicitacaoVigaCompartilhada;
-    total: SolicitacaoVigaCompartilhada }>;
+    total: SolicitacaoVigaCompartilhada; resistenciaFlexao: ResistenciaFlexaoConcreto }>;
+}
+
+export interface ResistenciaFlexaoConcreto {
+  versaoMetodo?: string; estado: string; perfil: string; momentoSolicitanteKNm: number | null;
+  momentoResistenteKNm: number | null;
+  areaAcoMm2: number | null; diametroBarrasMm: number | null; quantidadeBarras: number | null; camadas: number | null;
+  profundidadeEfetivaMm: number | null; fcdMPa: number | null; fydMPa: number | null; areaMinimaMm2: number | null;
+  profundidadeLinhaNeutraMm: number | null; secaoAtende: boolean; cargaSolicitanteEquivalenteKN: number | null;
+  limiteCargaEquivalenteKN: number | null; fonte: string; limitacoes: string;
 }
 
 export interface SolicitacaoVigaCompartilhada {

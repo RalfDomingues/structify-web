@@ -5,6 +5,34 @@ import type { AnaliseParedeConjunto } from '../formulario-analise/analise-conjun
 import { ResultadosAnaliseComponent } from './resultados-analise';
 
 describe('leitura visual do conjunto', () => {
+  it('descreve os dois panos reais do cenário 27 em vez de quatro', () => {
+    const fixture = TestBed.createComponent(ResultadosAnaliseComponent);
+    const resultado = { areaBruta: 48, areaLiquida: 48, areaAberturas: 0, volume: .1,
+      memoriaCalculoAberturas: '', estimativaMaterial: { aplicavel: false, quantidade: 0,
+        unidade: 'm³', nomeMaterial: 'Concreto', componentes: [] }, resultadosRegrasTecnicas: [],
+    } as unknown as AnaliseGeometricaResponse;
+    const configuracao = { comprimento: 8, altura: 2.8, espessura: .09,
+      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [],
+      larguraLaje: 6, espessuraLaje: .1 };
+    const paredeInternaX = 3.5333738085379514;
+    const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO')
+      .filter(parede => parede.id <= 4).map(parede => parede.id === 4
+        ? { ...parede, eixo: 'X' as const, inicioX: paredeInternaX, fimX: paredeInternaX,
+          inicioZ: -.045, fimZ: -5.955 } : parede);
+
+    fixture.componentRef.setInput('resultado', resultado);
+    fixture.componentRef.setInput('resultadoLajeConjunto', resultado);
+    fixture.componentRef.setInput('configuracao', configuracao);
+    fixture.componentRef.setInput('analisesConjunto', [{ id: null, rotulo: 'Parede principal',
+      configuracao, resultado } as AnaliseParedeConjunto]);
+    fixture.componentRef.setInput('paredesAdicionais', paredes);
+    fixture.detectChanges();
+
+    const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(texto).toContain('laje dividida em 2 panos');
+    expect(texto).not.toContain('quatro panos');
+  });
+
   it('mostra o volume bruto uma vez e o volume após recortes na mesma unidade', () => {
     const fixture = TestBed.createComponent(ResultadosAnaliseComponent);
     const resultado = { areaBruta: 48, areaLiquida: 48, areaAberturas: 0, volume: .1,
@@ -26,7 +54,7 @@ describe('leitura visual do conjunto', () => {
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(texto).toContain('48,00 m² e 4,80 m³ geométricos brutos. O volume bruto aparece uma vez.');
     expect(texto).toContain('Após recortes dos apoios modelados: 4.800,00 L.');
-    expect(texto).toContain('contorno e das duas linhas internas');
+    expect(texto).toContain('no contorno e no interior');
   });
 
   it('explica a distribuição por pano da madeira quando existem apoios internos', () => {
@@ -126,9 +154,11 @@ describe('leitura visual do conjunto', () => {
     fixture.detectChanges();
 
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(texto).toContain('Critério preliminar não atendido · revisar');
+    expect(texto).toContain('Critério resistente não atendido · revisar');
     expect(texto).toContain('este resultado, isoladamente, não conclui que a estrutura real falhará');
     expect(texto).not.toContain('O que precisa ser corrigido');
     expect((fixture.nativeElement as HTMLElement).querySelector('.avaliacao-revisao')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.avaliacao-revisao')?.getAttribute('role'))
+      .toBe('alert');
   });
 });

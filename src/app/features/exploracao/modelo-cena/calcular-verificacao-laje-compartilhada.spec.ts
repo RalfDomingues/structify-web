@@ -1,0 +1,93 @@
+import type { MalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
+import { calcularVerificacaoLajeCompartilhada } from './calcular-verificacao-laje-compartilhada';
+import type { LajeCompartilhada } from './laje-compartilhada';
+
+function criarLaje(espessura: number, panos: Array<{ largura: number; profundidade: number;
+  inicioX: number; inicioZ: number }>): LajeCompartilhada {
+  return { comprimento: 8, profundidade: 6, espessura, altura: 2.8, espessuraParede: .09,
+    madeira: false, malhaApoios: { panos } as MalhaApoiosLaje };
+}
+
+function resultado(laje: LajeCompartilhada, permanente: number, variavel = 1.5, fck = 25) {
+  const resultados = calcularVerificacaoLajeCompartilhada(laje, { permanente, variavel, fck });
+  expect(resultados).not.toBeNull();
+  return resultados!;
+}
+
+describe('verificação preliminar da laje compartilhada', () => {
+  const doisPanos = criarLaje(.10, [
+    { largura: 3.53337, profundidade: 6, inicioX: 0, inicioZ: -6 },
+    { largura: 4.46663, profundidade: 6, inicioX: 3.53337, inicioZ: -6 },
+  ]);
+
+  it('dimensiona uma armadura preliminar capaz de resistir ao momento da versão 27', () => {
+    const [solicitacao, resistencia] = resultado(doisPanos, 4);
+
+    expect(solicitacao.valor).toBe('16,05 kN·m/m');
+    expect(resistencia.valor).toBe('18,35 kN·m/m (armadura proposta)');
+    expect(resistencia.estadoVerificacao).toBe('ATENDIDO');
+    expect(resistencia.rastreabilidade.entrada).toContain('Ø10,00 mm a cada 10 cm');
+    expect(resistencia.rastreabilidade.regra).toContain('Armadura mínima de referência: 4,62 kN·m/m');
+    expect(resistencia.interpretacao).toContain('capacidade real não está verificada');
+    expect(solicitacao.rastreabilidade.regra).toContain('Painel 2');
+  });
+
+  it('aceita um perfil suficiente e reduz o esforço em panos menores', () => {
+    const umPano = criarLaje(.15, [{ largura: 4, profundidade: 3, inicioX: 0, inicioZ: -3 }]);
+    const [solicitacao, resistencia] = resultado(umPano, 5);
+    const [, resistenciaComCargaMaior] = resultado(umPano, 150);
+
+    expect(resistencia.estadoVerificacao).toBe('ATENDIDO');
+    expect(resistencia.valor).toBe('12,50 kN·m/m (armadura de referência)');
+    expect(resistenciaComCargaMaior.estadoVerificacao).toBe('NAO_ATENDIDO');
+    expect(resistenciaComCargaMaior.interpretacao).toContain('espessura ou os apoios');
+    expect(solicitacao.valor).not.toBe('16,05 kN·m/m');
+  });
+
+  it('reproduz a malha de cinco panos da versão 29 sem acusar excesso', () => {
+    const laje = criarLaje(.15, [
+      { largura: 4, profundidade: 3, inicioX: 0, inicioZ: -3 },
+      { largura: 4, profundidade: 3, inicioX: 4, inicioZ: -3 },
+      { largura: 4, profundidade: 3, inicioX: 0, inicioZ: -6 },
+      { largura: 2, profundidade: 3, inicioX: 4, inicioZ: -6 },
+      { largura: 2, profundidade: 3, inicioX: 6, inicioZ: -6 },
+    ]);
+
+    const [solicitacao, resistencia] = resultado(laje, 5);
+
+    expect(solicitacao.valor).toBe('8,56 kN·m/m');
+    expect(resistencia.valor).toBe('12,50 kN·m/m (armadura de referência)');
+    expect(resistencia.estadoVerificacao).toBe('ATENDIDO');
+  });
+
+  it('faz o momento crescer com a carga e com o quadrado do vão em mesma vinculação', () => {
+    const pano3 = criarLaje(.15, [{ largura: 3, profundidade: 3, inicioX: 0, inicioZ: -3 }]);
+    const pano6 = criarLaje(.15, [{ largura: 6, profundidade: 6, inicioX: 0, inicioZ: -6 }]);
+    const momento = (laje: LajeCompartilhada, g: number) => Number(resultado(laje, g, 0)[0].valor.split(' ')[0].replace(',', '.'));
+
+    expect(momento(pano3, 4)).toBeCloseTo(2 * momento(pano3, 2), 1);
+    expect(momento(pano6, 2)).toBeCloseTo(4 * momento(pano3, 2), 1);
+  });
+
+  it('não aumenta a resistência quando a armadura mínima já atende', () => {
+    const laje = criarLaje(.15, [{ largura: 4, profundidade: 3, inicioX: 0, inicioZ: -3 }]);
+    const [, resistencia] = resultado(laje, 5);
+    expect(resistencia.valor).toBe('12,50 kN·m/m (armadura de referência)');
+    expect(resistencia.rastreabilidade.entrada).toContain('a cada 20 cm');
+  });
+
+  it('reduz o espaçamento máximo em laje de 9 cm e não inventa capacidade sem espaço para as camadas', () => {
+    const pano = [{ largura: 3, profundidade: 3, inicioX: 0, inicioZ: -3 }];
+    const [, resistencia] = resultado(criarLaje(.09, pano), 2);
+    expect(resistencia.rastreabilidade.entrada).toContain('a cada 15 cm');
+    expect(calcularVerificacaoLajeCompartilhada(criarLaje(.08, pano),
+      { permanente: 2, variavel: 1.5, fck: 25 })).toBeNull();
+  });
+
+  it('recusa entradas incompletas e não finitas sem publicar comparação numérica', () => {
+    expect(calcularVerificacaoLajeCompartilhada(doisPanos, null)).toBeNull();
+    expect(calcularVerificacaoLajeCompartilhada(doisPanos, { permanente: 4, variavel: 1.5, fck: 27 })).toBeNull();
+    expect(calcularVerificacaoLajeCompartilhada(doisPanos, { permanente: Infinity, variavel: 1.5, fck: 25 })).toBeNull();
+    expect(calcularVerificacaoLajeCompartilhada(criarLaje(.1, []), { permanente: 4, variavel: 1.5, fck: 25 })).toBeNull();
+  });
+});

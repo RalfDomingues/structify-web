@@ -15,6 +15,14 @@ export interface ResultadoVigasCompartilhadas {
   descricaoReacoesAgrupadas: string | null;
 }
 
+const versaoMetodoResistencia = 'CA50_MD_DUAS_CAMADAS_1';
+
+function formatarMomentoResistente(valor: number): string {
+  return (Math.floor(valor * 100 + 1e-9) / 100).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2, maximumFractionDigits: 2,
+  });
+}
+
 export function adicionarVigasSuperioresCompartilhadas(
   elementos: ElementoCena[],
   vinculos: CenaAnalise['vinculos'],
@@ -67,9 +75,9 @@ export function adicionarVigasSuperioresCompartilhadas(
           { nome: 'Comprimento', metros: linha.comprimento },
           { nome: 'Altura', metros: alturaViga },
           { nome: 'Largura', metros: larguraViga }),
-          'GEOMETRIA', 'NAO_VERIFICADO', 'Seção geométrica preliminar da viga superior da laje.',
-          `Comprimento da linha de apoio × seção ${formatarNumeroResultado(larguraViga)} × ${formatarNumeroResultado(alturaViga)} m.`,
-          'Geometria da malha de apoios e seção ilustrativa do projeto.',
+          'GEOMETRIA', 'NAO_VERIFICADO', 'Seção geométrica preliminar própria da viga superior da laje.',
+          `Comprimento da linha de apoio × seção ${formatarNumeroResultado(larguraViga)} × ${formatarNumeroResultado(alturaViga)} m. Largura inicial mínima de 19 cm, preservando valores maiores; altura pelo maior vão biapoiado, h≥L/10 arredondada a 5 cm e mínimo de 40 cm. Esta seção é distinta da viga da parede.`,
+          'Hipótese geométrica do projeto para a largura; Melo (2013) e Pinheiro/Muzardo/Santos para h≈L/10.',
           'A seção é preliminar e não substitui as verificações de flexão, cortante, flecha, ligações ou estabilidade.'),
           criarResultadoCena('Volume geométrico de concreto', `${formatarNumeroResultado(volumeViga)} m³`,
             'QUANTITATIVO', 'NAO_SE_APLICA', 'Comprimento da linha e seção transversal representada.',
@@ -89,11 +97,11 @@ export function adicionarVigasSuperioresCompartilhadas(
             'Hipótese geométrica da casa demonstrativa; NBR 6118:2023, 14.7.6.1.',
             'A posição geométrica não confirma a ligação física com pilares ou paredes.'),
           criarResultadoCena('Apoio proposto',
-          `${formatarNumeroResultado(linha.comprimento)} m · seção ilustrativa ${formatarNumeroResultado(larguraViga)} × 0,40 m`,
+          `${formatarNumeroResultado(linha.comprimento)} m · seção preliminar ${formatarNumeroResultado(larguraViga)} × ${formatarNumeroResultado(alturaViga)} m`,
           'GEOMETRIA', 'NAO_VERIFICADO', 'Linha de apoio alinhada a parede da planta.',
           laje.malhaApoios.tipo === 'PERIMETRO'
             ? 'Laje de um pano apoiada no contorno fechado.'
-            : 'A laje é dividida em quatro panos pelas duas linhas internas.',
+            : `A laje é dividida em ${laje.malhaApoios.panos.length} panos pelas linhas internas reconhecidas.`,
           'Hipótese geométrica da casa demonstrativa; NBR 6118:2023, 14.7.6.1.',
           'A viga superior, suas ligações e os apoios verticais ainda precisam de verificação própria.'),
           criarResultadoCena('Área tributária geométrica',
@@ -170,12 +178,52 @@ export function adicionarVigasSuperioresCompartilhadas(
           'Estimativa característica de um tramo biapoiado; sem continuidade, torção, rigidez da placa, ações das divisórias superiores, combinações de cálculo, dimensionamento ou verificação normativa. Reações não foram agregadas nos pilares compartilhados.'));
         if (solicitacoesPorVao.every(Boolean)) resultadoVigaTopo.resultados.push(criarResultadoCena(
           'Carga solicitante',
-          `${formatarNumeroResultado(Math.max(...solicitacoesPorVao.map(item => item!.total.momentoMaximo)))} kN·m`,
+          solicitacoesPorVao.map((item, indiceVao) =>
+            `vão ${indiceVao + 1}: ${item!.resistenciaFlexao.momentoSolicitanteKNm == null
+              ? 'Não calculado'
+              : `${formatarNumeroResultado(item!.resistenciaFlexao.momentoSolicitanteKNm!)} kN·m`}`
+          ).join('; '),
           'VERIFICACAO', 'NAO_VERIFICADO',
-          'Maior momento fletor característico entre os tramos independentes desta linha.',
-          'Máximo dos momentos totais G + Q retornados pela API para cada tramo da viga superior.',
+          'Momento fletor de cálculo por vão, comparável ao limite resistente de flexão.',
+          'Combinação normal dos perfis na mesma posição do vão: 1,35 para peso próprio estrutural, 1,50 para demais ações permanentes e 1,50 para ações variáveis; o máximo é procurado após a combinação.',
           'Solicitações de vigas compartilhadas calculadas pela API.',
-          'Momento característico preliminar; falta limite resistente comparável, combinação de projeto e verificação de continuidade.'));
+          'Modelo preliminar de tramos biapoiados independentes; não verifica continuidade nem a estrutura completa.'));
+        if (solicitacoesPorVao.every(Boolean)) {
+          const resistencias = solicitacoesPorVao.map(solicitacao => solicitacao!.resistenciaFlexao);
+          const todasCalculadas = resistencias.every(resistencia =>
+            resistencia.versaoMetodo === versaoMetodoResistencia
+            && resistencia.estado === 'CALCULADO_COMPARAVEL'
+            && resistencia.momentoSolicitanteKNm != null && resistencia.momentoResistenteKNm != null);
+          const algumaReprovada = resistencias.some(resistencia =>
+            resistencia.versaoMetodo === versaoMetodoResistencia
+            && resistencia.estado === 'CALCULADO_COMPARAVEL' && resistencia.secaoAtende === false);
+          const estadoResistencia = algumaReprovada ? 'NAO_ATENDIDO'
+            : todasCalculadas ? 'ATENDIDO' : 'NAO_VERIFICADO';
+          resultadoVigaTopo.resultados.push(criarResultadoCena(
+            'Limite resistente',
+            resistencias.map((resistencia, indiceVao) =>
+              `vão ${indiceVao + 1}: ${resistencia.versaoMetodo !== versaoMetodoResistencia
+                ? 'Não calculado (atualizar API)'
+                : resistencia.estado !== 'CALCULADO_COMPARAVEL'
+                || resistencia.momentoResistenteKNm == null ? 'Não calculado'
+                : `${formatarMomentoResistente(resistencia.momentoResistenteKNm)} kN·m`}`
+            ).join('; '),
+            'VERIFICACAO', estadoResistencia,
+            'Momento resistente de cálculo da seção retangular preliminar em cada tramo biapoiado.',
+            resistencias.map((resistencia, indiceVao) =>
+              resistencia.versaoMetodo !== versaoMetodoResistencia
+                ? `Vão ${indiceVao + 1}: a API em execução usa uma versão anterior da busca de armadura; reinicie a API para recalcular a resistência desta seção.`
+                : resistencia.estado !== 'CALCULADO_COMPARAVEL' || resistencia.momentoResistenteKNm == null
+                || resistencia.momentoSolicitanteKNm == null
+                ? `Vão ${indiceVao + 1}: a API não conseguiu propor armadura comparável para esta seção.`
+                : `Vão ${indiceVao + 1}: M_Rd ${formatarMomentoResistente(resistencia.momentoResistenteKNm)} kN·m; `
+                  + `M_d ${formatarNumeroResultado(resistencia.momentoSolicitanteKNm)} kN·m; `
+                  + `armadura inferior proposta ${resistencia.quantidadeBarras} barras Ø${formatarNumeroResultado(resistencia.diametroBarrasMm!)} mm.`
+            ).join(' '),
+            resistencias.map(resistencia => resistencia.fonte).filter(Boolean).join('; '),
+            resistencias.map(resistencia => resistencia.limitacoes).filter(Boolean).join(' ')
+              + ' A capacidade pertence à seção e à armadura proposta pelo sistema; não representa armadura executada nem valida ligações, cortante, flecha, continuidade ou estabilidade.'));
+        }
       }
       vinculos.push({ origemId: 'laje-compartilhada', destinoId: id,
         rotulo: 'apoio geométrico proposto, reação ainda não verificada' });

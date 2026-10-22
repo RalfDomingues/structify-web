@@ -47,10 +47,10 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
       if (possuiLajeCompartilhada && elemento.tipo === 'LAJE') continue;
       if (impedimentos.some(impedimento => impedimento.elementoId === elemento.id)) continue;
       const limite = elemento.resultados.find(resultado =>
-        resultado.rotulo.includes('Limite resistente') && resultado.estadoVerificacao === 'NAO_ATENDIDO');
+        resultado.rotulo?.includes('Limite resistente') && resultado.estadoVerificacao === 'NAO_ATENDIDO');
       if (!limite) continue;
       const carga = elemento.resultados.find(resultado =>
-        resultado.rotulo.includes('Carga solicitante'));
+        resultado.rotulo?.includes('Carga solicitante'));
       const texto = `${elemento.rotulo}: solicitação ${carga?.valor ?? 'acima do limite'} > limite resistente ${limite.valor}.`;
       if (!impedimentos.some(impedimento => impedimento.texto.includes(limite.valor)
         && impedimento.texto.includes(carga?.valor ?? ''))) impedimentos.push({ texto, elementoId: elemento.id });
@@ -79,6 +79,16 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
     secao.estado = 'CONFIGURACAO_INADEQUADA';
   }
   const laje = cena?.elementos.find(elemento => elemento.id === 'laje-compartilhada');
+  for (const elemento of cena?.elementos.filter(item => item.id.startsWith('viga-topo-')
+    && item.resultados.some(resultado => resultado.rotulo === 'Limite resistente'
+      && resultado.valor.includes('atualizar API'))) ?? []) {
+    const secao = secoes.find(item => (item.id === null ? 'principal' : String(item.id))
+      === elemento.paredeConjuntoId) ?? secoes[0];
+    if (!secao) continue;
+    const texto = 'A API em execução usa o cálculo anterior das vigas superiores. Reinicie a API e refaça a análise; o limite resistente desta viga ainda não foi verificado.';
+    if (!secao.ressalvas.includes(texto)) secao.ressalvas.push(texto);
+    if (secao.estado === 'CONFIGURACAO_COERENTE') secao.estado = 'CONFIGURACAO_COM_RESSALVAS';
+  }
   const limiteLaje = laje?.resultados.find(resultado => resultado.rotulo === 'Limite resistente'
     && resultado.estadoVerificacao === 'NAO_ATENDIDO');
   if (limiteLaje && secoes.length) {
@@ -86,6 +96,20 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
     secoes[0].impedimentos.push({ texto: `${laje!.rotulo}: solicitação ${cargaLaje?.valor ?? 'acima do limite'} > limite resistente ${limiteLaje.valor}.`,
       elementoId: laje!.id });
     secoes[0].estado = 'CONFIGURACAO_INADEQUADA';
+  }
+  const prefixosLocais = analises.map(analise => analise.id === null ? 'principal:' : `${analise.id}:`);
+  for (const elemento of cena?.elementos.filter(item => item.id !== 'laje-compartilhada'
+    && !prefixosLocais.some(prefixo => item.id.startsWith(prefixo))) ?? []) {
+    const limite = elemento.resultados.find(resultado => resultado.rotulo === 'Limite resistente'
+      && resultado.estadoVerificacao === 'NAO_ATENDIDO');
+    if (!limite || !secoes.length) continue;
+    const carga = elemento.resultados.find(resultado => resultado.rotulo === 'Carga solicitante'
+      || resultado.rotulo === 'Carga solicitante equivalente');
+    const secao = secoes.find(item => (item.id === null ? 'principal' : String(item.id)) === elemento.paredeConjuntoId)
+      ?? secoes[0];
+    secao.impedimentos.push({ texto: `${elemento.rotulo}: solicitação ${carga?.valor ?? 'acima do limite'} > limite resistente ${limite.valor}.`,
+      elementoId: elemento.id });
+    secao.estado = 'CONFIGURACAO_INADEQUADA';
   }
   const desalinhamento = laje?.resultados.find(resultado => resultado.rotulo === 'Desalinhamento dos encontros');
   if (secoes.length && desalinhamento) {

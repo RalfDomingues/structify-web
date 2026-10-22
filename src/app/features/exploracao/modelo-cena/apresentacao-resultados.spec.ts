@@ -81,7 +81,7 @@ describe('aplicarMatrizApresentacao', () => {
     const comparacao = elemento.resultados.filter(item => item.grupo === 'VERIFICACAO');
     expect(comparacao.map(item => item.rotulo)).toEqual(['Carga solicitante', 'Limite resistente']);
     expect(comparacao[0].rastreabilidade.limitacao).toContain('reações, momentos e cortantes');
-    expect(comparacao[1].rastreabilidade.limitacao).toContain('não calcula sua capacidade resistente');
+    expect(comparacao[1].rastreabilidade.limitacao).toContain('Não há limite resistente calculado');
   });
 
   it('aponta o elemento e a vista quando falta um dos quatro campos essenciais', () => {

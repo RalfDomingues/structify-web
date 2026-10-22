@@ -2,6 +2,24 @@ import { criarParedesCasaDemonstracao } from '../formulario-analise/cenarios-for
 import { detectarMalhaApoiosLaje } from './apoios-laje-casa';
 
 describe('apoios físicos da casa demonstrativa', () => {
+  it('reconhece dois panos com o encontro pelas faces da parede interna na versão 27', () => {
+    const parede = (id: number, eixo: 'X' | 'Z', inicioX: number, inicioZ: number,
+      fimX: number, fimZ: number) => ({ id, eixo, inicioX, inicioZ, fimX, fimZ,
+      espessura: .09, baseY: 0, altura: 2.795, sentido: -1 as const,
+      valores: { pilar: { incluir: true }, viga: { largura: 19, unidadeLargura: 'cm' } } });
+    const paredes = [
+      parede(1, 'X', 8, 0, 8, -6), parede(2, 'Z', 8, -6, 0, -6),
+      parede(3, 'X', 0, -6, 0, 0),
+      parede(4, 'X', 3.5333738085379514, -.045, 3.5333738085379514, -5.955),
+    ];
+
+    const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, .09);
+
+    expect(malha?.tipo).toBe('GRADE_INTERNA');
+    expect(malha?.panos).toHaveLength(2);
+    expect(malha?.panos[0].area).toBeCloseTo(3.5333738085379514 * 6);
+    expect(malha?.panos[1].area).toBeCloseTo((8 - 3.5333738085379514) * 6);
+  });
   it('divide o pano inferior na parede 6 e conserva a área tributária de todos os apoios', () => {
     const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
     const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, .14);

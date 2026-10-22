@@ -10,8 +10,49 @@ import { criarParedesCasaDemonstracao } from '../../analise/formulario-analise/c
 import { auditarCamposCena } from './auditar-campos-cena';
 import { adicionarPisoMadeiraCompartilhado } from './montar-piso-madeira-compartilhado';
 import type { ElementoCena } from './modelo-cena';
+import { avaliarConjunto } from '../../analise/resultados-analise/avaliacao-conjunto';
 
 describe('cena de análise do conjunto', () => {
+  it('liga a armadura proposta da versão 27 à avaliação coerente do conjunto', () => {
+    const paredes = ([
+      { id: 1, eixo: 'X', inicioX: 8, inicioZ: 0, fimX: 8, fimZ: -6 },
+      { id: 2, eixo: 'Z', inicioX: 8, inicioZ: -6, fimX: 0, fimZ: -6 },
+      { id: 3, eixo: 'X', inicioX: 0, inicioZ: -6, fimX: 0, fimZ: 0 },
+      { id: 4, eixo: 'X', inicioX: 3.5333738085379514, inicioZ: -.045,
+        fimX: 3.5333738085379514, fimZ: -5.955 },
+    ].map(parede => ({ ...parede, espessura: .09, baseY: 0, altura: 2.795,
+      sentido: -1 as const, valores: { pilar: { incluir: true } }, aberturas: [] }))) as unknown as ParedeAdicionalProjeto[];
+    const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, .09)!;
+    const resultado = { areaLiquida: 20, memoriaCalculoAberturas: '',
+      estimativaMaterial: { quantidade: 0, unidade: 'un', aplicavel: false,
+        memoriaCalculo: '', componentes: [] }, resultadosRegrasTecnicas: [],
+      avaliacaoConfiguracao: { estado: 'CONFIGURACAO_COERENTE', impedimentos: [],
+        ressalvas: [], criteriosAtendidos: [] },
+      distribuicaoEstrutural: { paineis: [{ comprimento: 8, resultadoViga: { fck: 25,
+        parcelasCarga: [
+          { codigo: 'LAJE_PERMANENTE_ADICIONAL', natureza: 'PERMANENTE', valor: 24 },
+          { codigo: 'LAJE_SOBRECARGA', natureza: 'VARIAVEL', valor: 9 },
+        ],
+      } }] },
+    } as unknown as AnaliseGeometricaResponse;
+    const analises = [{ id: null, rotulo: 'Parede principal', configuracao: {
+      comprimento: 8, altura: 2.8, espessura: .09, material: 'Bloco cerâmico',
+      portas: 0, janelas: 0, aberturas: [],
+    }, resultado }] as unknown as AnaliseParedeConjunto[];
+
+    const cena = montarConjuntoCena(analises, paredes, { comprimento: 8, profundidade: 6,
+      espessura: .10, altura: 2.8, espessuraParede: .09, madeira: false,
+      malhaApoios: malha, resultado });
+    const laje = cena.elementos.find(elemento => elemento.id === 'laje-compartilhada')!;
+
+    expect(laje.resultados.find(item => item.rotulo === 'Carga solicitante')?.valor).toBe('16,05 kN·m/m');
+    expect(laje.resultados.find(item => item.rotulo === 'Limite resistente')?.estadoVerificacao)
+      .toBe('ATENDIDO');
+    const avaliacao = avaliarConjunto(analises, cena);
+    expect(avaliacao.estado).toBe('CONFIGURACAO_COERENTE');
+    expect(avaliacao.secoes[0].impedimentos).toEqual([]);
+    expect(avaliacao.secoes[0].ressalvas).toEqual([]);
+  });
   it('alinha a viga superior às paredes horizontal invertida e transversal na casa composta', () => {
     const paredes = criarParedesCasaDemonstracao('BLOCO_CERAMICO');
     const malhaApoios = detectarMalhaApoiosLaje(8, 6, paredes, false, .09)!;
@@ -410,8 +451,8 @@ describe('cena de análise do conjunto', () => {
     expect(laje?.resultados).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          rotulo: 'Conservação geométrica das ações nos vãos superiores',
-          valor: expect.stringContaining('Área'),
+          rotulo: 'Área tributária atribuída aos apoios',
+          valor: expect.stringContaining('área conservada'),
         }),
       ]),
     );

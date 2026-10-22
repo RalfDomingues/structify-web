@@ -6,6 +6,7 @@ import type { MalhaApoiosLaje } from './apoios-laje-casa';
 export interface LajeParaVigasConjunto {
   comprimento: number;
   profundidade: number;
+  fck?: number | null;
   malhaApoios?: MalhaApoiosLaje | null;
   resultado?: AnaliseGeometricaResponse | null;
   madeira?: boolean;
@@ -36,7 +37,7 @@ export interface VigaSuperiorPreparada {
 export interface PreparacaoVigasSuperiores {
   vigas: VigaSuperiorPreparada[];
   request: SolicitacoesVigasCompartilhadasRequest | null;
-  acoesPorArea: { permanente: number; variavel: number } | null;
+  acoesPorArea: { permanente: number; variavel: number; fck: number } | null;
 }
 
 interface LinhaApoio {
@@ -124,10 +125,12 @@ function areasTributariasPorVao(laje: LajeParaVigasConjunto, linha: LinhaApoio,
   return vaos;
 }
 
-function acoesLajePorArea(laje: LajeParaVigasConjunto): { permanente: number; variavel: number } | null {
+function acoesLajePorArea(laje: LajeParaVigasConjunto): { permanente: number; variavel: number; fck: number } | null {
   const paineis = laje.resultado?.distribuicaoEstrutural?.paineis ?? [];
   const area = laje.comprimento * laje.profundidade;
   if (!paineis.length || !(area > 0)) return null;
+  const fck = laje.fck ?? paineis.find(painel => painel.resultadoViga?.fck)?.resultadoViga?.fck;
+  if (fck == null) return null;
   let permanente = 0;
   let variavel = 0;
   let encontrouAcao = false;
@@ -138,7 +141,7 @@ function acoesLajePorArea(laje: LajeParaVigasConjunto): { permanente: number; va
     if (parcela.natureza === 'PERMANENTE') permanente += totalPainel;
     if (parcela.natureza === 'VARIAVEL') variavel += totalPainel;
   }
-  return encontrouAcao ? { permanente: permanente / area, variavel: variavel / area } : null;
+  return encontrouAcao ? { permanente: permanente / area, variavel: variavel / area, fck } : null;
 }
 
 function construirPerfil(vao: VaoVigaSuperiorPreparado, faixas: FaixaTributaria[],
@@ -214,8 +217,12 @@ export function prepararVigasSuperioresConjunto(
     const analiseApoio = analises.find(analise => analise.id === idParedeApoio);
     const areasVao = areasTributariasPorVao(laje, linha, idParedeApoio, analiseApoio,
       paredes.find(parede => parede.id === idParedeApoio));
-    const largura = linha.largura ?? (indice >= 4 ? 0.6 : 0.35);
-    const altura = 0.4;
+    // A viga superior é proposta separadamente da viga da parede; 19 cm é a
+    // largura inicial do projeto para esse apoio, preservando larguras maiores.
+    const largura = Math.max(0.19, linha.largura ?? (indice >= 4 ? 0.6 : 0.35));
+    const maiorVao = Math.max(0, ...areasVao.map(vao => vao.fim - vao.inicio));
+    // Pré-dimensionamento de tramo biapoiado: h ≈ L/10, em módulos de 5 cm.
+    const altura = Math.max(0.4, Math.ceil(maiorVao * 2 - 1e-9) / 20);
     const faixas = faixasTributariasDaLinha(laje, linha);
     const vaosComPerfil: VaoComPerfil[] = areasVao.map((vao, indiceVao) => ({
       ...vao,
@@ -235,6 +242,9 @@ export function prepararVigasSuperioresConjunto(
   const request = intensidades ? { tramos: vigas.flatMap(viga => viga.perfis.map(vao => ({
     identificador: vao.identificador,
     comprimento: vao.fim - vao.inicio,
+    largura: viga.largura,
+    altura: viga.altura,
+    fck: intensidades.fck,
     trechos: vao.trechos,
   }))) } : null;
   return { vigas, request, acoesPorArea: intensidades };

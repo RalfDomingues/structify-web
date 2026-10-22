@@ -89,6 +89,7 @@ export function analisarConjunto(
           const preparacao = prepararVigasSuperioresConjunto(analisesPreparacao, paredesAdicionais, {
             comprimento: requisicoes[0].configuracao.comprimento,
             profundidade: requisicoes[0].configuracao.larguraLaje ?? 0,
+          fck: principalRequest.viga?.fck,
             malhaApoios,
             resultado: resultadoLaje,
           });

@@ -12,6 +12,7 @@ import { adicionarVigasSuperioresCompartilhadas } from './montar-vigas-superiore
 import { adicionarPisoMadeiraCompartilhado } from './montar-piso-madeira-compartilhado';
 import { adicionarResultadosPisoCompartilhado } from './resultados-piso-compartilhado';
 import type { LajeCompartilhada } from './laje-compartilhada';
+import { calcularVerificacaoLajeCompartilhada } from './calcular-verificacao-laje-compartilhada';
 
 export type { LajeCompartilhada } from './laje-compartilhada';
 export { recomporResultadosLajeCompartilhada } from './recompor-resultados-laje-compartilhada';
@@ -30,6 +31,7 @@ export function adicionarPisoCompartilhado(
     const basePiso = laje.madeira ? laje.altura : laje.altura - laje.espessura;
     const preparacaoVigas = prepararVigasSuperioresConjunto(analises, paredes, laje);
     const acoesPorArea = preparacaoVigas?.acoesPorArea ?? null;
+    const verificacaoLaje = calcularVerificacaoLajeCompartilhada(laje, acoesPorArea);
     const configuracaoPrincipal = analises.find((analise) => analise.id === null)?.configuracao;
     const cenaReferencia =
       laje.resultado && configuracaoPrincipal
@@ -100,6 +102,7 @@ export function adicionarPisoCompartilhado(
       },
       recortesPlanta,
       resultados: [
+        ...(verificacaoLaje ?? [
         criarResultadoCena(
           'Carga solicitante',
           'Não calculada',
@@ -120,6 +123,7 @@ export function adicionarPisoCompartilhado(
           'Análise independente de cada parede; a referência de faixa isolada não verifica a laje compartilhada.',
           'Não há comparação válida de resistência para este elemento.',
         ),
+        ]),
         criarResultadoCena(
           'Dimensões da laje',
           formatarDimensoes(

@@ -53,7 +53,7 @@ export function completarGruposResultados(elementos: ElementoCena[]): void {
         if (!resultadoCombinado && !rotulos.some(rotulo => rotulo.startsWith('limite resistente'))) {
           elemento.resultados.push(resultadoIndisponivel(elemento, 'Limite resistente', grupo.natureza,
             vigaSuperiorComEsforcos
-              ? 'O cálculo dos tramos da viga superior retorna esforços, mas não calcula sua capacidade resistente, ligações ou continuidade.'
+              ? 'Não há limite resistente calculado para esta seção ou vão. Ligações e continuidade também não são verificadas.'
               : 'Não há regra aplicável que produza um limite resistente comparável para este elemento.'));
         }
         continue;
