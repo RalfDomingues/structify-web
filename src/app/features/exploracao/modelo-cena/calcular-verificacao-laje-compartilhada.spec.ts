@@ -32,7 +32,7 @@ describe('verificação preliminar da laje compartilhada', () => {
     expect(solicitacao.rastreabilidade.regra).toContain('Painel 2');
   });
 
-  it('aceita um perfil suficiente e reduz o esforço em panos menores', () => {
+  it('calcula o momento do pano de 4 por 3 m e reprova carga sem armadura viável', () => {
     const umPano = criarLaje(.15, [{ largura: 4, profundidade: 3, inicioX: 0, inicioZ: -3 }]);
     const [solicitacao, resistencia] = resultado(umPano, 5);
     const [, resistenciaComCargaMaior] = resultado(umPano, 150);
@@ -41,7 +41,8 @@ describe('verificação preliminar da laje compartilhada', () => {
     expect(resistencia.valor).toBe('12,50 kN·m/m (armadura de referência)');
     expect(resistenciaComCargaMaior.estadoVerificacao).toBe('NAO_ATENDIDO');
     expect(resistenciaComCargaMaior.interpretacao).toContain('espessura ou os apoios');
-    expect(solicitacao.valor).not.toBe('16,05 kN·m/m');
+    // Caso 1, λ=4/3: μx=6,66; qd=9 kN/m²; m=5,3946, exibido por excesso.
+    expect(solicitacao.valor).toBe('5,40 kN·m/m');
   });
 
   it('reproduz a malha de cinco panos da versão 29 sem acusar excesso', () => {
