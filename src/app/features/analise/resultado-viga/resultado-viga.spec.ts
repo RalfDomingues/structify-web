@@ -13,6 +13,26 @@ describe('ResultadoVigaComponent', () => {
     expect(texto).toContain('Peso próprio da viga, Peso próprio da vedação e Carga distribuída da laje');
     expect(texto).not.toContain('Carga adicional informada');
   });
+
+  it('apresenta as grandezas nos campos e unidades definidos pelo resultado da API', () => {
+    const fixture = TestBed.createComponent(ResultadoVigaComponent);
+    fixture.componentRef.setInput('viga', {
+      ...criarResultadoViga(),
+      avisoCargaLaje: 'Carga de laje ausente nesta análise.',
+    });
+    fixture.detectChanges();
+
+    const elemento = fixture.nativeElement as HTMLElement;
+    const texto = elemento.textContent ?? '';
+    expect(texto).toContain('0,12 × 0,40 m');
+    expect(texto).toContain('Carga característica total sobre a viga13,30 kN/m');
+    expect(texto).toContain('Momento máximo Mₖ26,60 kN·m');
+    expect(texto).toContain('Reação em cada apoio desta viga26,60 kN');
+    expect(elemento.querySelector('[role="alert"]')?.textContent).toContain(
+      'Carga de laje ausente nesta análise.',
+    );
+    expect(texto).toContain('Estimativa preliminar.');
+  });
 });
 
 function criarResultadoViga(): ResultadoViga {

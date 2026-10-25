@@ -17,7 +17,8 @@ describe('promoção de parede adicional', () => {
         espessuraLaje: 10,
         unidadeEspessuraLaje: 'cm',
         cargaLajePorArea: 2.5,
-        tipoUsoLaje: 'RESIDENCIAL_GERAL',
+        tipoUsoLaje: 'PERSONALIZADO',
+        sobrecargaPersonalizadaLaje: 1.25,
       },
     },
     aberturas: [],
@@ -47,7 +48,8 @@ describe('promoção de parede adicional', () => {
       unidadeLarguraLaje: 'm',
       espessuraLaje: 10,
       cargaLajePorArea: 2.5,
-      tipoUsoLaje: 'RESIDENCIAL_GERAL',
+      tipoUsoLaje: 'PERSONALIZADO',
+      sobrecargaPersonalizadaLaje: 1.25,
     });
     expect(resultado.aberturas).toEqual([]);
   });

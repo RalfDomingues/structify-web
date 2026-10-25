@@ -130,7 +130,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     cancelarGestoAberturaAdicional: () => this.fluxoGestosParedesAdicionais.cancelarAbertura(),
     cancelarGestoParedeAdicional: () => this.fluxoGestosParedesAdicionais.cancelarParede(),
   });
-  protected falha = false;
+  protected readonly falha = signal(false);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   /** O runtime concentra apenas os recursos e listeners próprios do Three.js. */
   private readonly runtime = new RuntimeEditorFachada3d();
@@ -280,7 +280,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
       this.fluxoReconstrucaoCena.reconstruir();
       this.atualizarTamanho();
     } catch {
-      this.falha = true;
+      this.falha.set(true);
       this.descartarRuntime();
     }
   }

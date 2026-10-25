@@ -46,7 +46,7 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
   private readonly malhasLaje: THREE.Object3D[] = [];
   private grupoParedeAtual?: THREE.Group;
   protected readonly lajeVisivel = signal(true);
-  protected falhaRenderizacao = false;
+  protected readonly falhaRenderizacao = signal(false);
   protected elementosEspaciais(): ElementoCena[] {
     return elementosEspaciaisVistaCargas(this.cena());
   }
@@ -70,7 +70,7 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
       this.construirCena();
       this.atualizarTamanho();
     } catch {
-      this.falhaRenderizacao = true;
+      this.falhaRenderizacao.set(true);
     }
   }
 

@@ -177,22 +177,22 @@ export function procurarRegiaoLivre(
 ): PosicaoAbertura | null {
   const afastamento = afastamentoOperacionalAplicavel(abertura, contexto.alvenaria);
   const margens = margensElementosLocais(abertura, contexto.alvenaria);
-  if (abertura.largura + margens.esquerda + margens.direita + 2 * afastamento > contexto.comprimentoParede
-      || abertura.altura + margens.base + margens.topo + afastamento > contexto.alturaUtil) return null;
+  if (abertura.largura + margens.esquerda + margens.direita + 2 * afastamento > contexto.comprimentoParede + TOLERANCIA
+      || abertura.altura + margens.base + margens.topo + afastamento > contexto.alturaUtil + TOLERANCIA) return null;
   const passo = 0.05;
-  const bases = abertura.tipo === 'PORTA' ? [0] : valoresBusca(
+  const bases: Iterable<number> = abertura.tipo === 'PORTA' ? [0] : valoresBusca(
     afastamento + margens.base,
     contexto.alturaUtil - afastamento - margens.topo - abertura.altura,
     passo,
   );
-  const centros = valoresBusca(
+  const procurarCentros = () => valoresBusca(
     afastamento + margens.esquerda + abertura.largura / 2,
     contexto.comprimentoParede - afastamento - margens.direita - abertura.largura / 2,
     passo,
   );
 
   for (const base of bases) {
-    for (const centro of centros) {
+    for (const centro of procurarCentros()) {
       const candidato = criarRetanguloAbertura(indice, abertura, centro, base);
       if (!reservaConflitaComFaixas(candidato, contexto)
           && !outras.some((outra) => aberturasEntramEmConflito(candidato, outra, contexto.alvenaria))) {
@@ -203,11 +203,13 @@ export function procurarRegiaoLivre(
   return null;
 }
 
-function valoresBusca(inicio: number, fim: number, passo: number): number[] {
-  const valores: number[] = [];
-  for (let valor = inicio; valor <= fim + TOLERANCIA; valor += passo) valores.push(arredondarMedida(valor));
-  if (valores.length === 0 || Math.abs(valores[valores.length - 1] - fim) > TOLERANCIA) valores.push(fim);
-  return valores;
+function* valoresBusca(inicio: number, fim: number, passo: number): IterableIterator<number> {
+  let ultimo: number | null = null;
+  for (let valor = inicio; valor <= fim + TOLERANCIA; valor += passo) {
+    ultimo = arredondarMedida(valor);
+    yield ultimo;
+  }
+  if (ultimo === null || Math.abs(ultimo - fim) > TOLERANCIA) yield fim;
 }
 
 function arredondarMedida(valor: number): number { return Number(valor.toFixed(3)); }

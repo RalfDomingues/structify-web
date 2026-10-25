@@ -24,6 +24,7 @@ export class ImportadorProjeto {
     materiais: readonly MaterialDisponivel[],
     materialAtual: string | null,
   ): Promise<ResultadoPreparacaoImportacao> {
+    this.documentoAguardandoMaterial = null;
     if (!arquivo || arquivo.size > 1_000_000) {
       return { tipo: 'erro', mensagem: 'Selecione um JSON válido de até 1 MB.' };
     }

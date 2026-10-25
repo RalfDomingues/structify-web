@@ -117,4 +117,48 @@ describe('PerfisLocaisService', () => {
     selecao.flush({ id: 'versao-2' });
     http.verify();
   });
+
+  it('mantém o perfil selecionado em memória quando localStorage não permite gravar', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(PerfisLocaisService);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('Armazenamento indisponível');
+    });
+
+    try {
+      expect(() => service.selecionar('perfil-1')).not.toThrow();
+      expect(service.perfilAtualId()).toBe('perfil-1');
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it('inicia sem perfil selecionado quando localStorage não permite ler', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('Armazenamento indisponível');
+    });
+
+    try {
+      const service = TestBed.inject(PerfisLocaisService);
+      expect(service.perfilAtualId()).toBeNull();
+    } finally {
+      getItem.mockRestore();
+    }
+  });
+
+  it('limpa a seleção em memória mesmo quando localStorage não permite remover', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(PerfisLocaisService);
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('Armazenamento indisponível');
+    });
+
+    try {
+      expect(() => service.selecionar(null)).not.toThrow();
+      expect(service.perfilAtualId()).toBeNull();
+    } finally {
+      removeItem.mockRestore();
+    }
+  });
 });

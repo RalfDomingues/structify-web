@@ -30,6 +30,23 @@ describe('modelo retangular da casa', () => {
     expect(atualizada.paredes[0].aberturas).toEqual(parede.aberturas);
   });
 
+  it('usa a parede esquerda alterada como profundidade e reconecta o retângulo', () => {
+    const casa = criarCasaRetangular(parede, 6);
+    const esquerda = { ...casa.paredes[3], valores: { ...casa.paredes[3].valores,
+      comprimento: 750 } };
+
+    const atualizada = atualizarParedeCasa(casa, esquerda);
+
+    expect(atualizada.paredes.map(lado => [lado.id, lado.origemX, lado.origemZ,
+      lado.valores['comprimento']])).toEqual([
+      ['frente', 0, 0, 800],
+      ['direita', 8, 0, 750],
+      ['fundos', 8, 7.5, 800],
+      ['esquerda', 0, 7.5, 750],
+    ]);
+    expect(atualizada.paredes[3].valores['unidadeComprimento']).toBe('cm');
+  });
+
   it('recusa dimensões não positivas', () => {
     expect(() => criarCasaRetangular(parede, 0)).toThrow();
     expect(() => criarCasaRetangular({ ...parede,

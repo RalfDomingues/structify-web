@@ -7,6 +7,7 @@ import { App } from './app';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { PerfisLocaisService } from './core/api/perfis-locais.service';
 import { validarSnapshotProjeto } from './features/analise/casa/validar-snapshot-projeto';
+import { valoresFormularioLimpo } from './features/analise/formulario-analise/cenarios-formulario';
 import { acessarAppParaTeste, aguardarAppPronta, criarSnapshotParedeTeste,
   exigirSnapshotParedesLivres, prepararIntersectionObserverTeste } from './suporte-testes-app';
 
@@ -17,17 +18,23 @@ describe('App: persistência de projetos', () => {
     criar: vi.fn(),
     renomear: vi.fn(),
     selecionar: vi.fn(),
+    criarProjeto: vi.fn(),
     obterVersaoAtual: vi.fn(),
     listarVersoes: vi.fn().mockReturnValue(of([])),
     salvarVersao: vi.fn(),
   };
+  const analiseGeometricaServiceMock = {
+    listarMateriais: vi.fn(),
+    analisar: vi.fn(),
+  };
 
   beforeEach(async () => {
     prepararIntersectionObserverTeste();
+    analiseGeometricaServiceMock.listarMateriais.mockReturnValue(of([]));
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
-        { provide: AnaliseGeometricaService, useValue: { listarMateriais: () => of([]), analisar: vi.fn() } },
+        { provide: AnaliseGeometricaService, useValue: analiseGeometricaServiceMock },
         { provide: PerfisLocaisService, useValue: perfisLocaisServiceMock },
       ],
     }).compileComponents();
@@ -35,7 +42,7 @@ describe('App: persistência de projetos', () => {
 
   afterEach(() => vi.clearAllMocks());
 
-  it('ordena as versões de forma decrescente sem recuo e preserva os ramos', async () => {
+  it('ordena as versões de forma decrescente e preserva as referências aos pais', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
@@ -48,8 +55,10 @@ describe('App: persistência de projetos', () => {
       versao(1, null), versao(2, 'v1'), versao(3, 'v2'), versao(4, 'v3'), versao(5, 'v2'),
     ]);
 
-    expect(app.historicoProjeto().map((linha: { versao: { numeroVersao: number }; nivel: number }) =>
-      [linha.versao.numeroVersao, linha.nivel])).toEqual([[5, 0], [4, 0], [3, 0], [2, 0], [1, 0]]);
+    expect(app.historicoProjeto().map((linha: { versao: { numeroVersao: number; versaoPaiId: string | null } }) =>
+      [linha.versao.numeroVersao, linha.versao.versaoPaiId])).toEqual([
+      [5, 'v2'], [4, 'v3'], [3, 'v2'], [2, 'v1'], [1, null],
+    ]);
   });
 
   it('deve salvar uma versao com os valores atuais do projeto', async () => {
@@ -88,7 +97,10 @@ describe('App: persistência de projetos', () => {
     app.salvarProjeto({ projeto, recemCriado: false });
     const snapshot = perfisLocaisServiceMock.salvarVersao.mock.calls.at(-1)![1];
     expect(snapshot).toMatchObject({ schemaVersion: 3, paredesAdicionais: [paredeLivre] });
+    const analise = TestBed.inject(AnaliseGeometricaService);
+    vi.mocked(analise.analisar).mockClear();
     app.restaurarSnapshotProjeto(snapshot, false);
+    expect(analise.analisar).not.toHaveBeenCalled();
     expect(app.paredesAdicionais()).toMatchObject([paredeLivre]);
     app.selecionarParedeLivre(1);
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(4);
@@ -104,6 +116,37 @@ describe('App: persistência de projetos', () => {
     expect(app.criarSnapshotAtual().schemaVersion).toBe(1);
   });
 
+  it('preserva o rascunho da parede livre ao alternar entre paredes', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
+    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8,
+      codigoMaterial: 'BLOCO_CERAMICO' });
+    app.atualizarParedesAdicionais([
+      { id: 1, eixo: 'Z', inicioX: 1, inicioZ: 0, fimX: 5, fimZ: 0,
+        baseY: 0, altura: 2.8, espessura: 0.15, sentido: 1 },
+      { id: 2, eixo: 'X', inicioX: 0, inicioZ: 1, fimX: 0, fimZ: 4,
+        baseY: 0, altura: 2.8, espessura: 0.15, sentido: 1 },
+    ]);
+
+    app.selecionarParedeLivre(1);
+    app.formularioDimensoes.patchValue({ comprimento: 5, codigoMaterial: 'BLOCO_CONCRETO' });
+    app.selecionarParedeLivre(2);
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(3);
+    app.selecionarParedeLivre(1);
+
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(5);
+    expect(app.formularioDimensoes.controls.codigoMaterial.value).toBe('BLOCO_CONCRETO');
+    const snapshot = app.criarSnapshotAtual();
+    exigirSnapshotParedesLivres(snapshot);
+    expect(snapshot.paredesAdicionais[0]).toMatchObject({
+      fimX: 6,
+      valores: { comprimento: 5, codigoMaterial: 'BLOCO_CONCRETO' },
+    });
+    expect(snapshot.paredesAdicionais[1]).toMatchObject({ fimZ: 4,
+      valores: { comprimento: 3, codigoMaterial: 'BLOCO_CERAMICO' } });
+  });
   it('persiste a nova posição de uma janela arrastada na parede secundária', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -262,6 +305,44 @@ describe('App: persistência de projetos', () => {
     expect(app.casa()).toBeNull();
     expect(app.formularioDimensoes.controls.comprimento.value).toBeNull();
     expect(app.criarSnapshotAtual().schemaVersion).toBe(1);
+  });
+
+  it('cancelar troca de material ao importar preserva o formulário e não cria projeto', async () => {
+    analiseGeometricaServiceMock.listarMateriais.mockReturnValue(of([{
+      codigo: 'BLOCO_CERAMICO', nome: 'Bloco cerâmico', sistemaConstrutivo: 'ALVENARIA',
+      unidadeEstimativa: 'un', percentualPerda: 10, espessuraNominalMetros: 0.09,
+    }]));
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
+    app.formularioDimensoes.controls.comprimento.setValue(5.5);
+    const documento = {
+      schemaVersion: 1,
+      nomeProjeto: 'Casa de concreto',
+      snapshot: {
+        schemaVersion: 1,
+        valores: valoresFormularioLimpo('BLOCO_CONCRETO'),
+        aberturas: [],
+      },
+    };
+    const arquivo = new File([JSON.stringify(documento)], 'casa.json', { type: 'application/json' });
+    const entrada = { files: [arquivo], value: 'casa.json' } as unknown as HTMLInputElement;
+
+    await app.importarArquivo({ target: entrada } as unknown as Event);
+    fixture.detectChanges();
+
+    expect(entrada.value).toBe('');
+    expect(app.confirmacaoPagina()).toMatchObject({
+      titulo: 'Material indisponível', confirmar: 'Usar material disponível',
+    });
+    app.cancelarConfirmacaoPagina();
+    fixture.detectChanges();
+
+    expect(app.confirmacaoPagina()).toBeNull();
+    expect(app.formularioDimensoes.controls.comprimento.value).toBe(5.5);
+    expect(perfisLocaisServiceMock.criarProjeto).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.modal-importacao')).toBeNull();
   });
 
   it('impede salvar casa enquanto uma parede deixa o retângulo inválido', async () => {

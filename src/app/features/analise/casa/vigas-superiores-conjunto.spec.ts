@@ -84,6 +84,10 @@ describe('preparação de perfis das vigas superiores', () => {
     expect(preparacao?.request?.tramos[0].altura).toBe(.8);
     expect(preparacao?.vigas.reduce((total, viga) => total + viga.vaos.reduce((soma, vao) => soma + vao.area, 0), 0))
       .toBeCloseTo(48);
+    // Integração das faixas a 45° no retângulo: bordas de 8 m recebem 15 m²;
+    // bordas de 6 m, 9 m². A soma é 2×15 + 2×9 = 48 m².
+    expect(preparacao?.vigas.map(viga => viga.vaos.reduce((soma, vao) => soma + vao.area, 0)))
+      .toEqual([15, 15, 9, 9]);
     expect(preparacao?.request?.tramos).toHaveLength(4);
     const primeiroTrecho = preparacao?.request?.tramos[0].trechos[0];
     expect(primeiroTrecho).toMatchObject({ inicio: 0, fim: 3, variavelInicio: 0, variavelFim: 4.5 });

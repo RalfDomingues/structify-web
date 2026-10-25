@@ -376,7 +376,7 @@ describe('cena de análise do conjunto', () => {
     );
   });
 
-  it('apresenta a conferência de conservação das ações para laje de concreto', () => {
+  it('apresenta a conferência de conservação da área tributária da laje de concreto', () => {
     const resultado = {
       areaLiquida: 48,
       memoriaCalculoAberturas: '',
@@ -452,7 +452,7 @@ describe('cena de análise do conjunto', () => {
       expect.arrayContaining([
         expect.objectContaining({
           rotulo: 'Área tributária atribuída aos apoios',
-          valor: expect.stringContaining('área conservada'),
+          valor: 'Parede principal: 48,00 m² · soma 48,00 m² / piso 48,00 m² · área conservada',
         }),
       ]),
     );

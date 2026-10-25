@@ -12,4 +12,9 @@ describe('formatarNumeroResultado', () => {
   ])('formata %s apenas na exibição como %s', (valor, exibido) => {
     expect(formatarNumeroResultado(valor)).toBe(exibido);
   });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'usa traço para resultado não finito (%s)', valor => {
+      expect(formatarNumeroResultado(valor)).toBe('—');
+    });
 });

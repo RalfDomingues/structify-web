@@ -2,6 +2,7 @@ import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.ser
 
 export type TipoJuntaCandidata = 'T' | 'CRUZAMENTO' | 'EXTREMIDADE' | 'PARALELA';
 export type EstadoJuntaGeometrica = 'CONTATO' | 'FRESTA' | 'SOBREPOSICAO';
+const toleranciaNumerica = 1e-9;
 
 export interface JuntaCandidata {
   identificador: string;
@@ -64,7 +65,7 @@ export function detectarJuntasCandidatas(paredes: ParedeAdicionalProjeto[], tole
     const retanguloA = limitesParede(a);
     const retanguloB = limitesParede(b);
     const distanciaFaces = distancia(retanguloA, retanguloB);
-    if (distanciaFaces > tolerancia) continue;
+    if (distanciaFaces - tolerancia > toleranciaNumerica) continue;
     const sobreposicaoX = intervaloSobreposto(retanguloA.minX, retanguloA.maxX,
       retanguloB.minX, retanguloB.maxX, 0);
     const sobreposicaoZ = intervaloSobreposto(retanguloA.minZ, retanguloA.maxZ,

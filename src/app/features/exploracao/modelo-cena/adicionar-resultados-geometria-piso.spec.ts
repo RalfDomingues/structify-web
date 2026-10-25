@@ -39,7 +39,9 @@ describe('resultados geométricos do piso compartilhado', () => {
       'Área tributária atribuída aos apoios',
       'Panos e vão de referência',
     ]);
-    expect(resultados[0].valor).toContain('área conservada');
+    expect(resultados[0].valor).toBe(
+      'Parede principal: 20,00 m² · soma 20,00 m² / piso 20,00 m² · área conservada',
+    );
     expect(resultados[1].valor).toContain('1 panos · vão máximo 4,00 m');
   });
 });

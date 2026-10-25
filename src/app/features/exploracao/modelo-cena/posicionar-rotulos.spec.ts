@@ -8,7 +8,6 @@ describe('posicionarRotulosDosPaineis', () => {
       { id: 'janela', tipo: 'ABERTURA', rotulo: 'Janela', posicao: { x: 45, y: 22, largura: 10, altura: 10 }, resultados: [] },
     ] as ElementoCena[];
     posicionarRotulosDosPaineis(elementos);
-    expect(elementos[0].posicaoRotulo).toEqual(expect.objectContaining({ externo: false }));
-    expect(elementos[0].posicaoRotulo).not.toEqual(expect.objectContaining({ x: 50, y: 15 }));
+    expect(elementos[0].posicaoRotulo).toEqual({ x: 25, y: 15, externo: false });
   });
 });

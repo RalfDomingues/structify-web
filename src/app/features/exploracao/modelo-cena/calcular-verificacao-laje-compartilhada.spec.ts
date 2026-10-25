@@ -70,6 +70,16 @@ describe('verificação preliminar da laje compartilhada', () => {
     expect(resultado(pano6, 2, 0)[0].valor).toBe('4,12 kN·m/m'); // 4,11156
   });
 
+  it('usa a linha tabulada de λ=2 no limite e a faixa >2 logo acima', () => {
+    const lambdaDois = criarLaje(.15, [{ largura: 6, profundidade: 3, inicioX: 0, inicioZ: -3 }]);
+    const acimaDois = criarLaje(.15, [{ largura: 6.03, profundidade: 3, inicioX: 0, inicioZ: -3 }]);
+
+    // Tabela 10, caso 1: μx=9,91 em λ=2; a linha sentinela >2 usa μx=12,50.
+    // qd=1,35 kN/m² e lx=3 m; a exibição arredonda a solicitação para cima.
+    expect(resultado(lambdaDois, 1, 0)[0].valor).toBe('1,21 kN·m/m'); // 1,204065
+    expect(resultado(acimaDois, 1, 0)[0].valor).toBe('1,52 kN·m/m'); // 1,51875
+  });
+
   it('não aumenta a resistência quando a armadura mínima já atende', () => {
     const laje = criarLaje(.15, [{ largura: 4, profundidade: 3, inicioX: 0, inicioZ: -3 }]);
     const [, resistencia] = resultado(laje, 5);

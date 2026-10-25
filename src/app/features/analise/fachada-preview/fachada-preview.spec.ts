@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { EditorFachada3dComponent } from './editor-fachada-3d';
 import { FachadaPreviewComponent } from './fachada-preview';
 import { pilarCobreVisualmenteEditor } from './geometria-pilares-adicionais-editor';
+import { RuntimeEditorFachada3d, type EventosRuntimeEditorFachada3d } from './runtime-editor-fachada-3d';
 
 describe('FachadaPreviewComponent', () => {
   function criarComponente() {
@@ -47,6 +48,43 @@ describe('FachadaPreviewComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.modo3d()).toBe(true);
     expect(fixture.nativeElement.querySelector('app-editor-fachada-3d')).not.toBeNull();
+  });
+
+  it('mostra alternativa 2D e limpa recursos após falha parcial ao iniciar o runtime 3D', async () => {
+    const ponteiroPressionado = vi.fn();
+    const iniciar = vi.spyOn(RuntimeEditorFachada3d.prototype, 'iniciar').mockImplementation(
+      function(this: RuntimeEditorFachada3d, canvas, eventos: EventosRuntimeEditorFachada3d) {
+        const eventosParciais = { ...eventos, ponteiroPressionado };
+        const runtimeParcial = this as unknown as {
+          canvas?: HTMLCanvasElement;
+          eventos?: EventosRuntimeEditorFachada3d;
+        };
+        runtimeParcial.canvas = canvas;
+        runtimeParcial.eventos = eventosParciais;
+        canvas.addEventListener('pointerdown', ponteiroPressionado, true);
+        throw new Error('WebGL indisponível');
+      });
+    const desconectar = vi.spyOn(RuntimeEditorFachada3d.prototype, 'desconectar');
+    const liberarRenderizador = vi.spyOn(RuntimeEditorFachada3d.prototype, 'liberarRenderizador');
+    const fixture = criarComponente();
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const canvas = fixture.nativeElement.querySelector('canvas') as HTMLCanvasElement;
+    canvas.dispatchEvent(new Event('pointerdown'));
+    expect(iniciar).toHaveBeenCalledOnce();
+    await fixture.whenRenderingDone();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Não foi possível iniciar a vista 3D neste navegador. Use a vista 2D.');
+    expect(ponteiroPressionado).not.toHaveBeenCalled();
+    expect(desconectar).toHaveBeenCalledOnce();
+    expect(liberarRenderizador).toHaveBeenCalledOnce();
+
+    expect(() => fixture.destroy()).not.toThrow();
+    expect(desconectar).toHaveBeenCalledTimes(2);
+    expect(liberarRenderizador).toHaveBeenCalledTimes(2);
   });
 
   it('encaminha as operações do editor 3D para os mesmos eventos do editor 2D', async () => {
@@ -149,6 +187,16 @@ describe('FachadaPreviewComponent', () => {
         unidadeAltura: 'm', centroHorizontal: 2, distanciaPiso: 0.8, unidadeDistanciaPiso: 'm' }] },
       editor.modelo(), editor.paredesAdicionais(), 1);
     expect((malha.material as THREE.MeshStandardMaterial).color.getHex()).toBe(0xadb6b9);
+    malha.updateMatrixWorld(true);
+    const lancarRaio = (x: number, y: number) => new THREE.Raycaster(
+      new THREE.Vector3(x, y, 1), new THREE.Vector3(0, 0, -1),
+    ).intersectObject(malha, false).length;
+    // A parede mede 4 × 2,8 m; a janela de 1 × 1 m tem centro local (2; 1,3).
+    // O raio atravessa o vão, enquanto o ponto sólido vizinho continua atingindo a malha.
+    expect(lancarRaio(3, 1.3)).toBe(0);
+    expect(lancarRaio(3.4, 1.3)).toBe(0);
+    expect(lancarRaio(3, 1.7)).toBe(0);
+    expect(lancarRaio(1.5, 1.3)).toBeGreaterThan(0);
     const abertura = malha.children.find((filho: THREE.Object3D) =>
       filho.children.length > 5)!;
     expect(abertura.position.x).toBe(1.5);

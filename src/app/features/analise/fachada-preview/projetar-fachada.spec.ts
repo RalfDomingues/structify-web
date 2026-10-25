@@ -39,8 +39,10 @@ describe('projetar fachada', () => {
   });
 
   it('projeta faixas estruturais preservando posição e largura', () => {
-    expect(projetarPilaresFachada([{ inicio: 1, fim: 1.2 }], 4)).toEqual([{
-      indice: 1, estilo: { width: '4.999999999999999%', left: '25%' },
-    }]);
+    const [faixa] = projetarPilaresFachada([{ inicio: 1, fim: 1.2 }], 4);
+
+    expect(faixa.indice).toBe(1);
+    expect(Number.parseFloat(faixa.estilo['width'])).toBeCloseTo(5, 10);
+    expect(faixa.estilo['left']).toBe('25%');
   });
 });

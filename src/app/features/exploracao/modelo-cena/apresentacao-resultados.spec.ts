@@ -19,6 +19,7 @@ describe('aplicarMatrizApresentacao', () => {
       resultados: [
         resultado('Momento máximo', 'SOLICITACAO'),
         resultado('Carga total', 'SOLICITACAO'),
+        resultado('Carga solicitante', 'SOLICITACAO'),
       ],
     };
 
@@ -26,6 +27,7 @@ describe('aplicarMatrizApresentacao', () => {
 
     expect(elemento.resultados[0]).toEqual(expect.objectContaining({ ordem: 8, destaque: 'COMPLEMENTAR' }));
     expect(elemento.resultados[1]).toEqual(expect.objectContaining({ ordem: 13, destaque: 'COMPLEMENTAR' }));
+    expect(elemento.resultados[2]).toEqual(expect.objectContaining({ ordem: 0, destaque: 'PRINCIPAL' }));
   });
 
   it('coloca resultados desconhecidos depois da matriz conhecida', () => {

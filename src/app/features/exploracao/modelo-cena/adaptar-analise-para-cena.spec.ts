@@ -514,7 +514,7 @@ describe('adaptarAnaliseParaCena', () => {
     );
 
     expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.posicaoRotulo)
-      .not.toEqual({ x: 50, y: 15, externo: false });
+      .toEqual({ x: 50, y: 85, externo: false });
   });
 
   it('deve posicionar o rotulo do painel em uma faixa livre das aberturas', () => {
@@ -561,7 +561,10 @@ describe('adaptarAnaliseParaCena', () => {
 
     const posicoes = cena.elementos.filter((elemento) => elemento.tipo === 'PAREDE')
       .map((elemento) => elemento.posicaoRotulo);
-    expect(posicoes[0]).not.toEqual(posicoes[1]);
+    expect(posicoes).toEqual([
+      { x: 75, y: 15, externo: false },
+      { x: 50, y: 15, externo: false },
+    ]);
   });
 
   it('deve desenhar cada painel, viga e pilar retornado pela distribuição', () => {

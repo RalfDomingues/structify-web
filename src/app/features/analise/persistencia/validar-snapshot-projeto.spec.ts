@@ -27,6 +27,22 @@ describe('validação dos snapshots de casa e parede única', () => {
     expect(validarSnapshotProjeto(alterar(3, { id: 'outro' }))).toBe(false);
   });
 
+  it('aceita o limite de 100 paredes adicionais e recusa a centésima primeira', () => {
+    const paredeAdicional = {
+      eixo: 'Z', inicioX: 1, inicioZ: 0, fimX: 5, fimZ: 0,
+      baseY: 0, altura: 2.8, espessura: 0.15, sentido: 1,
+    };
+    const snapshot = (quantidade: number) => ({
+      ...parede,
+      schemaVersion: 3,
+      paredesAdicionais: Array.from({ length: quantidade }, (_, indice) => ({
+        id: indice + 1, ...paredeAdicional,
+      })),
+    });
+
+    expect(validarSnapshotProjeto(snapshot(100))).toBe(true);
+    expect(validarSnapshotProjeto(snapshot(101))).toBe(false);
+  });
   it('aceita paredes livres ortogonais e recusa geometria diagonal ou espessura inválida', () => {
     const livre = { ...parede, schemaVersion: 3, paredesAdicionais: [{
       id: 1, eixo: 'Z', inicioX: 1, inicioZ: 0, fimX: 5, fimZ: 0,

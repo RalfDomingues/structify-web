@@ -81,6 +81,7 @@ export interface AppTeste {
   restaurarSnapshotProjeto(snapshot: SnapshotProjeto, recalcular: boolean): void;
   executarConfirmacaoPagina(): void;
   cancelarConfirmacaoPagina(): void;
+  importarArquivo(evento: Event): Promise<void>;
   limparPeloUsuario(): void;
   limparFormulario(): void;
   removerDadosViga(): void;

@@ -42,4 +42,23 @@ describe('topologia geométrica de juntas candidatas', () => {
 
     expect(juntas).toMatchObject([{ identificador: 'junta-3-8', tipo: 'PARALELA', estado: 'SOBREPOSICAO' }]);
   });
+
+  it('aplica a tolerância configurada na fronteira entre encontro em T e cruzamento', () => {
+    const horizontal = parede(1, 'Z', 0, 0, 4, 0);
+    const noLimite = parede(2, 'X', .2, -1, .2, 1);
+    const logoInterior = parede(3, 'X', .200001, -1, .200001, 1);
+
+    expect(detectarJuntasCandidatas([horizontal, noLimite], .2)[0].tipo).toBe('T');
+    expect(detectarJuntasCandidatas([horizontal, logoInterior], .2)[0].tipo).toBe('CRUZAMENTO');
+  });
+
+  it('inclui uma fresta exatamente na tolerância e exclui uma ligeiramente maior', () => {
+    const horizontal = parede(1, 'Z', 0, 0, 4, 0);
+
+    const juntaNoLimite = detectarJuntasCandidatas([horizontal, parede(2, 'X', 4.25, -1, 4.25, 1)], .2);
+    expect(juntaNoLimite[0].estado).toBe('FRESTA');
+    expect(juntaNoLimite[0].distanciaEntreFaces).toBeCloseTo(.2, 8);
+    expect(detectarJuntasCandidatas([horizontal, parede(3, 'X', 4.250001, -1, 4.250001, 1)], .2))
+      .toEqual([]);
+  });
 });

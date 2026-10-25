@@ -55,6 +55,38 @@ describe('ProjetosEditor', () => {
     expect(editor.estadoSalvar()).toBe('conflito');
   });
 
+  it('ignora a versão tardia do projeto anterior depois de trocar de projeto', () => {
+    const versao = (cenarioId: string, comprimento: number): VersaoProjeto => ({
+      id: `versao-${cenarioId}`, cenarioId, numeroVersao: 1, versaoPaiId: null,
+      autorId: projeto.usuarioId, formatoVersao: 1, criadoEm: '',
+      snapshot: { schemaVersion: 1, valores: { ...valoresFormularioLimpo('BLOCO_CERAMICO'),
+        comprimento }, aberturas: [] },
+    });
+    const outroProjeto = { ...projeto, id: 'projeto-mais-recente', nome: 'Outro projeto' };
+    const respostas = new Map([
+      [projeto.id, new Subject<VersaoProjeto>()],
+      [outroProjeto.id, new Subject<VersaoProjeto>()],
+    ]);
+    const service = {
+      obterVersaoAtual: vi.fn().mockImplementation((selecionado: ProjetoLocal) =>
+        respostas.get(selecionado.id)!.asObservable()),
+    } as unknown as PerfisLocaisService;
+    const restaurar = vi.fn();
+    const mensagem = vi.fn();
+    const editor = new ProjetosEditor(service, criarFormularioAnalise(new FormBuilder()), () => 0,
+      restaurar, mensagem, () => {});
+
+    editor.selecionar(projeto);
+    editor.selecionar(outroProjeto);
+    respostas.get(outroProjeto.id)!.next(versao(outroProjeto.id, 6));
+    respostas.get(projeto.id)!.next(versao(projeto.id, 5));
+
+    expect(editor.projetoAtivoId).toBe(outroProjeto.id);
+    expect(restaurar).toHaveBeenCalledTimes(1);
+    expect(restaurar.mock.calls[0][0].valores.comprimento).toBe(6);
+    expect(restaurar.mock.calls[0][1]).toBe(true);
+    expect(mensagem).not.toHaveBeenCalled();
+  });
   it('ignora resposta antiga ao abrir duas versões em sequência', () => {
     const versao = (id: string, comprimento: number): VersaoProjeto => ({
       id, cenarioId: projeto.id, numeroVersao: comprimento, versaoPaiId: null,

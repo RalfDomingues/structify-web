@@ -14,12 +14,6 @@ describe('App', () => {
   beforeEach(prepararAppTeste);
   afterEach(() => vi.clearAllMocks());
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
   it('deve exibir a página inicial do Structify', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

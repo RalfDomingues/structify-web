@@ -24,4 +24,14 @@ describe('apoios em encontros de paredes', () => {
     const lista = [requisicao(null, 16), requisicao(1, 3)];
     expect(apoiosPorEncontrosParedes(lista, [parede(1, 5, -2, -5)]).has(null)).toBe(false);
   });
+
+  it('não subdivide vãos de 7 m e subdivide um vão que ultrapassa o limite', () => {
+    const encontro = (comprimento: number) => {
+      const lista = [requisicao(null, comprimento), requisicao(1, 3)];
+      return apoiosPorEncontrosParedes(lista, [parede(1, 7, 0, -3)]).get(null);
+    };
+
+    expect(encontro(14)).toEqual([7]);
+    expect(encontro(14.002)).toEqual([7, 10.501]);
+  });
 });

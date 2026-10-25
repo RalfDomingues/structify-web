@@ -2,13 +2,24 @@ import { mapearErroAnalise } from './mapear-erro-analise';
 
 describe('mapearErroAnalise', () => {
   it('deve combinar mensagens de validacao de campos', () => {
-    expect(mapearErroAnalise({ error: { campos: [
-      { mensagem: 'Comprimento inválido.' }, { mensagem: 'Altura inválida.' },
-    ] } })).toBe('Comprimento inválido. Altura inválida.');
+    expect(mapearErroAnalise({ error: {
+      status: 400,
+      erro: 'Bad Request',
+      mensagem: 'Validação falhou',
+      campos: [
+        { campo: 'comprimento', mensagem: 'Comprimento inválido.' },
+        { campo: 'altura', mensagem: 'Altura inválida.' },
+      ],
+    } })).toBe('Comprimento inválido. Altura inválida.');
   });
 
-  it('deve usar a mensagem geral retornada pela API', () => {
-    expect(mapearErroAnalise({ error: { mensagem: 'Configuração incompatível.' } }))
+  it('deve usar a mensagem geral quando a resposta da API tem lista de campos vazia', () => {
+    expect(mapearErroAnalise({ error: {
+      status: 400,
+      erro: 'Bad Request',
+      mensagem: 'Configuração incompatível.',
+      campos: [],
+    } }))
       .toBe('Configuração incompatível.');
   });
 
