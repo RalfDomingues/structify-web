@@ -11,6 +11,5 @@ describe('formatarNumeroResultado', () => {
     [-1.234, '-1,23'],
   ])('formata %s apenas na exibição como %s', (valor, exibido) => {
     expect(formatarNumeroResultado(valor)).toBe(exibido);
-    expect(valor).toBe(valor);
   });
 });

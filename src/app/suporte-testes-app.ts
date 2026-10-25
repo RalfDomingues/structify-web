@@ -293,6 +293,7 @@ export async function prepararAppTeste(): Promise<void> {
         unidadeEstimativa: 'un',
         percentualPerda: 0,
         espessuraNominalMetros: 0.09,
+        espessurasReferenciaMetros: [0.09, 0.115, 0.14],
       },
       {
         codigo: 'BLOCO_CONCRETO',

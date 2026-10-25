@@ -64,10 +64,10 @@ describe('verificação preliminar da laje compartilhada', () => {
   it('faz o momento crescer com a carga e com o quadrado do vão em mesma vinculação', () => {
     const pano3 = criarLaje(.15, [{ largura: 3, profundidade: 3, inicioX: 0, inicioZ: -3 }]);
     const pano6 = criarLaje(.15, [{ largura: 6, profundidade: 6, inicioX: 0, inicioZ: -6 }]);
-    const momento = (laje: LajeCompartilhada, g: number) => Number(resultado(laje, g, 0)[0].valor.split(' ')[0].replace(',', '.'));
-
-    expect(momento(pano3, 4)).toBeCloseTo(2 * momento(pano3, 2), 1);
-    expect(momento(pano6, 2)).toBeCloseTo(4 * momento(pano3, 2), 1);
+    // Caso 1, λ=1: μ=4,23. m=μ·(1,35·Gk)·L²/100, exibido por excesso ao centésimo.
+    expect(resultado(pano3, 2, 0)[0].valor).toBe('1,03 kN·m/m'); // 1,02789
+    expect(resultado(pano3, 4, 0)[0].valor).toBe('2,06 kN·m/m'); // 2,05578
+    expect(resultado(pano6, 2, 0)[0].valor).toBe('4,12 kN·m/m'); // 4,11156
   });
 
   it('não aumenta a resistência quando a armadura mínima já atende', () => {

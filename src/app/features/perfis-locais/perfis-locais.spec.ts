@@ -13,6 +13,7 @@ describe('PerfisLocaisComponent', () => {
     perfilAtualId,
     listar: vi.fn(),
     criar: vi.fn(),
+    criarProjeto: vi.fn(),
     renomear: vi.fn(),
     selecionar: vi.fn((id: string | null) => perfilAtualId.set(id)),
     listarProjetos: vi.fn(),
@@ -54,6 +55,9 @@ describe('PerfisLocaisComponent', () => {
     const formularios = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('form'));
     expect(formularios).toHaveLength(3);
     expect(formularios.every(formulario => formulario.noValidate)).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#novo-perfil')?.maxLength).toBe(80);
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#renomear-perfil')?.maxLength).toBe(80);
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#nome-do-projeto')?.maxLength).toBe(100);
   });
 
   it('cria perfil e o seleciona', () => {
@@ -68,6 +72,19 @@ describe('PerfisLocaisComponent', () => {
     expect(perfilAtualId()).toBe('bia-id');
     expect(fixture.componentInstance.perfis().length).toBe(2);
   });
+
+  it.each(['\u00A0', '\u2003', '\uFEFF'])(
+    'trata whitespace Unicode %s como nome vazio em perfil e projeto', whitespace => {
+      const fixture = TestBed.createComponent(PerfisLocaisComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.nomeNovo = whitespace;
+      fixture.componentInstance.criar();
+      fixture.componentInstance.nomeProjeto = whitespace;
+      fixture.componentInstance.confirmarNovoProjeto();
+
+      expect(service.criar).not.toHaveBeenCalled();
+      expect(service.criarProjeto).not.toHaveBeenCalled();
+    });
 
   it('oferece salvar copia ou usar versao salva quando ha conflito', () => {
     const projeto = { id: 'projeto-id', usuarioId: 'ana-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' };
@@ -85,6 +102,37 @@ describe('PerfisLocaisComponent', () => {
     expect(componente.modalSalvarAberto()).toBe(true);
     botoes[1].click();
     expect(descartados).toEqual(['projeto-id']);
+  });
+
+  it('apresenta a versão-pai correta em uma ramificação e indica a versão atual', () => {
+    const fixture = TestBed.createComponent(PerfisLocaisComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.perfis.set([perfilAna]);
+    perfilAtualId.set('ana-id');
+    fixture.componentInstance.projetos.set([
+      { id: 'projeto-id', usuarioId: 'ana-id', nome: 'Parede', arquivado: false, criadoEm: '', atualizadoEm: '' },
+    ]);
+    fixture.componentInstance.projetoAtualId.set('projeto-id');
+    fixture.componentRef.setInput('versaoAtualId', 'versao-3');
+    fixture.componentRef.setInput('arvoreVersoes', [
+      { nivel: 0, versao: { id: 'versao-3', cenarioId: 'projeto-id', numeroVersao: 3,
+        versaoPaiId: 'versao-1', autorId: 'ana-id', formatoVersao: 2, snapshot: { schemaVersion: 1, valores: {}, aberturas: [] }, criadoEm: '' } },
+      { nivel: 1, versao: { id: 'versao-2', cenarioId: 'projeto-id', numeroVersao: 2,
+        versaoPaiId: 'versao-1', autorId: 'ana-id', formatoVersao: 2, snapshot: { schemaVersion: 1, valores: {}, aberturas: [] }, criadoEm: '' } },
+      { nivel: 0, versao: { id: 'versao-1', cenarioId: 'projeto-id', numeroVersao: 1,
+        versaoPaiId: null, autorId: 'ana-id', formatoVersao: 1, snapshot: { schemaVersion: 1, valores: {}, aberturas: [] }, criadoEm: '' } },
+    ]);
+    fixture.componentInstance.menuProjetosAberto.set(true);
+    fixture.detectChanges();
+
+    const linhas = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.item-versao'));
+    expect(linhas.map(linha => linha.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      expect.stringContaining('V3'), expect.stringContaining('V2'), expect.stringContaining('V1'),
+    ]);
+    expect(linhas[0].textContent).toContain('derivada de V1');
+    expect(linhas[0].textContent).toContain('versão atual');
+    expect(linhas[1].textContent).toContain('derivada de V1');
+    expect(linhas[2].textContent).not.toContain('derivada de V?');
   });
 
   it('ignora projetos recebidos depois de trocar para outro perfil', () => {

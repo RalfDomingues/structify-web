@@ -18,11 +18,24 @@ export function prepararPedidosPilaresConjunto(cena: CenaAnalise): PedidoPilarCo
       && ((elemento.acoesVigasPilar?.length ?? 0) + (elemento.acoesLajePilar?.length ?? 0) > 0))
     .map(elemento => {
       const centro = pilarNoPlano(elemento.geometriaEspacial!, elemento.transformacaoConjunto);
+      const acoesVigas = (elemento.acoesVigasPilar ?? [])
+        .filter(acao => !acao.codigo.startsWith('PESO_PROPRIO_PILAR'));
+      const totaisPorCodigo = new Map<string, number>();
+      for (const acao of acoesVigas) totaisPorCodigo.set(acao.codigo,
+        (totaisPorCodigo.get(acao.codigo) ?? 0) + 1);
+      const ocorrenciasPorCodigo = new Map<string, number>();
       const acoes = [
-        ...(elemento.acoesVigasPilar ?? [])
-          .filter(acao => !acao.codigo.startsWith('PESO_PROPRIO_PILAR'))
-          .map(acao => ({ codigo: acao.codigo, descricao: acao.descricao,
-            valorCaracteristico: acao.valorCaracteristico, natureza: acao.natureza })),
+        ...acoesVigas.map(acao => {
+          const ocorrencia = (ocorrenciasPorCodigo.get(acao.codigo) ?? 0) + 1;
+          ocorrenciasPorCodigo.set(acao.codigo, ocorrencia);
+          const origem = acao.origem?.trim();
+          const sufixoOrigem = origem?.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toUpperCase() || 'SEM_ORIGEM';
+          return { codigo: (totaisPorCodigo.get(acao.codigo) ?? 0) > 1
+            ? `${acao.codigo}_${sufixoOrigem}_${ocorrencia}` : acao.codigo,
+          descricao: origem ? `${acao.descricao} — ${origem}` : acao.descricao,
+          valorCaracteristico: acao.valorCaracteristico, natureza: acao.natureza };
+        }),
         ...(elemento.acoesLajePilar ?? []).map(acao => ({ codigo: acao.codigo,
           descricao: acao.descricao, valorCaracteristico: acao.valorCaracteristico,
           natureza: acao.natureza })),

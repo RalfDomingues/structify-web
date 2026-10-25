@@ -69,7 +69,11 @@ describe('App', () => {
     expect(campoEspessura.readOnly).toBe(false);
     expect(app.formularioDimensoes.controls.espessura.value).toBe(13);
     expect(app.formularioDimensoes.controls.unidadeEspessura.value).toBe('cm');
-    expect(compiled.textContent).toContain('Blocos e argamassa usam a composição SINAPI');
+    expect(compiled.textContent).toContain('Espessura informada: 13,00 cm');
+    expect(compiled.textContent).toContain('a composição SINAPI aplicada é uma aproximação');
+    expect(compiled.textContent).toContain('A análise e o modelo adotam 14,00 cm');
+    expect(app.modeloFachadaPreview().espessuraMetros).toBe(0.14);
+    expect(app.modeloFachadaPreview().espessura).toBe('14,00 cm');
 
     app.formularioDimensoes.patchValue({ codigoMaterial: 'TABUA_E_MATA_JUNTA', espessura: 15 });
     fixture.detectChanges();

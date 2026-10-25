@@ -234,7 +234,7 @@ export interface ResultadoPilar {
   memoriaCalculo: string; fonte: string; limitacoes: string;
 }
 export interface LimiteCarga { estado: string; cargaSolicitanteKN: number | null; limiteResistenteKN: number | null; capacidadeSuficiente: boolean; perfil: string; fonte: string; limitacoes: string; }
-export interface ParcelaSolicitacaoPilar { codigo: string; descricao: string; valorCaracteristico: number; coeficientePonderacao: number; valorDeCalculo: number; unidade: string; }
+export interface ParcelaSolicitacaoPilar { codigo: string; descricao: string; valorCaracteristico: number; coeficientePonderacao: number; valorDeCalculo: number; unidade: string; naturezaConsiderada?: 'PERMANENTE' | 'VARIAVEL'; naturezaAssumida?: boolean; }
 
 export interface ResultadoViga {
   codigoRegraGeometrica: string;
@@ -310,6 +310,7 @@ export interface EstimativaMaterial {
   aplicavel: boolean;
   motivoNaoAplicabilidade: string;
   aviso: string;
+  espessuraReferenciaMetros?: number | null;
 }
 
 export interface EstimativaComponente {
@@ -330,6 +331,7 @@ export interface MaterialDisponivel {
   unidadeEstimativa: string;
   percentualPerda: number;
   espessuraNominalMetros: number;
+  espessurasReferenciaMetros?: number[];
 }
 
 export type TipoAbertura = 'PORTA' | 'JANELA';

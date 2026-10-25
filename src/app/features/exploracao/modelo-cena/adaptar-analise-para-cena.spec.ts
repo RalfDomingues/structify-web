@@ -5,6 +5,17 @@ import { alocarMaterialPaineis } from './alocar-material-paineis';
 import { auditarCamposCena } from './auditar-campos-cena';
 
 describe('adaptarAnaliseParaCena', () => {
+	it('usa no modelo a espessura efetiva informada pela API', () => {
+		const analise = criarAnaliseCompleta();
+		analise.estimativaMaterial.espessuraReferenciaMetros = .14;
+		const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 2.8, espessura: .13,
+			material: 'Bloco cerâmico', portas: 0, janelas: 0, areaLaje: 0,
+			comprimentoLaje: 0, larguraLaje: 0, espessuraLaje: 0, aberturas: [] }, analise);
+
+		expect(cena.elementos.find(elemento => elemento.id === 'parede')?.geometriaEspacial)
+			.toMatchObject({ z: -.07, profundidade: .14 });
+	});
+
 	it('adiciona geometria espacial da parede, do vazio, da viga, do pilar e da faixa de laje sem alterar resultados', () => {
 		const analise = criarAnaliseCompleta();
 		const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 2.8, espessura: .09,

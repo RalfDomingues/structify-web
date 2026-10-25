@@ -24,6 +24,10 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
 		completarGruposResultados(cena.elementos);
 		return cena;
 	}
+  // A API fornece a referência SINAPI aplicada; a cena usa a mesma dimensão
+  // para não desenhar a espessura bruta enquanto quantitativos e geometria usam outra.
+  configuracao = { ...configuracao,
+    espessura: analise.estimativaMaterial?.espessuraReferenciaMetros ?? configuracao.espessura };
   const elementos: ElementoCena[] = [];
   const vinculos = new ConstrutorVinculosCena();
   const parcelasCarga: CenaAnalise['parcelasCarga'] = [];

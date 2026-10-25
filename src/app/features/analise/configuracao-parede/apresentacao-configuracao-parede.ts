@@ -12,15 +12,26 @@ export function calcularAvisoEspessuraMaterial(
   if (!material || espessura === null) return '';
 
   const espessuraMetros = converterParaMetros(espessura, unidade ?? 'cm');
-  if (Math.abs(espessuraMetros - material.espessuraNominalMetros) < 0.000001) return '';
   if (material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA') return '';
-
-  const referencias = material.codigo === 'BLOCO_CERAMICO' ? [9, 11.5, 14] : [9, 14, 19];
   const informadaCm = espessuraMetros * 100;
-  const referenciaCm = referencias.reduce((escolhida, candidata) =>
-    Math.abs(candidata - informadaCm) < Math.abs(escolhida - informadaCm) ? candidata : escolhida);
-  const categoriaVaoCm = [10, 15, 20].find(categoria => categoria >= informadaCm) ?? 20;
-  return `Espessura informada: ${formatarNumeroResultado(informadaCm)} cm. Blocos e argamassa usam a composição SINAPI de ${formatarNumeroResultado(referenciaCm)} cm, a mais próxima para este material. Vergas e contravergas usam a categoria de ${formatarNumeroResultado(categoriaVaoCm)} cm. A geometria e a referência axial da parede usam a espessura informada.`;
+  const espessuraAdotada = obterEspessuraAlvenariaAdotada(materiais, codigoMaterial, espessuraMetros);
+  if (espessuraAdotada === null || Math.abs(espessuraMetros - espessuraAdotada) < 0.000001) return '';
+  const referenciaCm = espessuraAdotada * 100;
+  const categoriaVaoCm = [10, 15, 20].find(categoria => categoria >= referenciaCm) ?? 20;
+  return `Espessura informada: ${formatarNumeroResultado(informadaCm)} cm. Essa medida foge das espessuras construtivas documentadas; a composição SINAPI aplicada é uma aproximação. A análise e o modelo adotam ${formatarNumeroResultado(referenciaCm)} cm, a espessura SINAPI mais próxima disponível para este material. Vergas e contravergas usam a categoria de ${formatarNumeroResultado(categoriaVaoCm)} cm.`;
+}
+
+export function obterEspessuraAlvenariaAdotada(
+  materiais: MaterialDisponivel[], codigoMaterial: string | null, espessuraMetros: number,
+): number | null {
+  const material = materiais.find(item => item.codigo === codigoMaterial);
+  const referencias = material?.espessurasReferenciaMetros;
+  if (!referencias?.length || material?.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA') return null;
+  return [...referencias].sort((a, b) => {
+    const distanciaA = Math.round(Math.abs(a - espessuraMetros) * 1_000_000_000);
+    const distanciaB = Math.round(Math.abs(b - espessuraMetros) * 1_000_000_000);
+    return distanciaA - distanciaB || b - a;
+  })[0];
 }
 
 export function visualizacaoParedeValida(comprimento: number | null, altura: number | null): boolean {

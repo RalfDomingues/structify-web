@@ -30,4 +30,37 @@ describe('pedidos de pilares compartilhados', () => {
         { codigo: 'LAJE_REACAO_VARIAVEL', valorCaracteristico: 3, natureza: 'VARIAVEL' },
       ] } });
   });
+
+  it('distingue parcelas de paredes diferentes sem mudar as cargas enviadas ao apoio', () => {
+    const pilar = { id: '1:pilar-2', tipo: 'PILAR', apoioCompartilhado: true,
+      geometriaEspacial: { x: 1.905, y: 0, z: -.095, comprimento: .19,
+        profundidade: .19, altura: 2.8, esquematica: false },
+      resultadoPilar: { menorDimensao: .19 }, fckPilar: 25,
+      acoesVigasPilar: [
+        { codigo: 'PESO_PROPRIO_VIGA', descricao: 'Peso próprio da viga',
+          valorCaracteristico: 2.4, natureza: 'PERMANENTE', origem: 'Parede 1 · Pilar 2' },
+        { codigo: 'PAREDE', descricao: 'Peso próprio da vedação',
+          valorCaracteristico: 2.75, natureza: 'PERMANENTE', origem: 'Parede 1 · Pilar 2' },
+        { codigo: 'PESO_PROPRIO_VIGA', descricao: 'Peso próprio da viga',
+          valorCaracteristico: 1.35, natureza: 'PERMANENTE', origem: 'Parede 4 · Pilar 4' },
+        { codigo: 'PAREDE', descricao: 'Peso próprio da vedação',
+          valorCaracteristico: 2.43, natureza: 'PERMANENTE', origem: 'Parede 4 · Pilar 4' },
+      ],
+      acoesLajePilar: [{ codigo: 'LAJE_REACAO_VARIAVEL', descricao: 'Reação variável da laje',
+        valorCaracteristico: 4.5, natureza: 'VARIAVEL' }],
+    } as unknown as CenaAnalise['elementos'][number];
+
+    const [pedido] = prepararPedidosPilaresConjunto({ elementos: [pilar] } as CenaAnalise);
+    const acoes = pedido.request.acoes;
+
+    expect(acoes.map(acao => acao.codigo)).toEqual([
+      'PESO_PROPRIO_VIGA_PAREDE_1_PILAR_2_1', 'PAREDE_PAREDE_1_PILAR_2_1',
+      'PESO_PROPRIO_VIGA_PAREDE_4_PILAR_4_2', 'PAREDE_PAREDE_4_PILAR_4_2',
+      'LAJE_REACAO_VARIAVEL',
+    ]);
+    expect(new Set(acoes.map(acao => acao.codigo)).size).toBe(acoes.length);
+    expect(acoes.map(acao => acao.valorCaracteristico)).toEqual([2.4, 2.75, 1.35, 2.43, 4.5]);
+    expect(acoes[0].descricao).toContain('Parede 1 · Pilar 2');
+    expect(acoes[2].descricao).toContain('Parede 4 · Pilar 4');
+  });
 });

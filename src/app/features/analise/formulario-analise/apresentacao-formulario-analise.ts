@@ -8,6 +8,7 @@ import {
   materialEhConcreto,
   materialEhMadeira,
   nomeMaterialSelecionado,
+  obterEspessuraAlvenariaAdotada,
   visualizacaoParedeValida,
 } from '../configuracao-parede/apresentacao-configuracao-parede';
 import {
@@ -164,6 +165,11 @@ export class ApresentacaoFormularioAnalise {
     const paredeConcreto = this.paredeDeConcretoSelecionada();
     const comprimentoParede = this.comprimentoParedeMetros();
     const alturaParede = this.alturaParedeMetros();
+    const dimensoesForm = this.formulario.getRawValue();
+    const espessuraInformadaMetros = converterParaMetros(
+      dimensoesForm.espessura ?? 15, dimensoesForm.unidadeEspessura ?? 'cm');
+    const espessuraAdotada = obterEspessuraAlvenariaAdotada(
+      this.materiais(), dimensoesForm.codigoMaterial, espessuraInformadaMetros);
 
     return {
       contextoProjeto: `${contextoCena.projetoId ?? 'novo'}:${contextoCena.versaoId ?? 'rascunho'}:${contextoCena.paredeAtivaId ?? 'parede-unica'}:${contextoCena.revisaoEspacial}`,
@@ -179,13 +185,12 @@ export class ApresentacaoFormularioAnalise {
       vigaConfigurada: this.vigaConfigurada(),
       pilarConfigurado: this.pilarConfigurado(),
       nomeMaterial: this.nomeMaterialSelecionado(),
-      espessura: this.espessuraInformada(),
+      espessura: espessuraAdotada !== null
+        && Math.abs(espessuraAdotada - espessuraInformadaMetros) >= 0.000001
+        ? `${formatarNumeroResultado(espessuraAdotada * 100)} cm` : this.espessuraInformada(),
       comprimentoParede,
       alturaParede,
-      espessuraMetros: converterParaMetros(
-        this.formulario.controls.espessura.value ?? 15,
-        this.formulario.controls.unidadeEspessura.value ?? 'cm',
-      ),
+      espessuraMetros: espessuraAdotada ?? espessuraInformadaMetros,
       larguraVigaMetros: geometriaEstrutural.largura == null ? 0
         : converterParaMetros(geometriaEstrutural.largura, geometriaEstrutural.unidadeLargura ?? 'cm'),
       profundidadeLajeMetros: geometriaEstrutural.larguraLaje == null ? 0
