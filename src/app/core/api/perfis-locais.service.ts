@@ -20,11 +20,50 @@ export interface ProjetoLocal {
   atualizadoEm: string;
 }
 
-export interface SnapshotProjeto {
+export interface SnapshotParedeProjeto {
   schemaVersion: 1;
   valores: Record<string, unknown>;
   aberturas: Array<Record<string, unknown>>;
 }
+
+export interface ParedeCasaProjeto {
+  id: string;
+  origemX: number;
+  origemZ: number;
+  orientacao: 0 | 90 | 180 | 270;
+  valores: Record<string, unknown>;
+  aberturas: Array<Record<string, unknown>>;
+}
+
+export interface SnapshotCasaProjeto {
+  schemaVersion: 2;
+  paredeAtivaId: string;
+  paredes: ParedeCasaProjeto[];
+}
+
+export interface ParedeAdicionalProjeto {
+  id: number;
+  eixo: 'X' | 'Z';
+  inicioX: number;
+  inicioZ: number;
+  fimX: number;
+  fimZ: number;
+  baseY: number;
+  altura: number;
+  espessura: number;
+  sentido: -1 | 1;
+  valores?: Record<string, unknown>;
+  aberturas?: Array<Record<string, unknown>>;
+}
+
+export interface SnapshotParedesLivresProjeto {
+  schemaVersion: 3;
+  valores: Record<string, unknown>;
+  aberturas: Array<Record<string, unknown>>;
+  paredesAdicionais: ParedeAdicionalProjeto[];
+}
+
+export type SnapshotProjeto = SnapshotParedeProjeto | SnapshotCasaProjeto | SnapshotParedesLivresProjeto;
 
 export interface VersaoProjeto {
   id: string;

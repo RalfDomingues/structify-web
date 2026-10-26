@@ -13,15 +13,22 @@ describe('ConfiguracaoEstruturaComponent', () => {
     return fixture;
   }
 
-  it('deve preservar no mesmo formulario os campos estruturais editados', () => {
+  it('deve escolher automaticamente a largura da viga sem campo manual', () => {
     const fixture = criarFixture();
-    const formulario = fixture.componentInstance.formulario();
-    const largura = fixture.nativeElement.querySelector('input[formControlName="largura"]') as HTMLInputElement;
+    const elemento = fixture.nativeElement as HTMLElement;
 
-    largura.value = '20';
-    largura.dispatchEvent(new Event('input'));
+    expect(elemento.querySelector('input[formControlName="largura"]')).toBeNull();
+    expect(elemento.textContent).not.toContain('A largura é escolhida automaticamente a partir de 12 cm');
+    expect(elemento.textContent).not.toContain('Escolha a classe para incluir a viga');
+    expect(elemento.querySelector('mat-select[formControlName="fck"]')).not.toBeNull();
+  });
 
-    expect(formulario.controls.viga.controls.largura.value).toBe(20);
+  it('deve calcular a seção inicial dos pilares de concreto sem solicitar largura manual', () => {
+    const fixture = criarFixture();
+    const elemento = fixture.nativeElement as HTMLElement;
+
+    expect(elemento.querySelector('input[formControlName="menorDimensao"]')).toBeNull();
+    expect(elemento.textContent).toContain('A seção inicial de cada pilar é escolhida automaticamente');
   });
 
   it('deve apresentar a configuracao propria da madeira sem oferecer viga de concreto', () => {
@@ -30,6 +37,8 @@ describe('ConfiguracaoEstruturaComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Esteios de madeira');
     expect(fixture.nativeElement.textContent).toContain('Laje');
     expect(fixture.nativeElement.textContent).not.toContain('Primeira viga de concreto armado');
+    expect((fixture.nativeElement as HTMLElement).querySelector('input[formControlName="menorDimensao"]'))
+      .toBeNull();
   });
 
   it('deve mostrar o comprimento integral da parede sem permitir editar o comprimento da laje', () => {

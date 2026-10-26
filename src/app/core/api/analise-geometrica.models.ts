@@ -6,19 +6,57 @@ export interface AnaliseGeometricaRequest {
   aberturas: AberturaRequest[];
   viga: VigaRequest | null;
   pilar?: PilarRequest | null;
+	posicoesApoiosIntermediarios?: number[];
 	estruturaMadeira?: EstruturaMadeiraRequest | null;
 }
 
+export interface SolicitacoesVigasCompartilhadasRequest {
+  tramos: Array<{ identificador: string; comprimento: number; largura: number; altura: number; fck: number;
+    trechos: Array<{ inicio: number; fim: number; permanenteInicio: number; permanenteFim: number;
+      variavelInicio: number; variavelFim: number }> }>;
+}
+
+export interface SolicitacoesVigasCompartilhadasResponse {
+  tramos: Array<{ identificador: string;
+    permanente: SolicitacaoVigaCompartilhada; variavel: SolicitacaoVigaCompartilhada;
+    total: SolicitacaoVigaCompartilhada; resistenciaFlexao: ResistenciaFlexaoConcreto }>;
+}
+
+export interface ResistenciaFlexaoConcreto {
+  versaoMetodo?: string; estado: string; perfil: string; momentoSolicitanteKNm: number | null;
+  momentoResistenteKNm: number | null;
+  areaAcoMm2: number | null; diametroBarrasMm: number | null; quantidadeBarras: number | null; camadas: number | null;
+  profundidadeEfetivaMm: number | null; fcdMPa: number | null; fydMPa: number | null; areaMinimaMm2: number | null;
+  profundidadeLinhaNeutraMm: number | null; secaoAtende: boolean; cargaSolicitanteEquivalenteKN: number | null;
+  limiteCargaEquivalenteKN: number | null; fonte: string; limitacoes: string;
+}
+
+export interface SolicitacaoVigaCompartilhada {
+  cargaTotal: number; reacaoA: number; reacaoB: number;
+  momentoMaximo: number; cortanteMaximo: number;
+}
+
 export interface EstruturaMadeiraRequest {
-  larguraPilar: number;
+  larguraPilar?: number | null;
   pisoSuperior: { profundidade: number; espessura: number; tipoUso: string | null;
-    sobrecargaPersonalizada: number | null } | null;
+    sobrecargaPersonalizada: number | null; apoiosIntermediarios?: number[] } | null;
+  cargaPisoCompartilhadoPermanente?: number | null;
+  cargaPisoCompartilhadoVariavel?: number | null;
 }
 
 export interface PilarRequest { alturaLivre: number; menorDimensao: number | null; }
 
+export interface AcaoPilarCompartilhadoRequest {
+  codigo: string; descricao: string; valorCaracteristico: number;
+  natureza: 'PERMANENTE' | 'VARIAVEL' | 'NAO_INFORMADA';
+}
+export interface PilarCompartilhadoRequest {
+  alturaLivre: number; fck: number; posicao: 'INTERMEDIARIO' | 'EXTREMIDADE' | 'CANTO';
+  acoes: AcaoPilarCompartilhadoRequest[];
+}
+
 export interface VigaRequest {
-  largura: number;
+	largura: number | null;
   fck: number;
   cargaLajePorArea: number | null;
   areaInfluenciaLaje: number | null;
@@ -91,13 +129,18 @@ export interface ResultadoVigaMadeira {
 export interface ResultadoPisoMadeira {
   area: number; espessuraAssoalho: number; profundidade: number;
   volumeAssoalho: number; volumeBarrotes: number; volumeTotal: number;
+  pesoBarrotesTotal?: number;
   pesoAssoalhoPorArea: number; sobrecargaUsoPorArea: number;
+  solicitacaoAssoalho?: ResultadoVigaMadeira;
   barrotes: Array<{ indice: number; posicaoHorizontal: number; larguraTributaria: number;
     indicePainel: number; volume: number; solicitacao: ResultadoVigaMadeira;
-    reacaoApoioExterno: number }>;
+    reacaoApoioExterno: number; trechos?: Array<{ inicio: number; fim: number;
+      solicitacao: ResultadoVigaMadeira }> }>;
   reacoesNoFrechalPorPainel: number[]; estadoVerificacaoEstrutural: string;
   reacoesPermanentesNoFrechalPorPainel?: number[];
   reacoesVariaveisNoFrechalPorPainel?: number[];
+  posicoesApoios?: number[]; reacoesPorApoio?: number[];
+  reacoesPermanentesPorApoio?: number[]; reacoesVariaveisPorApoio?: number[];
   memoriaCalculo: string; fonte: string; limitacoes: string;
 }
 
@@ -192,7 +235,7 @@ export interface ResultadoPilar {
   memoriaCalculo: string; fonte: string; limitacoes: string;
 }
 export interface LimiteCarga { estado: string; cargaSolicitanteKN: number | null; limiteResistenteKN: number | null; capacidadeSuficiente: boolean; perfil: string; fonte: string; limitacoes: string; }
-export interface ParcelaSolicitacaoPilar { codigo: string; descricao: string; valorCaracteristico: number; coeficientePonderacao: number; valorDeCalculo: number; unidade: string; }
+export interface ParcelaSolicitacaoPilar { codigo: string; descricao: string; valorCaracteristico: number; coeficientePonderacao: number; valorDeCalculo: number; unidade: string; naturezaConsiderada?: 'PERMANENTE' | 'VARIAVEL'; naturezaAssumida?: boolean; }
 
 export interface ResultadoViga {
   codigoRegraGeometrica: string;
@@ -268,6 +311,7 @@ export interface EstimativaMaterial {
   aplicavel: boolean;
   motivoNaoAplicabilidade: string;
   aviso: string;
+  espessuraReferenciaMetros?: number | null;
 }
 
 export interface EstimativaComponente {
@@ -288,6 +332,7 @@ export interface MaterialDisponivel {
   unidadeEstimativa: string;
   percentualPerda: number;
   espessuraNominalMetros: number;
+  espessurasReferenciaMetros?: number[];
 }
 
 export type TipoAbertura = 'PORTA' | 'JANELA';

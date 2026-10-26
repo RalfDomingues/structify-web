@@ -1,0 +1,13 @@
+@if (aberturaSelecionada(); as abertura) {
+  <div class="selecao" role="status">
+    {{ abertura.identificacao }} · {{ abertura.largura }} × {{ abertura.altura }} m selecionada
+  </div>
+}
+@if (avisoEdicao()) {
+  <p class="aviso-edicao" role="status">{{ avisoEdicao() }}</p>
+}
+@if (falha()) {
+  <p role="status" class="falha">
+    Não foi possível iniciar a vista 3D neste navegador. Use a vista 2D.
+  </p>
+}

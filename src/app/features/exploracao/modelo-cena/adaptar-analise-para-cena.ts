@@ -1,7 +1,7 @@
 import { AnaliseGeometricaResponse, ResultadoViga } from '../../../core/api/analise-geometrica.models';
 import { CenaAnalise, ElementoCena } from './modelo-cena';
 import { formatarDimensaoLinear } from '../../../shared/formatacao/dimensao-linear';
-import { aplicarMatrizApresentacao } from './apresentacao-resultados';
+import { completarGruposResultados } from './apresentacao-resultados';
 import { posicionarRotulosDosPaineis } from './posicionar-rotulos';
 import {
   criarResultadoCena as resultado,
@@ -19,13 +19,20 @@ import { alocarMaterialPaineis } from './alocar-material-paineis';
 export type { ConfiguracaoCena } from './configuracao-cena';
 
 export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse): CenaAnalise {
-	if (analise.casaAraucaria) return adaptarCasaAraucariaParaCena(configuracao, analise);
+	if (analise.casaAraucaria) {
+		const cena = adaptarCasaAraucariaParaCena(configuracao, analise);
+		completarGruposResultados(cena.elementos);
+		return cena;
+	}
+  // A API fornece a referência SINAPI aplicada; a cena usa a mesma dimensão
+  // para não desenhar a espessura bruta enquanto quantitativos e geometria usam outra.
+  configuracao = { ...configuracao,
+    espessura: analise.estimativaMaterial?.espessuraReferenciaMetros ?? configuracao.espessura };
   const elementos: ElementoCena[] = [];
   const vinculos = new ConstrutorVinculosCena();
   const parcelasCarga: CenaAnalise['parcelasCarga'] = [];
   const distribuicao = analise.distribuicaoEstrutural;
   const quantidadePaineis = distribuicao?.quantidadePaineis ?? 1;
-  const larguraPainel = 84 / quantidadePaineis;
   const materiaisPorPainel = distribuicao && quantidadePaineis > 1
     ? alocarMaterialPaineis(configuracao, analise, distribuicao.paineis) : [];
 
@@ -37,12 +44,12 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
     const fimPainel = painel?.fimVedacao ?? painel?.fim ?? configuracao.comprimento;
     const cargaAlvenariaPainel = painel?.resultadoViga?.parcelasCarga
       .find((parcela) => parcela.codigo === 'PAREDE')?.valor;
-    const xPainel = possuiRecorteEstrutural ? 8 + inicioPainel / configuracao.comprimento * 84 : 8 + indice * larguraPainel;
-    const larguraPainelVisual = possuiRecorteEstrutural
-      ? (fimPainel - inicioPainel) / configuracao.comprimento * 84 : larguraPainel - .35;
+    const xPainel = 8 + inicioPainel / configuracao.comprimento * 84;
+    const larguraPainelVisual = (fimPainel - inicioPainel) / configuracao.comprimento * 84
+      - (possuiRecorteEstrutural ? 0 : .35);
     elementos.push({
       id: quantidadePaineis === 1 ? 'parede' : `painel-${indice + 1}`, tipo: 'PAREDE',
-      rotulo: quantidadePaineis === 1 ? configuracao.material : `Painel ${indice + 1} · ${formatar(painel?.comprimento ?? configuracao.comprimento)} m`,
+      rotulo: quantidadePaineis === 1 ? configuracao.material : `Painel ${indice + 1}`,
       rotuloCurto: quantidadePaineis >= 8 ? `P${indice + 1}` : undefined,
       posicao: { x: xPainel, y: 18, largura: Math.max(.35, larguraPainelVisual), altura: 50 },
       geometriaEspacial: { x: inicioPainel, y: 0,
@@ -58,10 +65,12 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
   posicionarRotulosDosPaineis(elementos);
   const vigas = distribuicao?.paineis.map((painel) => painel.resultadoViga).filter((viga): viga is ResultadoViga => viga !== null) ?? [];
   if (vigas.length > 0) adicionarEstruturaConcretoCena(
-    elementos, vinculos, parcelasCarga, vigas, quantidadePaineis, larguraPainel, configuracao, analise,
+    elementos, vinculos, parcelasCarga, vigas, quantidadePaineis, configuracao, analise,
   );
 
   const pilares = distribuicao?.pilares ?? [];
+  const naturezaCargaPorCodigo = new Map((distribuicao?.paineis ?? []).flatMap(painel =>
+    (painel.resultadoViga?.parcelasCarga ?? []).map(parcela => [parcela.codigo, parcela.natureza] as const)));
   pilares.forEach((pilarDistribuido) => {
     const pilar = pilarDistribuido.resultadoPilar;
     const dimensaoLongitudinalPilar = pilarDistribuido.dimensaoLongitudinal ?? pilar?.maiorDimensao ?? .15;
@@ -83,6 +92,16 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
         : { x: inicioPilar, y: 0, z: -configuracao.espessura / 2,
           comprimento: Math.max(0.12, fimPilar - inicioPilar), altura: 0.12,
           profundidade: 0.12, esquematica: true },
+      ...(pilar ? { resultadoPilar: pilar,
+        fckPilar: analise.distribuicaoEstrutural?.paineis.find(painel => painel.resultadoViga)?.resultadoViga?.fck,
+        acoesVigasPilar: pilar.parcelasSolicitacao
+        .filter(parcela => !parcela.codigo.startsWith('PESO_PROPRIO_PILAR'))
+        .map(parcela => ({ codigo: parcela.codigo, descricao: parcela.descricao,
+          valorCaracteristico: parcela.valorCaracteristico,
+          coeficientePonderacao: parcela.coeficientePonderacao,
+          valorDeCalculo: parcela.valorDeCalculo, unidade: parcela.unidade,
+          natureza: naturezaCargaPorCodigo.get(parcela.codigo.replace(/_VIGA_\d+$/, ''))
+            ?? 'NAO_INFORMADA' as const })) } : {}),
       resultados: pilar ? criarResultadosPilar(pilar, pilarDistribuido.paineisConectados, pilarDistribuido.indice, analise) : [resultado(
         'Posição proposta', formatarDimensaoLinear(pilarDistribuido.posicaoLongitudinal), 'GEOMETRIA', 'NAO_VERIFICADO',
         `Painéis conectados: ${pilarDistribuido.paineisConectados.join(' e ')}.`, distribuicao?.memoriaCalculo ?? 'Apoio nas extremidades do painel.',
@@ -96,6 +115,6 @@ export function adaptarAnaliseParaCena(configuracao: ConfiguracaoCena, analise: 
       if (vigas.length > 0) vinculos.adicionar(`viga-${painel}`, `pilar-${pilarDistribuido.indice}`, 'transfere reação');
     });
   });
-  elementos.forEach(aplicarMatrizApresentacao);
+  completarGruposResultados(elementos);
   return { elementos, vinculos: vinculos.listar(), parcelasCarga, elementoInicialSelecionadoId: quantidadePaineis === 1 ? 'parede' : 'painel-1' };
 }

@@ -14,7 +14,7 @@ import { ConstrutorVinculosCena } from './construtor-vinculos-cena';
 
 export function adicionarEstruturaConcretoCena(elementos: ElementoCena[], vinculos: ConstrutorVinculosCena,
   parcelasCarga: CenaAnalise['parcelasCarga'], vigas: ResultadoViga[], quantidadePaineis: number,
-  larguraPainel: number, configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse): void {
+  configuracao: ConfiguracaoCena, analise: AnaliseGeometricaResponse): void {
   const possuiLaje = vigas[0].parcelasCarga.some((parcela) => parcela.codigo.startsWith('LAJE_'));
   if (possuiLaje) elementos.push(criarElementoLaje(configuracao, analise, vigas[0]));
 
@@ -22,10 +22,14 @@ export function adicionarEstruturaConcretoCena(elementos: ElementoCena[], vincul
     const vigaId = `viga-${indice + 1}`;
     const painelId = quantidadePaineis === 1 ? 'parede' : `painel-${indice + 1}`;
     const painelDaViga = analise.distribuicaoEstrutural?.paineis[indice];
-    const elementoViga: ElementoCena = { id: vigaId, tipo: 'VIGA', rotulo: `Viga ${indice + 1}`,
+    const inicioVao = painelDaViga?.inicio ?? indice * configuracao.comprimento / Math.max(1, quantidadePaineis);
+    const fimVao = painelDaViga?.fim ?? (indice + 1) * configuracao.comprimento / Math.max(1, quantidadePaineis);
+    const elementoViga: ElementoCena = { id: vigaId, tipo: 'VIGA',
+      rotulo: `Viga de apoio da parede ${indice + 1}`,
       rotuloCurto: quantidadePaineis >= 8 ? `V${indice + 1}` : undefined,
-      posicao: { x: 8 + indice * larguraPainel, y: 70, largura: larguraPainel - .35, altura: 8 },
-      geometriaEspacial: { x: painelDaViga?.inicio ?? indice * configuracao.comprimento / Math.max(1, quantidadePaineis),
+      posicao: { x: 8 + inicioVao / configuracao.comprimento * 84, y: 70,
+        largura: Math.max(.35, (fimVao - inicioVao) / configuracao.comprimento * 84 - .35), altura: 8 },
+      geometriaEspacial: { x: inicioVao,
         y: -viga.alturaAdotada, z: -viga.largura / 2, comprimento: viga.vao,
         altura: viga.alturaAdotada, profundidade: viga.largura, esquematica: false },
       resultados: criarResultadosViga(viga, indice + 1, analise) };

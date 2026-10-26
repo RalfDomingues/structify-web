@@ -1,18 +1,28 @@
 <section class="explorador" aria-labelledby="titulo-caminho-cargas">
   <header>
-    <div><p class="rotulo">Transformação técnica</p><h3 id="titulo-caminho-cargas">Caminho de cargas da análise</h3></div>
+    <div><p class="rotulo">Transformação técnica</p><h3 id="titulo-caminho-cargas">{{ cena().modeloConjunto ? 'Resultados das paredes no modelo 3D' : 'Caminho de cargas da análise' }}</h3></div>
     <div class="seletor-vista" role="group" aria-label="Vista do caminho de cargas">
-      <button type="button" [class.ativa]="vista() === '2D'" [attr.aria-pressed]="vista() === '2D'" (click)="selecionarVista('2D')">2D</button>
-      <button type="button" [class.ativa]="vista() === '3D'" [attr.aria-pressed]="vista() === '3D'"
+      <button type="button" [class.ativa]="vistaEfetiva() === '2D'" [attr.aria-pressed]="vistaEfetiva() === '2D'" (click)="selecionarVista('2D')">2D</button>
+      <button type="button" [class.ativa]="vistaEfetiva() === '3D'" [attr.aria-pressed]="vistaEfetiva() === '3D'"
         [disabled]="!vista3dDisponivel()" (click)="selecionarVista('3D')">3D</button>
     </div>
   </header>
+  @if (cena().modeloConjunto) {
+    <nav class="seletor-paredes" aria-label="Navegar pelas paredes da análise">
+      @for (parede of paredesConjunto(); track parede.id) {
+        <button type="button" [class.ativa]="paredeSelecionadaId() === parede.id"
+          [attr.aria-current]="paredeSelecionadaId() === parede.id ? 'true' : null"
+          (click)="selecionarParede(parede.id)">{{ parede.rotulo }}</button>
+      }
+    </nav>
+    <p class="texto-apoio">Na vista 2D, a viga inferior aparece por trechos entre apoios; a viga superior ocupa uma linha visual contínua. Os esforços da viga superior são calculados por tramos independentes, sem verificar continuidade estrutural. Selecione uma peça para conferir seus dados.</p>
+  }
   <div class="conteudo-explorador">
-    @if (vista() === '2D') {
+    @if (vistaEfetiva() === '2D') {
     <div class="projecao" role="group" aria-label="Projeção esquemática 2D do caminho de cargas">
-      @for (elemento of cena().elementos; track elemento.id) {
+      @for (elemento of elementos2D(); track elemento.id) {
         <button type="button" class="elemento" [class.selecionado]="elementoSelecionado()?.id === elemento.id"
-          [attr.data-tipo]="elemento.tipo" [attr.data-id]="elemento.id" [attr.aria-label]="elemento.rotulo" [style.left.%]="elemento.posicao.x" [style.top.%]="elemento.posicao.y"
+          [attr.data-tipo]="elemento.tipo" [attr.data-id]="elemento.id" [attr.data-viga]="elemento.id.startsWith('viga-topo-') ? 'superior' : elemento.tipo === 'VIGA' && elemento.id.includes(':viga-') ? 'inferior' : null" [attr.data-material]="classeMaterial(elemento.materialConjunto ?? configuracao().material)" [attr.aria-label]="elemento.rotulo" [style.left.%]="elemento.posicao.x" [style.top.%]="elemento.posicao.y"
           [style.width.%]="elemento.posicao.largura" [style.height.%]="elemento.posicao.altura"
           (click)="selecionar(elemento.id)" [attr.aria-pressed]="elementoSelecionado()?.id === elemento.id">
           <span class="rotulo-elemento" [class.rotulo-externo]="elemento.posicaoRotulo?.externo"
@@ -22,7 +32,7 @@
       }
     </div>
     } @else {
-      @defer (when vista() === '3D') {
+      @defer (when vistaEfetiva() === '3D') {
         <app-vista-cargas-3d [cena]="cena()" [configuracao]="configuracao()" [elementoSelecionadoId]="idSelecionadoEfetivo()"
           (selecionarElemento)="selecionar($event)" />
       } @placeholder {

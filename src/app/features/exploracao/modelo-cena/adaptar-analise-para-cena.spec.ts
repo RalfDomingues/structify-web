@@ -2,8 +2,20 @@ import { AnaliseGeometricaResponse } from '../../../core/api/analise-geometrica.
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
 import { criarResultadosParede } from './resultados-parede';
 import { alocarMaterialPaineis } from './alocar-material-paineis';
+import { auditarCamposCena } from './auditar-campos-cena';
 
 describe('adaptarAnaliseParaCena', () => {
+	it('usa no modelo a espessura efetiva informada pela API', () => {
+		const analise = criarAnaliseCompleta();
+		analise.estimativaMaterial.espessuraReferenciaMetros = .14;
+		const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 2.8, espessura: .13,
+			material: 'Bloco cerâmico', portas: 0, janelas: 0, areaLaje: 0,
+			comprimentoLaje: 0, larguraLaje: 0, espessuraLaje: 0, aberturas: [] }, analise);
+
+		expect(cena.elementos.find(elemento => elemento.id === 'parede')?.geometriaEspacial)
+			.toMatchObject({ z: -.07, profundidade: .14 });
+	});
+
 	it('adiciona geometria espacial da parede, do vazio, da viga, do pilar e da faixa de laje sem alterar resultados', () => {
 		const analise = criarAnaliseCompleta();
 		const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 2.8, espessura: .09,
@@ -13,6 +25,7 @@ describe('adaptarAnaliseParaCena', () => {
 				{ tipo: 'PORTA', largura: .9, altura: 2.1, quantidade: 1, centroHorizontal: 4.7 },
 				{ tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1, centroHorizontal: 2, distanciaPiso: .9 },
 			] }, analise);
+		expect(auditarCamposCena(cena)).toEqual([]);
 		const geometria = (id: string) => cena.elementos.find((elemento) => elemento.id === id)?.geometriaEspacial;
 
 		expect(geometria('parede')).toEqual({ x: 0, y: 0, z: -.045, comprimento: 8, altura: 2.8, profundidade: .09, esquematica: false });
@@ -254,6 +267,11 @@ describe('adaptarAnaliseParaCena', () => {
 		const cena = adaptarAnaliseParaCena({ comprimento: 4, altura: 3, espessura: .1,
 			material: 'Casa de Araucária', portas: 1, janelas: 0,
 			aberturas: [{ tipo: 'PORTA', largura: .8, altura: 2.1, quantidade: 1, centroHorizontal: 2, distanciaPiso: 0 }] }, analise);
+		const esteio = cena.elementos.find((elemento) => elemento.id === 'pilar-1')!;
+		expect(esteio.geometriaEspacial).toMatchObject({ comprimento: .19, profundidade: .19 });
+		expect(esteio.resultados.find((resultado) => resultado.rotulo === 'Dimensões da peça')?.valor)
+			.toContain('Largura 19 cm');
+		expect(auditarCamposCena(cena)).toEqual([]);
 		const ids = new Set(cena.elementos.map((elemento) => elemento.id));
 		expect(['painel-1', 'baldrame-1', 'frechal-1', 'pilar-1', 'pilar-2',
 			'piso-superior', 'barrote-1'].every((id) => ids.has(id))).toBe(true);
@@ -264,10 +282,12 @@ describe('adaptarAnaliseParaCena', () => {
 		expect(cena.elementos.find((elemento) => elemento.id === 'painel-1')?.rotulo).toBe('Painel 1');
 		expect(cena.elementos.find((elemento) => elemento.id === 'piso-superior')?.resultados
 			.some((resultado) => resultado.rotulo.includes('concreto'))).toBe(false);
-		for (const id of ['baldrame-1', 'frechal-1', 'barrote-1']) {
+		for (const id of ['baldrame-1', 'frechal-1']) {
 			expect(cena.elementos.find((elemento) => elemento.id === id)?.resultados.map((resultado) => resultado.rotulo))
 				.toEqual(expect.arrayContaining(['Carga solicitante', 'Limite resistente']));
 		}
+		expect(cena.elementos.find((elemento) => elemento.id === 'barrote-1')?.resultados.map((resultado) => resultado.rotulo))
+			.toEqual(expect.arrayContaining(['Carga linear', 'Carga recebida']));
 		expect(cena.elementos.find((elemento) => elemento.id === 'pilar-1')?.resultados.map((resultado) => resultado.rotulo))
 			.toEqual(expect.arrayContaining(['Carga solicitante', 'Limite resistente']));
 		expect(cena.elementos.find((elemento) => elemento.id === 'painel-1')?.resultados)
@@ -379,11 +399,12 @@ describe('adaptarAnaliseParaCena', () => {
 			.find((resultado) => resultado.rotulo === 'Dimensões da laje')?.valor)
 			.toBe('Altura 12 cm × Profundidade 3 m × Comprimento 8 m');
     const viga = cena.elementos.find((elemento) => elemento.id === 'viga-1')!;
-    expect(viga.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')).toBeUndefined();
-    expect([...viga.resultados].sort((a, b) => a.ordem - b.ordem)[0].rotulo).toBe('Dimensões da viga');
+    expect(viga.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo)
+      .toBe('Carga solicitante');
+    expect([...viga.resultados].sort((a, b) => a.ordem - b.ordem)[0].rotulo).toBe('Carga solicitante');
     const pilar = cena.elementos.find((elemento) => elemento.id === 'pilar-1')!;
     expect(pilar.resultados.find((resultado) => resultado.destaque === 'PRINCIPAL')?.rotulo)
-      .toBeUndefined();
+      .toBe('Carga solicitante');
     expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.resultados.map((resultado) => resultado.rotulo))
       .toEqual(expect.arrayContaining(['Dimensões da parede', 'Material estimado']));
     expect(viga.resultados.map((resultado) => resultado.rotulo))
@@ -497,7 +518,7 @@ describe('adaptarAnaliseParaCena', () => {
     );
 
     expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.posicaoRotulo)
-      .not.toEqual({ x: 50, y: 15, externo: false });
+      .toEqual({ x: 50, y: 85, externo: false });
   });
 
   it('deve posicionar o rotulo do painel em uma faixa livre das aberturas', () => {
@@ -512,10 +533,12 @@ describe('adaptarAnaliseParaCena', () => {
   });
 
   it('deve usar rotulo externo quando as aberturas ocuparem todas as faixas candidatas', () => {
+    const analise = criarAnaliseCompleta();
+    analise.distribuicaoEstrutural = undefined;
     const cena = adaptarAnaliseParaCena(
       { comprimento: 4, altura: 3, espessura: .09, material: 'Bloco cerâmico', portas: 0, janelas: 1,
         aberturas: [{ tipo: 'JANELA', largura: 4, altura: 3, quantidade: 1, centroHorizontal: 2, distanciaPiso: 0 }] },
-      criarAnaliseCompleta(),
+      analise,
     );
 
     expect(cena.elementos.find((elemento) => elemento.id === 'parede')?.posicaoRotulo)
@@ -542,7 +565,10 @@ describe('adaptarAnaliseParaCena', () => {
 
     const posicoes = cena.elementos.filter((elemento) => elemento.tipo === 'PAREDE')
       .map((elemento) => elemento.posicaoRotulo);
-    expect(posicoes[0]).not.toEqual(posicoes[1]);
+    expect(posicoes).toEqual([
+      { x: 75, y: 15, externo: false },
+      { x: 50, y: 15, externo: false },
+    ]);
   });
 
   it('deve desenhar cada painel, viga e pilar retornado pela distribuição', () => {
@@ -703,6 +729,27 @@ describe('adaptarAnaliseParaCena', () => {
 			.toEqual(expect.arrayContaining([expect.objectContaining({ rotulo: 'Carga e limite resistente',
 				valor: 'Não se aplica', estadoVerificacao: 'NAO_SE_APLICA' })]));
 	});
+
+  it('posiciona trechos de viga inferior pelos vãos reais de painéis desiguais', () => {
+    const analise = criarAnaliseCompleta();
+    const viga = analise.distribuicaoEstrutural!.paineis[0].resultadoViga!;
+    analise.distribuicaoEstrutural!.quantidadePaineis = 2;
+    analise.distribuicaoEstrutural!.paineis = [
+      { indice: 1, inicio: 0, fim: 2, comprimento: 2, resultadoViga: { ...viga, vao: 2 } },
+      { indice: 2, inicio: 2, fim: 8, comprimento: 6, resultadoViga: { ...viga, vao: 6 } },
+    ];
+
+    const cena = adaptarAnaliseParaCena({ comprimento: 8, altura: 2.8, espessura: .09,
+      material: 'Bloco cerâmico', portas: 0, janelas: 0, aberturas: [] }, analise);
+    const trechos = cena.elementos.filter(elemento => elemento.tipo === 'VIGA');
+    const paineis = cena.elementos.filter(elemento => elemento.tipo === 'PAREDE');
+
+    expect(trechos.map(trecho => trecho.posicao.x)).toEqual([8, 29]);
+    expect(paineis.map(painel => painel.posicao.x)).toEqual([8, 29]);
+    expect(paineis.map(painel => painel.posicao.largura)).toEqual([20.65, 62.65]);
+    expect(trechos.map(trecho => trecho.posicao.largura)).toEqual([20.65, 62.65]);
+    expect(trechos.map(trecho => trecho.geometriaEspacial?.comprimento)).toEqual([2, 6]);
+  });
 
   it('deve manter elementos e vinculos validos em uma parede completa de oitenta metros', () => {
     const analise = criarAnaliseCompleta();

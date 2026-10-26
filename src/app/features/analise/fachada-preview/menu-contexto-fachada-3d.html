@@ -1,0 +1,24 @@
+<div class="menu-contexto" role="menu" [style.left.px]="menu().x" [style.top.px]="menu().y"
+  (pointerdown)="$event.stopPropagation()" (contextmenu)="$event.preventDefault()">
+  @if (menu().alvo === 'PAREDE') {
+    <button type="button" role="menuitem" (click)="adicionarParede.emit()">Adicionar parede</button>
+    <button type="button" role="menuitem" (click)="inserirAbertura.emit('PORTA')">Inserir porta</button>
+    <button type="button" role="menuitem" (click)="inserirAbertura.emit('JANELA')">Inserir janela</button>
+    <button type="button" role="menuitem" class="excluir-menu" (click)="excluirAlvo.emit()">
+      Excluir parede
+    </button>
+  } @else if (menu().alvo === 'PAREDE_ADICIONAL') {
+    <button type="button" role="menuitem" (click)="adicionarParede.emit()">Adicionar parede</button>
+    <button type="button" role="menuitem" (click)="inserirAbertura.emit('PORTA')">Inserir porta</button>
+    <button type="button" role="menuitem" (click)="inserirAbertura.emit('JANELA')">Inserir janela</button>
+    <button type="button" role="menuitem" class="excluir-menu" (click)="excluirAlvo.emit()">
+      Excluir parede {{ idParedeAdicional() }}
+    </button>
+  } @else if (menu().alvo === 'APOIO') {
+    <button type="button" role="menuitem" (click)="adicionarParede.emit()">Adicionar parede</button>
+  } @else {
+    <button type="button" role="menuitem" class="excluir-menu" (click)="excluirAlvo.emit()">
+      Excluir abertura
+    </button>
+  }
+</div>

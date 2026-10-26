@@ -39,9 +39,11 @@ export function criarContextoGeometriaAberturas(
     : converterParaMetros(valores.espessuraLaje, valores.unidadeEspessuraLaje ?? 'cm');
   const alturaUtil = Math.max(0, alturaParede
     - (valores.lajeConfigurada && !valores.madeira ? alturaLaje : 0));
-  const dimensaoPilar = converterParaMetros(
-    valores.menorDimensaoPilar ?? 0.19,
-    valores.unidadeMenorDimensaoPilar ?? 'cm',
+  const unidadePilar = valores.unidadeMenorDimensaoPilar ?? 'cm';
+  const dimensaoPadrao = unidadePilar === 'm' ? 0.19 : unidadePilar === 'mm' ? 190 : 19;
+  const dimensaoPilar = valores.madeira ? 0.10 : converterParaMetros(
+    valores.menorDimensaoPilar ?? dimensaoPadrao,
+    unidadePilar,
   );
   const faixasPilares: Array<{ inicio: number; fim: number }> = [];
 

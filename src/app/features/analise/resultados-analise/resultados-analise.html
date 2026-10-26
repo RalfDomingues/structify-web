@@ -26,16 +26,67 @@
         <p>Calculando áreas, materiais e resultados técnicos…</p>
       </div>
     } @else if (resultado(); as resultado) {
-      @if (avaliacaoParaExibir(); as avaliacao) {
-        <section class="avaliacao-configuracao" [class.avaliacao-inadequada]="avaliacao.estado === 'CONFIGURACAO_INADEQUADA'" [class.avaliacao-ressalvas]="avaliacao.estado === 'CONFIGURACAO_COM_RESSALVAS'" [class.avaliacao-coerente]="avaliacao.estado === 'CONFIGURACAO_COERENTE'" aria-labelledby="titulo-avaliacao">
+      @if (analisesConjunto().length > 0) {
+        <section class="resumo-conjunto" aria-labelledby="titulo-conjunto">
+          <p class="rotulo">Modelo 3D</p><h3 id="titulo-conjunto">Resultados de {{ analisesConjunto().length }} paredes</h3>
+          <p class="texto-apoio">As áreas somam as análises de cada parede. As cargas do piso são atribuídas aos apoios identificados. Quando a API retorna o cálculo do pilar compartilhado, sua seção preliminar usa as ações reunidas e conta seu peso próprio uma vez. Ligações e estabilidade global não são verificadas.</p>
+          @if (lajeCompartilhada()?.malhaApoios; as malha) {
+            @if (malha.tipo === 'GRADE_INTERNA') {
+              <p class="texto-apoio">Contorno fechado com apoios internos: laje dividida em {{ malha.panos.length }} panos. Os apoios nos encontros ficam nas paredes.</p>
+            } @else {
+              <p class="texto-apoio">Contorno fechado sem apoios internos: a laje tem um pano apoiado nas bordas.</p>
+            }
+          }
+          <div class="grade-indicadores">
+            <article><span>Área bruta total</span><strong>{{ exibirNumero(resumoConjunto().areaBruta) }} m²</strong></article>
+            <article><span>Área líquida total</span><strong>{{ exibirNumero(resumoConjunto().areaLiquida) }} m²</strong></article>
+            <article><span>Aberturas totais</span><strong>{{ exibirNumero(resumoConjunto().areaAberturas) }} m²</strong></article>
+          </div>
+        </section>
+      }
+      @if (analisesConjunto().length > 0) {
+        @if (avaliacaoConjunto(); as global) {
+          <section class="avaliacao-conjunto" [class.avaliacao-conjunto-coerente]="global.estado === 'CONFIGURACAO_COERENTE'"
+            [class.avaliacao-conjunto-ressalvas]="global.estado === 'CONFIGURACAO_COM_RESSALVAS'"
+            [class.avaliacao-conjunto-revisao]="global.estado === 'CONFIGURACAO_INADEQUADA' && somenteFalhasResistentesNoConjunto(global.secoes)"
+            [class.avaliacao-conjunto-erro]="global.estado === 'CONFIGURACAO_INADEQUADA' && !somenteFalhasResistentesNoConjunto(global.secoes)"
+            aria-labelledby="titulo-avaliacao-global" [attr.role]="global.estado === 'CONFIGURACAO_INADEQUADA' ? 'alert' : null">
+            <p class="rotulo">Leitura da configuração</p>
+            <h3 id="titulo-avaliacao-global">{{ global.estado === 'CONFIGURACAO_COERENTE' ? 'Configuração coerente' : global.estado === 'CONFIGURACAO_INADEQUADA' ? somenteFalhasResistentesNoConjunto(global.secoes) ? 'Critério resistente não atendido · revisar' : 'Há elementos a corrigir ou revisar' : 'Configuração com ressalvas' }}</h3>
+            <p class="texto-apoio">Resultado dos critérios preliminares implementados para as {{ global.secoes.length }} paredes. Uma verificação não atendida pede revisão da seção e da armadura propostas, dos apoios e das cargas; isoladamente, não conclui que a estrutura real falhará nem representa aprovação estrutural.</p>
+            <div class="avaliacao-paredes">
+              @for (secao of global.secoes; track secao.rotulo) {
+                <section class="avaliacao-parede"
+                  [class.avaliacao-parede-coerente]="secao.estado === 'CONFIGURACAO_COERENTE'"
+                  [class.avaliacao-parede-ressalvas]="secao.estado === 'CONFIGURACAO_COM_RESSALVAS'"
+                  [class.avaliacao-parede-revisao]="secao.estado === 'CONFIGURACAO_INADEQUADA' && somenteFalhasResistentesNaSecao(secao)"
+                  [class.avaliacao-parede-erro]="secao.estado === 'CONFIGURACAO_INADEQUADA' && !somenteFalhasResistentesNaSecao(secao)">
+                  <h4>{{ secao.rotulo }} · {{ secao.vedacao && secao.estado === 'CONFIGURACAO_COERENTE' ? 'vedação' : secao.estado === 'CONFIGURACAO_INADEQUADA' ? somenteFalhasResistentesNaSecao(secao) ? 'critério preliminar não atendido · revisar' : 'precisa de correção ou revisão' : secao.estado === 'CONFIGURACAO_COM_RESSALVAS' ? 'com ressalvas' : 'coerente' }}</h4>
+                  @if (secao.vedacao) { <p>Divisória sem função de apoio da laje; não possui viga ou pilar estrutural nesta análise.</p> }
+                  @if (secao.impedimentos.length) {
+                    <strong>{{ somenteFalhasResistentesNaSecao(secao) ? 'Critérios preliminares não atendidos' : 'Itens para correção ou revisão' }}</strong>
+                    <ul>@for (motivo of secao.impedimentos; track motivo.texto) {
+                      <li>{{ motivo.texto }} @if (motivo.elementoId) { <button type="button" (click)="localizarProblema(motivo.elementoId)">Ver no modelo 3D</button> }</li>
+                    }</ul>
+                  }
+                  @if (secao.ressalvas.length) { <strong>Pontos de atenção</strong><ul>@for (motivo of secao.ressalvas; track motivo) { <li>{{ motivo }} @if (motivo.includes('apoio intermediário')) { Os resultados desta parede são parciais até a correção desta ligação. }</li> }</ul> }
+                  @if (secao.criteriosAtendidos.length) { <details><summary>Critérios atendidos</summary><ul>@for (criterio of secao.criteriosAtendidos; track criterio) { <li>{{ criterio }}</li> }</ul></details> }
+                </section>
+              }
+            </div>
+          </section>
+        }
+      } @else if (avaliacaoParaExibir(); as avaliacao) {
+        <section class="avaliacao-configuracao" [class.avaliacao-inadequada]="avaliacao.estado === 'CONFIGURACAO_INADEQUADA' && !somenteFalhasResistentes(avaliacao.impedimentos)" [class.avaliacao-revisao]="somenteFalhasResistentes(avaliacao.impedimentos)" [class.avaliacao-ressalvas]="avaliacao.estado === 'CONFIGURACAO_COM_RESSALVAS'" [class.avaliacao-coerente]="avaliacao.estado === 'CONFIGURACAO_COERENTE'" aria-labelledby="titulo-avaliacao" [attr.role]="avaliacao.estado === 'CONFIGURACAO_INADEQUADA' ? 'alert' : null">
           <span class="indicador-avaliacao" aria-hidden="true"></span>
-          <div><p class="rotulo">Leitura da configuração</p><h3 id="titulo-avaliacao">{{ avaliacao.titulo }}</h3><p>{{ avaliacao.resumo }}</p>
-            @if (avaliacao.impedimentos.length > 0) { <div class="motivos-avaliacao"><strong>O que precisa ser corrigido</strong><ul>@for (motivo of avaliacao.impedimentos; track motivo) { <li>{{ motivo }}</li> }</ul></div> }
+          <div><p class="rotulo">Leitura da configuração</p><h3 id="titulo-avaliacao">{{ somenteFalhasResistentes(avaliacao.impedimentos) ? 'Critério resistente não atendido · revisar' : avaliacao.titulo }}</h3><p>{{ somenteFalhasResistentes(avaliacao.impedimentos) ? 'O modelo preliminar encontrou solicitações acima dos limites adotados. Revise seção, armadura proposta, apoios e cargas; este resultado, isoladamente, não conclui que a estrutura real falhará.' : avaliacao.resumo }}</p>
+            @if (avaliacao.impedimentos.length > 0) { <div class="motivos-avaliacao"><strong>{{ somenteFalhasResistentes(avaliacao.impedimentos) ? 'Critérios preliminares não atendidos' : 'Itens para correção ou revisão' }}</strong><ul>@for (motivo of avaliacao.impedimentos; track motivo) { <li>{{ motivo }}</li> }</ul></div> }
             @if (avaliacao.ressalvas.length > 0) { <div class="motivos-avaliacao"><strong>Pontos de atenção</strong><ul>@for (motivo of avaliacao.ressalvas; track motivo) { <li>{{ motivo }}</li> }</ul></div> }
             <details><summary>Critérios atendidos</summary><ul>@for (criterio of avaliacao.criteriosAtendidos; track criterio) { <li>{{ criterio }}</li> }</ul></details>
           </div>
         </section>
       }
+      @if (analisesConjunto().length === 0) {
       @if (configuracao(); as configuracao) {
         <section class="resumo-configuracao" aria-labelledby="titulo-resumo">
           <div>
@@ -57,6 +108,7 @@
         <article><span>Aberturas</span><strong>{{ exibirNumero(resultado.areaAberturas) }} m²</strong></article>
         @if (!resultado.casaAraucaria) { <article><span>Volume</span><strong>{{ volumeEmLitros(resultado.volume) }} L</strong></article> }
       </div>
+      }
 
       @if (resultado.distribuicaoEstrutural; as distribuicao) {
         @if (distribuicao.quantidadePaineis > 1) {
@@ -73,17 +125,31 @@
       }
 
       @if (cena(); as cena) {
-        @if (configuracao(); as configuracao) { <app-caminho-cargas [cena]="cena" [configuracao]="configuracao" /> }
+        @if (configuracao(); as configuracao) { <app-caminho-cargas [cena]="cena" [configuracao]="configuracao" [focoElementoId]="focoElementoId()" /> }
       }
 
-      <div class="titulo-subsecao"><p class="rotulo">Parede</p><h3>Geometria, materiais e carga de vedação</h3></div>
+      <div class="titulo-subsecao"><p class="rotulo">Quantitativo</p><h3>{{ analisesConjunto().length ? 'Materiais do conjunto' : 'Geometria, materiais e carga de vedação' }}</h3></div>
       <div class="grade-resultados">
         <app-estimativa-materiais [estimativa]="resultado.estimativaMaterial"
-          [consolidacao]="resultado.consolidacaoMateriais" [memoriaAberturas]="resultado.memoriaCalculoAberturas" />
+          [consolidacao]="analisesConjunto().length ? consolidacaoConjunto() : resultado.consolidacaoMateriais"
+          [memoriaAberturas]="resultado.memoriaCalculoAberturas" [exibirMemoriaAberturas]="!analisesConjunto().length" />
       </div>
+      @if (analisesConjunto().length && lajeCompartilhada(); as laje) {
+        <p class="texto-apoio laje-quantitativo"><strong>{{ laje.madeira ? 'Piso superior compartilhado' : 'Laje compartilhada' }}:</strong>
+          {{ exibirNumero(laje.comprimento * laje.profundidade) }} m² e
+          {{ exibirNumero(laje.comprimento * laje.profundidade * laje.espessura) }} m³ geométricos brutos.
+          O volume bruto aparece uma vez. @if (volumeLajeAposRecortes(); as volumeLiquido) { Após recortes dos apoios modelados: {{ volumeLiquido }}. }
+          @if (cargaLajeDistribuida()) {
+            @if (laje.malhaApoios && !laje.madeira) { A carga foi distribuída por áreas tributárias entre as linhas de apoio identificadas {{ laje.malhaApoios.tipo === 'PERIMETRO' ? 'no contorno' : 'no contorno e no interior' }}. As vigas superiores e suas ligações ainda exigem verificação própria. }
+            @else if (laje.malhaApoios && laje.madeira) { O piso de madeira divide a área de cada pano entre as duas linhas opostas de apoio dos barrotes. Essa distribuição é geométrica e preliminar; barrotes, frechais, apoios internos e ligações ainda exigem verificação. }
+            @else if (laje.madeira) { A distribuição do piso de madeira permanece preliminar entre as paredes externas; barrotes, frechais e apoios ainda exigem verificação. }
+            @else { A carga da laje não foi distribuída porque não foi reconhecida uma malha completa de apoios. }
+          }
+          @else { A carga desta laje ainda não foi distribuída entre as paredes. }</p>
+      }
 
 
-      @if (resultado.distribuicaoEstrutural; as distribuicao) {
+      @if (!analisesConjunto().length && resultado.distribuicaoEstrutural; as distribuicao) {
         @if (distribuicao.quantidadePaineis === 1 && distribuicao.paineis[0].resultadoViga; as viga) {
           <div class="titulo-subsecao"><p class="rotulo">Estrutura</p><h3>Elementos de concreto armado</h3></div>
           <app-resultado-viga [viga]="viga" />

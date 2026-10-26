@@ -1,0 +1,58 @@
+<app-controles-editor-fachada-3d
+  [ferramenta]="ferramenta()"
+  [adicionandoParede]="adicionandoParede()"
+  [lajeConfigurada]="modelo().lajeConfigurada"
+  [lajeVisivel]="lajeVisivel()"
+  [inicioParede]="inicioParede()"
+  [quantidadeParedes]="paredesAdicionais().length"
+  [paredeSelecionada]="paredeSelecionada() !== null"
+  [podeAlinharParede]="alturaAlvoParedeSelecionada() !== null"
+  [aberturaSelecionada]="aberturaSelecionada() !== null"
+  (ferramentaEscolhida)="escolherFerramenta($event)"
+  (adicionarParede)="iniciarAdicionarParede()"
+  (alternarLaje)="alternarLaje()"
+  (confirmarParede)="confirmarParedePosicionada()"
+  (descartarPrevia)="descartarPreviaParede()"
+  (desfazerUltimaParede)="desfazerUltimaParede()"
+  (alinharParede)="alinharParedeSelecionadaNaLaje()"
+  (excluirParedeSelecionada)="excluirParedeSelecionada()"
+  (excluirParedePrincipal)="excluirParedePrincipal.emit()"
+  (excluirAbertura)="excluirSelecionada()"
+/>
+    <app-avisos-posicionamento-fachada-3d
+      [adicionandoParede]="adicionandoParede()"
+      [avisoPosicionamento]="avisoPosicionamento()"
+      [encaixeAtivo]="encaixeAtivo()"
+      [nivelLajeAtivo]="nivelLajeAtivo()"
+      [profundidadeLajeAtiva]="profundidadeLajeAtiva()"
+      [alturaReferenciaAtiva]="alturaReferenciaAtiva()"
+    />
+    <div
+      class="palco"
+      (keydown)="teclado($event)"
+      tabindex="0"
+      aria-label="Editor tridimensional da fachada"
+    >
+      <canvas
+        #canvas
+        [class.inserindo]="ferramenta() !== null"
+        [class.adicionando]="adicionandoParede()"
+        [class.arrastando]="arrastando()"
+        aria-label="Editor tridimensional da parede. Arraste uma parede adicional para reposicioná-la. Use Adicionar parede e clique na parede hospedeira para inserir outra."
+      ></canvas>
+      @if (menuContexto(); as menu) {
+        <app-menu-contexto-fachada-3d [menu]="menu" [style.left.px]="menu.x" [style.top.px]="menu.y"
+          (adicionarParede)="adicionarParedePeloMenu()"
+          (inserirAbertura)="inserirPeloMenu($event)"
+          (excluirAlvo)="excluirPeloMenu()" />
+      }
+      <app-status-editor-fachada-3d
+        [aberturaSelecionada]="aberturaAtiva()"
+        [avisoEdicao]="avisoEdicao()"
+        [falha]="falha()"
+      />
+    </div>
+    <div class="rodape">
+      <span class="dica">Arraste uma parede para reposicioná-la · arraste o fundo para orbitar · Shift + arraste para mover a câmera · roda para zoom</span
+      ><button type="button" (click)="reenquadrar()">Reenquadrar</button>
+    </div>

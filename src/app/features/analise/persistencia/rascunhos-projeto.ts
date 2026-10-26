@@ -1,12 +1,9 @@
-import type { TipoAbertura } from '../../../core/api/analise-geometrica.models';
 import type { SnapshotProjeto } from '../../../core/api/perfis-locais.service';
-import type { ValoresFormularioAnalise } from '../formulario-analise/formulario-analise';
-import { validarSnapshotProjeto } from './validar-snapshot-projeto';
+import type { AberturaConteudoProjeto, ConteudoProjeto } from '../formulario-analise/conteudo-projeto';
+import { validarSnapshotProjeto } from '../casa/validar-snapshot-projeto';
 
-export type RascunhoAbertura = { tipo: TipoAbertura; [campo: string]: unknown };
-export type RascunhoProjeto = {
-  valores: ValoresFormularioAnalise;
-  aberturas: RascunhoAbertura[];
+export type RascunhoAbertura = AberturaConteudoProjeto;
+export type RascunhoProjeto = ConteudoProjeto & {
   versaoBaseId: string | null;
 };
 
@@ -31,6 +28,7 @@ export function removerRascunhoProjeto(id: string): void {
 }
 
 export function rascunhoIgualAoSnapshot(rascunho: RascunhoProjeto, snapshot: SnapshotProjeto): boolean {
+  if (snapshot.schemaVersion !== 1) return false;
   const valores = { ...rascunho.valores } as Record<string, unknown>;
   delete valores['aberturas'];
   return JSON.stringify(ordenar({ valores, aberturas: rascunho.aberturas })) ===

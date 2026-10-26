@@ -10,7 +10,7 @@
     </div>
     @if (modo3d()) {
       @defer (when modo3d()) {
-        <app-editor-fachada-3d [modelo]="modelo()" [preverPosicaoAbertura]="preverPosicaoAbertura()" [podeInserirAberturaNoPonto]="podeInserirAberturaNoPonto()" (inserirAbertura)="inserirAbertura.emit($event)" (excluirAbertura)="excluirAbertura.emit($event)" (posicionarAbertura)="posicionarAbertura.emit($event)" (alterarDimensoes)="alterarDimensoes.emit($event)" />
+        <app-editor-fachada-3d [modelo]="modelo3d() ?? modelo()" [avisoEdicao]="modelo().avisoEdicao" [paredeAtivaId]="paredeAtivaId()" [paredesAdicionais]="paredesAdicionais()" (paredesAdicionaisAlteradas)="paredesAdicionaisAlteradas.emit($event)" (excluirParedePrincipal)="excluirParedePrincipal.emit()" (selecionarParede)="selecionarParede.emit($event)" [preverPosicaoAbertura]="preverPosicaoAbertura()" [podeInserirAberturaNoPonto]="podeInserirAberturaNoPonto()" (inserirAbertura)="inserirAbertura.emit($event)" (excluirAbertura)="excluirAbertura.emit($event)" (posicionarAbertura)="posicionarAbertura.emit($event)" (alterarDimensoes)="alterarDimensoes.emit($event)" />
       } @placeholder { <div class="estado-vazio" role="status">Preparando o editor tridimensional…</div> }
     } @else {
     <div class="area-visualizacao">
