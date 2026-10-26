@@ -20,4 +20,9 @@ describe('formatação de dimensões lineares', () => {
       { nome: 'Profundidade', metros: .003 },
     )).toBe('Altura 3 m × Largura 19 cm × Profundidade 3 mm');
   });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'usa traço para dimensão não finita (%s)', valor => {
+      expect(formatarDimensaoLinear(valor)).toBe('—');
+    });
 });

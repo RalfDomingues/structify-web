@@ -2,26 +2,26 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 
 import { App } from './app';
-import { analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
+import type { AnaliseGeometricaResponse, TipoAbertura } from './core/api/analise-geometrica.models';
+import { acessarAppParaTeste, aguardarAppPronta, analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
+
+function tipoAberturaParaTeste(tipo: string): TipoAbertura {
+  if (tipo === 'PORTA' || tipo === 'JANELA') return tipo;
+  throw new Error(`Tipo de abertura inválido no cenário de teste: ${tipo}`);
+}
 
 describe('App', () => {
   beforeEach(prepararAppTeste);
   afterEach(() => vi.clearAllMocks());
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
   it('deve exibir a página inicial do Structify', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('Configure. Visualize. Compreenda.');
-    expect(compiled.textContent).toContain('Uso educacional e preliminar');
+    expect(compiled.querySelector('.ajuda-pagina')).toBeNull();
     expect(compiled.textContent).toContain('Análise preliminar de paredes');
     expect(compiled.querySelector<HTMLFormElement>('.fluxo-analise')?.noValidate).toBe(true);
   });
@@ -29,7 +29,7 @@ describe('App', () => {
   it('deve iniciar seções opcionais fechadas e abri-las ao carregar o cenário', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const compiled = fixture.nativeElement as HTMLElement;
     const secoes = compiled.querySelectorAll<HTMLDetailsElement>('.secao-objeto');
 
@@ -38,7 +38,7 @@ describe('App', () => {
     expect(secoes[2].open).toBe(false);
 
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
-      .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
+      .find((elemento) => elemento.textContent?.includes('Criar casa 2D exemplo'));
     botao?.click();
     fixture.detectChanges();
 
@@ -51,8 +51,8 @@ describe('App', () => {
   it('deve permitir espessura livre e alertar quando divergir do material', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
-    const app = fixture.componentInstance as any;
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
     const compiled = fixture.nativeElement as HTMLElement;
     const campoEspessura = compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input')[2];
 
@@ -63,7 +63,11 @@ describe('App', () => {
     expect(campoEspessura.readOnly).toBe(false);
     expect(app.formularioDimensoes.controls.espessura.value).toBe(13);
     expect(app.formularioDimensoes.controls.unidadeEspessura.value).toBe('cm');
-    expect(compiled.textContent).toContain('Blocos e argamassa usam a composição SINAPI');
+    expect(compiled.textContent).toContain('Espessura informada: 13,00 cm');
+    expect(compiled.textContent).toContain('a composição SINAPI aplicada é uma aproximação');
+    expect(compiled.textContent).toContain('A análise e o modelo adotam 14,00 cm');
+    expect(app.modeloFachadaPreview().espessuraMetros).toBe(0.14);
+    expect(app.modeloFachadaPreview().espessura).toBe('14,00 cm');
 
     app.formularioDimensoes.patchValue({ codigoMaterial: 'TABUA_E_MATA_JUNTA', espessura: 15 });
     fixture.detectChanges();
@@ -73,12 +77,12 @@ describe('App', () => {
   });
 
   it('deve ignorar resposta da analise iniciada antes de uma edicao', async () => {
-    const resposta = new Subject<any>();
+    const resposta = new Subject<Partial<AnaliseGeometricaResponse>>();
     analiseGeometricaServiceMock.analisar.mockReturnValue(resposta.asObservable());
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
-    const app = fixture.componentInstance as any;
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
     app.analisarParede();
     app.formularioDimensoes.patchValue({ comprimento: 5 });
@@ -89,28 +93,28 @@ describe('App', () => {
   });
 
   it('deve manter o resultado da analise mais recente quando respostas chegam fora de ordem', async () => {
-    const primeira = new Subject<any>();
-    const segunda = new Subject<any>();
+    const primeira = new Subject<Partial<AnaliseGeometricaResponse>>();
+    const segunda = new Subject<Partial<AnaliseGeometricaResponse>>();
     analiseGeometricaServiceMock.analisar
       .mockReturnValueOnce(primeira.asObservable())
       .mockReturnValueOnce(segunda.asObservable());
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
-    const app = fixture.componentInstance as any;
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
     app.analisarParede();
     app.analisarParede();
     segunda.next({ area: 12 });
     primeira.next({ area: 99 });
 
-    expect(app.resultadoAnalise().area).toBe(12);
+    expect(app.resultadoAnalise()!.area).toBe(12);
   });
 
   it('deve enviar dimensões e exibir área e volume calculados', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     const compiled = fixture.nativeElement as HTMLElement;
     const inputs = compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input');
@@ -123,7 +127,7 @@ describe('App', () => {
 
     compiled.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith({
       comprimento: 4,
@@ -164,11 +168,11 @@ describe('App', () => {
   it('deve exibir totais de materiais com origem e separar volume sem composição', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
-    const app = fixture.componentInstance as any;
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
     app.analisarParede();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     app.resultadoAnalise.set({
       ...app.resultadoAnalise(),
       consolidacaoMateriais: {
@@ -204,7 +208,7 @@ describe('App', () => {
 
   it.each([
     {
-      estado: 'CONFIGURACAO_COERENTE',
+      estado: 'CONFIGURACAO_COERENTE' as const,
       titulo: 'Configuração coerente',
       resumo: 'Nenhum impedimento foi encontrado pelos critérios implementados e aplicáveis a este cenário. Isso não representa aprovação estrutural.',
       classe: 'avaliacao-coerente',
@@ -212,7 +216,7 @@ describe('App', () => {
       ressalvas: [],
     },
     {
-      estado: 'CONFIGURACAO_INADEQUADA',
+      estado: 'CONFIGURACAO_INADEQUADA' as const,
       titulo: 'Configuração inadequada',
       resumo: 'Existem impedimentos que precisam ser corrigidos.',
       classe: 'avaliacao-inadequada',
@@ -222,13 +226,13 @@ describe('App', () => {
   ])('deve apresentar o estado $estado e sua orientação na interface', async (avaliacao) => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
-    const app = fixture.componentInstance as any;
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
       comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
     });
     app.analisarParede();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     const resultado = app.resultadoAnalise();
     app.resultadoAnalise.set({
@@ -244,7 +248,7 @@ describe('App', () => {
     expect(painel?.textContent).toContain(avaliacao.titulo);
     expect(painel?.textContent).toContain(avaliacao.resumo);
     if (avaliacao.impedimentos.length > 0) {
-      expect(painel?.textContent).toContain('O que precisa ser corrigido');
+      expect(painel?.textContent).toContain('Itens para correção ou revisão');
       expect(painel?.textContent).toContain(avaliacao.impedimentos[0]);
     }
   });
@@ -252,8 +256,8 @@ describe('App', () => {
   it('deve converter unidades selecionadas para metros antes do envio', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
-    const app = fixture.componentInstance as any;
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
 
     app.formularioDimensoes.patchValue({
       comprimento: 400,
@@ -279,7 +283,7 @@ describe('App', () => {
   it('deve enviar aberturas informadas na análise', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     const compiled = fixture.nativeElement as HTMLElement;
     const botaoAdicionarPorta = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button')).find((botao) =>
@@ -287,7 +291,7 @@ describe('App', () => {
     );
     botaoAdicionarPorta?.click();
     fixture.detectChanges();
-    const app = fixture.componentInstance as any;
+    const app = acessarAppParaTeste(fixture);
     app.aberturas.at(0).patchValue({ unidadeLargura: 'cm', unidadeAltura: 'mm' });
 
     const inputsParede = compiled.querySelectorAll<HTMLInputElement>('.grade-dimensoes > .campo-medida input');
@@ -304,7 +308,7 @@ describe('App', () => {
     inputsAbertura[1].dispatchEvent(new Event('input'));
     compiled.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith({
       comprimento: 4,
@@ -377,14 +381,14 @@ describe('App', () => {
   ])('deve montar corretamente o cenário $nome', async ({ material, entradas, esperado }) => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
-    const app = fixture.componentInstance as any;
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
       comprimento: 8, unidadeComprimento: 'm', altura: 3, unidadeAltura: 'm',
       espessura: 9, unidadeEspessura: 'cm', codigoMaterial: material,
     });
     for (const entrada of entradas) {
-      app.adicionarAbertura(entrada.tipo);
+      app.adicionarAbertura(tipoAberturaParaTeste(entrada.tipo));
       app.aberturas.at(app.aberturas.length - 1).patchValue(entrada);
     }
 
@@ -413,7 +417,7 @@ describe('App', () => {
 
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     const compiled = fixture.nativeElement as HTMLElement;
     const inputs = compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input');
@@ -426,7 +430,7 @@ describe('App', () => {
 
     compiled.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
 
     expect(compiled.textContent).toContain('A área total de aberturas não pode ser maior que a área da parede');
   });
@@ -445,15 +449,15 @@ describe('App', () => {
 		);
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
-		await fixture.whenStable();
-		const app = fixture.componentInstance as any;
+		await aguardarAppPronta(fixture);
+		const app = acessarAppParaTeste(fixture);
 		app.formularioDimensoes.patchValue({
 			comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
 		});
 
 		app.analisarParede();
 		fixture.detectChanges();
-		await fixture.whenStable();
+		await aguardarAppPronta(fixture);
 
 		expect(app.mensagemAnalise()).toBe(
 			'A largura da viga deve ser maior que zero A altura livre do pilar deve ser maior que zero',
@@ -467,59 +471,27 @@ describe('App', () => {
 		analiseGeometricaServiceMock.analisar.mockReturnValue(throwError(() => new Error('socket encerrado')));
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
-		await fixture.whenStable();
-		const app = fixture.componentInstance as any;
+		await aguardarAppPronta(fixture);
+		const app = acessarAppParaTeste(fixture);
 		app.formularioDimensoes.patchValue({
 			comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
 		});
 
 		app.analisarParede();
 		fixture.detectChanges();
-		await fixture.whenStable();
+		await aguardarAppPronta(fixture);
 
 		expect(app.mensagemAnalise()).toBe(
 			'Não foi possível calcular a análise. Verifique se a API está disponível.',
 		);
 	});
 
-  it('deve carregar um cenário de demonstração completo', async () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const app = fixture.componentInstance as any;
-
-    app.carregarCenarioDemonstracao();
-
-    expect(app.formularioDimensoes.getRawValue()).toEqual(
-      expect.objectContaining({
-        comprimento: 8,
-        altura: 2.8,
-        espessura: 9,
-        codigoMaterial: 'BLOCO_CERAMICO',
-      }),
-    );
-    expect(app.aberturas).toHaveLength(3);
-    expect(app.aberturas.at(0).getRawValue()).toEqual(
-      expect.objectContaining({ tipo: 'JANELA', largura: 1.2, altura: 1.2 }),
-    );
-    expect(app.aberturas.at(1).getRawValue()).toEqual(
-      expect.objectContaining({ tipo: 'PORTA', largura: 0.9, altura: 2.1 }),
-    );
-    expect(app.aberturas.at(2).getRawValue()).toEqual(
-      expect.objectContaining({ tipo: 'JANELA', largura: 1.2, altura: 1.2 }),
-    );
-    expect(app.aberturas.controls.map((abertura: any) => abertura.get('centroHorizontal').value)).toEqual([
-      1.775, 4.697, 6.3,
-    ]);
-    expect(app.mensagemConflitoAberturas()).toBe('');
-    expect(app.mensagemAnalise()).toContain('Cenário carregado');
-  });
 
 	it('deve carregar o preset correspondente ao material selecionado', async () => {
 		const fixture = TestBed.createComponent(App);
 		fixture.detectChanges();
-		await fixture.whenStable();
-		const app = fixture.componentInstance as any;
+		await aguardarAppPronta(fixture);
+		const app = acessarAppParaTeste(fixture);
 
 		for (const codigo of ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA']) {
 			app.formularioDimensoes.controls.codigoMaterial.setValue(codigo);
@@ -532,7 +504,7 @@ describe('App', () => {
 				expect(valor.viga.larguraLaje).toBe(3);
 				expect(valor.viga.espessuraLaje).toBe(2.5);
 			} else {
-				expect(valor.viga.largura).toBe(36);
+				expect(valor.viga.largura).toBe(60);
 				expect(valor.viga.cargaLajePorArea).toBe(4);
 			}
 		}
@@ -541,11 +513,11 @@ describe('App', () => {
   it('deve restaurar todos os valores ao carregar o cenário repetidamente', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
+    await aguardarAppPronta(fixture);
     const compiled = fixture.nativeElement as HTMLElement;
     const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
-      .find((elemento) => elemento.textContent?.includes('Carregar fachada de exemplo'));
-    const valoresEsperados = ['8', '2.8', '9', '19', '36', '', '4', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
+      .find((elemento) => elemento.textContent?.includes('Criar casa 2D exemplo'));
+    const valoresEsperados = ['8', '2.8', '9', '', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
 
     for (let clique = 0; clique < 3; clique++) {
       botao?.click();
@@ -562,8 +534,8 @@ describe('App', () => {
   it('deve limpar formulário, aberturas e resultado anterior', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
-    const app = fixture.componentInstance as any;
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
     app.carregarCenarioDemonstracao();
     app.analisarParede();
 

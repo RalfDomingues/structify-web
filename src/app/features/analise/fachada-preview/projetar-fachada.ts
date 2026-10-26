@@ -1,53 +1,14 @@
-import { AberturaRequest, TipoAbertura } from '../../../core/api/analise-geometrica.models';
-import { criarRetanguloAbertura, reservarElementosLocais } from '../geometria-aberturas/geometria-aberturas';
+import { criarRetanguloAbertura, elementosLocaisAplicaveis, reservarElementosLocais } from '../geometria-aberturas/geometria-aberturas';
+import type { AberturaFachadaVisual, AberturaPosicionada, FaixaEstruturalFachada, PilarFachadaVisual } from '../modelo-fachada-preview';
 
-export interface AberturaPosicionada extends AberturaRequest {
-  indiceControle: number;
-}
-
-export interface AberturaFachadaVisual {
-  tipo: TipoAbertura;
-  indiceControle: number;
-  largura: number;
-  altura: number;
-  centroHorizontal: number;
-  distanciaPiso: number;
-  estiloZonaReserva: Record<string, string>;
-  estilo: Record<string, string>;
-}
-
-export interface FaixaEstruturalFachada {
-  inicio: number;
-  fim: number;
-}
-
-export interface PilarFachadaVisual {
-  indice: number;
-  estilo: Record<string, string>;
-}
-
-export interface AberturaFachadaPreview extends AberturaFachadaVisual {
-  identificacao: string;
-  posicao: string;
-  distanciaPisoFormatada: string;
-}
-
-export interface ModeloFachadaPreview {
-  visualizacaoValida: boolean;
-  paredeMadeira: boolean;
-  paredeConcreto: boolean;
-  proporcaoParede: string;
-  aberturas: AberturaFachadaPreview[];
-  pilares: PilarFachadaVisual[];
-  lajeConfigurada: boolean;
-  alturaLaje: string;
-  vigaConfigurada: boolean;
-  pilarConfigurado: boolean;
-  nomeMaterial: string;
-  espessura: string;
-  comprimentoParede: number;
-  alturaParede: number;
-}
+export type {
+  AberturaFachadaPreview,
+  AberturaFachadaVisual,
+  AberturaPosicionada,
+  FaixaEstruturalFachada,
+  ModeloFachadaPreview,
+  PilarFachadaVisual,
+} from '../modelo-fachada-preview';
 
 export function projetarAberturasFachada(
   aberturas: AberturaPosicionada[], comprimentoParede: number, alturaParede: number, alvenaria: boolean,
@@ -86,6 +47,9 @@ export function projetarAberturasFachada(
       altura: abertura.altura,
       centroHorizontal,
       distanciaPiso,
+      reservaElementosLocais: elementosLocaisAplicaveis(retangulo, alvenaria)
+        ? { esquerda: reserva.esquerda, base: reserva.base, largura: reserva.largura, altura: reserva.altura }
+        : null,
       estiloZonaReserva: {
         width: `${reserva.largura / comprimentoParede * 100}%`,
         height: `${reserva.altura / alturaParede * 100}%`,

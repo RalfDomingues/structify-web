@@ -10,12 +10,20 @@ describe('validacoes da configuracao estrutural', () => {
     return formulario;
   }
 
-  it('deve exigir as duas dimensoes horizontais da laje de concreto', () => {
+  it('deve ignorar o comprimento legado da laje que agora acompanha a parede', () => {
     const formulario = valoresValidos();
     formulario.controls.viga.patchValue({ comprimentoLaje: 4 });
 
     expect(validarConfiguracaoLaje(formulario.getRawValue(), false))
-      .toContain('largura da laje também precisa ser informada');
+      .toBe('');
+  });
+
+  it('deve exigir profundidade quando a laje tem espessura ou carga configurada', () => {
+    const formulario = valoresValidos();
+    formulario.controls.viga.patchValue({ espessuraLaje: 10 });
+
+    expect(validarConfiguracaoLaje(formulario.getRawValue(), false))
+      .toContain('profundidade para dentro da fachada');
   });
 
   it('deve exigir profundidade e espessura do piso de madeira em conjunto', () => {
@@ -26,12 +34,11 @@ describe('validacoes da configuracao estrutural', () => {
       .toBe('Informe a profundidade e a espessura das tábuas do piso superior.');
   });
 
-  it('deve rejeitar largura inicial da viga inferior a doze centimetros', () => {
+  it('não exige largura manual porque a viga é selecionada automaticamente', () => {
     const formulario = valoresValidos();
     formulario.controls.viga.patchValue({ largura: 11, unidadeLargura: 'cm' });
 
-    expect(validarConfiguracaoViga(formulario.getRawValue(), false))
-      .toBe('A largura inicial da viga deve ser de pelo menos 12 cm.');
+    expect(validarConfiguracaoViga(formulario.getRawValue(), false)).toBe('');
   });
 
   it('deve exigir viga valida antes do pilar de concreto', () => {

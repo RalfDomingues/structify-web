@@ -1,0 +1,24 @@
+:host { position: absolute; z-index: 5; }
+
+.menu-contexto {
+  display: grid;
+  min-width: 9rem;
+  padding: 0.25rem;
+  border: 1px solid #b9cac2;
+  border-radius: 0.45rem;
+  background: #fff;
+  box-shadow: 0 0.5rem 1.25rem #243a3033;
+}
+
+button {
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: #fff;
+  color: #173c35;
+  text-align: left;
+  cursor: pointer;
+}
+
+button:hover, button:focus-visible { background: #e8f1ee; }
+.excluir-menu { color: #92352d; }

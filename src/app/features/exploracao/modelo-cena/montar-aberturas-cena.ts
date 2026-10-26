@@ -32,6 +32,9 @@ export function adicionarAberturasCena(elementos: ElementoCena[], vinculos: Cons
       posicao: { x: 8 + inicioMetros / configuracao.comprimento * 84,
         y: baseVisual - (baseMetros + abertura.altura) / configuracao.altura * escalaVertical,
         largura, altura: abertura.altura / configuracao.altura * escalaVertical },
+      geometriaEspacial: { x: inicioMetros, y: baseMetros, z: -configuracao.espessura / 2,
+        comprimento: abertura.largura, altura: abertura.altura, profundidade: configuracao.espessura,
+        esquematica: false },
       resultados: [resultado('Dimensões da abertura', formatarDimensoes(
         { nome: 'Altura', metros: abertura.altura }, { nome: 'Largura', metros: abertura.largura },
         { nome: 'Profundidade', metros: configuracao.espessura }), 'GEOMETRIA', 'NAO_SE_APLICA',
@@ -60,6 +63,9 @@ export function adicionarElementosVaoCena(elementos: ElementoCena[], vinculos: C
         y: 68 - elemento.topo / configuracao.altura * 50,
         largura: elemento.comprimento / configuracao.comprimento * 84,
         altura: Math.max(1.5, elemento.altura / configuracao.altura * 50) },
+      geometriaEspacial: { x: elemento.inicioHorizontal, y: elemento.base, z: -elemento.espessuraAdotada / 2,
+        comprimento: elemento.comprimento, altura: elemento.altura, profundidade: elemento.espessuraAdotada,
+        esquematica: false },
       resultados: [
         resultado('Dimensões da peça', formatarDimensoes(
           { nome: 'Altura', metros: elemento.altura }, { nome: 'Largura', metros: elemento.espessuraAdotada },

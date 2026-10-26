@@ -1,20 +1,9 @@
 import { AberturaRequest, AnaliseGeometricaRequest } from '../../../core/api/analise-geometrica.models';
 import { converterParaMetros } from '../../../shared/unidades/comprimento';
 import { ValoresFormularioAnalise } from './formulario-analise';
+import type { ConfiguracaoAnalisada } from '../modelos-analise';
 
-export interface ConfiguracaoAnalisada {
-  comprimento: number;
-  altura: number;
-  espessura: number;
-  material: string;
-  portas: number;
-  janelas: number;
-  aberturas: AberturaRequest[];
-  areaLaje?: number | null;
-  comprimentoLaje?: number | null;
-  larguraLaje?: number | null;
-  espessuraLaje?: number | null;
-}
+export type { ConfiguracaoAnalisada } from '../modelos-analise';
 
 export function mapearAnalise(
   dimensoes: ValoresFormularioAnalise,
@@ -24,16 +13,18 @@ export function mapearAnalise(
 ): { configuracao: ConfiguracaoAnalisada; request: AnaliseGeometricaRequest } {
   const viga = dimensoes.viga;
   const pilar = dimensoes.pilar;
-  const comprimentoLaje = viga.comprimentoLaje == null ? null
-    : converterParaMetros(viga.comprimentoLaje, viga.unidadeComprimentoLaje ?? 'm');
+  const comprimentoParede = converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm');
   const larguraLaje = viga.larguraLaje == null ? null
     : converterParaMetros(viga.larguraLaje, viga.unidadeLarguraLaje ?? 'm');
+  const comprimentoLaje = estruturaMadeira || larguraLaje == null ? null : comprimentoParede;
   const espessuraLaje = viga.espessuraLaje == null ? null
     : converterParaMetros(viga.espessuraLaje, viga.unidadeEspessuraLaje ?? 'cm');
-  const possuiViga = viga.largura != null || viga.fck != null;
   const possuiPilar = pilar.incluir === true;
+  const possuiViga = viga.largura != null || viga.fck != null || possuiPilar
+    || viga.larguraLaje != null || viga.espessuraLaje != null || viga.cargaLajePorArea != null
+    || viga.cargaAdicionalLinear != null;
   const configuracao: ConfiguracaoAnalisada = {
-    comprimento: converterParaMetros(dimensoes.comprimento ?? 0, dimensoes.unidadeComprimento ?? 'm'),
+    comprimento: comprimentoParede,
     altura: converterParaMetros(dimensoes.altura ?? 0, dimensoes.unidadeAltura ?? 'm'),
     espessura: converterParaMetros(dimensoes.espessura ?? 0, dimensoes.unidadeEspessura ?? 'cm'),
     material: nomeMaterial,
@@ -53,7 +44,7 @@ export function mapearAnalise(
     codigoMaterial: dimensoes.codigoMaterial ?? '',
     aberturas,
     viga: !estruturaMadeira && possuiViga ? {
-      largura: converterParaMetros(viga.largura ?? 0, viga.unidadeLargura ?? 'cm'),
+      largura: null,
       fck: viga.fck ?? 25,
       cargaLajePorArea: viga.cargaLajePorArea ?? null,
       areaInfluenciaLaje: comprimentoLaje !== null && larguraLaje !== null
@@ -68,11 +59,9 @@ export function mapearAnalise(
     } : null,
     ...(!estruturaMadeira && possuiPilar ? { pilar: {
       alturaLivre: configuracao.altura,
-      menorDimensao: pilar.menorDimensao == null ? null
-        : converterParaMetros(pilar.menorDimensao, pilar.unidadeMenorDimensao ?? 'cm'),
+      menorDimensao: null,
     } } : {}),
     ...(estruturaMadeira && possuiPilar ? { estruturaMadeira: {
-      larguraPilar: converterParaMetros(pilar.menorDimensao ?? 0, pilar.unidadeMenorDimensao ?? 'cm'),
       pisoSuperior: viga.larguraLaje != null && viga.espessuraLaje != null ? {
         profundidade: converterParaMetros(viga.larguraLaje, viga.unidadeLarguraLaje ?? 'm'),
         espessura: converterParaMetros(viga.espessuraLaje, viga.unidadeEspessuraLaje ?? 'cm'),

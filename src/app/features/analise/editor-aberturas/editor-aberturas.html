@@ -19,11 +19,11 @@
             <mat-form-field appearance="outline" [class.mat-form-field-invalid]="abertura.get('largura')?.invalid"><mat-label>Largura</mat-label><input matInput type="number" min="0.01" [max]="maximo(indice, 'largura')" step="0.01" formControlName="largura" />@if (abertura.get('largura')?.touched && abertura.get('largura')?.invalid) { <mat-error>{{ mensagemCampo(indice, 'largura') }}</mat-error> }</mat-form-field>
             <mat-form-field appearance="outline" class="seletor-unidade-abertura"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeLargura" aria-label="Unidade da largura da abertura"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
           </div>
-          <div class="campo-medida-abertura">
+          <div class="campo-medida-abertura campo-medida-altura">
             <mat-form-field appearance="outline" [class.mat-form-field-invalid]="abertura.get('altura')?.invalid"><mat-label>Altura</mat-label><input matInput type="number" min="0.01" [max]="maximo(indice, 'altura')" step="0.01" formControlName="altura" />@if (abertura.get('altura')?.touched && abertura.get('altura')?.invalid) { <mat-error>{{ mensagemCampo(indice, 'altura') }}</mat-error> }</mat-form-field>
             <mat-form-field appearance="outline" class="seletor-unidade-abertura"><mat-label>Unidade</mat-label><mat-select formControlName="unidadeAltura" aria-label="Unidade da altura da abertura"><mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option></mat-select></mat-form-field>
+            <button mat-button type="button" class="acao-remover" (click)="remover.emit(indice)" [attr.aria-label]="'Remover ' + identificacao(indice)">Remover</button>
           </div>
-          <button mat-button type="button" class="acao-remover" (click)="remover.emit(indice)" [attr.aria-label]="'Remover ' + identificacao(indice)">Remover</button>
         </fieldset>
       }
     </div>

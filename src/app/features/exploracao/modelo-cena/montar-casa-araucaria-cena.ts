@@ -15,11 +15,24 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 	const vinculos = new ConstrutorVinculosCena();
 	const parcelasCarga: CenaAnalise['parcelasCarga'] = [];
 	const escala = (x: number) => 8 + x / configuracao.comprimento * 84;
+	const baldrameReferencia = casa.inventarioEstrutura.pecas.find((peca) => peca.tipo === 'BALDRAME');
+	const frechalReferencia = casa.inventarioEstrutura.pecas.find((peca) => peca.tipo === 'FRECHAL');
+	const alturaBaldrame = baldrameReferencia?.alturaOuProfundidadeSecao ?? 0;
+	const alturaFrechal = frechalReferencia?.alturaOuProfundidadeSecao ?? 0;
 	for (const painel of casa.paineis) {
 		const id = `painel-${painel.indice}`;
 		elementos.push({ id, tipo: 'PAREDE', rotulo: `Painel ${painel.indice}`,
 			posicao: { x: escala(painel.inicioVedacao), y: 20,
 				largura: Math.max(.5, (painel.fimVedacao - painel.inicioVedacao) / configuracao.comprimento * 84), altura: 46 },
+			geometriaEspacial: {
+				// Os painéis entram 4 cm sob os esteios; o trecho fica oculto pela
+				// seção de madeira e evita uma fresta visível nos encontros 3D.
+				x: Math.max(0, painel.inicioVedacao - .04), y: alturaBaldrame, z: -configuracao.espessura / 2,
+				comprimento: Math.min(configuracao.comprimento, painel.fimVedacao + .04)
+					- Math.max(0, painel.inicioVedacao - .04),
+				altura: Math.max(.01, configuracao.altura - alturaBaldrame - alturaFrechal),
+				profundidade: configuracao.espessura, esquematica: false,
+			},
 			resultados: montarResultadosParede(configuracao, analise, painel.inicioVedacao, painel.fimVedacao,
 				true, painel.vedacao) });
 		vinculos.adicionar(id, `baldrame-${painel.indice}`, 'peso da vedação');
@@ -41,6 +54,24 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 				: peca.indice === casa.paineis.length + 1 ? escala(configuracao.comprimento - peca.larguraSecao)
 					: escala(peca.inicioHorizontal) - largura / 2
 			: escala(peca.inicioHorizontal);
+		const geometriaEspacial = peca.tipo === 'PILAR'
+			? {
+				x: peca.indice === 1 ? peca.inicioHorizontal
+					: peca.indice === casa.paineis.length + 1 ? peca.inicioHorizontal - peca.larguraSecao
+						: peca.inicioHorizontal - peca.larguraSecao / 2,
+				y: 0, z: -peca.alturaOuProfundidadeSecao / 2,
+				comprimento: peca.larguraSecao, altura: peca.altura,
+				profundidade: peca.alturaOuProfundidadeSecao, esquematica: false,
+			}
+			: {
+				x: casa.paineis[peca.indice - 1]?.inicioVedacao ?? peca.inicioHorizontal,
+				y: peca.tipo === 'BALDRAME' ? 0 : configuracao.altura - peca.alturaOuProfundidadeSecao,
+				z: -peca.larguraSecao / 2,
+				comprimento: (casa.paineis[peca.indice - 1]?.fimVedacao ?? peca.fimHorizontal)
+					- (casa.paineis[peca.indice - 1]?.inicioVedacao ?? peca.inicioHorizontal),
+				altura: peca.alturaOuProfundidadeSecao, profundidade: peca.larguraSecao,
+				esquematica: false,
+			};
 		const resultados: ResultadoCena[] = [
 			resultado('Dimensões da peça', formatarDimensoes(
 				{ nome: 'Altura', metros: peca.tipo === 'PILAR' ? peca.altura : peca.alturaOuProfundidadeSecao },
@@ -104,7 +135,7 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 		}
 		elementos.push({ id, tipo, rotulo: `${peca.tipo === 'PILAR' ? 'Esteio' : peca.tipo === 'BALDRAME' ? 'Baldrame' : 'Frechal'} ${peca.indice}`,
 			posicao: { x, y: peca.tipo === 'PILAR' ? 20 : peca.tipo === 'BALDRAME' ? 66 : 15,
-				largura: Math.max(.7, largura), altura: peca.tipo === 'PILAR' ? 46 : 4 }, resultados });
+				largura: Math.max(.7, largura), altura: peca.tipo === 'PILAR' ? 46 : 4 }, geometriaEspacial, resultados });
 		if (calculo) {
 			vinculos.adicionar(id, `pilar-${peca.indice}`, 'reação no apoio A');
 			vinculos.adicionar(id, `pilar-${peca.indice + 1}`, 'reação no apoio B');
@@ -112,15 +143,23 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 	}
 	if (casa.pisoSuperior) {
 		const piso = casa.pisoSuperior;
-		const limitesBarrotes = piso.barrotes.map((barrote) => barrote.solicitacao.resistenciaFlexao)
+		const limitesBarrotes = piso.barrotes.filter(barrote => (barrote.trechos?.length ?? 1) === 1)
+			.map((barrote) => barrote.solicitacao.resistenciaFlexao)
 			.filter((resistencia) => resistencia?.estado === 'CALCULADO_COMPARAVEL'
 				&& resistencia.cargaSolicitanteEquivalenteKN != null
 				&& resistencia.limiteCargaEquivalenteKN != null);
-		const pisoComparavel = limitesBarrotes.length === piso.barrotes.length && limitesBarrotes.length > 0;
+		const todosBarrotesUmTrecho = piso.barrotes.every(barrote => (barrote.trechos?.length ?? 1) === 1);
+		const pisoComparavel = todosBarrotesUmTrecho
+			&& limitesBarrotes.length === piso.barrotes.length && limitesBarrotes.length > 0;
 		const cargaPiso = limitesBarrotes.reduce((total, resistencia) => total + resistencia!.cargaSolicitanteEquivalenteKN!, 0);
 		const limitePiso = limitesBarrotes.reduce((total, resistencia) => total + resistencia!.limiteCargaEquivalenteKN!, 0);
 		elementos.push({ id: 'piso-superior', tipo: 'LAJE', rotulo: 'Laje', rotuloCurto: 'Laje',
-			posicao: { x: 8, y: 1, largura: 84, altura: 8 }, resultados: [
+			posicao: { x: 8, y: 1, largura: 84, altura: 8 },
+			geometriaEspacial: {
+				x: 0, y: configuracao.altura, z: -configuracao.espessura / 2 - piso.profundidade,
+				comprimento: configuracao.comprimento, altura: piso.espessuraAssoalho,
+				profundidade: piso.profundidade, esquematica: false,
+			}, resultados: [
 			resultado('Dimensões da laje', formatarDimensoes(
 				{ nome: 'Altura', metros: piso.espessuraAssoalho }, { nome: 'Largura', metros: piso.profundidade },
 				{ nome: 'Comprimento', metros: piso.area / piso.profundidade }), 'GEOMETRIA', 'NAO_SE_APLICA',
@@ -147,14 +186,30 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 			const id = `barrote-${barrote.indice}`;
 			const solicitacao = barrote.solicitacao;
 			elementos.push({ id, tipo: 'VIGA', rotulo: `Barrote superior ${barrote.indice}`,
-				posicao: { x: escala(barrote.posicaoHorizontal) - 1.1, y: 10, largura: 2.2, altura: 5 }, resultados: [
+				posicao: { x: escala(barrote.posicaoHorizontal) - 1.1, y: 10, largura: 2.2, altura: 5 },
+				geometriaEspacial: {
+					x: barrote.posicaoHorizontal - solicitacao.largura / 2,
+					y: configuracao.altura - solicitacao.altura,
+					z: -configuracao.espessura / 2 - piso.profundidade,
+					comprimento: solicitacao.largura, altura: solicitacao.altura,
+					profundidade: piso.profundidade, esquematica: true,
+				}, resultados: [
 					resultado('Dimensões do barrote', formatarDimensoes(
 						{ nome: 'Altura', metros: solicitacao.altura }, { nome: 'Largura', metros: solicitacao.largura },
-						{ nome: 'Comprimento', metros: solicitacao.vao }),
+						{ nome: 'Comprimento', metros: piso.profundidade }),
 						'GEOMETRIA', 'NAO_VERIFICADO', `Faixa tributária ${formatar(barrote.larguraTributaria)} m.`,
 						piso.memoriaCalculo, piso.fonte, piso.limitacoes),
 					resultado('Quantidade de peças', '1 un', 'QUANTITATIVO', 'NAO_SE_APLICA',
 						'Seção e profundidade do piso.', 'Um barrote corresponde a uma peça geométrica.', piso.fonte, piso.limitacoes),
+					...(barrote.trechos && barrote.trechos.length > 1 ? [resultado(
+						'Solicitações por trecho', barrote.trechos.map(trecho =>
+							`${formatar(trecho.inicio)}–${formatar(trecho.fim)} m: G ${formatar(trecho.solicitacao.reacaoPermanenteCaracteristica ?? 0)} + `
+							+ `Q ${formatar(trecho.solicitacao.reacaoVariavelCaracteristica ?? 0)} kN por apoio; `
+							+ `M máx. ${formatar(trecho.solicitacao.momentoFletorMaximo)} kN·m; `
+							+ `V máx. ${formatar(trecho.solicitacao.cortanteMaximo)} kN`).join('; '),
+						'SOLICITACAO', 'NAO_VERIFICADO', 'Trechos entre apoios consecutivos.',
+						'Cada trecho é calculado como biapoiado independente; as reações dos apoios intermediários combinam os dois trechos adjacentes.',
+						piso.fonte, 'Não considera continuidade entre trechos nem verifica os apoios e suas ligações.')] : []),
 					resultado('Peso próprio', `${formatar(solicitacao.cargaLinearPesoProprio)} kN/m`, 'SOLICITACAO',
 						'NAO_VERIFICADO', 'Seção e peso específico da madeira.', solicitacao.memoriaCalculo,
 						solicitacao.fonte, solicitacao.limitacoes,
@@ -177,10 +232,20 @@ export function adaptarCasaAraucariaParaCena(configuracao: ConfiguracaoCena, ana
 					resultado('Reação ao frechal', `${formatar(solicitacao.reacaoApoioA)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
 						`Frechal ${barrote.indicePainel}.`, solicitacao.memoriaCalculo, solicitacao.fonte, solicitacao.limitacoes,
 						{ interpretacao: 'Força característica que este barrote transmite ao frechal deste painel; a reação já corresponde a um apoio e não deve ser dividida novamente.' }),
+					...(barrote.trechos?.slice(0, -1).map((trecho, indice) => {
+						const reacaoAnterior = trecho.solicitacao.reacaoApoioB;
+						const reacaoSeguinte = barrote.trechos![indice + 1].solicitacao.reacaoApoioA;
+						return resultado(`Reação no apoio intermediário ${indice + 1}`,
+							`${formatar(reacaoAnterior + reacaoSeguinte)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
+							`Posição ${formatar(trecho.fim)} m desde o frechal.`,
+							'Soma das reações dos dois trechos biapoiados adjacentes.',
+							trecho.solicitacao.fonte, trecho.solicitacao.limitacoes,
+							{ interpretacao: 'Reação característica associada geometricamente ao apoio intermediário; continuidade, ligação e identidade física do apoio não foram verificadas.' });
+					}) ?? []),
 					resultado('Reação ao apoio externo', `${formatar(barrote.reacaoApoioExterno)} kN`, 'SOLICITACAO', 'NAO_VERIFICADO',
-						'Segundo apoio fora desta parede.', solicitacao.memoriaCalculo, solicitacao.fonte, solicitacao.limitacoes,
-						{ interpretacao: 'Força característica transmitida pelo outro apoio do barrote; somada à reação no frechal, recompõe a carga total aplicada.' }),
-					...(solicitacao.resistenciaFlexao?.estado === 'CALCULADO_COMPARAVEL'
+						'Extremo oposto ao frechal.', solicitacao.memoriaCalculo, solicitacao.fonte, solicitacao.limitacoes,
+						{ interpretacao: 'Força característica transmitida ao apoio no extremo oposto ao frechal; as reações intermediárias são apresentadas separadamente.' }),
+					...(barrote.trechos?.length === 1 && solicitacao.resistenciaFlexao?.estado === 'CALCULADO_COMPARAVEL'
 						&& solicitacao.resistenciaFlexao.cargaSolicitanteEquivalenteKN != null
 						&& solicitacao.resistenciaFlexao.limiteCargaEquivalenteKN != null ? [
 						resultado('Carga solicitante', `${formatar(solicitacao.resistenciaFlexao.cargaSolicitanteEquivalenteKN)} kN`,

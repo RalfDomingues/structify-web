@@ -1,13 +1,28 @@
 <section class="explorador" aria-labelledby="titulo-caminho-cargas">
   <header>
-    <div><p class="rotulo">Transformação técnica</p><h3 id="titulo-caminho-cargas">Caminho de cargas da análise</h3></div>
-    <p>Selecione um elemento para relacionar entradas, resultados e limites.</p>
+    <div><p class="rotulo">Transformação técnica</p><h3 id="titulo-caminho-cargas">{{ cena().modeloConjunto ? 'Resultados das paredes no modelo 3D' : 'Caminho de cargas da análise' }}</h3></div>
+    <div class="seletor-vista" role="group" aria-label="Vista do caminho de cargas">
+      <button type="button" [class.ativa]="vistaEfetiva() === '2D'" [attr.aria-pressed]="vistaEfetiva() === '2D'" (click)="selecionarVista('2D')">2D</button>
+      <button type="button" [class.ativa]="vistaEfetiva() === '3D'" [attr.aria-pressed]="vistaEfetiva() === '3D'"
+        [disabled]="!vista3dDisponivel()" (click)="selecionarVista('3D')">3D</button>
+    </div>
   </header>
+  @if (cena().modeloConjunto) {
+    <nav class="seletor-paredes" aria-label="Navegar pelas paredes da análise">
+      @for (parede of paredesConjunto(); track parede.id) {
+        <button type="button" [class.ativa]="paredeSelecionadaId() === parede.id"
+          [attr.aria-current]="paredeSelecionadaId() === parede.id ? 'true' : null"
+          (click)="selecionarParede(parede.id)">{{ parede.rotulo }}</button>
+      }
+    </nav>
+    <p class="texto-apoio">Na vista 2D, a viga inferior aparece por trechos entre apoios; a viga superior ocupa uma linha visual contínua. Os esforços da viga superior são calculados por tramos independentes, sem verificar continuidade estrutural. Selecione uma peça para conferir seus dados.</p>
+  }
   <div class="conteudo-explorador">
-    <div class="projecao" role="group" aria-label="Projeção esquemática do caminho de cargas">
-      @for (elemento of cena().elementos; track elemento.id) {
+    @if (vistaEfetiva() === '2D') {
+    <div class="projecao" role="group" aria-label="Projeção esquemática 2D do caminho de cargas">
+      @for (elemento of elementos2D(); track elemento.id) {
         <button type="button" class="elemento" [class.selecionado]="elementoSelecionado()?.id === elemento.id"
-          [attr.data-tipo]="elemento.tipo" [attr.data-id]="elemento.id" [attr.aria-label]="elemento.rotulo" [style.left.%]="elemento.posicao.x" [style.top.%]="elemento.posicao.y"
+          [attr.data-tipo]="elemento.tipo" [attr.data-id]="elemento.id" [attr.data-viga]="elemento.id.startsWith('viga-topo-') ? 'superior' : elemento.tipo === 'VIGA' && elemento.id.includes(':viga-') ? 'inferior' : null" [attr.data-material]="classeMaterial(elemento.materialConjunto ?? configuracao().material)" [attr.aria-label]="elemento.rotulo" [style.left.%]="elemento.posicao.x" [style.top.%]="elemento.posicao.y"
           [style.width.%]="elemento.posicao.largura" [style.height.%]="elemento.posicao.altura"
           (click)="selecionar(elemento.id)" [attr.aria-pressed]="elementoSelecionado()?.id === elemento.id">
           <span class="rotulo-elemento" [class.rotulo-externo]="elemento.posicaoRotulo?.externo"
@@ -16,10 +31,17 @@
         </button>
       }
     </div>
+    } @else {
+      @defer (when vistaEfetiva() === '3D') {
+        <app-vista-cargas-3d [cena]="cena()" [configuracao]="configuracao()" [elementoSelecionadoId]="idSelecionadoEfetivo()"
+          (selecionarElemento)="selecionar($event)" />
+      } @placeholder {
+        <div class="carregando-3d" role="status">Carregando visualização 3D…</div>
+      }
+    }
     @if (elementoSelecionado(); as elemento) {
       <aside class="painel-rastreabilidade" aria-live="polite">
         <p class="rotulo">Elemento selecionado</p><h4>{{ elemento.rotulo }}</h4>
-        <p class="orientacao-painel">As informações seguem a mesma ordem em todos os elementos.</p>
         @for (grupo of gruposResultados; track grupo.id) {
           @if (resultadosDoGrupo(elemento.resultados, grupo.id); as resultadosGrupo) {
             @if (resultadosGrupo.length > 0) {
@@ -32,7 +54,7 @@
                     <details><summary>Ver detalhes e memória</summary>
                       @if (resultado.interpretacao) { <p><strong>Como interpretar:</strong> {{ resultado.interpretacao }}</p> }
                       @if (resultado.grupo === 'ACOES_SOLICITACOES') { <p><strong>Unidades:</strong> kN/m é carga distribuída por metro; kN é uma força total ou reação no apoio; kN·m mede o efeito de flexão. São grandezas diferentes e não devem ser somadas diretamente.</p> }
-                      <dl><dt>Identificação</dt><dd>{{ elemento.rotulo }} · {{ resultado.rotulo }}</dd><dt>Resultado</dt><dd>{{ resultado.valor }}</dd><dt>Entrada</dt><dd>{{ resultado.rastreabilidade.entrada }}</dd><dt>Regra ou memória</dt><dd>{{ resultado.rastreabilidade.regra }}</dd>@if (resultado.aplicabilidade) { <dt>Aplicabilidade</dt><dd>{{ resultado.aplicabilidade }}</dd> }@if (resultado.confiabilidade) { <dt>Confiabilidade</dt><dd>{{ resultado.confiabilidade }}</dd> }<dt>Fonte</dt><dd>{{ fonteParaExibicao(resultado.rastreabilidade.fonte) }}</dd><dt>Hipótese</dt><dd>{{ resultado.rastreabilidade.hipotese || 'Nenhuma hipótese específica além das entradas e da regra apresentadas.' }}</dd><dt>Limitação</dt><dd>{{ resultado.rastreabilidade.limitacao }}</dd>@if (resultado.estadoVerificacao !== 'NAO_SE_APLICA') { <dt>Verificação</dt><dd>{{ nomeEstado(resultado.estadoVerificacao) }}</dd> }</dl>
+                      <dl><dt>Identificação</dt><dd>{{ elemento.rotulo }} · {{ resultado.rotulo }}</dd><dt>Resultado</dt><dd>{{ resultado.valor }}</dd><dt>Entrada</dt><dd>{{ resultado.rastreabilidade.entrada }}</dd><dt>Regra ou memória</dt><dd>{{ resultado.rastreabilidade.regra }}</dd>@if (resultado.aplicabilidade) { <dt>Aplicabilidade</dt><dd>{{ resultado.aplicabilidade }}</dd> }@if (resultado.confiabilidade) { <dt>Confiabilidade</dt><dd>{{ resultado.confiabilidade }}</dd> }<dt>Fonte</dt><dd>{{ fonteParaExibicao(resultado.rastreabilidade.fonte) }}</dd><dt>Limitação</dt><dd>{{ resultado.rastreabilidade.limitacao }}</dd></dl>
                     </details>
                   </article>
                 }

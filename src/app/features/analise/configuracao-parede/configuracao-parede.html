@@ -1,64 +1,68 @@
 <div [formGroup]="formulario()">
-  <mat-form-field appearance="outline" class="campo-material">
-    <mat-label>Sistema construtivo e material</mat-label>
-    <mat-select formControlName="codigoMaterial" aria-label="Sistema construtivo e material">
+  <div class="campo-material">
+    <label for="codigo-material">Sistema construtivo e material</label>
+    <select id="codigo-material" formControlName="codigoMaterial" aria-label="Sistema construtivo e material"
+      [attr.aria-invalid]="formulario().controls.codigoMaterial.touched && formulario().controls.codigoMaterial.invalid">
       @for (material of materiais(); track material.codigo) {
-        <mat-option [value]="material.codigo">
-          {{ material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA' ? 'Madeira — ' : 'Alvenaria — ' }}{{ material.nome }}
-        </mat-option>
+        <option [value]="material.codigo">
+          {{ material.codigo === 'TABUA_E_MATA_JUNTA' ? 'Madeira — tábuas e mata-juntas' : 'Alvenaria — ' + material.nome }}
+        </option>
       }
-    </mat-select>
+    </select>
     @if (formulario().controls.codigoMaterial.touched && formulario().controls.codigoMaterial.invalid) {
-      <mat-error>{{ mensagemCampo('codigoMaterial') }}</mat-error>
+      <span class="mensagem-campo" role="alert">{{ mensagemCampo('codigoMaterial') }}</span>
     }
-  </mat-form-field>
+  </div>
 
   <div class="titulo-subsecao"><h3>Dimensões da parede</h3></div>
   <div class="grade-dimensoes">
     <div class="campo-medida">
-      <mat-form-field appearance="outline">
-        <mat-label>Comprimento</mat-label>
-        <input matInput type="number" min="0.01" step="0.01" formControlName="comprimento" />
+      <div class="campo-nativo">
+        <label for="comprimento-parede">Comprimento</label>
+        <input id="comprimento-parede" type="number" min="0.01" step="0.01" formControlName="comprimento"
+          [attr.aria-invalid]="formulario().controls.comprimento.touched && formulario().controls.comprimento.invalid" />
         @if (formulario().controls.comprimento.touched && formulario().controls.comprimento.invalid) {
-          <mat-error>{{ mensagemCampo('comprimento') }}</mat-error>
+          <span class="mensagem-campo" role="alert">{{ mensagemCampo('comprimento') }}</span>
         }
-      </mat-form-field>
-      <mat-form-field appearance="outline" class="seletor-unidade">
-        <mat-label>Unidade</mat-label>
-        <mat-select formControlName="unidadeComprimento" aria-label="Unidade do comprimento">
-          <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
-        </mat-select>
-      </mat-form-field>
+      </div>
+      <div class="campo-nativo seletor-unidade">
+        <label for="unidade-comprimento">Unidade</label>
+        <select id="unidade-comprimento" formControlName="unidadeComprimento" aria-label="Unidade do comprimento">
+          <option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option>
+        </select>
+      </div>
     </div>
     <div class="campo-medida">
-      <mat-form-field appearance="outline">
-        <mat-label>Altura</mat-label>
-        <input matInput type="number" min="0.01" step="0.01" formControlName="altura" />
+      <div class="campo-nativo">
+        <label for="altura-parede">Altura</label>
+        <input id="altura-parede" type="number" min="0.01" step="0.01" formControlName="altura"
+          [attr.aria-invalid]="formulario().controls.altura.touched && formulario().controls.altura.invalid" />
         @if (formulario().controls.altura.touched && formulario().controls.altura.invalid) {
-          <mat-error>{{ mensagemCampo('altura') }}</mat-error>
+          <span class="mensagem-campo" role="alert">{{ mensagemCampo('altura') }}</span>
         }
-      </mat-form-field>
-      <mat-form-field appearance="outline" class="seletor-unidade">
-        <mat-label>Unidade</mat-label>
-        <mat-select formControlName="unidadeAltura" aria-label="Unidade da altura">
-          <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
-        </mat-select>
-      </mat-form-field>
+      </div>
+      <div class="campo-nativo seletor-unidade">
+        <label for="unidade-altura">Unidade</label>
+        <select id="unidade-altura" formControlName="unidadeAltura" aria-label="Unidade da altura">
+          <option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option>
+        </select>
+      </div>
     </div>
     <div class="campo-medida">
-      <mat-form-field appearance="outline">
-        <mat-label>Espessura da parede</mat-label>
-        <input matInput type="number" min="0.1" step="0.1" formControlName="espessura" />
+      <div class="campo-nativo">
+        <label for="espessura-parede">Espessura</label>
+        <input id="espessura-parede" type="number" min="0.1" step="0.1" formControlName="espessura"
+          [attr.aria-invalid]="formulario().controls.espessura.touched && formulario().controls.espessura.invalid" />
         @if (formulario().controls.espessura.touched && formulario().controls.espessura.invalid) {
-          <mat-error>{{ mensagemCampo('espessura') }}</mat-error>
+          <span class="mensagem-campo" role="alert">{{ mensagemCampo('espessura') }}</span>
         }
-      </mat-form-field>
-      <mat-form-field appearance="outline" class="seletor-unidade">
-        <mat-label>Unidade</mat-label>
-        <mat-select formControlName="unidadeEspessura" aria-label="Unidade da espessura">
-          <mat-option value="m">m</mat-option><mat-option value="cm">cm</mat-option><mat-option value="mm">mm</mat-option>
-        </mat-select>
-      </mat-form-field>
+      </div>
+      <div class="campo-nativo seletor-unidade">
+        <label for="unidade-espessura">Unidade</label>
+        <select id="unidade-espessura" formControlName="unidadeEspessura" aria-label="Unidade da espessura">
+          <option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option>
+        </select>
+      </div>
     </div>
   </div>
   @if (avisoEspessura()) {

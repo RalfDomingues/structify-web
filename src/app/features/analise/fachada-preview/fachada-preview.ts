@@ -1,7 +1,11 @@
 import { Component, input, output, signal } from '@angular/core';
 
 import { TipoAbertura } from '../../../core/api/analise-geometrica.models';
+import { EditorFachada3dComponent } from './editor-fachada-3d';
 import type { ModeloFachadaPreview } from './projetar-fachada';
+import { moverAberturaPeloTeclado } from './comandos-teclado-editor';
+import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
+import type { AnaliseParedeConjunto } from '../modelos-analise';
 
 type MenuContextoFachada =
   | { alvo: 'PAREDE'; xPixels: number; yPixels: number; centroHorizontal: number; centroVertical: number }
@@ -12,11 +16,22 @@ export interface DimensoesPretendidas { alvo: 'PAREDE' | 'ABERTURA'; indice: num
 
 @Component({
   selector: 'app-fachada-preview',
+  imports: [EditorFachada3dComponent],
   templateUrl: './fachada-preview.html',
   styleUrl: './fachada-preview.scss',
 })
 export class FachadaPreviewComponent {
   readonly modelo = input.required<ModeloFachadaPreview>();
+  readonly paredesAdicionais = input<ParedeAdicionalProjeto[]>([]);
+  readonly analisesConjunto = input<AnaliseParedeConjunto[]>([]);
+  readonly paredesAdicionaisAlteradas = output<ParedeAdicionalProjeto[]>();
+  readonly excluirParedePrincipal = output<void>();
+  readonly selecionarParede = output<number | null>();
+  readonly modelo3d = input<ModeloFachadaPreview | null>(null);
+  readonly paredeAtivaId = input<number | null>(null);
+  readonly preverPosicaoAbertura = input.required<(indice: number, centro: number, base: number) => { centro: number; base: number } | null>();
+  readonly podeInserirAberturaNoPonto = input.required<(evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }) => boolean>();
+  readonly modo3d = signal(false);
 
   readonly inserirAbertura = output<{ tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }>();
   readonly excluirAbertura = output<number>();
@@ -112,15 +127,10 @@ export class FachadaPreviewComponent {
 
   moverAberturaPeloTeclado(indice: number, evento: KeyboardEvent): void {
     const abertura = this.modelo().aberturas.find((item) => item.indiceControle === indice);
-    const teclas = abertura?.tipo === 'JANELA' ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
-    if (!abertura || !teclas.includes(evento.key)) return;
+    const posicao = moverAberturaPeloTeclado(abertura, evento.key, evento.shiftKey);
+    if (!posicao) return;
     evento.preventDefault();
-    const passo = evento.shiftKey ? 0.1 : 0.01;
-    this.posicionarAbertura.emit({
-      indice,
-      centro: abertura.centroHorizontal + (evento.key === 'ArrowRight' ? passo : evento.key === 'ArrowLeft' ? -passo : 0),
-      base: abertura.distanciaPiso + (evento.key === 'ArrowUp' ? passo : evento.key === 'ArrowDown' ? -passo : 0),
-    });
+    this.posicionarAbertura.emit(posicao);
   }
 
   iniciarResize(alvo: 'PAREDE' | 'ABERTURA', indice: number | null, evento: PointerEvent, parede: HTMLElement): void {

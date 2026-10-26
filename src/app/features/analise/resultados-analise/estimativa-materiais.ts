@@ -11,6 +11,7 @@ export class EstimativaMateriaisComponent {
   readonly estimativa = input.required<EstimativaMaterial>();
   readonly consolidacao = input<ConsolidacaoMateriais | null | undefined>(null);
   readonly memoriaAberturas = input.required<string>();
+  readonly exibirMemoriaAberturas = input(true);
 
   protected exibirQuantidade(valor: number, unidade: string): string {
     return unidade === 'un' ? Math.ceil(valor).toLocaleString('pt-BR') : formatarNumeroResultado(valor);

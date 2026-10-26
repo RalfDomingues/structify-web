@@ -34,6 +34,9 @@
             @for (parcela of total.parcelas; track $index) {
               <p><strong>{{ parcela.origem }}:</strong> {{ exibirQuantidade(parcela.quantidade, total.unidade) }} {{ total.unidade }}. {{ parcela.memoriaCalculo }} {{ parcela.fonte }} {{ parcela.politicaPerdas }}</p>
             }
+            @if (total.material === 'Concreto usinado bombeável C25') {
+              <p class="texto-apoio">{{ consolidado.limitacao }}</p>
+            }
           </details>
         </article>
       }
@@ -55,10 +58,9 @@
         }
       </details>
     }
-    <p class="texto-apoio">{{ consolidado.limitacao }}</p>
   }
-  <details class="detalhe-tecnico">
+  @if (exibirMemoriaAberturas()) { <details class="detalhe-tecnico">
     <summary>Memória das aberturas</summary>
     <p>{{ memoriaAberturas() }}</p>
-  </details>
+  </details> }
 </section>

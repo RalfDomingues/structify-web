@@ -42,6 +42,8 @@ O health check consumido pelo frontend é `GET /api/health`.
 
 O seletor no cabeçalho permite criar, renomear e alternar perfis sem senha, além de criar e selecionar vários projetos por perfil. Salvar grava uma versão imutável do formulário na API; alterações ainda não salvas ficam como rascunho neste navegador. Para usar, configure `LOCAL_PROFILES_ENABLED=true` no `.env` da API e reinicie o backend. Perfis locais servem somente para desenvolvimento.
 
+O fluxo atual também suporta cenas de várias paredes, edição geométrica no editor 3D e salvamento de versões dos projetos. A API analisa cada parede individualmente; o frontend reúne as respostas para apresentar a cena do conjunto. A geometria visual não comprova ligação estrutural.
+
 ## Cenário de demonstração
 
 1. Informe comprimento `4 m`, altura `3 m` e espessura `9 cm` para os materiais de alvenaria controlados.
@@ -58,17 +60,17 @@ O seletor no cabeçalho permite criar, renomear e alternar perfis sem senha, al�
 - A espessura é indicada textualmente na visualização 2D.
 - O sistema de madeira representa a variante controlada de tábua e mata-junta do norte do Paraná, com tábuas de 22 cm e mata-juntas de 6 cm; light wood frame fica para avaliação futura.
 - Os quantitativos de madeira mostram separadamente fechamento, tábuas equivalentes, esteios, quadros, mata-juntas e enquadramento dos vãos. Espaçamento e perda continuam hipóteses preliminares sujeitas a validação técnica.
-- Não há autenticação, persistência de análises, BIM, IFC ou editor CAD/3D.
+- Não há autenticação, análise estrutural global, BIM ou IFC. Perfis locais e versões de projeto são recursos de desenvolvimento, sem autenticação ou proteção de dados.
 - A URL da API é definida por `STRUCTIFY_API_URL` ou pelo arquivo público `config.js`.
 
 ## Diretrizes do produto
 
 - A primeira tela deve ser a ferramenta de análise, não uma landing page.
-- O MVP analisa uma parede por vez.
+- Cada chamada individual à API analisa uma parede; a interface também reúne análises de várias paredes para a cena do conjunto.
 - A interface deve deixar claro que os resultados são preliminares.
 - A visualização deve apoiar a compreensão, sem tentar ser um CAD/BIM completo.
 - Resultados técnicos devem separar valor, aplicabilidade, interpretação, fonte histórica, referências atuais e limitações.
-- Edição 3D livre é visão futura, não compromisso imediato do MVP.
+- O editor 3D atual permite edição geométrica limitada ao fluxo previsto; edição CAD/BIM livre permanece fora do escopo.
 - A dependência `three` está reservada para a visualização 3D manipulável planejada e não deve ser removida como dependência ociosa antes da Etapa 19.
 
 ## Diretrizes visuais iniciais
