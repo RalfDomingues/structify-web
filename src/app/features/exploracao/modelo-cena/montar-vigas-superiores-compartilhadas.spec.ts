@@ -38,6 +38,21 @@ function montarViga(estados: Array<{ md: number | null; mrd: number | null; aten
 }
 
 describe('comparação das vigas superiores por vão', () => {
+  it('resume ação, esforços e área por vão e deixa o detalhamento na memória', () => {
+    const resultados = montarViga([{ md: 20, mrd: 35.76, atende: true },
+      { md: 25, mrd: 35.76, atende: true }]);
+    const acao = resultados.find(item => item.rotulo === 'Ação característica equivalente por vão');
+    const esforcos = resultados.find(item => item.rotulo === 'Esforços característicos preliminares por vão');
+    const area = resultados.find(item => item.rotulo === 'Área tributária geométrica');
+
+    expect(acao?.valor).toBe('2 vãos · G 48,00 kN + Q 18,00 kN = 66,00 kN · q média 8,25 kN/m');
+    expect(acao?.rastreabilidade.regra).toContain('vão 1: G 24,00 kN + Q 9,00 kN = 33,00 kN');
+    expect(esforcos?.valor).toBe('2 vãos · M máx. 12,00 kN·m · V máx. 10,00 kN · reação máx. 10,00 kN');
+    expect(esforcos?.rastreabilidade.regra).toContain('R_A,G 10,00 kN');
+    expect(area?.valor).toBe('2 vãos · área total 12,00 m²');
+    expect(area?.rastreabilidade.regra).toContain('vão 1 (0,00–4,00 m): 6,00 m²');
+  });
+
   it('mostra na peça o mesmo consumo C25 incluído no montante global', () => {
     const resultados = montarViga([{ md: 20, mrd: 35.76, atende: true }]);
     expect(resultados.find(item => item.rotulo === 'Volume geométrico de concreto')?.valor)

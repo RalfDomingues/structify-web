@@ -70,7 +70,7 @@ describe('mapeamento da análise de parede', () => {
 
     expect(request.viga).toBeNull();
     expect(request.pilar).toBeUndefined();
-    expect(request.estruturaMadeira).toEqual({ larguraPilar: 0.19, pisoSuperior: {
+    expect(request.estruturaMadeira).toEqual({ pisoSuperior: {
       profundidade: 4, espessura: 0.025, tipoUso: 'PERSONALIZADO', sobrecargaPersonalizada: 2.4 } });
   });
 });

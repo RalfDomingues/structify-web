@@ -38,7 +38,7 @@ describe('ConfiguracaoEstruturaComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Laje');
     expect(fixture.nativeElement.textContent).not.toContain('Primeira viga de concreto armado');
     expect((fixture.nativeElement as HTMLElement).querySelector('input[formControlName="menorDimensao"]'))
-      .not.toBeNull();
+      .toBeNull();
   });
 
   it('deve mostrar o comprimento integral da parede sem permitir editar o comprimento da laje', () => {

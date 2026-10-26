@@ -27,7 +27,7 @@ export function adicionarResultadosPisoMadeira(
         'Piso dividido pelos apoios físicos reconhecidos na planta.',
         'Os barrotes vencem o menor lado de cada pano; metade da área tributária vai para cada linha oposta.',
         'Hipótese estática preliminar do projeto, adaptada do modelo de barrote biapoiado da Casa de Araucária.',
-        'Não verifica resistência ou flecha dos barrotes, ligações barrote-frechal nem reações combinadas nos esteios.',
+        'A comparação resistente só aparece nos trechos associados; os demais vãos, as flechas, ligações e reações nos esteios seguem sem verificação.',
       ),
     );
 

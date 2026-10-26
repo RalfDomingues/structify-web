@@ -267,6 +267,10 @@ describe('adaptarAnaliseParaCena', () => {
 		const cena = adaptarAnaliseParaCena({ comprimento: 4, altura: 3, espessura: .1,
 			material: 'Casa de Araucária', portas: 1, janelas: 0,
 			aberturas: [{ tipo: 'PORTA', largura: .8, altura: 2.1, quantidade: 1, centroHorizontal: 2, distanciaPiso: 0 }] }, analise);
+		const esteio = cena.elementos.find((elemento) => elemento.id === 'pilar-1')!;
+		expect(esteio.geometriaEspacial).toMatchObject({ comprimento: .19, profundidade: .19 });
+		expect(esteio.resultados.find((resultado) => resultado.rotulo === 'Dimensões da peça')?.valor)
+			.toContain('Largura 19 cm');
 		expect(auditarCamposCena(cena)).toEqual([]);
 		const ids = new Set(cena.elementos.map((elemento) => elemento.id));
 		expect(['painel-1', 'baldrame-1', 'frechal-1', 'pilar-1', 'pilar-2',

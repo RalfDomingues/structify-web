@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { CenaAnalise } from '../modelo-cena/modelo-cena';
 import { CaminhoCargasComponent } from './caminho-cargas';
 
@@ -48,8 +48,7 @@ describe('CaminhoCargasComponent', () => {
     }
     raiz.querySelector<HTMLButtonElement>('.seletor-vista button:nth-child(2)')!.click();
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await renderizarVistaAdiada(fixture);
     const botoes3D = raiz.querySelectorAll<HTMLButtonElement>('.lista-elementos-3d button');
     expect(botoes3D).toHaveLength(tipos.length);
     for (const indice of tipos.keys()) {
@@ -113,7 +112,7 @@ describe('CaminhoCargasComponent', () => {
     expect(raiz.querySelector('.painel-rastreabilidade h4')?.textContent).toContain('Parede 1');
     raiz.querySelector<HTMLButtonElement>('.seletor-vista button:nth-child(2)')!.click();
     fixture.detectChanges();
-    await fixture.whenStable();
+    await renderizarVistaAdiada(fixture);
     expect(raiz.querySelector('.lista-elementos-3d')).toBeTruthy();
   });
   it('alterna a vista preservando o elemento e o painel compartilhado', async () => {
@@ -132,7 +131,7 @@ describe('CaminhoCargasComponent', () => {
     botaoViga.click(); fixture.detectChanges();
     raiz.querySelector<HTMLButtonElement>('.seletor-vista button:nth-child(2)')!.click();
     fixture.detectChanges();
-    await fixture.whenStable(); fixture.detectChanges();
+    await renderizarVistaAdiada(fixture);
 
     expect(raiz.querySelector('.seletor-vista button:nth-child(2)')?.getAttribute('aria-pressed')).toBe('true');
     expect(raiz.querySelector('.painel-rastreabilidade h4')?.textContent).toContain('Viga biapoiada');
@@ -228,6 +227,14 @@ describe('CaminhoCargasComponent', () => {
     }
   });
 });
+
+async function renderizarVistaAdiada(fixture: ComponentFixture<CaminhoCargasComponent>): Promise<void> {
+  const blocos = await fixture.getDeferBlocks();
+  for (const bloco of blocos) await bloco.render(DeferBlockState.Complete);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+}
 
 function criarCena(): CenaAnalise {
   const rastreabilidade = { entrada: 'Vão de 4 m.', regra: 'M = qL²/8.', fonte: 'Melo (2013).', hipotese: 'Viga biapoiada.', limitacao: 'Não verifica resistência.' };

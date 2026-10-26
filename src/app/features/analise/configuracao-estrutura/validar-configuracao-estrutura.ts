@@ -42,9 +42,7 @@ export function validarConfiguracaoPilar(
   const pilar = valores.pilar;
   if (!pilar.incluir) return '';
   if (!madeira && !vigaConfigurada) return 'Para calcular o pilar, informe primeiro os dados completos da viga.';
-	const dimensao = madeira
-	  ? converterParaMetros(pilar.menorDimensao ?? 0, pilar.unidadeMenorDimensao ?? 'cm') : 0.19;
-  if (madeira && dimensao <= 0) return 'Informe a largura inicial dos esteios de madeira.';
+	const dimensao = madeira ? 0.10 : 0.19;
   if (!madeira && dimensao < 0.14) return 'A dimensão inicial dos pilares de concreto deve ser de pelo menos 14 cm.';
   const comprimento = converterParaMetros(valores.comprimento ?? 0, valores.unidadeComprimento ?? 'm');
   if (2 * dimensao > comprimento) return 'O comprimento da parede deve comportar integralmente os dois pilares extremos.';

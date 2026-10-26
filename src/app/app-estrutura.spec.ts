@@ -67,7 +67,7 @@ describe('App: configuração da estrutura', () => {
 		app.analisarParede();
 		expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledWith(expect.objectContaining({
 			viga: null,
-			estruturaMadeira: { larguraPilar: .19,
+			estruturaMadeira: {
 				pisoSuperior: { profundidade: 3, espessura: .025,
 					tipoUso: 'RESIDENCIAL_GERAL', sobrecargaPersonalizada: null } },
 		}));

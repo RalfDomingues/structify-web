@@ -59,7 +59,8 @@ export function contextoAberturasParedeAdicional(parede: ParedeAdicionalProjeto)
     lajeConfigurada: false, espessuraLaje: null, unidadeEspessuraLaje: 'cm',
     madeira: parede.valores?.['codigoMaterial'] === 'TABUA_E_MATA_JUNTA',
     pilarConfigurado: pilar?.['incluir'] === true,
-    menorDimensaoPilar: typeof pilar?.['menorDimensao'] === 'number' ? pilar['menorDimensao'] : null,
+    menorDimensaoPilar: parede.valores?.['codigoMaterial'] === 'TABUA_E_MATA_JUNTA' ? null
+      : typeof pilar?.['menorDimensao'] === 'number' ? pilar['menorDimensao'] : null,
     unidadeMenorDimensaoPilar: pilar?.['unidadeMenorDimensao'] === 'm'
       || pilar?.['unidadeMenorDimensao'] === 'mm' ? pilar['unidadeMenorDimensao'] : 'cm',
   });

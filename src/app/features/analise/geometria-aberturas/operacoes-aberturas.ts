@@ -41,7 +41,7 @@ export function criarContextoGeometriaAberturas(
     - (valores.lajeConfigurada && !valores.madeira ? alturaLaje : 0));
   const unidadePilar = valores.unidadeMenorDimensaoPilar ?? 'cm';
   const dimensaoPadrao = unidadePilar === 'm' ? 0.19 : unidadePilar === 'mm' ? 190 : 19;
-  const dimensaoPilar = converterParaMetros(
+  const dimensaoPilar = valores.madeira ? 0.10 : converterParaMetros(
     valores.menorDimensaoPilar ?? dimensaoPadrao,
     unidadePilar,
   );

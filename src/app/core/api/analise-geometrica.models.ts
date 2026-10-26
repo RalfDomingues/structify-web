@@ -37,7 +37,7 @@ export interface SolicitacaoVigaCompartilhada {
 }
 
 export interface EstruturaMadeiraRequest {
-  larguraPilar: number;
+  larguraPilar?: number | null;
   pisoSuperior: { profundidade: number; espessura: number; tipoUso: string | null;
     sobrecargaPersonalizada: number | null; apoiosIntermediarios?: number[] } | null;
   cargaPisoCompartilhadoPermanente?: number | null;
@@ -131,6 +131,7 @@ export interface ResultadoPisoMadeira {
   volumeAssoalho: number; volumeBarrotes: number; volumeTotal: number;
   pesoBarrotesTotal?: number;
   pesoAssoalhoPorArea: number; sobrecargaUsoPorArea: number;
+  solicitacaoAssoalho?: ResultadoVigaMadeira;
   barrotes: Array<{ indice: number; posicaoHorizontal: number; larguraTributaria: number;
     indicePainel: number; volume: number; solicitacao: ResultadoVigaMadeira;
     reacaoApoioExterno: number; trechos?: Array<{ inicio: number; fim: number;

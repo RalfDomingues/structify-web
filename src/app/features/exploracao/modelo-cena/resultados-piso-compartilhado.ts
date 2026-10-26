@@ -9,11 +9,7 @@ import type { ResultadoVigasCompartilhadas } from './montar-vigas-superiores-com
 import { recomporResultadosLajeCompartilhada } from './recompor-resultados-laje-compartilhada';
 import { adicionarResultadosPisoMadeira } from './adicionar-resultados-piso-madeira';
 import { adicionarResultadoDivisoriasSemApoio } from './adicionar-resultados-divisorias-internas';
-import {
-  adicionarResultadoAreaTributaria,
-  adicionarResultadoJuntasGeometricas,
-  adicionarResultadosGeometriaPanos,
-} from './adicionar-resultados-geometria-piso';
+import { adicionarResultadosGeometriaPanos } from './adicionar-resultados-geometria-piso';
 
 export function adicionarResultadosPisoCompartilhado(
   pisoCompartilhado: ElementoCena,
@@ -29,9 +25,7 @@ export function adicionarResultadosPisoCompartilhado(
     areaAtribuidaPorVaos,
     permanenteAtribuidaPorVaos,
     variavelAtribuidaPorVaos,
-    descricaoReacoesAgrupadas,
   } = atribuicaoVigas;
-  adicionarResultadoJuntasGeometricas(pisoCompartilhado.resultados, analises, paredes);
   if (laje.madeira)
     pisoCompartilhado.resultados.push(
       criarResultadoCena(
@@ -61,24 +55,14 @@ export function adicionarResultadosPisoCompartilhado(
   const lajeReferencia = cenaReferencia?.elementos.find((elemento) => elemento.tipo === 'LAJE');
   if (lajeReferencia)
     pisoCompartilhado.resultados = recomporResultadosLajeCompartilhada(
-      lajeReferencia.resultados.map((resultado) => ({ ...resultado })),
+      lajeReferencia.resultados
+        .filter((resultado) =>
+          !laje.madeira || !['Carga solicitante', 'Limite resistente'].includes(resultado.rotulo),
+        )
+        .map((resultado) => ({ ...resultado })),
       pisoCompartilhado.resultados,
     );
-  if (descricaoReacoesAgrupadas)
-    pisoCompartilhado.resultados.push(
-      criarResultadoCena(
-        'Reações características agrupadas por coordenada de apoio',
-        descricaoReacoesAgrupadas,
-        'SOLICITACAO',
-        'NAO_VERIFICADO',
-        'Soma característica das reações de tramos de vigas superiores que chegam à mesma coordenada geométrica.',
-        'Agrupamento por coordenada arredondada ao milímetro; G inclui o peso próprio das seções ilustrativas e a parcela permanente da laje, Q contém a parcela variável da laje.',
-        'Equilíbrio estático dos tramos biapoiados e geometria das linhas de apoio do projeto.',
-        'Coincidência de coordenadas não confirma pilar/esteio físico, ligação, continuidade até a fundação, seção resistente ou combinação de cálculo. Não inclui divisórias superiores.',
-      ),
-    );
   if (laje.malhaApoios) {
-    adicionarResultadoAreaTributaria(pisoCompartilhado.resultados, laje, analises, area);
     adicionarResultadoDivisoriasSemApoio(pisoCompartilhado.resultados, laje, paredes, analises);
   }
   adicionarResultadosPisoMadeira(pisoCompartilhado.resultados, laje);

@@ -105,17 +105,19 @@ export function adicionarPisoMadeiraCompartilhado(
         Math.abs(barroteReferencia.solicitacao.vao - vao) <= 0.01
           ? barroteReferencia.solicitacao
           : undefined);
+      const larguraSecao = solicitacaoTrecho?.largura ?? 0.08;
+      const alturaSecao = solicitacaoTrecho?.altura ?? 0.2;
       const resultadosBarrote = [
         criarResultadoCena(
           'Dimensões do barrote',
-          `0,08 × 0,20 m · vão geométrico ${formatarNumeroResultado(vao)} m`,
+          `${formatarNumeroResultado(larguraSecao)} × ${formatarNumeroResultado(alturaSecao)} m · vão geométrico ${formatarNumeroResultado(vao)} m`,
           'GEOMETRIA',
           'NAO_VERIFICADO',
           'Piso superior compartilhado.',
           `Barrotes orientados no menor lado do pano ${indicePano + 1}; faixas de até 0,50 m.`,
           pisoMadeiraReferencia?.fonte ??
             'Hipótese geométrica preliminar da análise de piso de madeira.',
-          'A distribuição por frechal é preliminar; resistência, flecha e ligações do barrote não estão verificadas.',
+          'A seção indicada vem do trecho associado da análise de referência; nos trechos sem correspondência, a seção é apenas uma hipótese inicial. Flecha, estabilidade e ligações não estão verificadas.',
         ),
         criarResultadoCena(
           'Quantidade de peças',
@@ -132,6 +134,34 @@ export function adicionarPisoMadeiraCompartilhado(
         const formatarGrandeza = (valor: number | undefined, unidade: string) =>
           valor == null ? 'não disponível' : `${formatarNumeroResultado(valor)} ${unidade}`;
         const formatarReacao = (valor: number | undefined) => formatarGrandeza(valor, 'kN');
+        const resistencia = solicitacaoTrecho.resistenciaFlexao;
+        const cargaSolicitanteEquivalente = resistencia?.cargaSolicitanteEquivalenteKN ??
+          (resistencia?.estado === 'CALCULADO_COMPARAVEL' && resistencia.momentoSolicitanteKNm != null
+            ? resistencia.momentoSolicitanteKNm * 8 / vao
+            : null);
+        if (resistencia && cargaSolicitanteEquivalente != null)
+          resultadosBarrote.push(criarResultadoCena(
+            'Carga solicitante',
+            `${formatarNumeroResultado(cargaSolicitanteEquivalente)} kN`,
+            'VERIFICACAO', 'NAO_VERIFICADO',
+            `Trecho biapoiado de ${formatarNumeroResultado(vao)} m.`,
+            `Momento de cálculo ${formatarGrandeza(resistencia.momentoSolicitanteKNm ?? undefined, 'kN·m')}; ` +
+              `momentos característicos G ${formatarGrandeza(solicitacaoTrecho.momentoPermanenteCaracteristico, 'kN·m')} + ` +
+              `Q ${formatarGrandeza(solicitacaoTrecho.momentoVariavelCaracteristico, 'kN·m')}.`,
+            resistencia.fonte,
+            `${resistencia.limitacoes} A carga equivalente é obtida por 8M/L e só se aplica a este trecho associado por posição e vão.`,
+          ));
+        if (resistencia?.limiteCargaEquivalenteKN != null)
+          resultadosBarrote.push(criarResultadoCena(
+            'Limite resistente',
+            `${formatarNumeroResultado(resistencia.limiteCargaEquivalenteKN)} kN`,
+            'VERIFICACAO', resistencia.secaoAtende ? 'ATENDIDO' : 'NAO_ATENDIDO',
+            `Seção hipotética ${formatarNumeroResultado(solicitacaoTrecho.largura)} × ${formatarNumeroResultado(solicitacaoTrecho.altura)} m, perfil ${resistencia.perfil}.`,
+            `Momento resistente ${formatarGrandeza(resistencia.momentoResistenteKNm ?? undefined, 'kN·m')}; ` +
+              `a flexão simples ${resistencia.secaoAtende ? 'atende' : 'não atende'} à comparação preliminar.`,
+            resistencia.fonte,
+            resistencia.limitacoes,
+          ));
         resultadosBarrote.push(
           criarResultadoCena(
             'Reações características do trecho (G/Q)',
@@ -183,10 +213,10 @@ export function adicionarPisoMadeiraCompartilhado(
             altura: vao / laje.profundidade * 13 },
         geometriaEspacial: {
           x,
-          y: basePiso - 0.2,
+          y: basePiso - alturaSecao,
           z,
           comprimento: pano.eixoBarrotes === 'X' ? vao : 0.08,
-          altura: 0.2,
+          altura: alturaSecao,
           profundidade: pano.eixoBarrotes === 'X' ? 0.08 : vao,
           esquematica: false,
         },

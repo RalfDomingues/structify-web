@@ -113,14 +113,16 @@ export function adicionarVigasSuperioresCompartilhadas(
           'Hipótese geométrica da casa demonstrativa; NBR 6118:2023, 14.7.6.1.',
           'A viga superior, suas ligações e os apoios verticais ainda precisam de verificação própria.'),
           criarResultadoCena('Área tributária geométrica',
-            `${areasVao.map((vao, indiceVao) => `vão ${indiceVao + 1} (${formatarNumeroResultado(vao.inicio)}–`
+            `${areasVao.length} ${areasVao.length === 1 ? 'vão' : 'vãos'} · área total ` +
+              `${formatarNumeroResultado(areaSomadaVaos)} m²`,
+            'GEOMETRIA', 'NAO_VERIFICADO',
+            'Área preliminar por vão da viga, integrada a partir dos panos adjacentes que descarregam nesta linha.',
+            `Detalhamento por vão: ${areasVao.map((vao, indiceVao) => `vão ${indiceVao + 1} (${formatarNumeroResultado(vao.inicio)}–`
               + `${formatarNumeroResultado(vao.fim)} m): ${formatarNumeroResultado(vao.area)} m² · `
               + `${formatarNumeroResultado(vao.area / (vao.fim - vao.inicio))} m de largura média`).join('; ')}. `
               + `Soma ${formatarNumeroResultado(areaSomadaVaos)} m² (total atribuído à linha: `
-              + `${formatarNumeroResultado(areaAtribuida)} m²)`,
-            'GEOMETRIA', 'NAO_VERIFICADO',
-            'Área preliminar por vão da viga, integrada a partir dos panos adjacentes que descarregam nesta linha.',
-            'Em cada pano, a largura tributária cresce a 45° nos cantos até metade do vão transversal; a área é integrada no intervalo entre apoios.',
+              + `${formatarNumeroResultado(areaAtribuida)} m²). Em cada pano, a largura tributária cresce a 45° `
+              + 'nos cantos até metade do vão transversal; a área é integrada no intervalo entre apoios.',
             'Partilha geométrica a 45° da laje, conforme aproximação documentada para o item 14.7.6.1 da NBR 6118:2023.',
             `A soma por vãos deve reproduzir a área da linha (${formatarNumeroResultado(areaAtribuida)} m²). `
               + 'Área não é reação nem carga linear de projeto; peso das divisórias, ações locais e capacidade da viga não estão calculados.')],
@@ -147,26 +149,39 @@ export function adicionarVigasSuperioresCompartilhadas(
           adicionarReacaoNoEixo(vao.inicio, solicitacao.permanente.reacaoA, solicitacao.variavel.reacaoA);
           adicionarReacaoNoEixo(vao.fim, solicitacao.permanente.reacaoB, solicitacao.variavel.reacaoB);
         });
+        const acoesEquivalentesPorVao = areasVao.map((vao, indiceVao) => {
+          const permanente = vao.area * acoesPorArea.permanente;
+          const variavel = vao.area * acoesPorArea.variavel;
+          const comprimentoVao = vao.fim - vao.inicio;
+          return {
+            permanente,
+            variavel,
+            comprimento: comprimentoVao,
+            detalhe: `vão ${indiceVao + 1}: G ${formatarNumeroResultado(permanente)} kN + ` +
+              `Q ${formatarNumeroResultado(variavel)} kN = ` +
+              `${formatarNumeroResultado(permanente + variavel)} kN · q média ` +
+              `${formatarNumeroResultado((permanente + variavel) / comprimentoVao)} kN/m`,
+          };
+        });
+        const permanenteTotal = acoesEquivalentesPorVao.reduce((soma, vao) => soma + vao.permanente, 0);
+        const variavelTotal = acoesEquivalentesPorVao.reduce((soma, vao) => soma + vao.variavel, 0);
+        const comprimentoTotalVaos = acoesEquivalentesPorVao.reduce((soma, vao) => soma + vao.comprimento, 0);
         resultadoVigaTopo.resultados.push(criarResultadoCena(
           'Ação característica equivalente por vão',
-          areasVao.map((vao, indiceVao) => {
-            const comprimentoVao = vao.fim - vao.inicio;
-            const permanente = vao.area * acoesPorArea.permanente;
-            const variavel = vao.area * acoesPorArea.variavel;
-            const linearEquivalente = (permanente + variavel) / comprimentoVao;
-            return `vão ${indiceVao + 1}: G ${formatarNumeroResultado(permanente)} kN + `
-              + `Q ${formatarNumeroResultado(variavel)} kN = `
-              + `${formatarNumeroResultado(permanente + variavel)} kN · `
-              + `q média ${formatarNumeroResultado(linearEquivalente)} kN/m`;
-          }).join('; '),
+          `${areasVao.length} ${areasVao.length === 1 ? 'vão' : 'vãos'} · G ` +
+            `${formatarNumeroResultado(permanenteTotal)} kN + Q ${formatarNumeroResultado(variavelTotal)} kN = ` +
+            `${formatarNumeroResultado(permanenteTotal + variavelTotal)} kN · q média ` +
+            `${formatarNumeroResultado((permanenteTotal + variavelTotal) / comprimentoTotalVaos)} kN/m`,
           'SOLICITACAO', 'NAO_VERIFICADO',
           'Ação da laje atribuída geometricamente ao vão da viga superior proposta.',
-          'A intensidade característica G/Q vem das parcelas de laje retornadas pela API na análise de referência; cada força = intensidade × área tributária integrada do vão. A seção ilustrativa tem peso próprio considerado à parte no perfil de carga enviado à API.',
+          `Detalhamento por vão: ${acoesEquivalentesPorVao.map(item => item.detalhe).join('; ')}. ` +
+            'A intensidade característica G/Q vem das parcelas de laje retornadas pela API na análise de referência; ' +
+            'cada força = intensidade × área tributária integrada do vão. A seção ilustrativa tem peso próprio ' +
+            'considerado à parte no perfil de carga enviado à API.',
           laje.resultado?.distribuicaoEstrutural?.fonte ?? 'Parcelas de carga da laje fornecidas pela análise de referência do projeto.',
           'A ação linear média é apenas informativa; os esforços usam o perfil tributário variável do vão e o peso próprio uniforme da seção ilustrativa. Não inclui divisórias superiores, combinações, dimensionamento ou verificação normativa.'));
-        if (solicitacoesPorVao.every(Boolean)) resultadoVigaTopo.resultados.push(criarResultadoCena(
-          'Esforços característicos preliminares por vão',
-          solicitacoesPorVao.map((solicitacao, indiceVao) => {
+        if (solicitacoesPorVao.every(Boolean)) {
+          const detalhesEsforcos = solicitacoesPorVao.map((solicitacao, indiceVao) => {
             const { permanente, variavel, total } = solicitacao!;
             return `vão ${indiceVao + 1}: R_A,G ${formatarNumeroResultado(permanente.reacaoA)} kN, `
               + `R_B,G ${formatarNumeroResultado(permanente.reacaoB)} kN; `
@@ -178,12 +193,26 @@ export function adicionarVigasSuperioresCompartilhadas(
               + `(M_G,máx ${formatarNumeroResultado(permanente.momentoMaximo)}, `
               + `M_Q,máx ${formatarNumeroResultado(variavel.momentoMaximo)} kN·m); `
               + `V_total,máx ${formatarNumeroResultado(total.cortanteMaximo)} kN`;
-          }).join('; '),
-          'SOLICITACAO', 'NAO_VERIFICADO',
-          'Vigas superiores modeladas como tramos biapoiados independentes entre os apoios geométricos reconhecidos.',
-          `Esforços calculados pela API a partir do perfil tributário variável por trechos; inclui o peso próprio uniforme da seção ilustrativa (${formatarNumeroResultado(larguraViga)} × ${formatarNumeroResultado(alturaViga)} m, γ = 25 kN/m³).`,
-          'Equilíbrio estático e relações entre carga, cortante e momento; aproximação de áreas tributárias do projeto baseada na NBR 6118:2023, 14.7.6.1.',
-          'Estimativa característica de um tramo biapoiado; sem continuidade, torção, rigidez da placa, ações das divisórias superiores, combinações de cálculo, dimensionamento ou verificação normativa. Reações não foram agregadas nos pilares compartilhados.'));
+          });
+          const solicitacoesCalculadas = solicitacoesPorVao.map(solicitacao => solicitacao!);
+          const reacaoMaxima = Math.max(...solicitacoesCalculadas.flatMap(item =>
+            [item.total.reacaoA, item.total.reacaoB]));
+          const momentoMaximo = Math.max(...solicitacoesCalculadas.map(item => item.total.momentoMaximo));
+          const cortanteMaximo = Math.max(...solicitacoesCalculadas.map(item => item.total.cortanteMaximo));
+          resultadoVigaTopo.resultados.push(criarResultadoCena(
+            'Esforços característicos preliminares por vão',
+            `${solicitacoesCalculadas.length} ${solicitacoesCalculadas.length === 1 ? 'vão' : 'vãos'} · ` +
+              `M máx. ${formatarNumeroResultado(momentoMaximo)} kN·m · ` +
+              `V máx. ${formatarNumeroResultado(cortanteMaximo)} kN · ` +
+              `reação máx. ${formatarNumeroResultado(reacaoMaxima)} kN`,
+            'SOLICITACAO', 'NAO_VERIFICADO',
+            'Vigas superiores modeladas como tramos biapoiados independentes entre os apoios geométricos reconhecidos.',
+            `Detalhamento por vão: ${detalhesEsforcos.join('; ')}. Esforços calculados pela API a partir do perfil ` +
+              `tributário variável por trechos; inclui o peso próprio uniforme da seção ilustrativa ` +
+              `(${formatarNumeroResultado(larguraViga)} × ${formatarNumeroResultado(alturaViga)} m, γ = 25 kN/m³).`,
+            'Equilíbrio estático e relações entre carga, cortante e momento; aproximação de áreas tributárias do projeto baseada na NBR 6118:2023, 14.7.6.1.',
+            'Estimativa característica de um tramo biapoiado; sem continuidade, torção, rigidez da placa, ações das divisórias superiores, combinações de cálculo, dimensionamento ou verificação normativa. Reações não foram agregadas nos pilares compartilhados.'));
+        }
         if (solicitacoesPorVao.every(Boolean)) resultadoVigaTopo.resultados.push(criarResultadoCena(
           'Carga solicitante',
           solicitacoesPorVao.map((item, indiceVao) =>

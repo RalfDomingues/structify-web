@@ -1,4 +1,5 @@
     .workspace-controls, .controle-projetos { display: flex; align-items: center; gap: .55rem; }
+    :host { display: block; min-width: 0; }
     .workspace-controls { position: relative; flex-direction: row-reverse; }
     .controle-projetos { flex-direction: row-reverse; }
     .alteracoes-pendentes { color: #8c3a32; font-size: .8rem; white-space: nowrap; }
@@ -82,3 +83,9 @@
     .modal-salvar input { display: block; box-sizing: border-box; width: 100%; max-width: 100%; margin-inline: auto; padding: .65rem; border: 1px solid #b8c4ca; border-radius: .35rem; font: inherit; }
     .acoes-modal { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+    @media (max-width: 980px) {
+      .workspace-controls, .controle-projetos { min-width: 0; flex-wrap: wrap; }
+      .controle-projetos { justify-content: flex-start; }
+      .alteracoes-pendentes { white-space: normal; }
+    }

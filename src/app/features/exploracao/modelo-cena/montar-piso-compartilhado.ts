@@ -17,6 +17,37 @@ import { calcularVerificacaoLajeCompartilhada } from './calcular-verificacao-laj
 export type { LajeCompartilhada } from './laje-compartilhada';
 export { recomporResultadosLajeCompartilhada } from './recompor-resultados-laje-compartilhada';
 
+function comparacaoAssoalho(laje: LajeCompartilhada) {
+	if (!laje.madeira) return null;
+	const assoalho = laje.resultado?.casaAraucaria?.pisoSuperior?.solicitacaoAssoalho;
+	const resistencia = assoalho?.resistenciaFlexao;
+	if (resistencia?.cargaSolicitanteEquivalenteKN == null || resistencia.limiteCargaEquivalenteKN == null)
+		return null;
+	const formato = formatarNumeroResultado;
+	return [
+		criarResultadoCena(
+			'Carga solicitante', `${formato(resistencia.cargaSolicitanteEquivalenteKN)} kN`,
+			'VERIFICACAO', 'NAO_VERIFICADO',
+			'Flexão da faixa hipotética de 1 m do assoalho, com vão de 0,50 m.',
+			`Momento de cálculo ${formato(resistencia.momentoSolicitanteKNm ?? 0)} kN·m; ` +
+				`G ${formato(assoalho?.momentoPermanenteCaracteristico ?? 0)} + ` +
+				`Q ${formato(assoalho?.momentoVariavelCaracteristico ?? 0)} kN·m.`,
+			resistencia.fonte,
+			'A solicitação equivalente representa somente a faixa hipotética; não caracteriza o assoalho instalado.',
+		),
+		criarResultadoCena(
+			'Limite resistente', `${formato(resistencia.limiteCargaEquivalenteKN)} kN`,
+			'VERIFICACAO', resistencia.secaoAtende ? 'ATENDIDO' : 'NAO_ATENDIDO',
+			'Resistência equivalente à flexão simples da faixa de 1 m.',
+			`Perfil hipotético ${resistencia.perfil}; momento resistente ` +
+				`${formato(resistencia.momentoResistenteKNm ?? 0)} kN·m. ` +
+				`A flexão simples ${resistencia.secaoAtende ? 'atende' : 'não atende'} à comparação preliminar.`,
+			resistencia.fonte,
+			resistencia.limitacoes,
+		),
+	];
+}
+
 export function adicionarPisoCompartilhado(
   elementos: ElementoCena[],
   vinculos: CenaAnalise['vinculos'],
@@ -31,7 +62,8 @@ export function adicionarPisoCompartilhado(
     const basePiso = laje.madeira ? laje.altura : laje.altura - laje.espessura;
     const preparacaoVigas = prepararVigasSuperioresConjunto(analises, paredes, laje);
     const acoesPorArea = preparacaoVigas?.acoesPorArea ?? null;
-    const verificacaoLaje = calcularVerificacaoLajeCompartilhada(laje, acoesPorArea);
+    const verificacaoLaje = calcularVerificacaoLajeCompartilhada(laje, acoesPorArea)
+		?? comparacaoAssoalho(laje);
     const configuracaoPrincipal = analises.find((analise) => analise.id === null)?.configuracao;
     const cenaReferencia =
       laje.resultado && configuracaoPrincipal

@@ -62,7 +62,6 @@ export function mapearAnalise(
       menorDimensao: null,
     } } : {}),
     ...(estruturaMadeira && possuiPilar ? { estruturaMadeira: {
-      larguraPilar: converterParaMetros(pilar.menorDimensao ?? 0, pilar.unidadeMenorDimensao ?? 'cm'),
       pisoSuperior: viga.larguraLaje != null && viga.espessuraLaje != null ? {
         profundidade: converterParaMetros(viga.larguraLaje, viga.unidadeLarguraLaje ?? 'm'),
         espessura: converterParaMetros(viga.espessuraLaje, viga.unidadeEspessuraLaje ?? 'cm'),

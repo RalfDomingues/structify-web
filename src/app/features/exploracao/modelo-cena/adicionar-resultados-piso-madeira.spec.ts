@@ -11,6 +11,17 @@ describe('adicionarResultadosPisoMadeira', () => {
       resultado: {
         casaAraucaria: {
           pisoSuperior: {
+            solicitacaoAssoalho: {
+              momentoPermanenteCaracteristico: 0.004,
+              momentoVariavelCaracteristico: 0.047,
+              resistenciaFlexao: {
+                estado: 'CALCULADO_COMPARAVEL', perfil: 'PERFIL_INTERNO_PROPOSTO_C14',
+                cargaSolicitanteEquivalenteKN: 1.14, limiteCargaEquivalenteKN: 8.17,
+                momentoSolicitanteKNm: 0.071, momentoResistenteKNm: 0.51,
+                secaoAtende: true, fonte: 'NBR 7190-1:2022',
+                limitacoes: 'Faixa hipotética; não verifica flecha nem ligações.',
+              },
+            },
             posicoesApoios: [0, 2],
             reacoesPermanentesPorApoio: [1.2, 1.4],
             reacoesVariaveisPorApoio: [0.5, 0.6],
@@ -27,8 +38,10 @@ describe('adicionarResultadosPisoMadeira', () => {
       'Reações dos barrotes por posição no eixo de referência',
       'Solicitações dos trechos de barrote',
     ]);
-    expect(resultados[0].valor).toContain('s=2,00 m: G 1,40 kN + Q 0,60 kN = 2,00 kN');
-    expect(resultados[1].valor).toContain('1 trechos · vãos 2,00 m · M máx. 3,40 kN·m');
+    expect(resultados.find(({ rotulo }) => rotulo === 'Reações dos barrotes por posição no eixo de referência')?.valor)
+      .toContain('s=2,00 m: G 1,40 kN + Q 0,60 kN = 2,00 kN');
+    expect(resultados.find(({ rotulo }) => rotulo === 'Solicitações dos trechos de barrote')?.valor)
+      .toContain('1 trechos · vãos 2,00 m · M máx. 3,40 kN·m');
     expect(resultados.every(({ estadoVerificacao }) => estadoVerificacao === 'NAO_VERIFICADO')).toBe(true);
   });
 

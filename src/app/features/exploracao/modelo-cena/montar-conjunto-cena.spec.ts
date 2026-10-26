@@ -10,9 +10,82 @@ import { criarParedesCasaDemonstracao } from '../../analise/formulario-analise/c
 import { auditarCamposCena } from './auditar-campos-cena';
 import { adicionarPisoMadeiraCompartilhado } from './montar-piso-madeira-compartilhado';
 import type { ElementoCena } from './modelo-cena';
+import type { LajeCompartilhada } from './laje-compartilhada';
 import { avaliarConjunto } from '../../analise/resultados-analise/avaliacao-conjunto';
 
 describe('cena de análise do conjunto', () => {
+  it('mostra solicitação e limite resistente do barrote somente no trecho associado', () => {
+    const solicitacao = {
+      vao: 6,
+      largura: 0.08,
+      altura: 0.3,
+      momentoPermanenteCaracteristico: 0.3,
+      momentoVariavelCaracteristico: 1.2,
+      resistenciaFlexao: {
+        cargaSolicitanteEquivalenteKN: null,
+        limiteCargaEquivalenteKN: 2.4,
+        momentoSolicitanteKNm: 2.85,
+        momentoResistenteKNm: 1.8,
+        secaoAtende: false,
+        estado: 'CALCULADO_COMPARAVEL',
+        perfil: 'PERFIL_INTERNO_PROPOSTO_C14',
+        fonte: 'ABNT NBR 7190-1:2022',
+        limitacoes: 'Flecha e ligações não verificadas.',
+      },
+    };
+    const laje = {
+      comprimento: 8,
+      profundidade: 6,
+      madeira: true,
+      malhaApoios: null,
+      resultado: { casaAraucaria: { pisoSuperior: { barrotes: [
+        { posicaoHorizontal: 0.25, solicitacao, trechos: [{ inicio: 0, fim: 6, solicitacao }] },
+      ] } } },
+    } as unknown as LajeCompartilhada;
+    const elementos: ElementoCena[] = [];
+
+    adicionarPisoMadeiraCompartilhado(elementos, [], [], laje, 0);
+
+    const resultados = elementos[0].resultados;
+    expect(elementos[0].geometriaEspacial).toMatchObject({ altura: 0.3, y: -0.3 });
+    expect(resultados.find(item => item.rotulo === 'Dimensões do barrote')?.valor)
+      .toContain('0,08 × 0,30 m');
+    expect(resultados.find(item => item.rotulo === 'Carga solicitante')?.valor)
+      .toBe('3,80 kN');
+    expect(resultados.find(item => item.rotulo === 'Limite resistente')?.valor)
+      .toBe('2,40 kN');
+    expect(resultados.filter(item => item.grupo === 'VERIFICACAO').map(item => item.rotulo))
+      .toEqual(['Carga solicitante', 'Limite resistente']);
+    expect(resultados.find(item => item.rotulo === 'Limite resistente')?.estadoVerificacao)
+      .toBe('NAO_ATENDIDO');
+  });
+
+  it('exibe a faixa de assoalho no grupo padrão de comparação com limite', () => {
+    const resultado = {
+      casaAraucaria: { pisoSuperior: { solicitacaoAssoalho: {
+        momentoPermanenteCaracteristico: 0.004215234375,
+        momentoVariavelCaracteristico: 0.046875,
+        resistenciaFlexao: {
+          cargaSolicitanteEquivalenteKN: 1.14, limiteCargaEquivalenteKN: 8.17,
+          momentoSolicitanteKNm: 0.0711, momentoResistenteKNm: 0.5104,
+          secaoAtende: true, perfil: 'PERFIL_INTERNO_PROPOSTO_C14',
+          fonte: 'ABNT NBR 7190-1:2022', limitacoes: 'Faixa hipotética; não verifica ligações.',
+        },
+      }, barrotes: [] } },
+    } as unknown as AnaliseGeometricaResponse;
+    const cena = montarConjuntoCena([], [], { comprimento: 8, profundidade: 6,
+      espessura: 0.025, altura: 2.8, espessuraParede: 0.09, madeira: true,
+      resultado, malhaApoios: null });
+    const piso = cena.elementos.find(elemento => elemento.id === 'laje-compartilhada')!;
+    const comparacao = piso.resultados.filter(item => item.grupo === 'VERIFICACAO');
+
+    expect(comparacao.map(item => [item.rotulo, item.valor])).toEqual([
+      ['Carga solicitante', '1,14 kN'],
+      ['Limite resistente', '8,17 kN'],
+    ]);
+    expect(comparacao[0].valor).not.toMatch(/Não calculad[oa]|Indisponível/);
+  });
+
   it('liga a armadura proposta da versão 27 à avaliação coerente do conjunto', () => {
     const paredes = ([
       { id: 1, eixo: 'X', inicioX: 8, inicioZ: 0, fimX: 8, fimZ: -6 },
@@ -448,12 +521,11 @@ describe('cena de análise do conjunto', () => {
     expect(cena.elementos.find(elemento => elemento.id === 'principal:viga-1')?.rotulo)
       .toBe('Parede principal · Viga inferior · trecho 1');
 
-    expect(laje?.resultados).toEqual(
+    expect(laje?.resultados.map(({ rotulo }) => rotulo)).not.toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          rotulo: 'Área tributária atribuída aos apoios',
-          valor: 'Parede principal: 48,00 m² · soma 48,00 m² / piso 48,00 m² · área conservada',
-        }),
+        'Área tributária atribuída aos apoios',
+        'Reações características agrupadas por coordenada de apoio',
+        'Juntas geométricas candidatas',
       ]),
     );
   });
@@ -509,7 +581,7 @@ describe('cena de análise do conjunto', () => {
       assoalho!.geometriaEspacial!.y,
     );
     expect(barrotes[0].resultados[0].rastreabilidade.limitacao).toContain(
-      'A distribuição por frechal é preliminar',
+      'Flecha, estabilidade e ligações não estão verificadas',
     );
     expect(
       barrotes[0].resultados.find((resultado) => resultado.rotulo === 'Quantidade de peças')?.valor,
@@ -615,15 +687,11 @@ describe('cena de análise do conjunto', () => {
       espessuraParede: 0.1,
       madeira: false,
     });
-    const juntas = cena.elementos
-      .find((elemento) => elemento.id === 'laje-compartilhada')
-      ?.resultados.find((item) => item.rotulo === 'Juntas geométricas candidatas');
+    const rotulos = cena.elementos.find((elemento) => elemento.id === 'laje-compartilhada')
+      ?.resultados.map(({ rotulo }) => rotulo) ?? [];
 
-    expect(juntas?.valor).toContain(
-      'junta-1-2: paredes 1/2, cruzamento, sobreposição das geometrias',
-    );
-    expect(juntas?.estadoVerificacao).toBe('NAO_VERIFICADO');
-    expect(juntas?.rastreabilidade.limitacao).toContain('não confirma');
+    expect(rotulos).not.toContain('Juntas geométricas candidatas');
+    expect(rotulos).not.toContain('Área tributária atribuída aos apoios');
   });
 
   it('mantém explícito o trecho de madeira no eixo X sem reutilizar resultado do eixo Z', () => {
