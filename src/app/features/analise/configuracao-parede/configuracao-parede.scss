@@ -1,7 +1,9 @@
 :host { display: block; container-type: inline-size; }
 .campo-material { display: grid; gap: 0.35rem; width: 100%; }
 .titulo-subsecao { padding-top: 1.25rem; border-top: 1px solid var(--linha); }
+:host-context(.visualizacao-expandida) .titulo-subsecao { padding-top: 0.65rem; }
 .grade-dimensoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; }
+:host-context(.visualizacao-expandida) .grade-dimensoes { row-gap: 0.5rem; }
 .campo-medida { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem; gap: 0.45rem; }
 .campo-nativo { display: grid; align-content: start; gap: 0.35rem; min-width: 0; }
 .campo-nativo label, .campo-material label { color: var(--texto-suave); font-size: 0.78rem; font-weight: 600; }

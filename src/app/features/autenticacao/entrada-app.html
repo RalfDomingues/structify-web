@@ -1,0 +1,33 @@
+@if (sessao.carregando()) {
+  <main class="entrada"><p role="status">Verificando sessão…</p></main>
+} @else if (sessao.conta(); as conta) {
+  @if (erro()) { <p class="erro" role="alert">{{ erro() }}</p> }
+  <app-ferramenta />
+} @else {
+  <main class="entrada">
+    <section class="cartao" aria-labelledby="titulo-entrada">
+      <span class="marca">S <span>Structify</span></span>
+      <h1 id="titulo-entrada">{{ modo() === 'login' ? 'Entrar na ferramenta' : 'Criar conta' }}</h1>
+      <p>Continue sua análise preliminar de paredes e projetos.</p>
+      <form #formEntrada="ngForm" (ngSubmit)="enviar(formEntrada)">
+        @if (modo() === 'cadastro') {
+          <label for="nome-conta">Nome</label>
+          <input id="nome-conta" name="nome" [(ngModel)]="nome" required maxlength="80" autocomplete="name" />
+        }
+        <label for="email-conta">E-mail</label>
+        <input id="email-conta" name="email" type="email" [(ngModel)]="email" required maxlength="254" autocomplete="email" />
+        <label for="senha-conta">Senha</label>
+        <input id="senha-conta" name="senha" type="password" [(ngModel)]="senha" required minlength="12" maxlength="72"
+          [attr.autocomplete]="modo() === 'cadastro' ? 'new-password' : 'current-password'" />
+        @if (modo() === 'cadastro') { <small>Use pelo menos 12 caracteres.</small> }
+        @if (erro()) { <p class="erro" role="alert">{{ erro() }}</p> }
+        <button class="principal" type="submit" [disabled]="formEntrada.valid !== true || enviando()">
+          {{ enviando() ? 'Aguarde…' : modo() === 'login' ? 'Entrar' : 'Criar conta' }}
+        </button>
+      </form>
+      <button class="alternar" type="button" (click)="alternarModo()">
+        {{ modo() === 'login' ? 'Criar uma conta' : 'Já tenho uma conta' }}
+      </button>
+    </section>
+  </main>
+}

@@ -1,7 +1,12 @@
 <section class="cartao etapa-visualizacao" aria-labelledby="titulo-visualizacao">
   <header class="cabecalho-cartao">
     <span class="numero-etapa" aria-hidden="true">02</span>
-    <div><p class="rotulo">Visualização</p><h2 id="titulo-visualizacao">Parede configurada</h2></div>
+    <div class="titulo-visualizacao"><p class="rotulo">Visualização</p><h2 id="titulo-visualizacao">Parede configurada</h2></div>
+    <button type="button" class="botao-tela-cheia" (click)="alternarTelaCheia()"
+      [attr.aria-pressed]="telaCheia()"
+      [attr.aria-label]="telaCheia() ? 'Sair da tela inteira' : 'Ampliar visualização para tela inteira'">
+      {{ telaCheia() ? 'Sair da tela inteira' : 'Tela inteira' }}
+    </button>
   </header>
   @if (modelo().visualizacaoValida) {
     <div class="alternador-vistas" role="group" aria-label="Modo de visualização">

@@ -2,21 +2,52 @@
       <div class="controle-perfil">
         <button class="botao-usuario" type="button" (click)="aberto.set(!aberto())"
           [attr.aria-expanded]="aberto()" aria-controls="painel-perfis"
-          [attr.aria-label]="'Dados do perfil ' + (perfilAtual()?.nome ?? 'local')"
-          [matTooltip]="perfilAtual()?.nome ?? 'Perfil local'">
+          [attr.aria-label]="'Menu do usuário ' + (sessao.conta()?.nome ?? perfilAtual()?.nome ?? 'local')"
+          [matTooltip]="sessao.conta()?.nome ?? perfilAtual()?.nome ?? 'Perfil local'">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20c.5-3.4 3.3-5.5 7.2-5.5s6.7 2.1 7.2 5.5"/></svg>
         </button>
         @if (aberto()) {
           <div id="painel-perfis" class="painel-perfis">
             <strong>Dados do perfil</strong>
-            <p>Perfis locais sem senha para este ambiente.</p>
+            @if (sessao.conta(); as conta) {
+              <div class="dados-conta">
+                <strong>{{ conta.nome }}</strong>
+                <span>{{ conta.email }}</span>
+              </div>
+              <p>Conta e segurança</p>
+              <div class="opcoes-conta" aria-label="Opções da conta">
+                <button type="button" (click)="alternarTrocaSenha()" [disabled]="salvando()">
+                  {{ trocandoSenha() ? 'Cancelar troca de senha' : 'Trocar senha' }}
+                </button>
+                <button type="button" class="opcao-sair" (click)="sair()" [disabled]="salvando()">
+                  {{ salvando() ? 'Aguarde…' : 'Sair' }}
+                </button>
+              </div>
+              @if (trocandoSenha()) {
+                <form class="form-troca-senha" #formSenha="ngForm" (ngSubmit)="trocarSenha(formSenha)">
+                  <label for="senha-atual-conta">Senha atual</label>
+                  <input id="senha-atual-conta" name="senhaAtual" type="password" [(ngModel)]="senhaAtual"
+                    required maxlength="72" autocomplete="current-password" />
+                  <label for="nova-senha-conta">Nova senha</label>
+                  <input id="nova-senha-conta" name="novaSenha" type="password" [(ngModel)]="novaSenha"
+                    required minlength="12" maxlength="72" autocomplete="new-password" />
+                  <small>Use pelo menos 12 caracteres.</small>
+                  <button type="submit" [disabled]="formSenha.valid !== true || salvando()">
+                    {{ salvando() ? 'Salvando…' : 'Salvar nova senha' }}
+                  </button>
+                </form>
+              }
+            } @else {
+              <p>Perfis locais sem senha para este ambiente.</p>
+            }
             @if (mensagem()) { <p class="mensagem-perfil" role="status">{{ mensagem() }}</p> }
-            @if (perfis().length) {
+            @if (!sessao.conta() && perfis().length) {
               <label for="seletor-perfil">Perfil ativo</label>
               <select id="seletor-perfil" [value]="perfilSelecionadoNoControle()" (change)="solicitarTrocaPerfil($event)">
                 @for (perfil of perfis(); track perfil.id) { <option [value]="perfil.id">{{ perfil.nome }}</option> }
               </select>
             }
+            @if (!sessao.conta()) {
             <form (ngSubmit)="criar()" novalidate>
               <label for="novo-perfil">Novo perfil</label>
               <div class="linha-perfil">
@@ -35,6 +66,7 @@
               <button class="botao-excluir" type="button" (click)="pedirExclusaoPerfil()" [disabled]="salvando()">
                 Excluir perfil
               </button>
+            }
             }
           </div>
         }

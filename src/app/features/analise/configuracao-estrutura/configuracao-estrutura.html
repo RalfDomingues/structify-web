@@ -1,4 +1,5 @@
 <div [formGroup]="formulario()">
+  @if (secoesVisiveis().includes('PILAR')) {
   <details class="secao-objeto secao-pilar" formGroupName="pilar" [open]="pilarAberto()" (toggle)="alternar($event, 'PILAR')">
     <summary class="cabecalho-secao-recolhivel"><div><h3 class="titulo-com-ajuda-secao">{{ madeira() ? 'Esteios de madeira' : 'Pilares de concreto dentro da parede' }} <span class="ajuda-no-rotulo" matTooltip="Opcional. A posição e a seção inicial dos apoios são determinadas pela análise; no conjunto, ações de paredes conectadas são reunidas no apoio compartilhado." aria-label="Informação sobre pilares e esteios">i</span></h3></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
     <div class="conteudo-secao-recolhivel"><div class="grade-viga">
@@ -7,8 +8,9 @@
     @if (!madeira()) { <p class="texto-apoio">A seção inicial de cada pilar é escolhida automaticamente a partir das ações que chegam ao apoio. No conjunto, as ações de paredes conectadas são reunidas no mesmo pilar compartilhado.</p> }
     @if (mensagemPilar()) { <p class="mensagem mensagem-alerta" role="status">{{ mensagemPilar() }}</p> }<button mat-stroked-button type="button" class="acao-remover" (click)="removerPilar.emit()">Remover dados do pilar</button></div>
   </details>
+  }
 
-  @if (!madeira()) {
+  @if (secoesVisiveis().includes('VIGA') && !madeira()) {
     <details class="secao-objeto secao-viga" formGroupName="viga" [open]="vigaAberta()" (toggle)="alternar($event, 'VIGA')">
       <summary class="cabecalho-secao-recolhivel"><div><h3 id="titulo-viga">Primeira viga de concreto armado</h3></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
         <div class="conteudo-secao-recolhivel"><div class="grade-viga">
@@ -19,7 +21,7 @@
     </details>
   }
 
-  @if (!paredeSecundaria()) {
+  @if (secoesVisiveis().includes('LAJE') && !paredeSecundaria()) {
   <details class="secao-objeto secao-laje" formGroupName="viga" [open]="lajeAberta()" (toggle)="alternar($event, 'LAJE')">
     <summary class="cabecalho-secao-recolhivel"><div><h3 id="titulo-laje">{{ madeira() ? 'Laje' : 'Dados da laje' }}</h3></div><span class="indicador-expansao" aria-hidden="true">⌄</span></summary>
     <div class="conteudo-secao-recolhivel">

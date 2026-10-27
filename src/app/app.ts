@@ -34,7 +34,7 @@ import { FluxoEdicaoCasa } from './features/analise/casa/fluxo-edicao-casa';
 import type { ParedeAdicionalProjeto } from './core/api/perfis-locais.service';
 
 @Component({
-  selector: 'app-root',
+  selector: 'app-ferramenta',
   imports: [
     ReactiveFormsModule,
     ConfiguracaoParedeComponent,
@@ -174,6 +174,7 @@ export class App implements OnInit {
   protected readonly modeloParedePrincipal3d = this.estadoEditorCasa.modeloParedePrincipal3d;
   private readonly revisaoReferenciaEspacial = signal(0);
   protected readonly resultadosPilaresCompartilhados = this.estadoAnalise.resultadosPilaresCompartilhados;
+
   protected get profundidadeCasa(): number | null { return this.estadoEditorCasa.profundidadeCasa; }
   protected set profundidadeCasa(profundidade: number | null) { this.estadoEditorCasa.profundidadeCasa = profundidade; }
   protected readonly mensagemCasa = signal('');

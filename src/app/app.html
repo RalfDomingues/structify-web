@@ -19,20 +19,20 @@
   }
 </header>
 
-@defer (when modalImportacaoAberto()) {
-  <app-dialogo-importar-projeto [aberto]="modalImportacaoAberto()" [importando]="importando()"
-    [mensagem]="mensagemImportacao()" [nomeProjeto]="fluxoImportacaoProjeto.nomeProjeto()"
-    (nomeProjetoChange)="fluxoImportacaoProjeto.nomeProjeto.set($event)"
-    (confirmar)="confirmarImportacao($event)"
-    (cancelar)="fluxoImportacaoProjeto.cancelar()" />
-}
-
-@defer (when confirmacaoPagina()) {
-  <app-dialogo-confirmacao-pagina [confirmacao]="confirmacaoPagina()"
-    (confirmar)="executarConfirmacaoPagina()" (cancelar)="cancelarConfirmacaoPagina()" />
-}
-
 <main id="conteudo-principal" class="pagina-inicial">
+  @defer (when modalImportacaoAberto()) {
+    <app-dialogo-importar-projeto [aberto]="modalImportacaoAberto()" [importando]="importando()"
+      [mensagem]="mensagemImportacao()" [nomeProjeto]="fluxoImportacaoProjeto.nomeProjeto()"
+      (nomeProjetoChange)="fluxoImportacaoProjeto.nomeProjeto.set($event)"
+      (confirmar)="confirmarImportacao($event)"
+      (cancelar)="fluxoImportacaoProjeto.cancelar()" />
+  }
+
+  @defer (when confirmacaoPagina()) {
+    <app-dialogo-confirmacao-pagina [confirmacao]="confirmacaoPagina()"
+      (confirmar)="executarConfirmacaoPagina()" (cancelar)="cancelarConfirmacaoPagina()" />
+  }
+
   <section class="cabecalho-pagina" aria-labelledby="titulo-principal">
     <div>
       <p class="rotulo">Análise preliminar de paredes</p>
@@ -63,53 +63,71 @@
         </div>
       </header>
 
-      <app-configuracao-parede
-        [formulario]="formularioDimensoes"
-        [materiais]="materiais()"
-        [avisoEspessura]="apresentacaoFormulario.avisoEspessuraMaterial()"
-        [madeiraSelecionada]="apresentacaoFormulario.paredeDeMadeiraSelecionada()"
-      />
-
-      @defer (on viewport) {
-      <app-configuracao-estrutura
-        [formulario]="formularioDimensoes"
-        [madeira]="apresentacaoFormulario.paredeDeMadeiraSelecionada()"
-        [vigaAberta]="secaoVigaAberta()"
-        [lajeAberta]="secaoLajeAberta()"
-        [paredeSecundaria]="paredeLivreAtivaId() !== null"
-        [pilarAberto]="secaoPilarAberta()"
-        [mensagemViga]="apresentacaoFormulario.mensagemConfiguracaoViga()"
-        [mensagemLaje]="apresentacaoFormulario.mensagemConfiguracaoLaje()"
-        [mensagemPilar]="apresentacaoFormulario.mensagemConfiguracaoPilar()"
-        [cargaPermanentePiso]="apresentacaoFormulario.cargaPermanentePisoMadeira()"
-        (vigaAbertaChange)="secaoVigaAberta.set($event)"
-        (lajeAbertaChange)="secaoLajeAberta.set($event)"
-        (pilarAbertoChange)="secaoPilarAberta.set($event)"
-        (removerViga)="removerDadosViga()"
-        (removerLaje)="removerDadosLaje()"
-        (removerPilar)="removerDadosPilar()"
-      />
-      } @placeholder {
-        <section class="cartao etapa-configuracao" aria-label="Configuração estrutural">
-          <p class="texto-apoio">A configuração estrutural será carregada ao chegar nesta etapa.</p>
-        </section>
-      }
-      @defer (on viewport) {
-      <app-editor-aberturas
-          [formulario]="formularioDimensoes"
-          [aberta]="secaoAberturasAberta()"
-          [mensagem]="mensagemAberturas()"
-          [mensagemConflito]="apresentacaoFormulario.mensagemConflitoAberturas()"
-          [alturaUtilMetros]="apresentacaoFormulario.alturaUtilAberturasMetros()"
-          (abertaChange)="secaoAberturasAberta.set($event)"
-          (adicionar)="adicionarAbertura($event)"
-          (remover)="removerAbertura($event)"
-        />
-      } @placeholder {
-        <section class="cartao" aria-label="Portas e janelas">
-          <p class="texto-apoio">As opções de portas e janelas serão carregadas ao chegar nesta etapa.</p>
-        </section>
-      }
+      <div class="grade-formulario-expandida">
+        <div class="coluna-formulario">
+          <app-configuracao-parede
+            [formulario]="formularioDimensoes"
+            [materiais]="materiais()"
+            [avisoEspessura]="apresentacaoFormulario.avisoEspessuraMaterial()"
+            [madeiraSelecionada]="apresentacaoFormulario.paredeDeMadeiraSelecionada()"
+          />
+          @defer (on viewport) {
+          <app-configuracao-estrutura
+            [formulario]="formularioDimensoes"
+            [madeira]="apresentacaoFormulario.paredeDeMadeiraSelecionada()"
+            [secoesVisiveis]="['PILAR', 'VIGA']"
+            [vigaAberta]="secaoVigaAberta()"
+            [paredeSecundaria]="paredeLivreAtivaId() !== null"
+            [pilarAberto]="secaoPilarAberta()"
+            [mensagemViga]="apresentacaoFormulario.mensagemConfiguracaoViga()"
+            [mensagemPilar]="apresentacaoFormulario.mensagemConfiguracaoPilar()"
+            (vigaAbertaChange)="secaoVigaAberta.set($event)"
+            (pilarAbertoChange)="secaoPilarAberta.set($event)"
+            (removerViga)="removerDadosViga()"
+            (removerPilar)="removerDadosPilar()"
+          />
+          } @placeholder {
+            <section class="cartao etapa-configuracao" aria-label="Pilar e viga">
+              <p class="texto-apoio">Os dados do pilar e da viga serão carregados ao chegar nesta etapa.</p>
+            </section>
+          }
+        </div>
+        <div class="coluna-formulario">
+          @defer (on viewport) {
+          <app-configuracao-estrutura
+            [formulario]="formularioDimensoes"
+            [madeira]="apresentacaoFormulario.paredeDeMadeiraSelecionada()"
+            [secoesVisiveis]="['LAJE']"
+            [lajeAberta]="secaoLajeAberta()"
+            [paredeSecundaria]="paredeLivreAtivaId() !== null"
+            [mensagemLaje]="apresentacaoFormulario.mensagemConfiguracaoLaje()"
+            [cargaPermanentePiso]="apresentacaoFormulario.cargaPermanentePisoMadeira()"
+            (lajeAbertaChange)="secaoLajeAberta.set($event)"
+            (removerLaje)="removerDadosLaje()"
+          />
+          } @placeholder {
+            <section class="cartao etapa-configuracao" aria-label="Dados da laje">
+              <p class="texto-apoio">Os dados da laje serão carregados ao chegar nesta etapa.</p>
+            </section>
+          }
+          @defer (on viewport) {
+          <app-editor-aberturas
+            [formulario]="formularioDimensoes"
+            [aberta]="secaoAberturasAberta()"
+            [mensagem]="mensagemAberturas()"
+            [mensagemConflito]="apresentacaoFormulario.mensagemConflitoAberturas()"
+            [alturaUtilMetros]="apresentacaoFormulario.alturaUtilAberturasMetros()"
+            (abertaChange)="secaoAberturasAberta.set($event)"
+            (adicionar)="adicionarAbertura($event)"
+            (remover)="removerAbertura($event)"
+          />
+          } @placeholder {
+            <section class="cartao" aria-label="Portas e janelas">
+              <p class="texto-apoio">As opções de portas e janelas serão carregadas ao chegar nesta etapa.</p>
+            </section>
+          }
+        </div>
+      </div>
 
       <div class="acoes-formulario">
         <button class="botao-principal" type="submit" [disabled]="enviandoAnalise()">
