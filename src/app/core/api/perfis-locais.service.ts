@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
 import { obterConfiguracaoStructify } from './configuracao-api';
+import { SessaoService } from './sessao.service';
 
 export interface PerfilLocal {
   id: string;
@@ -81,59 +82,67 @@ const CHAVE_PERFIL = 'structify.perfilLocalId';
 @Injectable({ providedIn: 'root' })
 export class PerfisLocaisService {
   private readonly http = inject(HttpClient);
+  private readonly sessao = inject(SessaoService);
   private readonly url = `${obterConfiguracaoStructify().apiUrl}/api/perfis-locais`;
+  private readonly urlConta = `${obterConfiguracaoStructify().apiUrl}/api/projetos`;
   readonly perfilAtualId = signal<string | null>(this.lerSelecao());
 
   listar(): Observable<PerfilLocal[]> {
+    const conta = this.sessao.conta();
+    if (conta) return of([{ id: conta.id, nome: conta.nome, criadoEm: '', atualizadoEm: '' }]);
     return this.http.get<PerfilLocal[]>(this.url);
   }
 
   criar(nome: string): Observable<PerfilLocal> {
+    if (this.sessao.conta()) return throwError(() => new Error('Conta autenticada não cria perfis locais'));
     return this.http.post<PerfilLocal>(this.url, { nome });
   }
 
   renomear(id: string, nome: string): Observable<PerfilLocal> {
+    if (this.sessao.conta()) return throwError(() => new Error('Conta autenticada não renomeia perfis locais'));
     return this.http.put<PerfilLocal>(`${this.url}/${id}`, { nome });
   }
 
   excluirPerfil(id: string): Observable<void> {
+    if (this.sessao.conta()) return throwError(() => new Error('Conta autenticada não exclui perfis locais'));
     return this.http.delete<void>(`${this.url}/${id}`);
   }
 
   listarProjetos(perfilId: string): Observable<ProjetoLocal[]> {
-    return this.http.get<ProjetoLocal[]>(`${this.url}/${perfilId}/projetos`);
+    return this.http.get<ProjetoLocal[]>(this.urlProjetos(perfilId));
   }
 
   criarProjeto(perfilId: string, nome: string): Observable<ProjetoLocal> {
-    return this.http.post<ProjetoLocal>(`${this.url}/${perfilId}/projetos`, { nome });
+    return this.http.post<ProjetoLocal>(this.urlProjetos(perfilId), { nome });
   }
 
   renomearProjeto(perfilId: string, projetoId: string, nome: string): Observable<ProjetoLocal> {
-    return this.http.put<ProjetoLocal>(`${this.url}/${perfilId}/projetos/${projetoId}`, { nome });
+    return this.http.put<ProjetoLocal>(`${this.urlProjetos(perfilId)}/${projetoId}`, { nome });
   }
 
   excluirProjeto(perfilId: string, projetoId: string): Observable<void> {
-    return this.http.delete<void>(`${this.url}/${perfilId}/projetos/${projetoId}`);
+    return this.http.delete<void>(`${this.urlProjetos(perfilId)}/${projetoId}`);
   }
 
   arquivarProjeto(perfilId: string, projetoId: string): Observable<void> {
-    return this.http.post<void>(`${this.url}/${perfilId}/projetos/${projetoId}/arquivar`, {});
+    return this.http.post<void>(`${this.urlProjetos(perfilId)}/${projetoId}/arquivar`, {});
   }
 
   salvarVersao(projeto: ProjetoLocal, snapshot: SnapshotProjeto, versaoBaseId: string | null): Observable<VersaoProjeto> {
     return this.http.post<VersaoProjeto>(
-      `${this.url}/${projeto.usuarioId}/projetos/${projeto.id}/versoes`, { snapshot, versaoBaseId },
+      `${this.urlProjetos(projeto.usuarioId)}/${projeto.id}/versoes`, { snapshot, versaoBaseId },
     );
   }
 
   obterVersaoAtual(projeto: ProjetoLocal): Observable<VersaoProjeto> {
     return this.http.get<VersaoProjeto>(
-      `${this.url}/${projeto.usuarioId}/projetos/${projeto.id}/versoes/atual`,
+      `${this.urlProjetos(projeto.usuarioId)}/${projeto.id}/versoes/atual`,
     );
   }
 
   selecionar(id: string | null): void {
     this.perfilAtualId.set(id);
+    if (this.sessao.conta()) return;
     try {
       if (id) globalThis.localStorage?.setItem(CHAVE_PERFIL, id);
       else globalThis.localStorage?.removeItem(CHAVE_PERFIL);
@@ -146,12 +155,23 @@ export class PerfisLocaisService {
   }
 
   listarVersoes(projeto: ProjetoLocal): Observable<VersaoProjeto[]> {
-    return this.http.get<VersaoProjeto[]>(`${this.url}/${projeto.usuarioId}/projetos/${projeto.id}/versoes`);
+    return this.http.get<VersaoProjeto[]>(`${this.urlProjetos(projeto.usuarioId)}/${projeto.id}/versoes`);
   }
 
   selecionarVersao(projeto: ProjetoLocal, versaoId: string): Observable<VersaoProjeto> {
     return this.http.put<VersaoProjeto>(
-      `${this.url}/${projeto.usuarioId}/projetos/${projeto.id}/versoes/${versaoId}/atual`, {},
+      `${this.urlProjetos(projeto.usuarioId)}/${projeto.id}/versoes/${versaoId}/atual`, {},
     );
+  }
+
+  limparConta(contaId?: string): void {
+    this.perfilAtualId.set(null);
+    if (!contaId) return;
+    try { globalThis.localStorage?.removeItem(`structify.projetoLocalId.${contaId}`); }
+    catch { /* Armazenamento indisponível. */ }
+  }
+
+  private urlProjetos(perfilId: string): string {
+    return this.sessao.conta() ? this.urlConta : `${this.url}/${perfilId}/projetos`;
   }
 }

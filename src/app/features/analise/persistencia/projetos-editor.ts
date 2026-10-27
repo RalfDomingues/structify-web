@@ -52,7 +52,7 @@ export class ProjetosEditor {
           return;
         }
         this.versaoBaseId = versao.id;
-        const rascunhoAntigo = lerRascunhoProjeto(projeto.id);
+        const rascunhoAntigo = lerRascunhoProjeto(projeto.id, projeto.usuarioId);
         if (versao.snapshot.schemaVersion === 1 && rascunhoAntigo
           && !rascunhoIgualAoSnapshot(rascunhoAntigo, versao.snapshot)) {
           this.restaurar(rascunhoAntigo, false);
@@ -64,7 +64,7 @@ export class ProjetosEditor {
           }
         } else {
           this.restaurarVersao(versao.snapshot);
-          removerRascunhoProjeto(projeto.id);
+          removerRascunhoProjeto(projeto.id, projeto.usuarioId);
           this.alteracoesNaoSalvas.set(false);
         }
       },
@@ -75,7 +75,7 @@ export class ProjetosEditor {
           this.mensagem('Não foi possível carregar a versão salva deste projeto.');
           return;
         }
-        const rascunhoAntigo = lerRascunhoProjeto(projeto.id);
+        const rascunhoAntigo = lerRascunhoProjeto(projeto.id, projeto.usuarioId);
         if (rascunhoAntigo) {
           this.restaurar(rascunhoAntigo, false);
           this.alteracoesNaoSalvas.set(true);
@@ -100,7 +100,7 @@ export class ProjetosEditor {
         }
         this.versaoBaseId = selecionada.id;
         this.restaurarVersao(selecionada.snapshot);
-        removerRascunhoProjeto(projeto.id);
+        removerRascunhoProjeto(projeto.id, projeto.usuarioId);
         this.alteracoesNaoSalvas.set(false);
         this.estadoSalvar.set('ocioso');
         aoCarregar();
@@ -114,7 +114,7 @@ export class ProjetosEditor {
 
   descartarRascunho(projeto: ProjetoLocal, selecionar: (projeto: ProjetoLocal) => void): void {
     if (this.projetoAtivoId !== projeto.id) return;
-    removerRascunhoProjeto(projeto.id);
+    removerRascunhoProjeto(projeto.id, projeto.usuarioId);
     selecionar(projeto);
   }
 
@@ -131,7 +131,7 @@ export class ProjetosEditor {
         if (this.projetoAtivoId !== solicitacao.projeto.id) return;
         this.versaoBaseId = versao.id;
         if (this.obterRevisao() === revisaoSalva) {
-          removerRascunhoProjeto(solicitacao.projeto.id);
+          removerRascunhoProjeto(solicitacao.projeto.id, solicitacao.projeto.usuarioId);
           this.alteracoesNaoSalvas.set(false);
         }
         this.estadoSalvar.set('sucesso');

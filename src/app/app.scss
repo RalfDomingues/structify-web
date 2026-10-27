@@ -97,6 +97,96 @@ h4 { margin-bottom: 0.5rem; color: var(--azul-escuro); font-size: 1rem; }
 
 .fluxo-analise > * { min-width: 0; }
 
+:host(:fullscreen) {
+  display: flex;
+  min-width: 0;
+  height: 100vh;
+  height: 100dvh;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--areia);
+}
+
+:host(:fullscreen) .barra-superior {
+  position: relative;
+  inset: auto;
+  flex: 0 0 auto;
+}
+
+:host(:fullscreen) .pagina-inicial {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+  margin: 0;
+  padding: 0.8rem clamp(0.8rem, 2.5vw, 2rem);
+  background: var(--areia);
+}
+
+:host(:fullscreen) .cabecalho-pagina { display: none; }
+
+.fluxo-analise.visualizacao-expandida {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(55vh, auto) auto;
+  gap: 0.8rem;
+}
+
+.fluxo-analise.visualizacao-expandida > app-fachada-preview,
+.fluxo-analise.visualizacao-expandida > .etapa-visualizacao { grid-row: 1; min-height: 0; }
+.fluxo-analise.visualizacao-expandida > .etapa-configuracao {
+  display: block;
+  grid-row: 2;
+}
+.grade-formulario-expandida { display: contents; }
+.coluna-formulario { display: contents; }
+.fluxo-analise.visualizacao-expandida .grade-formulario-expandida {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  column-gap: 2rem;
+}
+.fluxo-analise.visualizacao-expandida .grade-formulario-expandida::after {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 1px;
+  background: rgba(12, 47, 74, 0.18);
+  content: "";
+  pointer-events: none;
+}
+.fluxo-analise.visualizacao-expandida .coluna-formulario {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+}
+.fluxo-analise.visualizacao-expandida .coluna-formulario:first-child {
+  padding-right: 1rem;
+  border-right: 1px solid rgba(12, 47, 74, 0.18);
+}
+.fluxo-analise.visualizacao-expandida .coluna-formulario:last-child {
+  padding-left: 0.2rem;
+}
+.fluxo-analise.visualizacao-expandida .coluna-formulario > app-configuracao-parede,
+.fluxo-analise.visualizacao-expandida .coluna-formulario > app-configuracao-estrutura,
+.fluxo-analise.visualizacao-expandida .coluna-formulario > app-editor-aberturas,
+.fluxo-analise.visualizacao-expandida .coluna-formulario > section {
+  min-width: 0;
+}
+:host(:fullscreen) .etapa-resultados { scroll-margin-top: 0.8rem; }
+
+@media (max-width: 800px) {
+  :host(:fullscreen) .pagina-inicial { padding: 0.55rem; }
+  .fluxo-analise.visualizacao-expandida { grid-template-rows: minmax(48vh, auto) auto; }
+  .fluxo-analise.visualizacao-expandida .grade-formulario-expandida { grid-template-columns: minmax(0, 1fr); row-gap: 0.8rem; }
+  .fluxo-analise.visualizacao-expandida .coluna-formulario:first-child { padding-right: 0; border-right: 0; }
+  .fluxo-analise.visualizacao-expandida .coluna-formulario:last-child { padding-left: 0; }
+  .fluxo-analise.visualizacao-expandida .grade-formulario-expandida::after { display: none; }
+}
+
 .cartao {
   border: 1px solid var(--linha);
   border-radius: 0.75rem;

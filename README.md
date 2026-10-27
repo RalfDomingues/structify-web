@@ -38,9 +38,17 @@ Sem a variável, o valor padrão é `http://localhost:8080`. Como `config.js` é
 
 O health check consumido pelo frontend é `GET /api/health`.
 
-## Perfis locais
+## Contas e projetos
 
-O seletor no cabeçalho permite criar, renomear e alternar perfis sem senha, além de criar e selecionar vários projetos por perfil. Salvar grava uma versão imutável do formulário na API; alterações ainda não salvas ficam como rascunho neste navegador. Para usar, configure `LOCAL_PROFILES_ENABLED=true` no `.env` da API e reinicie o backend. Perfis locais servem somente para desenvolvimento.
+A tela inicial solicita cadastro ou login e, após autenticar, abre a ferramenta de análise. A sessão é mantida pela API com cookie; a interface verifica a sessão ao abrir e periodicamente. O cadastro exige nome, e-mail e senha com pelo menos 12 caracteres; o limite superior é 72 bytes UTF-8 por compatibilidade com o BCrypt da API. Projetos e versões da conta usam `/api/projetos`. Saída e troca de senha ficam acima da ferramenta. Não há recuperação por e-mail enquanto não houver serviço de envio autorizado.
+
+Rascunhos locais de projeto são associados ao ID do proprietário e ao ID do projeto no navegador. Rascunhos antigos sem proprietário conhecido não são recuperados por contas autenticadas.
+
+No desenvolvimento HTTP local, configure `SESSION_COOKIE_SECURE=false` na API. Para implantação HTTPS, use `true` e configure `CORS_ALLOWED_ORIGINS` com a origem exata desta interface. A URL continua configurável em `config.js`.
+
+## Perfis locais de desenvolvimento
+
+Os perfis antigos sem senha permanecem no banco, mas não se tornam contas e não podem ser selecionados por usuários autenticados. A API só expõe as rotas antigas se `LOCAL_PROFILES_ENABLED=true` e o perfil Spring for `local`; esse modo serve somente para desenvolvimento e não faz parte do fluxo público da interface.
 
 O fluxo atual também suporta cenas de várias paredes, edição geométrica no editor 3D e salvamento de versões dos projetos. A API analisa cada parede individualmente; o frontend reúne as respostas para apresentar a cena do conjunto. A geometria visual não comprova ligação estrutural.
 
@@ -60,7 +68,7 @@ O fluxo atual também suporta cenas de várias paredes, edição geométrica no 
 - A espessura é indicada textualmente na visualização 2D.
 - O sistema de madeira representa a variante controlada de tábua e mata-junta do norte do Paraná, com tábuas de 22 cm e mata-juntas de 6 cm; light wood frame fica para avaliação futura.
 - Os quantitativos de madeira mostram separadamente fechamento, tábuas equivalentes, esteios, quadros, mata-juntas e enquadramento dos vãos. Espaçamento e perda continuam hipóteses preliminares sujeitas a validação técnica.
-- Não há autenticação, análise estrutural global, BIM ou IFC. Perfis locais e versões de projeto são recursos de desenvolvimento, sem autenticação ou proteção de dados.
+- Não há análise estrutural global, BIM ou IFC. Os perfis locais antigos continuam sendo recursos de desenvolvimento, sem autenticação.
 - A URL da API é definida por `STRUCTIFY_API_URL` ou pelo arquivo público `config.js`.
 
 ## Diretrizes do produto

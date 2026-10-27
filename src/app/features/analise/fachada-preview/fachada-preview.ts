@@ -1,4 +1,4 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, inject, input, output, signal } from '@angular/core';
 
 import { TipoAbertura } from '../../../core/api/analise-geometrica.models';
 import { EditorFachada3dComponent } from './editor-fachada-3d';
@@ -21,6 +21,7 @@ export interface DimensoesPretendidas { alvo: 'PAREDE' | 'ABERTURA'; indice: num
   styleUrl: './fachada-preview.scss',
 })
 export class FachadaPreviewComponent {
+  private readonly elemento = inject(ElementRef<HTMLElement>);
   readonly modelo = input.required<ModeloFachadaPreview>();
   readonly paredesAdicionais = input<ParedeAdicionalProjeto[]>([]);
   readonly analisesConjunto = input<AnaliseParedeConjunto[]>([]);
@@ -32,6 +33,7 @@ export class FachadaPreviewComponent {
   readonly preverPosicaoAbertura = input.required<(indice: number, centro: number, base: number) => { centro: number; base: number } | null>();
   readonly podeInserirAberturaNoPonto = input.required<(evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }) => boolean>();
   readonly modo3d = signal(false);
+  readonly telaCheia = signal(false);
 
   readonly inserirAbertura = output<{ tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }>();
   readonly excluirAbertura = output<number>();
@@ -43,6 +45,24 @@ export class FachadaPreviewComponent {
 
   private estadoArraste: { indice: number; esquerda: number; base: number; larguraPixels: number; alturaPixels: number } | null = null;
   private estadoResize: EstadoRedimensionamento | null = null;
+
+  @HostListener('document:fullscreenchange')
+  atualizarEstadoTelaCheia(): void {
+    const ferramenta = this.elemento.nativeElement.closest('app-ferramenta');
+    const ativa = document.fullscreenElement === ferramenta;
+    this.telaCheia.set(ativa);
+    this.elemento.nativeElement.closest('.fluxo-analise')?.classList.toggle('visualizacao-expandida', ativa);
+  }
+
+  alternarTelaCheia(): void {
+    const ferramenta = this.elemento.nativeElement.closest('app-ferramenta') as HTMLElement | null;
+    if (!ferramenta) return;
+    if (document.fullscreenElement === ferramenta) {
+      void document.exitFullscreen();
+    } else if (ferramenta.requestFullscreen) {
+      void ferramenta.requestFullscreen();
+    }
+  }
 
   identificacaoDaAbertura(indice: number): string {
 		return this.modelo().aberturas.find((abertura) => abertura.indiceControle === indice)?.identificacao

@@ -7,9 +7,9 @@ export type RascunhoProjeto = ConteudoProjeto & {
   versaoBaseId: string | null;
 };
 
-export function lerRascunhoProjeto(id: string): RascunhoProjeto | null {
+export function lerRascunhoProjeto(id: string, proprietarioId = 'local'): RascunhoProjeto | null {
   try {
-    const texto = globalThis.localStorage?.getItem(chave(id));
+    const texto = globalThis.localStorage?.getItem(chave(id, proprietarioId));
     if (!texto) return null;
     const valor = JSON.parse(texto) as Partial<RascunhoProjeto>;
     if (!valor.valores || !Array.isArray(valor.aberturas)) return null;
@@ -22,8 +22,8 @@ export function lerRascunhoProjeto(id: string): RascunhoProjeto | null {
   } catch { return null; }
 }
 
-export function removerRascunhoProjeto(id: string): void {
-  try { globalThis.localStorage?.removeItem(chave(id)); }
+export function removerRascunhoProjeto(id: string, proprietarioId = 'local'): void {
+  try { globalThis.localStorage?.removeItem(chave(id, proprietarioId)); }
   catch { /* O armazenamento local pode estar indisponível. */ }
 }
 
@@ -35,7 +35,9 @@ export function rascunhoIgualAoSnapshot(rascunho: RascunhoProjeto, snapshot: Sna
     JSON.stringify(ordenar({ valores: snapshot.valores, aberturas: snapshot.aberturas }));
 }
 
-function chave(id: string): string { return `structify.rascunho.${id}`; }
+function chave(id: string, proprietarioId: string): string {
+  return `structify.rascunho.${encodeURIComponent(proprietarioId)}.${encodeURIComponent(id)}`;
+}
 
 function ordenar(valor: unknown): unknown {
   if (Array.isArray(valor)) return valor.map(ordenar);
