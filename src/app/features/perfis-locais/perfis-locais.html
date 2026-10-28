@@ -39,6 +39,12 @@
               }
             } @else {
               <p>Perfis locais sem senha para este ambiente.</p>
+              @if (sessao.logoutPendente()) {
+                <p role="alert">Não foi possível confirmar o encerramento da sessão. Tente novamente.</p>
+                <button type="button" (click)="sair()" [disabled]="salvando()">
+                  {{ salvando() ? 'Aguarde…' : 'Tentar encerrar sessão' }}
+                </button>
+              }
             }
             @if (mensagem()) { <p class="mensagem-perfil" role="status">{{ mensagem() }}</p> }
             @if (!sessao.conta() && perfis().length) {

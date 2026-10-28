@@ -22,8 +22,10 @@ describe('PerfisLocaisComponent', () => {
     listarProjetos: vi.fn(),
   };
   const conta = signal<{ id: string; nome: string; email: string } | null>(null);
+  const logoutPendente = signal(false);
   const sessao = {
     conta,
+    logoutPendente,
     sair: vi.fn().mockImplementation(() => { conta.set(null); return of(undefined); }),
     trocarSenha: vi.fn().mockReturnValue(of(undefined)),
   };
@@ -31,6 +33,8 @@ describe('PerfisLocaisComponent', () => {
   beforeEach(async () => {
     perfilAtualId.set(null);
     conta.set(null);
+    logoutPendente.set(false);
+    sessao.sair.mockImplementation(() => { conta.set(null); logoutPendente.set(false); return of(undefined); });
     sessao.sair.mockClear();
     sessao.trocarSenha.mockClear();
     service.listar.mockReturnValue(of([perfilAna, perfilBia]));
@@ -109,6 +113,31 @@ describe('PerfisLocaisComponent', () => {
     elemento.querySelector<HTMLButtonElement>('.opcao-sair')!.click();
     fixture.detectChanges();
     expect(sessao.sair).toHaveBeenCalledOnce();
+    fixture.destroy();
+  });
+
+  it('mantém a opção de repetir logout quando a resposta do servidor falha', () => {
+    conta.set({ id: 'conta-1', nome: 'Ana Teste', email: 'ana@example.com' });
+    sessao.sair.mockImplementationOnce(() => {
+      conta.set(null);
+      logoutPendente.set(true);
+      return throwError(() => new Error('Falha de rede simulada'));
+    });
+    const fixture = TestBed.createComponent(PerfisLocaisComponent);
+    fixture.componentInstance.aberto.set(true);
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.opcao-sair')!.click();
+    fixture.detectChanges();
+    const elemento = fixture.nativeElement as HTMLElement;
+    expect(elemento.textContent).toContain('Não foi possível confirmar o encerramento da sessão');
+    expect(Array.from(elemento.querySelectorAll<HTMLButtonElement>('button'))
+      .some(botao => botao.textContent?.includes('Tentar encerrar sessão'))).toBe(true);
+
+    Array.from(elemento.querySelectorAll<HTMLButtonElement>('button'))
+      .find(botao => botao.textContent?.includes('Tentar encerrar sessão'))!.click();
+    fixture.detectChanges();
+    expect(sessao.sair).toHaveBeenCalledTimes(2);
     fixture.destroy();
   });
 

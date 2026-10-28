@@ -70,4 +70,31 @@ describe('SessaoService', () => {
     expect(sessao.conta()).toBeNull();
     http.verify();
   });
+
+  it('informa logout pendente, limpa rascunhos da conta e permite tentar novamente', () => {
+    TestBed.configureTestingModule({ providers: [
+      provideHttpClient(withInterceptors([credenciaisInterceptor])), provideHttpClientTesting(),
+    ] });
+    const sessao = TestBed.inject(SessaoService);
+    const http = TestBed.inject(HttpTestingController);
+    const raiz = `${obterConfiguracaoStructify().apiUrl}/api`;
+    const rascunhoA = 'structify.rascunho.conta-a.projeto-1';
+    const rascunhoB = 'structify.rascunho.conta-b.projeto-1';
+    sessao.conta.set({ id: 'conta-a', nome: 'Ana', email: 'ana@exemplo.test' });
+    localStorage.setItem(rascunhoA, '{"ficticio":true}');
+    localStorage.setItem(rascunhoB, '{"ficticio":true}');
+
+    sessao.sair().subscribe({ error: () => undefined });
+    http.expectOne(`${raiz}/autenticacao/logout`).flush(null, { status: 503, statusText: 'Falha simulada' });
+    expect(sessao.conta()).toBeNull();
+    expect(sessao.logoutPendente()).toBe(true);
+    expect(localStorage.getItem(rascunhoA)).toBeNull();
+    expect(localStorage.getItem(rascunhoB)).not.toBeNull();
+
+    sessao.sair().subscribe();
+    http.expectOne(`${raiz}/autenticacao/logout`).flush(null);
+    expect(sessao.logoutPendente()).toBe(false);
+    http.verify();
+    localStorage.removeItem(rascunhoB);
+  });
 });
