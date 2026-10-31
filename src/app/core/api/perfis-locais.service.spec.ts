@@ -161,4 +161,19 @@ describe('PerfisLocaisService', () => {
       removeItem.mockRestore();
     }
   });
+
+  it('limpa apenas os rascunhos legados da conta encerrada', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(PerfisLocaisService);
+    const rascunhoA = 'structify.rascunho.conta-a.projeto-1';
+    const rascunhoB = 'structify.rascunho.conta-b.projeto-1';
+    localStorage.setItem(rascunhoA, '{"ficticio":true}');
+    localStorage.setItem(rascunhoB, '{"ficticio":true}');
+
+    service.limparConta('conta-a');
+
+    expect(localStorage.getItem(rascunhoA)).toBeNull();
+    expect(localStorage.getItem(rascunhoB)).not.toBeNull();
+    localStorage.removeItem(rascunhoB);
+  });
 });

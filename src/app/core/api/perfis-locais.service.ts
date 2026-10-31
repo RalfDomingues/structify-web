@@ -4,6 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { obterConfiguracaoStructify } from './configuracao-api';
 import { SessaoService } from './sessao.service';
+import { limparRascunhosConta } from './limpar-rascunhos-conta';
 
 export interface PerfilLocal {
   id: string;
@@ -167,6 +168,7 @@ export class PerfisLocaisService {
   limparConta(contaId?: string): void {
     this.perfilAtualId.set(null);
     if (!contaId) return;
+    limparRascunhosConta(contaId);
     try { globalThis.localStorage?.removeItem(`structify.projetoLocalId.${contaId}`); }
     catch { /* Armazenamento indisponível. */ }
   }
