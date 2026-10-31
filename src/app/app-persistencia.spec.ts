@@ -466,7 +466,7 @@ describe('App: persistência de projetos', () => {
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
-    localStorage.setItem('structify.rascunho.projeto-indisponivel', JSON.stringify({
+    localStorage.setItem('structify.rascunho.perfil-id.projeto-indisponivel', JSON.stringify({
       valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: 'versao-1',
     }));
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
@@ -477,7 +477,7 @@ describe('App: persistência de projetos', () => {
     expect(app.estadoSalvarProjeto()).toBe('erro');
     expect(app.alteracoesNaoSalvas()).toBe(false);
     expect(app.mensagemAnalise()).toContain('Não foi possível carregar');
-    localStorage.removeItem('structify.rascunho.projeto-indisponivel');
+    localStorage.removeItem('structify.rascunho.perfil-id.projeto-indisponivel');
   });
 
   it('deve recuperar rascunho quando o projeto ainda nao tem versao salva', async () => {
@@ -487,7 +487,7 @@ describe('App: persistência de projetos', () => {
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
-    localStorage.setItem('structify.rascunho.projeto-sem-versao', JSON.stringify({
+    localStorage.setItem('structify.rascunho.perfil-id.projeto-sem-versao', JSON.stringify({
       valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: null,
     }));
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
@@ -496,7 +496,7 @@ describe('App: persistência de projetos', () => {
 
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(5);
     expect(app.alteracoesNaoSalvas()).toBe(true);
-    localStorage.removeItem('structify.rascunho.projeto-sem-versao');
+    localStorage.removeItem('structify.rascunho.perfil-id.projeto-sem-versao');
   });
 
   it('deve restaurar abertura pequena sem depender do espaco para uma nova abertura padrao', async () => {
@@ -530,7 +530,7 @@ describe('App: persistência de projetos', () => {
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
-    localStorage.setItem('structify.rascunho.projeto-rascunho', JSON.stringify({
+    localStorage.setItem('structify.rascunho.perfil-id.projeto-rascunho', JSON.stringify({
       valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: 'versao-1',
     }));
     const { aberturas: _aberturas, ...valoresSnapshot } = valores;
@@ -543,11 +543,11 @@ describe('App: persistência de projetos', () => {
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(5);
     expect(app.mensagemAnalise()).toContain('Rascunho antigo do navegador recuperado');
     expect(app.alteracoesNaoSalvas()).toBe(true);
-    expect(JSON.parse(localStorage.getItem('structify.rascunho.projeto-rascunho')!).valores.comprimento).toBe(5);
+    expect(JSON.parse(localStorage.getItem('structify.rascunho.perfil-id.projeto-rascunho')!).valores.comprimento).toBe(5);
     app.descartarRascunhoProjeto(projeto);
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(4);
     expect(app.alteracoesNaoSalvas()).toBe(false);
-    expect(localStorage.getItem('structify.rascunho.projeto-rascunho')).toBeNull();
+    expect(localStorage.getItem('structify.rascunho.perfil-id.projeto-rascunho')).toBeNull();
   });
 
   it('deve reconhecer rascunho igual mesmo com chaves JSON em ordem diferente', async () => {
@@ -558,7 +558,7 @@ describe('App: persistência de projetos', () => {
     const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
     const valoresSnapshot = Object.fromEntries(Object.entries(valores).filter(([chave]) => chave !== 'aberturas').reverse());
-    localStorage.setItem('structify.rascunho.projeto-igual', JSON.stringify({
+    localStorage.setItem('structify.rascunho.perfil-id.projeto-igual', JSON.stringify({
       valores, aberturas: [], versaoBaseId: 'versao-1',
     }));
     perfisLocaisServiceMock.obterVersaoAtual.mockReturnValue(of({
@@ -568,7 +568,7 @@ describe('App: persistência de projetos', () => {
     app.selecionarProjeto(projeto);
 
     expect(app.estadoSalvarProjeto()).toBe('ocioso');
-    expect(localStorage.getItem('structify.rascunho.projeto-igual')).toBeNull();
+    expect(localStorage.getItem('structify.rascunho.perfil-id.projeto-igual')).toBeNull();
   });
 
   it('deve manter a base antiga quando o projeto mudou antes da recuperacao do rascunho', async () => {
@@ -578,7 +578,7 @@ describe('App: persistência de projetos', () => {
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
     const valores = app.formularioDimensoes.getRawValue();
-    localStorage.setItem('structify.rascunho.projeto-conflito', JSON.stringify({
+    localStorage.setItem('structify.rascunho.perfil-id.projeto-conflito', JSON.stringify({
       valores: { ...valores, comprimento: 5 }, aberturas: [], versaoBaseId: 'versao-1',
     }));
     const { aberturas: _aberturas, ...valoresSnapshot } = valores;
@@ -592,7 +592,7 @@ describe('App: persistência de projetos', () => {
     app.salvarProjeto({ projeto, recemCriado: false });
     expect(perfisLocaisServiceMock.salvarVersao).toHaveBeenCalledWith(projeto, expect.anything(), 'versao-1');
     expect(app.estadoSalvarProjeto()).toBe('conflito');
-    localStorage.removeItem('structify.rascunho.projeto-conflito');
+    localStorage.removeItem('structify.rascunho.perfil-id.projeto-conflito');
   });
 
 });

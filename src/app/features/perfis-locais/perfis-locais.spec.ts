@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 
 import { PerfisLocaisService } from '../../core/api/perfis-locais.service';
+import { SessaoService } from '../../core/api/sessao.service';
 import { PerfisLocaisComponent } from './perfis-locais';
 
 describe('PerfisLocaisComponent', () => {
@@ -20,14 +21,30 @@ describe('PerfisLocaisComponent', () => {
     selecionar: vi.fn((id: string | null) => perfilAtualId.set(id)),
     listarProjetos: vi.fn(),
   };
+  const conta = signal<{ id: string; nome: string; email: string } | null>(null);
+  const logoutPendente = signal(false);
+  const sessao = {
+    conta,
+    logoutPendente,
+    sair: vi.fn().mockImplementation(() => { conta.set(null); return of(undefined); }),
+    trocarSenha: vi.fn().mockReturnValue(of(undefined)),
+  };
 
   beforeEach(async () => {
     perfilAtualId.set(null);
+    conta.set(null);
+    logoutPendente.set(false);
+    sessao.sair.mockImplementation(() => { conta.set(null); logoutPendente.set(false); return of(undefined); });
+    sessao.sair.mockClear();
+    sessao.trocarSenha.mockClear();
     service.listar.mockReturnValue(of([perfilAna, perfilBia]));
     service.listarProjetos.mockReturnValue(of([]));
     await TestBed.configureTestingModule({
       imports: [PerfisLocaisComponent],
-      providers: [{ provide: PerfisLocaisService, useValue: service }],
+      providers: [
+        { provide: PerfisLocaisService, useValue: service },
+        { provide: SessaoService, useValue: sessao },
+      ],
     }).compileComponents();
   });
 
@@ -45,7 +62,7 @@ describe('PerfisLocaisComponent', () => {
     fixture.detectChanges();
     expect(service.selecionar).toHaveBeenCalledWith('bia-id');
     expect(fixture.nativeElement.querySelector('.botao-usuario')?.getAttribute('aria-label'))
-      .toBe('Dados do perfil Bia');
+      .toBe('Menu do usuário Bia');
   });
 
   it('apresenta erro de carregamento sem selecionar um perfil inexistente', () => {
@@ -74,6 +91,54 @@ describe('PerfisLocaisComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#novo-perfil')?.maxLength).toBe(80);
     expect((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#renomear-perfil')?.maxLength).toBe(80);
     expect((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#nome-do-projeto')?.maxLength).toBe(100);
+  });
+
+  it('mostra os dados da conta, troca de senha e saída dentro do menu do ícone de perfil', () => {
+    conta.set({ id: 'conta-1', nome: 'Ana Teste', email: 'ana@example.com' });
+    const fixture = TestBed.createComponent(PerfisLocaisComponent);
+    fixture.componentInstance.aberto.set(true);
+    fixture.detectChanges();
+
+    const elemento = fixture.nativeElement as HTMLElement;
+    expect(elemento.querySelector('.dados-conta')?.textContent).toContain('Ana Teste');
+    expect(elemento.querySelector('.dados-conta')?.textContent).toContain('ana@example.com');
+    expect(elemento.textContent).toContain('Trocar senha');
+    expect(elemento.textContent).toContain('Sair');
+
+    elemento.querySelector<HTMLButtonElement>('.opcoes-conta button')!.click();
+    fixture.detectChanges();
+    expect(elemento.querySelector('#senha-atual-conta')).not.toBeNull();
+    expect(elemento.querySelector('#nova-senha-conta')).not.toBeNull();
+
+    elemento.querySelector<HTMLButtonElement>('.opcao-sair')!.click();
+    fixture.detectChanges();
+    expect(sessao.sair).toHaveBeenCalledOnce();
+    fixture.destroy();
+  });
+
+  it('mantém a opção de repetir logout quando a resposta do servidor falha', () => {
+    conta.set({ id: 'conta-1', nome: 'Ana Teste', email: 'ana@example.com' });
+    sessao.sair.mockImplementationOnce(() => {
+      conta.set(null);
+      logoutPendente.set(true);
+      return throwError(() => new Error('Falha de rede simulada'));
+    });
+    const fixture = TestBed.createComponent(PerfisLocaisComponent);
+    fixture.componentInstance.aberto.set(true);
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.opcao-sair')!.click();
+    fixture.detectChanges();
+    const elemento = fixture.nativeElement as HTMLElement;
+    expect(elemento.textContent).toContain('Não foi possível confirmar o encerramento da sessão');
+    expect(Array.from(elemento.querySelectorAll<HTMLButtonElement>('button'))
+      .some(botao => botao.textContent?.includes('Tentar encerrar sessão'))).toBe(true);
+
+    Array.from(elemento.querySelectorAll<HTMLButtonElement>('button'))
+      .find(botao => botao.textContent?.includes('Tentar encerrar sessão'))!.click();
+    fixture.detectChanges();
+    expect(sessao.sair).toHaveBeenCalledTimes(2);
+    fixture.destroy();
   });
 
   it('cria perfil e o seleciona', () => {
