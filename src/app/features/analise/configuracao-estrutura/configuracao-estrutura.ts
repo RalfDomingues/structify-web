@@ -8,6 +8,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 import type { FormularioAnalise } from '../formulario-analise/formulario-analise';
 
+export type SecaoConfiguracaoEstrutural = 'PILAR' | 'VIGA' | 'LAJE';
+
 @Component({
   selector: 'app-configuracao-estrutura',
   imports: [MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatTooltipModule, ReactiveFormsModule],
@@ -18,6 +20,7 @@ export class ConfiguracaoEstruturaComponent {
   readonly formulario = input.required<FormularioAnalise>();
   readonly madeira = input(false);
   readonly paredeSecundaria = input(false);
+  readonly secoesVisiveis = input<readonly SecaoConfiguracaoEstrutural[]>(['PILAR', 'VIGA', 'LAJE']);
   readonly vigaAberta = input(false);
   readonly lajeAberta = input(false);
   readonly pilarAberto = input(false);

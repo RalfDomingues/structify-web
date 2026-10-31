@@ -1,5 +1,6 @@
 :host { display: block; container-type: inline-size; }
 .secao-objeto { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--linha); }
+:host-context(.visualizacao-expandida) .secao-objeto { margin-top: 0.45rem; padding-top: 0.55rem; }
 .secao-objeto > summary { list-style: none; cursor: pointer; }
 .secao-objeto > summary::-webkit-details-marker { display: none; }
 .cabecalho-secao-recolhivel { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -8,6 +9,7 @@
 .indicador-expansao { color: var(--azul); font-size: 1.5rem; }
 .secao-objeto[open] > summary .indicador-expansao { transform: rotate(180deg); }
 .conteudo-secao-recolhivel { padding-top: 1rem; }
+:host-context(.visualizacao-expandida) .conteudo-secao-recolhivel { padding-top: 0.55rem; }
 .texto-apoio { margin-bottom: 0; color: var(--texto-suave); font-size: .88rem; line-height: 1.5; }
 .grade-viga, .grade-laje { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; margin-top: .9rem; }
 .secao-viga > .conteudo-secao-recolhivel > .grade-viga > mat-form-field { align-self: start; min-width: 0; }

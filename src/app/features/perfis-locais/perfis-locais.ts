@@ -1,9 +1,11 @@
 import { Component, ElementRef, HostListener, OnInit, effect, inject, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { finalize } from 'rxjs';
 
 import { PerfisLocaisService, ProjetoLocal, VersaoProjeto } from '../../core/api/perfis-locais.service';
+import { SessaoService } from '../../core/api/sessao.service';
 import { FluxoPerfisLocais } from './fluxo-perfis-locais';
 import { FluxoProjetosLocais } from './fluxo-projetos-locais';
 import { FluxoNavegacaoPerfisProjetos } from './fluxo-navegacao-perfis-projetos';
@@ -17,6 +19,7 @@ export interface LinhaVersaoArvore { versao: VersaoProjeto; nivel: number; }
   styleUrl: './perfis-locais.scss',
 })
 export class PerfisLocaisComponent implements OnInit {
+  readonly sessao = inject(SessaoService);
   private readonly elemento = inject(ElementRef<HTMLElement>);
   private readonly service = inject(PerfisLocaisService);
   readonly salvando = signal(false);
@@ -40,6 +43,7 @@ export class PerfisLocaisComponent implements OnInit {
   readonly perfilAtualId = this.fluxoPerfis.perfilAtualId;
   readonly perfis = this.fluxoPerfis.perfis;
   readonly aberto = signal(false);
+  readonly trocandoSenha = signal(false);
   readonly menuProjetosAberto = signal(false);
   readonly projetos = this.fluxoProjetos.projetos;
   readonly projetoAtualId = this.fluxoProjetos.projetoAtualId;
@@ -63,6 +67,8 @@ export class PerfisLocaisComponent implements OnInit {
   nomeNovo = '';
   nomeEditado = '';
   nomeProjeto = '';
+  senhaAtual = '';
+  novaSenha = '';
 
   constructor() {
     effect(() => {
@@ -97,6 +103,41 @@ export class PerfisLocaisComponent implements OnInit {
 
   ngOnInit(): void {
     this.fluxoNavegacao.carregarPerfis();
+  }
+
+  alternarTrocaSenha(): void {
+    this.trocandoSenha.update(aberta => !aberta);
+    this.senhaAtual = '';
+    this.novaSenha = '';
+    this.mensagem.set('');
+  }
+
+  trocarSenha(formulario: NgForm): void {
+    if (formulario.valid !== true || this.salvando()) return;
+    this.salvando.set(true);
+    this.mensagem.set('');
+    this.sessao.trocarSenha(this.senhaAtual, this.novaSenha)
+      .pipe(finalize(() => this.salvando.set(false)))
+      .subscribe({
+        next: () => {
+          this.senhaAtual = '';
+          this.novaSenha = '';
+          this.trocandoSenha.set(false);
+          this.mensagem.set('Senha alterada.');
+        },
+        error: erro => this.mensagem.set(erro.status === 400
+          ? 'Senha atual incorreta.' : 'Não foi possível trocar a senha.'),
+      });
+  }
+
+  sair(): void {
+    if (this.salvando()) return;
+    this.salvando.set(true);
+    this.mensagem.set('');
+    this.sessao.sair().pipe(finalize(() => this.salvando.set(false))).subscribe({
+      next: () => { this.aberto.set(false); this.fluxoNavegacao.carregarPerfis(); },
+      error: () => this.mensagem.set('A sessão foi encerrada localmente. Confira a conexão antes de entrar novamente.'),
+    });
   }
 
   selecionar(id: string | null): void {

@@ -15,7 +15,7 @@ describe('ProjetosEditor', () => {
   };
 
   afterEach(() => {
-    removerRascunhoProjeto(projeto.id);
+    removerRascunhoProjeto(projeto.id, projeto.usuarioId);
     vi.useRealTimers();
   });
 
@@ -36,7 +36,7 @@ describe('ProjetosEditor', () => {
 
     expect(editor.alteracoesNaoSalvas()).toBe(true);
     expect(formulario.controls.comprimento.value).toBe(6);
-    expect(localStorage.getItem(`structify.rascunho.${projeto.id}`)).toBeNull();
+    expect(localStorage.getItem(`structify.rascunho.${projeto.usuarioId}.${projeto.id}`)).toBeNull();
     expect(service.salvarVersao).toHaveBeenCalledWith(projeto, expect.objectContaining({
       valores: expect.objectContaining({ comprimento: 5 }),
     }), null);
