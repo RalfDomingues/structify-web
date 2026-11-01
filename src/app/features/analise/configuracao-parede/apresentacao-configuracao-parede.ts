@@ -8,23 +8,30 @@ export function calcularAvisoEspessuraMaterial(
   espessura: number | null,
   unidade: UnidadeComprimento | null,
 ): string {
-  const material = materiais.find(item => item.codigo === codigoMaterial);
+  const material = materiais.find((item) => item.codigo === codigoMaterial);
   if (!material || espessura === null) return '';
 
   const espessuraMetros = converterParaMetros(espessura, unidade ?? 'cm');
   if (material.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA') return '';
   const informadaCm = espessuraMetros * 100;
-  const espessuraAdotada = obterEspessuraAlvenariaAdotada(materiais, codigoMaterial, espessuraMetros);
-  if (espessuraAdotada === null || Math.abs(espessuraMetros - espessuraAdotada) < 0.000001) return '';
+  const espessuraAdotada = obterEspessuraAlvenariaAdotada(
+    materiais,
+    codigoMaterial,
+    espessuraMetros,
+  );
+  if (espessuraAdotada === null || Math.abs(espessuraMetros - espessuraAdotada) < 0.000001)
+    return '';
   const referenciaCm = espessuraAdotada * 100;
-  const categoriaVaoCm = [10, 15, 20].find(categoria => categoria >= referenciaCm) ?? 20;
+  const categoriaVaoCm = [10, 15, 20].find((categoria) => categoria >= referenciaCm) ?? 20;
   return `Espessura informada: ${formatarNumeroResultado(informadaCm)} cm. Essa medida foge das espessuras construtivas documentadas; a composição SINAPI aplicada é uma aproximação. A análise e o modelo adotam ${formatarNumeroResultado(referenciaCm)} cm, a espessura SINAPI mais próxima disponível para este material. Vergas e contravergas usam a categoria de ${formatarNumeroResultado(categoriaVaoCm)} cm.`;
 }
 
 export function obterEspessuraAlvenariaAdotada(
-  materiais: MaterialDisponivel[], codigoMaterial: string | null, espessuraMetros: number,
+  materiais: MaterialDisponivel[],
+  codigoMaterial: string | null,
+  espessuraMetros: number,
 ): number | null {
-  const material = materiais.find(item => item.codigo === codigoMaterial);
+  const material = materiais.find((item) => item.codigo === codigoMaterial);
   const referencias = material?.espessurasReferenciaMetros;
   if (!referencias?.length || material?.sistemaConstrutivo === 'TABUA_E_MATA_JUNTA') return null;
   return [...referencias].sort((a, b) => {
@@ -34,7 +41,10 @@ export function obterEspessuraAlvenariaAdotada(
   })[0];
 }
 
-export function visualizacaoParedeValida(comprimento: number | null, altura: number | null): boolean {
+export function visualizacaoParedeValida(
+  comprimento: number | null,
+  altura: number | null,
+): boolean {
   return (comprimento ?? 0) > 0 && (altura ?? 0) > 0;
 }
 
@@ -57,8 +67,13 @@ export function materialEhConcreto(codigo: string | null): boolean {
   return codigo === 'BLOCO_CONCRETO';
 }
 
-export function nomeMaterialSelecionado(materiais: MaterialDisponivel[], codigo: string | null): string {
-  return materiais.find(material => material.codigo === codigo)?.nome ?? 'Material não selecionado';
+export function nomeMaterialSelecionado(
+  materiais: MaterialDisponivel[],
+  codigo: string | null,
+): string {
+  return (
+    materiais.find((material) => material.codigo === codigo)?.nome ?? 'Material não selecionado'
+  );
 }
 
 export function espessuraInformadaFormatada(

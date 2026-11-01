@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import type { TipoAbertura } from '../../../core/api/analise-geometrica.models';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
-import type { FluxoInsercaoParedeEditor3d }
-  from './fluxo-insercao-parede-editor-3d';
+import type { FluxoInsercaoParedeEditor3d } from './fluxo-insercao-parede-editor-3d';
 import type { FluxoGestosParedesAdicionaisEditor3d } from './fluxo-gestos-paredes-adicionais-editor-3d';
 import type { FluxoGestoPrincipalEditor3d } from './fluxo-gesto-principal-editor-3d';
-import { decidirAcaoPointerDown3d, decidirPointerDownAdicaoParede3d, decidirPointerMove3d,
-  decidirPointerUp3d, permiteIniciarParede3d }
-  from './decisoes-pointer-editor-3d';
+import {
+  decidirAcaoPointerDown3d,
+  decidirPointerDownAdicaoParede3d,
+  decidirPointerMove3d,
+  decidirPointerUp3d,
+  permiteIniciarParede3d,
+} from './decisoes-pointer-editor-3d';
 import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
 import type { AlteracaoPendente3d } from './gestos-editor-3d';
 import type { ModeloFachadaPreview } from './projetar-fachada';
@@ -40,15 +43,22 @@ export interface ContextoInteracaoPonteiroEditor3d {
   renderizar(): void;
   grupoModelo(): THREE.Group | undefined;
   gruposAberturas(): Map<number, THREE.Group>;
-  iniciarGestoPrincipal(acao: AcaoEditor3d, hit: THREE.Vector3,
+  iniciarGestoPrincipal(
+    acao: AcaoEditor3d,
+    hit: THREE.Vector3,
     abertura: ModeloFachadaPreview['aberturas'][number] | null | undefined,
-    dimensoes: { comprimento: number; altura: number }, grupo: THREE.Group): void;
+    dimensoes: { comprimento: number; altura: number },
+    grupo: THREE.Group,
+  ): void;
   fluxoInsercaoParede: FluxoInsercaoParedeEditor3d;
   fluxoGestosParedes: FluxoGestosParedesAdicionaisEditor3d;
   fluxoGestoPrincipal: FluxoGestoPrincipalEditor3d;
   fluxoMenuContexto: FluxoMenuContextoEditor3d;
-  preverPosicaoAbertura(): (indice: number, centro: number, base: number) =>
-    { centro: number; base: number } | null;
+  preverPosicaoAbertura(): (
+    indice: number,
+    centro: number,
+    base: number,
+  ) => { centro: number; base: number } | null;
   definirEncaixe(valor: string): void;
   definirAlturaReferencia(valor: string): void;
   definirGeometriaTemporariaPendente(valor: boolean): void;
@@ -57,8 +67,11 @@ export interface ContextoInteracaoPonteiroEditor3d {
   agendarReconstrucao(podeReconstruir?: () => boolean): void;
   cancelarGestoPrincipal(): void;
   liberarPonteiro(evento: PointerEvent): void;
-  inserirAberturaNaParedeAdicional(acao: Extract<AcaoEditor3d, { tipo: 'PAREDE_ADICIONAL' }>,
-    tipo: TipoAbertura, evento: PointerEvent): void;
+  inserirAberturaNaParedeAdicional(
+    acao: Extract<AcaoEditor3d, { tipo: 'PAREDE_ADICIONAL' }>,
+    tipo: TipoAbertura,
+    evento: PointerEvent,
+  ): void;
 }
 
 /** Encaminha o pointer down para o fluxo de edição apropriado conforme alvo e ferramenta. */
@@ -67,7 +80,8 @@ export class FluxoInteracaoPonteiroEditor3d {
 
   executar(evento: PointerEvent): void {
     const contexto = this.contexto;
-    if (evento.button !== 0 || !contexto.rendererDisponivel() || !contexto.cameraDisponivel()) return;
+    if (evento.button !== 0 || !contexto.rendererDisponivel() || !contexto.cameraDisponivel())
+      return;
     if (contexto.adicionandoParede()) {
       const hit = contexto.intersecarHit(evento);
       const acao = hit?.object.userData['acao'] as AcaoEditor3d | undefined;
@@ -82,14 +96,15 @@ export class FluxoInteracaoPonteiroEditor3d {
       }
       if (decisao.tipo === 'MOVER_PREVIA' && hit)
         contexto.fluxoInsercaoParede.iniciarMovimentoDaPrevia(hit, evento);
-      else if (decisao.tipo === 'INICIAR')
-        contexto.fluxoInsercaoParede.iniciar(evento);
+      else if (decisao.tipo === 'INICIAR') contexto.fluxoInsercaoParede.iniciar(evento);
       return;
     }
 
     const decisao = decidirAcaoPointerDown3d(contexto.intersecar(evento), contexto.ferramenta());
     switch (decisao.tipo) {
-      case 'SEM_ALVO': contexto.definirClique(false); return;
+      case 'SEM_ALVO':
+        contexto.definirClique(false);
+        return;
       case 'INSERIR_ABERTURA_PAREDE':
         contexto.focoEditor();
         contexto.selecionarParede(null);
@@ -112,11 +127,13 @@ export class FluxoInteracaoPonteiroEditor3d {
         let parede: ParedeAdicionalProjeto | null = null;
         if (decisao.acao.tipo === 'PAREDE_ADICIONAL') {
           const id = decisao.acao.id;
-          parede = contexto.paredes().find(item => item.id === id) ?? null;
+          parede = contexto.paredes().find((item) => item.id === id) ?? null;
         }
         contexto.definirParedeSelecionada(parede);
         contexto.aplicarSelecaoParedes();
-        contexto.selecionarParede(decisao.acao.tipo === 'PAREDE_ADICIONAL' ? decisao.acao.id : null);
+        contexto.selecionarParede(
+          decisao.acao.tipo === 'PAREDE_ADICIONAL' ? decisao.acao.id : null,
+        );
         contexto.definirClique(true);
         return;
       }
@@ -136,8 +153,10 @@ export class FluxoInteracaoPonteiroEditor3d {
     contexto.capturar(evento, false);
     contexto.focoEditor();
     const indice = 'indice' in decisao.acao ? decisao.acao.indice : null;
-    const abertura = indice === null ? null
-      : contexto.modelo().aberturas.find(item => item.indiceControle === indice);
+    const abertura =
+      indice === null
+        ? null
+        : contexto.modelo().aberturas.find((item) => item.indiceControle === indice);
     const hit = contexto.intersecarPlano(evento);
     if (!hit) {
       contexto.soltar(evento, false);
@@ -147,15 +166,23 @@ export class FluxoInteracaoPonteiroEditor3d {
       contexto.definirAberturaSelecionada(decisao.acao.indice);
       contexto.aplicarSelecaoAbertura();
     }
-    const grupo = decisao.acao.tipo === 'REDIMENSIONAR_PAREDE'
-      ? contexto.grupoModelo()
-      : 'indice' in decisao.acao ? contexto.gruposAberturas().get(decisao.acao.indice) : undefined;
+    const grupo =
+      decisao.acao.tipo === 'REDIMENSIONAR_PAREDE'
+        ? contexto.grupoModelo()
+        : 'indice' in decisao.acao
+          ? contexto.gruposAberturas().get(decisao.acao.indice)
+          : undefined;
     if (!grupo) {
       contexto.soltar(evento, false);
       return;
     }
-    contexto.iniciarGestoPrincipal(decisao.acao, hit, abertura,
-      { comprimento: contexto.modelo().comprimentoParede, altura: contexto.modelo().alturaParede }, grupo);
+    contexto.iniciarGestoPrincipal(
+      decisao.acao,
+      hit,
+      abertura,
+      { comprimento: contexto.modelo().comprimentoParede, altura: contexto.modelo().alturaParede },
+      grupo,
+    );
     contexto.definirArrastando(true);
     contexto.renderizar();
   }
@@ -163,8 +190,9 @@ export class FluxoInteracaoPonteiroEditor3d {
   mover(evento: PointerEvent): void {
     const contexto = this.contexto;
     const decisao = decidirPointerMove3d({
-      arrastandoPreviaParede: contexto.fluxoInsercaoParede.gestoAtivo
-        && contexto.fluxoInsercaoParede.arrastandoPreviaAtiva,
+      arrastandoPreviaParede:
+        contexto.fluxoInsercaoParede.gestoAtivo &&
+        contexto.fluxoInsercaoParede.arrastandoPreviaAtiva,
       gestoAberturaAdicional: contexto.fluxoGestosParedes.aberturaAtiva,
       gestoParedeAdicional: contexto.fluxoGestosParedes.paredeAtiva,
       gestoPrincipal: contexto.fluxoGestoPrincipal.ativo,
@@ -185,8 +213,12 @@ export class FluxoInteracaoPonteiroEditor3d {
     if (decisao !== 'GESTO_PRINCIPAL' || !contexto.fluxoGestoPrincipal.ativo) return;
     const hit = contexto.intersecarPlano(evento);
     if (!hit) return;
-    const resultado = contexto.fluxoGestoPrincipal.mover(hit, contexto.modelo(), contexto.paredes(),
-      contexto.preverPosicaoAbertura());
+    const resultado = contexto.fluxoGestoPrincipal.mover(
+      hit,
+      contexto.modelo(),
+      contexto.paredes(),
+      contexto.preverPosicaoAbertura(),
+    );
     if (!resultado) return;
     contexto.definirEncaixe(resultado.guiaComprimento);
     contexto.definirAlturaReferencia(resultado.guiaAltura);
@@ -235,7 +267,8 @@ export class FluxoInteracaoPonteiroEditor3d {
     if (decisao === 'CLIQUE') {
       const acao = contexto.intersecar(evento);
       if (acao?.tipo === 'PAREDE' && contexto.ferramenta()) {
-        if (contexto.inserirNoPonto(evento, contexto.ferramenta()!)) contexto.definirFerramenta(null);
+        if (contexto.inserirNoPonto(evento, contexto.ferramenta()!))
+          contexto.definirFerramenta(null);
       } else if (acao?.tipo === 'PAREDE' || acao?.tipo === 'PAREDE_ADICIONAL') {
         contexto.definirAberturaSelecionada(null);
         contexto.aplicarSelecaoAbertura();

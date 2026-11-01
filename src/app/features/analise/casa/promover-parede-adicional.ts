@@ -25,24 +25,29 @@ export function promoverParedeAdicional(
     paredePrincipal.valores['comprimento'] as number,
     paredePrincipal.valores['unidadeComprimento'] as 'm' | 'cm' | 'mm',
   );
-  const profundidadeCompartilhada = vigaPrincipal?.['larguraLaje'] == null ? null
-    : converterParaMetros(vigaPrincipal['larguraLaje'] as number,
-      vigaPrincipal['unidadeLarguraLaje'] as 'm' | 'cm' | 'mm');
-  const valores = profundidadeCompartilhada !== null && vigaPromovida
-    ? {
-      ...configurada.valores,
-      viga: {
-        ...vigaPromovida,
-        larguraLaje: promovida.eixo === 'X' ? comprimentoPrincipal : profundidadeCompartilhada,
-        unidadeLarguraLaje: 'm',
-        espessuraLaje: vigaPrincipal?.['espessuraLaje'] ?? null,
-        unidadeEspessuraLaje: vigaPrincipal?.['unidadeEspessuraLaje'] ?? 'cm',
-        cargaLajePorArea: vigaPrincipal?.['cargaLajePorArea'] ?? null,
-        tipoUsoLaje: vigaPrincipal?.['tipoUsoLaje'] ?? null,
-        sobrecargaPersonalizadaLaje: vigaPrincipal?.['sobrecargaPersonalizadaLaje'] ?? null,
-      },
-    }
-    : configurada.valores ?? {};
+  const profundidadeCompartilhada =
+    vigaPrincipal?.['larguraLaje'] == null
+      ? null
+      : converterParaMetros(
+          vigaPrincipal['larguraLaje'] as number,
+          vigaPrincipal['unidadeLarguraLaje'] as 'm' | 'cm' | 'mm',
+        );
+  const valores =
+    profundidadeCompartilhada !== null && vigaPromovida
+      ? {
+          ...configurada.valores,
+          viga: {
+            ...vigaPromovida,
+            larguraLaje: promovida.eixo === 'X' ? comprimentoPrincipal : profundidadeCompartilhada,
+            unidadeLarguraLaje: 'm',
+            espessuraLaje: vigaPrincipal?.['espessuraLaje'] ?? null,
+            unidadeEspessuraLaje: vigaPrincipal?.['unidadeEspessuraLaje'] ?? 'cm',
+            cargaLajePorArea: vigaPrincipal?.['cargaLajePorArea'] ?? null,
+            tipoUsoLaje: vigaPrincipal?.['tipoUsoLaje'] ?? null,
+            sobrecargaPersonalizadaLaje: vigaPrincipal?.['sobrecargaPersonalizadaLaje'] ?? null,
+          },
+        }
+      : (configurada.valores ?? {});
 
   return {
     paredesAdicionais: rebasearParedesAposPromocao(promovida, restantes),

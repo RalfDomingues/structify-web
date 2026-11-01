@@ -7,8 +7,11 @@ const escopoGlobal = globalThis as typeof globalThis & {
 };
 
 interface RuntimeNode {
-  spawnSync(command: string, args: string[], options: { encoding: 'utf8'; env: Record<string, string | undefined> }):
-    { status: number | null; stderr: string | null };
+  spawnSync(
+    command: string,
+    args: string[],
+    options: { encoding: 'utf8'; env: Record<string, string | undefined> },
+  ): { status: number | null; stderr: string | null };
 }
 interface FsNode {
   mkdtemp(prefix: string): Promise<string>;
@@ -37,8 +40,10 @@ describe('obterConfiguracaoStructify', () => {
   it('gera configuração segura em cópia temporária para fallback, espaços e caracteres escapados', async () => {
     const importarModuloNode = (nome: string) => import(nome) as Promise<unknown>;
     const [subprocesso, arquivos, sistema, caminhos, vm] = await Promise.all([
-      importarModuloNode('node:child_process'), importarModuloNode('node:fs/promises'),
-      importarModuloNode('node:os'), importarModuloNode('node:path'),
+      importarModuloNode('node:child_process'),
+      importarModuloNode('node:fs/promises'),
+      importarModuloNode('node:os'),
+      importarModuloNode('node:path'),
       importarModuloNode('node:vm'),
     ]);
     const { spawnSync } = subprocesso as RuntimeNode;
@@ -46,11 +51,16 @@ describe('obterConfiguracaoStructify', () => {
     const { tmpdir } = sistema as { tmpdir(): string };
     const { join } = caminhos as { join(...partes: string[]): string };
     const { runInNewContext } = vm as { runInNewContext(code: string, contexto: object): void };
-    const processo = (globalThis as typeof globalThis & {
-      process: { execPath: string; cwd(): string; env: Record<string, string | undefined> };
-    }).process;
+    const processo = (
+      globalThis as typeof globalThis & {
+        process: { execPath: string; cwd(): string; env: Record<string, string | undefined> };
+      }
+    ).process;
     const raizProjeto = processo.cwd();
-    const origemScript = await readFile(join(raizProjeto, 'scripts', 'gerar-configuracao.mjs'), 'utf8');
+    const origemScript = await readFile(
+      join(raizProjeto, 'scripts', 'gerar-configuracao.mjs'),
+      'utf8',
+    );
     const caminhoAsset = join(raizProjeto, 'public', 'config.js');
     const assetAntes = await readFile(caminhoAsset);
     const temporario = await mkdtemp(join(tmpdir(), 'structify-configuracao-'));
@@ -84,7 +94,9 @@ describe('obterConfiguracaoStructify', () => {
       expect(valorGerado).toBe(urlComEscape);
 
       escopoGlobal.structifyConfig = { apiUrl: valorGerado };
-      expect(obterConfiguracaoStructify().apiUrl).toBe('https://api.exemplo.test/caminho/"api"\\v2');
+      expect(obterConfiguracaoStructify().apiUrl).toBe(
+        'https://api.exemplo.test/caminho/"api"\\v2',
+      );
       expect(await readFile(caminhoAsset)).toEqual(assetAntes);
     } finally {
       delete escopoGlobal.structifyConfig;

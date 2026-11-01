@@ -48,13 +48,16 @@ export class RuntimeVistaCargas3d {
     if (modeloConjunto && malhasSelecionaveis.length) {
       this.scene?.updateMatrixWorld(true);
       const limites = new THREE.Box3();
-      malhasSelecionaveis.forEach(malha => limites.expandByObject(malha));
+      malhasSelecionaveis.forEach((malha) => limites.expandByObject(malha));
       const centro = limites.getCenter(new THREE.Vector3());
       const dimensoes = limites.getSize(new THREE.Vector3());
       const alcance = Math.max(dimensoes.x, dimensoes.z, dimensoes.y, 1);
       this.controls.target.copy(centro);
-      this.camera.position.set(centro.x + alcance * 0.8, centro.y + alcance * 0.6,
-        centro.z + alcance * 1.2);
+      this.camera.position.set(
+        centro.x + alcance * 0.8,
+        centro.y + alcance * 0.6,
+        centro.z + alcance * 1.2,
+      );
       this.camera.near = 0.01;
       this.camera.far = Math.max(1000, alcance * 10);
     } else {
@@ -62,8 +65,11 @@ export class RuntimeVistaCargas3d {
       const altura = configuracao.altura || 1;
       const profundidade = Math.max(configuracao.espessura, configuracao.larguraLaje ?? 0, 0.5);
       this.controls.target.set(comprimento / 2, altura / 2, -profundidade / 4);
-      this.camera.position.set(comprimento * 0.15, altura * 0.72,
-        Math.max(comprimento, altura) * 1.15);
+      this.camera.position.set(
+        comprimento * 0.15,
+        altura * 0.72,
+        Math.max(comprimento, altura) * 1.15,
+      );
       this.camera.near = 0.01;
       this.camera.far = Math.max(1000, comprimento * 10);
     }

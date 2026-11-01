@@ -1,10 +1,14 @@
 import { converterParaMetros } from '../../../shared/unidades/comprimento';
 import type { ValoresFormularioAnalise } from '../formulario-analise/formulario-analise';
 
-export function validarConfiguracaoLaje(valores: ValoresFormularioAnalise, madeira: boolean): string {
+export function validarConfiguracaoLaje(
+  valores: ValoresFormularioAnalise,
+  madeira: boolean,
+): string {
   const laje = valores.viga;
   if (madeira) {
-    const possuiPiso = laje.larguraLaje != null || laje.espessuraLaje != null || laje.tipoUsoLaje != null;
+    const possuiPiso =
+      laje.larguraLaje != null || laje.espessuraLaje != null || laje.tipoUsoLaje != null;
     if (!possuiPiso) return '';
     if (laje.larguraLaje == null || laje.espessuraLaje == null)
       return 'Informe a profundidade e a espessura das tábuas do piso superior.';
@@ -16,17 +20,28 @@ export function validarConfiguracaoLaje(valores: ValoresFormularioAnalise, madei
   const possuiCarga = laje.cargaLajePorArea != null;
   const possuiEspessura = laje.espessuraLaje != null;
   const possuiUso = laje.tipoUsoLaje != null;
-  if (possuiCarga && !possuiLargura) return 'Para usar a carga da laje no cálculo, informe sua profundidade.';
-  if ((possuiEspessura || possuiUso) && !possuiLargura) return 'Para calcular a laje, informe a profundidade para dentro da fachada.';
-  if (possuiLargura && !possuiEspessura && !possuiCarga) return 'Informe a espessura da laje ou uma carga conhecida; caso contrário, apague as dimensões da laje.';
+  if (possuiCarga && !possuiLargura)
+    return 'Para usar a carga da laje no cálculo, informe sua profundidade.';
+  if ((possuiEspessura || possuiUso) && !possuiLargura)
+    return 'Para calcular a laje, informe a profundidade para dentro da fachada.';
+  if (possuiLargura && !possuiEspessura && !possuiCarga)
+    return 'Informe a espessura da laje ou uma carga conhecida; caso contrário, apague as dimensões da laje.';
   const alturaParede = converterParaMetros(valores.altura ?? 0, valores.unidadeAltura ?? 'm');
-  const espessuraLaje = converterParaMetros(laje.espessuraLaje ?? 0, laje.unidadeEspessuraLaje ?? 'cm');
-  if (possuiEspessura && espessuraLaje > alturaParede) return 'A espessura da laje deve caber dentro da altura total da parede.';
-  if (laje.tipoUsoLaje === 'PERSONALIZADO' && laje.sobrecargaPersonalizadaLaje == null) return 'Informe a sobrecarga personalizada ou selecione outro tipo de uso.';
+  const espessuraLaje = converterParaMetros(
+    laje.espessuraLaje ?? 0,
+    laje.unidadeEspessuraLaje ?? 'cm',
+  );
+  if (possuiEspessura && espessuraLaje > alturaParede)
+    return 'A espessura da laje deve caber dentro da altura total da parede.';
+  if (laje.tipoUsoLaje === 'PERSONALIZADO' && laje.sobrecargaPersonalizadaLaje == null)
+    return 'Informe a sobrecarga personalizada ou selecione outro tipo de uso.';
   return '';
 }
 
-export function validarConfiguracaoViga(valores: ValoresFormularioAnalise, madeira: boolean): string {
+export function validarConfiguracaoViga(
+  valores: ValoresFormularioAnalise,
+  madeira: boolean,
+): string {
   if (madeira) return '';
   const viga = valores.viga;
   if (viga.cargaAdicionalLinear != null && viga.naturezaCargaAdicional == null)
@@ -41,10 +56,16 @@ export function validarConfiguracaoPilar(
 ): string {
   const pilar = valores.pilar;
   if (!pilar.incluir) return '';
-  if (!madeira && !vigaConfigurada) return 'Para calcular o pilar, informe primeiro os dados completos da viga.';
-	const dimensao = madeira ? 0.10 : 0.19;
-  if (!madeira && dimensao < 0.14) return 'A dimensão inicial dos pilares de concreto deve ser de pelo menos 14 cm.';
-  const comprimento = converterParaMetros(valores.comprimento ?? 0, valores.unidadeComprimento ?? 'm');
-  if (2 * dimensao > comprimento) return 'O comprimento da parede deve comportar integralmente os dois pilares extremos.';
+  if (!madeira && !vigaConfigurada)
+    return 'Para calcular o pilar, informe primeiro os dados completos da viga.';
+  const dimensao = madeira ? 0.1 : 0.19;
+  if (!madeira && dimensao < 0.14)
+    return 'A dimensão inicial dos pilares de concreto deve ser de pelo menos 14 cm.';
+  const comprimento = converterParaMetros(
+    valores.comprimento ?? 0,
+    valores.unidadeComprimento ?? 'm',
+  );
+  if (2 * dimensao > comprimento)
+    return 'O comprimento da parede deve comportar integralmente os dois pilares extremos.';
   return '';
 }

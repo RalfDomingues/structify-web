@@ -11,7 +11,9 @@ describe('DialogoImportarProjetoComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const botao = fixture.nativeElement.querySelector('.botao-confirmar-importacao') as HTMLButtonElement;
+    const botao = fixture.nativeElement.querySelector(
+      '.botao-confirmar-importacao',
+    ) as HTMLButtonElement;
     expect(botao.disabled).toBe(false);
     botao.click();
 
@@ -27,7 +29,9 @@ describe('DialogoImportarProjetoComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const campo = fixture.nativeElement.querySelector('#nome-projeto-importado') as HTMLInputElement;
+    const campo = fixture.nativeElement.querySelector(
+      '#nome-projeto-importado',
+    ) as HTMLInputElement;
     campo.value = '  Nome novo  ';
     campo.dispatchEvent(new Event('input', { bubbles: true }));
     await fixture.whenStable();
@@ -43,7 +47,9 @@ describe('DialogoImportarProjetoComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const botao = fixture.nativeElement.querySelector('.botao-confirmar-importacao') as HTMLButtonElement;
+    const botao = fixture.nativeElement.querySelector(
+      '.botao-confirmar-importacao',
+    ) as HTMLButtonElement;
     expect(botao.disabled).toBe(true);
     botao.click();
 
@@ -76,7 +82,9 @@ describe('DialogoImportarProjetoComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const botao = fixture.nativeElement.querySelector('.botao-cancelar-importacao') as HTMLButtonElement;
+    const botao = fixture.nativeElement.querySelector(
+      '.botao-cancelar-importacao',
+    ) as HTMLButtonElement;
     const fundo = fixture.nativeElement.querySelector('.fundo-modal-importacao') as HTMLDivElement;
     expect(botao.disabled).toBe(true);
     botao.click();

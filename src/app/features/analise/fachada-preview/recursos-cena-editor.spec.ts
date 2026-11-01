@@ -14,8 +14,11 @@ describe('recursos da cena do editor 3D', () => {
     const descartarGeometriaLinha = vi.spyOn(geometriaLinha, 'dispose');
     const descartarMaterialLinha = vi.spyOn(materialLinha, 'dispose');
     const grupo = new THREE.Group();
-    grupo.add(new THREE.Mesh(geometria, material), new THREE.Mesh(geometria, material),
-      new THREE.LineSegments(geometriaLinha, materialLinha));
+    grupo.add(
+      new THREE.Mesh(geometria, material),
+      new THREE.Mesh(geometria, material),
+      new THREE.LineSegments(geometriaLinha, materialLinha),
+    );
 
     descartarRecursosMalhasEditor([grupo]);
 

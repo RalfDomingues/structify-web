@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 
 /** Garante iluminação, piso e grade fixos da cena do editor de fachada. */
-export function garantirAmbienteEditorFachada(scene: THREE.Scene, comprimentoParede: number, nivelPiso: number): void {
-  if (!scene.children.some(objeto => objeto.userData['fixo'])) {
+export function garantirAmbienteEditorFachada(
+  scene: THREE.Scene,
+  comprimentoParede: number,
+  nivelPiso: number,
+): void {
+  if (!scene.children.some((objeto) => objeto.userData['fixo'])) {
     const ambiente = new THREE.HemisphereLight(0xffffff, 0x728078, 2.15);
     ambiente.userData['fixo'] = true;
     const principal = new THREE.DirectionalLight(0xfff8eb, 3.1);

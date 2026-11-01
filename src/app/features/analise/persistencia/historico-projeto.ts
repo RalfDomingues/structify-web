@@ -1,5 +1,9 @@
 import { computed, signal } from '@angular/core';
-import { type ProjetoLocal, type VersaoProjeto, PerfisLocaisService } from '../../../core/api/perfis-locais.service';
+import {
+  type ProjetoLocal,
+  type VersaoProjeto,
+  PerfisLocaisService,
+} from '../../../core/api/perfis-locais.service';
 
 export interface LinhaVersaoArvore {
   versao: VersaoProjeto;
@@ -9,9 +13,11 @@ export interface LinhaVersaoArvore {
 export class HistoricoProjeto {
   readonly versoes = signal<VersaoProjeto[]>([]);
   readonly versaoAtualId = signal<string | null>(null);
-  readonly arvoreVersoes = computed<LinhaVersaoArvore[]>(() => [...this.versoes()]
-    .sort((a, b) => b.numeroVersao - a.numeroVersao)
-    .map(versao => ({ versao, nivel: 0 })));
+  readonly arvoreVersoes = computed<LinhaVersaoArvore[]>(() =>
+    [...this.versoes()]
+      .sort((a, b) => b.numeroVersao - a.numeroVersao)
+      .map((versao) => ({ versao, nivel: 0 })),
+  );
 
   private sequenciaAtualizacao = 0;
 
@@ -30,7 +36,7 @@ export class HistoricoProjeto {
     if (!projeto) return;
     const sequencia = ++this.sequenciaAtualizacao;
     this.service.listarVersoes(projeto).subscribe({
-      next: versoes => {
+      next: (versoes) => {
         if (sequencia === this.sequenciaAtualizacao) this.versoes.set(versoes);
       },
       error: () => {
@@ -39,7 +45,7 @@ export class HistoricoProjeto {
       },
     });
     this.service.obterVersaoAtual(projeto).subscribe({
-      next: versao => {
+      next: (versao) => {
         if (sequencia === this.sequenciaAtualizacao) this.versaoAtualId.set(versao.id);
       },
       error: () => {

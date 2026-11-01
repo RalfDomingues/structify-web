@@ -4,9 +4,17 @@ import { construirConteudoCenaEditorFachada } from './construir-conteudo-cena-ed
 import { criarAlcaEditorFachada3d } from './criar-alca-editor-fachada-3d';
 import { criarMalhaParedeAdicionalEditor } from './criar-malha-parede-adicional-editor';
 import { descartarRecursosMalhasEditor } from './recursos-cena-editor';
-import { prepararPilaresCompartilhadosEditor, secoesPilaresSobLajeEditor,
-  type EncontroPilarEditor, type FaixaPilarEditor, type PilaresAdicionaisEditor } from './preparar-pilares-compartilhados-editor';
-import { posicaoPilarAdicionalEditor, pilarCobreVisualmenteEditor } from './geometria-pilares-adicionais-editor';
+import {
+  prepararPilaresCompartilhadosEditor,
+  secoesPilaresSobLajeEditor,
+  type EncontroPilarEditor,
+  type FaixaPilarEditor,
+  type PilaresAdicionaisEditor,
+} from './preparar-pilares-compartilhados-editor';
+import {
+  posicaoPilarAdicionalEditor,
+  pilarCobreVisualmenteEditor,
+} from './geometria-pilares-adicionais-editor';
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import type { ResultadoConteudoCenaEditorFachada } from './construir-conteudo-cena-editor-fachada';
 import { faixasPilaresEditorFachada } from './gesto-insercao-parede-editor-3d';
@@ -25,13 +33,21 @@ export class EstadoCenaEditorFachada3d {
   private indicesPilaresPrincipaisCompartilhados = new Set<number>();
   readonly encontrosPilares: EncontroPilarEditor[] = [];
 
-  prepararPilaresCompartilhados(modelo: ModeloFachadaPreview, paredes: ParedeAdicionalProjeto[]): void {
-    const resultado = prepararPilaresCompartilhadosEditor(modelo, paredes, posicaoPilarAdicionalEditor);
+  prepararPilaresCompartilhados(
+    modelo: ModeloFachadaPreview,
+    paredes: ParedeAdicionalProjeto[],
+  ): void {
+    const resultado = prepararPilaresCompartilhadosEditor(
+      modelo,
+      paredes,
+      posicaoPilarAdicionalEditor,
+    );
     this.faixasPilaresPrincipais = resultado.faixasPrincipais;
     this.indicesPilaresPrincipaisCompartilhados = resultado.indicesPrincipaisCompartilhados;
     this.configuracoesPilaresAdicionais.clear();
     resultado.configuracoesAdicionais.forEach((configuracao, id) =>
-      this.configuracoesPilaresAdicionais.set(id, configuracao));
+      this.configuracoesPilaresAdicionais.set(id, configuracao),
+    );
     this.encontrosPilares.splice(0, this.encontrosPilares.length, ...resultado.encontros);
   }
 
@@ -42,8 +58,8 @@ export class EstadoCenaEditorFachada3d {
     anisotropia: number,
     lajeVisivel: boolean,
   ): void {
-    const obsoletos = [...cena.children].filter(objeto => !objeto.userData['fixo']);
-    obsoletos.forEach(objeto => cena.remove(objeto));
+    const obsoletos = [...cena.children].filter((objeto) => !objeto.userData['fixo']);
+    obsoletos.forEach((objeto) => cena.remove(objeto));
     descartarRecursosMalhasEditor(obsoletos);
     this.objetosInterativos.length = 0;
     this.gruposAberturas.clear();
@@ -58,7 +74,8 @@ export class EstadoCenaEditorFachada3d {
       indicesPilaresCompartilhados: this.indicesPilaresPrincipaisCompartilhados,
       encontrosPilares: this.encontrosPilares,
       lajeVisivel,
-      criarMalhaParedeAdicional: parede => this.criarMalhaParedeAdicional(parede, modelo, paredes, anisotropia),
+      criarMalhaParedeAdicional: (parede) =>
+        this.criarMalhaParedeAdicional(parede, modelo, paredes, anisotropia),
       criarAlca: criarAlcaEditorFachada3d,
       secoesPilaresSobLaje: (alvos, alturaLaje) =>
         this.secoesPilaresSobLaje(modelo, alvos, alturaLaje),
@@ -68,11 +85,18 @@ export class EstadoCenaEditorFachada3d {
     this.lajeMalha = conteudo.lajeMalha;
     this.objetosInterativos.push(...conteudo.objetosInterativos);
     conteudo.gruposAberturas.forEach((grupo, indice) => this.gruposAberturas.set(indice, grupo));
-    conteudo.paineisAberturas.forEach((painel, indice) => this.paineisAberturas.set(indice, painel));
+    conteudo.paineisAberturas.forEach((painel, indice) =>
+      this.paineisAberturas.set(indice, painel),
+    );
   }
 
-  reconstruir(cena: THREE.Scene, modelo: ModeloFachadaPreview, paredes: ParedeAdicionalProjeto[],
-    anisotropia: number, lajeVisivel: boolean): void {
+  reconstruir(
+    cena: THREE.Scene,
+    modelo: ModeloFachadaPreview,
+    paredes: ParedeAdicionalProjeto[],
+    anisotropia: number,
+    lajeVisivel: boolean,
+  ): void {
     this.prepararPilaresCompartilhados(modelo, paredes);
     this.construirConteudo(cena, modelo, paredes, anisotropia, lajeVisivel);
   }
@@ -105,7 +129,7 @@ export class EstadoCenaEditorFachada3d {
       posicaoPilarAdicional: posicaoPilarAdicionalEditor,
       pilarCobreVisualmente: pilarCobreVisualmenteEditor,
       anisotropiaMaxima: () => anisotropia,
-      registrarObjetoInterativo: objeto => this.objetosInterativos.push(objeto),
+      registrarObjetoInterativo: (objeto) => this.objetosInterativos.push(objeto),
       criarAlca: criarAlcaEditorFachada3d,
     });
   }
@@ -115,7 +139,12 @@ export class EstadoCenaEditorFachada3d {
     paredes: ParedeAdicionalProjeto[],
     alturaLaje: number,
   ) {
-    return secoesPilaresSobLajeEditor(modelo, paredes, this.faixasPilaresPrincipais,
-      this.configuracoesPilaresAdicionais, alturaLaje);
+    return secoesPilaresSobLajeEditor(
+      modelo,
+      paredes,
+      this.faixasPilaresPrincipais,
+      this.configuracoesPilaresAdicionais,
+      alturaLaje,
+    );
   }
 }

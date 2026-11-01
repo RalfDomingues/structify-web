@@ -1,12 +1,29 @@
-import { converterMetrosCubicosParaLitros, criarResultadoCena, formatarMetrosCubicos } from './criar-resultado-cena';
+import {
+  converterMetrosCubicosParaLitros,
+  criarResultadoCena,
+  formatarMetrosCubicos,
+} from './criar-resultado-cena';
 
 describe('criarResultadoCena', () => {
   it('deriva o grupo e mantém a rastreabilidade em um único contrato', () => {
-    const resultado = criarResultadoCena('Carga', '2 kN', 'SOLICITACAO', 'NAO_VERIFICADO',
-      'Entrada', 'Regra', 'Fonte', 'Limitação', { hipotese: 'Hipótese' });
+    const resultado = criarResultadoCena(
+      'Carga',
+      '2 kN',
+      'SOLICITACAO',
+      'NAO_VERIFICADO',
+      'Entrada',
+      'Regra',
+      'Fonte',
+      'Limitação',
+      { hipotese: 'Hipótese' },
+    );
     expect(resultado.grupo).toBe('ACOES_SOLICITACOES');
     expect(resultado.rastreabilidade).toEqual({
-      entrada: 'Entrada', regra: 'Regra', fonte: 'Fonte', hipotese: 'Hipótese', limitacao: 'Limitação',
+      entrada: 'Entrada',
+      regra: 'Regra',
+      fonte: 'Fonte',
+      hipotese: 'Hipótese',
+      limitacao: 'Limitação',
     });
   });
 

@@ -15,14 +15,14 @@ describe('descartarRecursosVistaCargas3d', () => {
     raiz.add(new THREE.Group());
 
     const descarteMalha = vi.spyOn(geometriaMalha, 'dispose');
-    const descarteMateriaisMalha = materiaisMalha.map(material => vi.spyOn(material, 'dispose'));
+    const descarteMateriaisMalha = materiaisMalha.map((material) => vi.spyOn(material, 'dispose'));
     const descarteLinha = vi.spyOn(geometriaLinha, 'dispose');
     const descarteMaterialLinha = vi.spyOn(materialLinha, 'dispose');
 
     descartarRecursosVistaCargas3d([raiz]);
 
     expect(descarteMalha).toHaveBeenCalledOnce();
-    expect(descarteMateriaisMalha.map(spy => spy.mock.calls.length)).toEqual([1, 1]);
+    expect(descarteMateriaisMalha.map((spy) => spy.mock.calls.length)).toEqual([1, 1]);
     expect(descarteLinha).toHaveBeenCalledOnce();
     expect(descarteMaterialLinha).toHaveBeenCalledOnce();
   });

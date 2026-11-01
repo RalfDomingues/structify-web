@@ -10,7 +10,7 @@ export function atualizarGeometriaTemporariaEditor(
   alteracao: AlteracaoPendente3d,
 ): boolean {
   if (alteracao.tipo === 'DIMENSOES' && alteracao.alvo === 'PAREDE') return false;
-  const aberturas = modelo.aberturas.map(abertura => {
+  const aberturas = modelo.aberturas.map((abertura) => {
     if (abertura.indiceControle !== alteracao.indice) return abertura;
     if (alteracao.tipo === 'POSICAO')
       return { ...abertura, centroHorizontal: alteracao.centro, distanciaPiso: alteracao.base };

@@ -18,24 +18,39 @@ describe('AvisosPosicionamentoFachada3dComponent', () => {
     fixture.componentRef.setInput('avisoPosicionamento', 'A parede não pode cruzar a abertura.');
     await fixture.whenStable();
 
-    const statuses = [...(fixture.nativeElement as HTMLElement).querySelectorAll('[role="status"]')];
+    const statuses = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('[role="status"]'),
+    ];
     expect(statuses).toHaveLength(2);
     expect(statuses[0].textContent).toContain('Pressione Escape');
     expect(statuses[1].textContent?.trim()).toBe('A parede não pode cruzar a abertura.');
   });
 
   it.each([
-    { inputs: { nivelLajeAtivo: true, profundidadeLajeAtiva: true }, mensagem: 'Altura e ponta alinhadas à laje; encaixe ao soltar.' },
-    { inputs: { profundidadeLajeAtiva: true }, mensagem: 'Ponta alinhada à borda da laje; encaixe ao soltar.' },
+    {
+      inputs: { nivelLajeAtivo: true, profundidadeLajeAtiva: true },
+      mensagem: 'Altura e ponta alinhadas à laje; encaixe ao soltar.',
+    },
+    {
+      inputs: { profundidadeLajeAtiva: true },
+      mensagem: 'Ponta alinhada à borda da laje; encaixe ao soltar.',
+    },
     { inputs: { nivelLajeAtivo: true }, mensagem: 'Parede alinhada à face inferior da laje.' },
-    { inputs: { alturaReferenciaAtiva: 'Parede alinhada ao topo da viga.' }, mensagem: 'Parede alinhada ao topo da viga.' },
-  ] as const)('apresenta a orientação correspondente ao estado $mensagem', async ({ inputs, mensagem }) => {
-    const fixture = TestBed.createComponent(AvisosPosicionamentoFachada3dComponent);
-    for (const [nome, valor] of Object.entries(inputs)) fixture.componentRef.setInput(nome, valor);
-    await fixture.whenStable();
+    {
+      inputs: { alturaReferenciaAtiva: 'Parede alinhada ao topo da viga.' },
+      mensagem: 'Parede alinhada ao topo da viga.',
+    },
+  ] as const)(
+    'apresenta a orientação correspondente ao estado $mensagem',
+    async ({ inputs, mensagem }) => {
+      const fixture = TestBed.createComponent(AvisosPosicionamentoFachada3dComponent);
+      for (const [nome, valor] of Object.entries(inputs))
+        fixture.componentRef.setInput(nome, valor);
+      await fixture.whenStable();
 
-    const orientacoes = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.encaixe')];
-    expect(orientacoes[1].textContent?.trim()).toBe(mensagem);
-    expect(orientacoes[1].classList.contains('inativo')).toBe(false);
-  });
+      const orientacoes = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.encaixe')];
+      expect(orientacoes[1].textContent?.trim()).toBe(mensagem);
+      expect(orientacoes[1].classList.contains('inativo')).toBe(false);
+    },
+  );
 });

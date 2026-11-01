@@ -65,7 +65,8 @@ export interface SnapshotParedesLivresProjeto {
   paredesAdicionais: ParedeAdicionalProjeto[];
 }
 
-export type SnapshotProjeto = SnapshotParedeProjeto | SnapshotCasaProjeto | SnapshotParedesLivresProjeto;
+export type SnapshotProjeto =
+  SnapshotParedeProjeto | SnapshotCasaProjeto | SnapshotParedesLivresProjeto;
 
 export interface VersaoProjeto {
   id: string;
@@ -95,17 +96,20 @@ export class PerfisLocaisService {
   }
 
   criar(nome: string): Observable<PerfilLocal> {
-    if (this.sessao.conta()) return throwError(() => new Error('Conta autenticada não cria perfis locais'));
+    if (this.sessao.conta())
+      return throwError(() => new Error('Conta autenticada não cria perfis locais'));
     return this.http.post<PerfilLocal>(this.url, { nome });
   }
 
   renomear(id: string, nome: string): Observable<PerfilLocal> {
-    if (this.sessao.conta()) return throwError(() => new Error('Conta autenticada não renomeia perfis locais'));
+    if (this.sessao.conta())
+      return throwError(() => new Error('Conta autenticada não renomeia perfis locais'));
     return this.http.put<PerfilLocal>(`${this.url}/${id}`, { nome });
   }
 
   excluirPerfil(id: string): Observable<void> {
-    if (this.sessao.conta()) return throwError(() => new Error('Conta autenticada não exclui perfis locais'));
+    if (this.sessao.conta())
+      return throwError(() => new Error('Conta autenticada não exclui perfis locais'));
     return this.http.delete<void>(`${this.url}/${id}`);
   }
 
@@ -129,9 +133,14 @@ export class PerfisLocaisService {
     return this.http.post<void>(`${this.urlProjetos(perfilId)}/${projetoId}/arquivar`, {});
   }
 
-  salvarVersao(projeto: ProjetoLocal, snapshot: SnapshotProjeto, versaoBaseId: string | null): Observable<VersaoProjeto> {
+  salvarVersao(
+    projeto: ProjetoLocal,
+    snapshot: SnapshotProjeto,
+    versaoBaseId: string | null,
+  ): Observable<VersaoProjeto> {
     return this.http.post<VersaoProjeto>(
-      `${this.urlProjetos(projeto.usuarioId)}/${projeto.id}/versoes`, { snapshot, versaoBaseId },
+      `${this.urlProjetos(projeto.usuarioId)}/${projeto.id}/versoes`,
+      { snapshot, versaoBaseId },
     );
   }
 
@@ -147,21 +156,29 @@ export class PerfisLocaisService {
     try {
       if (id) globalThis.localStorage?.setItem(CHAVE_PERFIL, id);
       else globalThis.localStorage?.removeItem(CHAVE_PERFIL);
-    } catch { /* Armazenamento indisponível: a seleção continua nesta sessão. */ }
+    } catch {
+      /* Armazenamento indisponível: a seleção continua nesta sessão. */
+    }
   }
 
   private lerSelecao(): string | null {
-    try { return globalThis.localStorage?.getItem(CHAVE_PERFIL) ?? null; }
-    catch { return null; }
+    try {
+      return globalThis.localStorage?.getItem(CHAVE_PERFIL) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   listarVersoes(projeto: ProjetoLocal): Observable<VersaoProjeto[]> {
-    return this.http.get<VersaoProjeto[]>(`${this.urlProjetos(projeto.usuarioId)}/${projeto.id}/versoes`);
+    return this.http.get<VersaoProjeto[]>(
+      `${this.urlProjetos(projeto.usuarioId)}/${projeto.id}/versoes`,
+    );
   }
 
   selecionarVersao(projeto: ProjetoLocal, versaoId: string): Observable<VersaoProjeto> {
     return this.http.put<VersaoProjeto>(
-      `${this.urlProjetos(projeto.usuarioId)}/${projeto.id}/versoes/${versaoId}/atual`, {},
+      `${this.urlProjetos(projeto.usuarioId)}/${projeto.id}/versoes/${versaoId}/atual`,
+      {},
     );
   }
 
@@ -169,8 +186,11 @@ export class PerfisLocaisService {
     this.perfilAtualId.set(null);
     if (!contaId) return;
     limparRascunhosConta(contaId);
-    try { globalThis.localStorage?.removeItem(`structify.projetoLocalId.${contaId}`); }
-    catch { /* Armazenamento indisponível. */ }
+    try {
+      globalThis.localStorage?.removeItem(`structify.projetoLocalId.${contaId}`);
+    } catch {
+      /* Armazenamento indisponível. */
+    }
   }
 
   private urlProjetos(perfilId: string): string {

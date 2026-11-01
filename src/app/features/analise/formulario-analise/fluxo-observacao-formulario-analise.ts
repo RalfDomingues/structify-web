@@ -26,14 +26,14 @@ export class FluxoObservacaoFormularioAnalise {
   conectar(): void {
     observarAlteracoesFormulario(this.formulario, this.destroyRef, {
       aoAlterarFormulario: () => this.aoAlterarFormulario(),
-      aoAlterarDimensao: campo => {
+      aoAlterarDimensao: (campo) => {
         if (campo === 'comprimento' || campo === 'unidadeComprimento')
           this.apresentacao.sincronizarComprimentoLaje();
         this.revalidarPosicoesAberturas();
       },
       aoAlterarMaterial: () => this.aoAlterarMaterial(),
       aoAlterarPilar: () => this.revalidarPosicoesAberturas(),
-      aoAlterarLaje: campo => {
+      aoAlterarLaje: (campo) => {
         if (campo === 'larguraLaje') this.apresentacao.sincronizarComprimentoLaje();
         this.revalidarPosicoesAberturas();
       },
@@ -52,17 +52,22 @@ export class FluxoObservacaoFormularioAnalise {
     this.analise.resultadoAnalise.set(null);
     this.analise.configuracaoAnalisada.set(null);
     this.analise.analisesConjunto.set([]);
-    this.analise.mensagemAnalise.set('A configuração foi alterada. Analise novamente para atualizar os resultados.');
+    this.analise.mensagemAnalise.set(
+      'A configuração foi alterada. Analise novamente para atualizar os resultados.',
+    );
   }
 
   private aoAlterarMaterial(): void {
     if (this.apresentacao.paredeDeMadeiraSelecionada()) {
-      this.formulario.controls.viga.reset({
-        unidadeLargura: 'cm',
-        unidadeComprimentoLaje: 'm',
-        unidadeLarguraLaje: 'm',
-        unidadeEspessuraLaje: 'cm',
-      }, { emitEvent: false });
+      this.formulario.controls.viga.reset(
+        {
+          unidadeLargura: 'cm',
+          unidadeComprimentoLaje: 'm',
+          unidadeLarguraLaje: 'm',
+          unidadeEspessuraLaje: 'cm',
+        },
+        { emitEvent: false },
+      );
       this.formulario.controls.pilar.patchValue({ incluir: false }, { emitEvent: false });
     }
     this.apresentacao.sincronizarComprimentoLaje();
@@ -71,6 +76,7 @@ export class FluxoObservacaoFormularioAnalise {
 
   private revalidarPosicoesAberturas(): void {
     this.editorAberturas.aberturas.controls.forEach((_, indice) =>
-      this.editorAberturas.revalidarPosicaoAbertura(indice));
+      this.editorAberturas.revalidarPosicaoAbertura(indice),
+    );
   }
 }

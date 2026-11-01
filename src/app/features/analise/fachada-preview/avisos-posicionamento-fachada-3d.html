@@ -1,9 +1,10 @@
 @if (adicionandoParede()) {
   <p class="orientacao-parede" role="status">
-    Clique na face da parede, viga ou pilar para criar uma prévia amarela 2D. Arraste a prévia até o lugar
-    desejado e solte; depois use <strong>Confirmar parede</strong>. Defina o comprimento na aba da nova parede. A face define
-    o lado. A prévia respeita as faixas reservadas ao redor de portas e janelas da parede original.
-    Pressione Escape ou <strong>Descartar prévia</strong> para removê-la.
+    Clique na face da parede, viga ou pilar para criar uma prévia amarela 2D. Arraste a prévia até o
+    lugar desejado e solte; depois use <strong>Confirmar parede</strong>. Defina o comprimento na
+    aba da nova parede. A face define o lado. A prévia respeita as faixas reservadas ao redor de
+    portas e janelas da parede original. Pressione Escape ou <strong>Descartar prévia</strong> para
+    removê-la.
   </p>
 }
 @if (avisoPosicionamento()) {
@@ -11,11 +12,17 @@
 }
 <div class="avisos-encaixe" aria-live="polite">
   <p class="orientacao-parede encaixe" [class.inativo]="!encaixeAtivo()">{{ encaixeAtivo() }}</p>
-  <p class="orientacao-parede encaixe"
-    [class.inativo]="!nivelLajeAtivo() && !profundidadeLajeAtiva() && !alturaReferenciaAtiva()">
-    {{ alturaReferenciaAtiva() || (nivelLajeAtivo() && profundidadeLajeAtiva()
-      ? 'Altura e ponta alinhadas à laje; encaixe ao soltar.'
-      : profundidadeLajeAtiva() ? 'Ponta alinhada à borda da laje; encaixe ao soltar.'
-      : 'Parede alinhada à face inferior da laje.') }}
+  <p
+    class="orientacao-parede encaixe"
+    [class.inativo]="!nivelLajeAtivo() && !profundidadeLajeAtiva() && !alturaReferenciaAtiva()"
+  >
+    {{
+      alturaReferenciaAtiva() ||
+        (nivelLajeAtivo() && profundidadeLajeAtiva()
+          ? 'Altura e ponta alinhadas à laje; encaixe ao soltar.'
+          : profundidadeLajeAtiva()
+            ? 'Ponta alinhada à borda da laje; encaixe ao soltar.'
+            : 'Parede alinhada à face inferior da laje.')
+    }}
   </p>
 </div>

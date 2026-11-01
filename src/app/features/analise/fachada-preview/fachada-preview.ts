@@ -8,11 +8,27 @@ import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.ser
 import type { AnaliseParedeConjunto } from '../modelos-analise';
 
 type MenuContextoFachada =
-  | { alvo: 'PAREDE'; xPixels: number; yPixels: number; centroHorizontal: number; centroVertical: number }
+  | {
+      alvo: 'PAREDE';
+      xPixels: number;
+      yPixels: number;
+      centroHorizontal: number;
+      centroVertical: number;
+    }
   | { alvo: 'ABERTURA'; indice: number; xPixels: number; yPixels: number };
 
-export interface PosicaoAberturaPretendida { indice: number; centro: number; base: number; }
-export interface DimensoesPretendidas { alvo: 'PAREDE' | 'ABERTURA'; indice: number | null; largura: number; altura: number; relativo?: boolean; }
+export interface PosicaoAberturaPretendida {
+  indice: number;
+  centro: number;
+  base: number;
+}
+export interface DimensoesPretendidas {
+  alvo: 'PAREDE' | 'ABERTURA';
+  indice: number | null;
+  largura: number;
+  altura: number;
+  relativo?: boolean;
+}
 
 @Component({
   selector: 'app-fachada-preview',
@@ -30,12 +46,22 @@ export class FachadaPreviewComponent {
   readonly selecionarParede = output<number | null>();
   readonly modelo3d = input<ModeloFachadaPreview | null>(null);
   readonly paredeAtivaId = input<number | null>(null);
-  readonly preverPosicaoAbertura = input.required<(indice: number, centro: number, base: number) => { centro: number; base: number } | null>();
-  readonly podeInserirAberturaNoPonto = input.required<(evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }) => boolean>();
+  readonly preverPosicaoAbertura =
+    input.required<
+      (indice: number, centro: number, base: number) => { centro: number; base: number } | null
+    >();
+  readonly podeInserirAberturaNoPonto =
+    input.required<
+      (evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }) => boolean
+    >();
   readonly modo3d = signal(false);
   readonly telaCheia = signal(false);
 
-  readonly inserirAbertura = output<{ tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }>();
+  readonly inserirAbertura = output<{
+    tipo: TipoAbertura;
+    centroHorizontal: number;
+    centroVertical: number;
+  }>();
   readonly excluirAbertura = output<number>();
   readonly posicionarAbertura = output<PosicaoAberturaPretendida>();
   readonly alterarDimensoes = output<DimensoesPretendidas>();
@@ -43,7 +69,13 @@ export class FachadaPreviewComponent {
   readonly redimensionando = signal<string | null>(null);
   readonly arrastandoAbertura = signal<number | null>(null);
 
-  private estadoArraste: { indice: number; esquerda: number; base: number; larguraPixels: number; alturaPixels: number } | null = null;
+  private estadoArraste: {
+    indice: number;
+    esquerda: number;
+    base: number;
+    larguraPixels: number;
+    alturaPixels: number;
+  } | null = null;
   private estadoResize: EstadoRedimensionamento | null = null;
 
   @HostListener('document:fullscreenchange')
@@ -51,7 +83,9 @@ export class FachadaPreviewComponent {
     const ferramenta = this.elemento.nativeElement.closest('app-ferramenta');
     const ativa = document.fullscreenElement === ferramenta;
     this.telaCheia.set(ativa);
-    this.elemento.nativeElement.closest('.fluxo-analise')?.classList.toggle('visualizacao-expandida', ativa);
+    this.elemento.nativeElement
+      .closest('.fluxo-analise')
+      ?.classList.toggle('visualizacao-expandida', ativa);
   }
 
   alternarTelaCheia(): void {
@@ -65,9 +99,11 @@ export class FachadaPreviewComponent {
   }
 
   identificacaoDaAbertura(indice: number): string {
-		return this.modelo().aberturas.find((abertura) => abertura.indiceControle === indice)?.identificacao
-			?? `Abertura ${indice + 1}`;
-	}
+    return (
+      this.modelo().aberturas.find((abertura) => abertura.indiceControle === indice)
+        ?.identificacao ?? `Abertura ${indice + 1}`
+    );
+  }
 
   abrirMenuParede(evento: MouseEvent | KeyboardEvent, parede: HTMLElement): void {
     evento.preventDefault();
@@ -79,8 +115,9 @@ export class FachadaPreviewComponent {
       alvo: 'PAREDE',
       xPixels: Math.min(limites.width, Math.max(0, x)),
       yPixels: Math.min(limites.height, Math.max(0, y)),
-      centroHorizontal: x / Math.max(1, limites.width) * this.modelo().comprimentoParede,
-      centroVertical: (limites.height - y) / Math.max(1, limites.height) * this.modelo().alturaParede,
+      centroHorizontal: (x / Math.max(1, limites.width)) * this.modelo().comprimentoParede,
+      centroVertical:
+        ((limites.height - y) / Math.max(1, limites.height)) * this.modelo().alturaParede,
     });
   }
 
@@ -92,14 +129,24 @@ export class FachadaPreviewComponent {
     const retangulo = elemento.getBoundingClientRect();
     const teclado = evento instanceof KeyboardEvent;
     this.menuContexto.set({
-      alvo: 'ABERTURA', indice,
-      xPixels: teclado ? retangulo.left - limites.left + retangulo.width / 2 : (evento as MouseEvent).clientX - limites.left,
-      yPixels: teclado ? retangulo.top - limites.top + retangulo.height / 2 : (evento as MouseEvent).clientY - limites.top,
+      alvo: 'ABERTURA',
+      indice,
+      xPixels: teclado
+        ? retangulo.left - limites.left + retangulo.width / 2
+        : (evento as MouseEvent).clientX - limites.left,
+      yPixels: teclado
+        ? retangulo.top - limites.top + retangulo.height / 2
+        : (evento as MouseEvent).clientY - limites.top,
     });
     elemento.focus();
   }
 
-  acionarMenuPeloTeclado(evento: KeyboardEvent, alvo: 'PAREDE' | 'ABERTURA', parede: HTMLElement, indice?: number): void {
+  acionarMenuPeloTeclado(
+    evento: KeyboardEvent,
+    alvo: 'PAREDE' | 'ABERTURA',
+    parede: HTMLElement,
+    indice?: number,
+  ): void {
     if (!(evento.key === 'ContextMenu' || (evento.shiftKey && evento.key === 'F10'))) return;
     if (alvo === 'ABERTURA' && indice != null) this.abrirMenuAbertura(indice, evento, parede);
     else this.abrirMenuParede(evento, parede);
@@ -108,7 +155,11 @@ export class FachadaPreviewComponent {
   solicitarInsercao(tipo: TipoAbertura): void {
     const menu = this.menuContexto();
     if (menu?.alvo !== 'PAREDE') return;
-    this.inserirAbertura.emit({ tipo, centroHorizontal: menu.centroHorizontal, centroVertical: menu.centroVertical });
+    this.inserirAbertura.emit({
+      tipo,
+      centroHorizontal: menu.centroHorizontal,
+      centroVertical: menu.centroVertical,
+    });
     this.menuContexto.set(null);
   }
 
@@ -122,7 +173,13 @@ export class FachadaPreviewComponent {
     evento.preventDefault();
     (evento.currentTarget as HTMLElement).setPointerCapture(evento.pointerId);
     const limites = parede.getBoundingClientRect();
-    this.estadoArraste = { indice, esquerda: limites.left, base: limites.bottom, larguraPixels: parede.clientWidth, alturaPixels: parede.clientHeight };
+    this.estadoArraste = {
+      indice,
+      esquerda: limites.left,
+      base: limites.bottom,
+      larguraPixels: parede.clientWidth,
+      alturaPixels: parede.clientHeight,
+    };
     this.arrastandoAbertura.set(indice);
     this.arrastarAbertura(evento);
   }
@@ -133,10 +190,15 @@ export class FachadaPreviewComponent {
     evento.preventDefault();
     const abertura = this.modelo().aberturas.find((item) => item.indiceControle === estado.indice);
     if (!abertura) return;
-    const centro = (evento.clientX - estado.esquerda) / Math.max(1, estado.larguraPixels) * this.modelo().comprimentoParede;
-    const base = abertura.tipo === 'JANELA'
-      ? (estado.base - evento.clientY) / Math.max(1, estado.alturaPixels) * this.modelo().alturaParede - abertura.altura / 2
-      : 0;
+    const centro =
+      ((evento.clientX - estado.esquerda) / Math.max(1, estado.larguraPixels)) *
+      this.modelo().comprimentoParede;
+    const base =
+      abertura.tipo === 'JANELA'
+        ? ((estado.base - evento.clientY) / Math.max(1, estado.alturaPixels)) *
+            this.modelo().alturaParede -
+          abertura.altura / 2
+        : 0;
     this.posicionarAbertura.emit({ indice: estado.indice, centro, base });
   }
 
@@ -153,15 +215,29 @@ export class FachadaPreviewComponent {
     this.posicionarAbertura.emit(posicao);
   }
 
-  iniciarResize(alvo: 'PAREDE' | 'ABERTURA', indice: number | null, evento: PointerEvent, parede: HTMLElement): void {
-    evento.preventDefault(); evento.stopPropagation();
+  iniciarResize(
+    alvo: 'PAREDE' | 'ABERTURA',
+    indice: number | null,
+    evento: PointerEvent,
+    parede: HTMLElement,
+  ): void {
+    evento.preventDefault();
+    evento.stopPropagation();
     (evento.currentTarget as HTMLElement).setPointerCapture(evento.pointerId);
-    const abertura = indice == null ? null : this.modelo().aberturas.find((item) => item.indiceControle === indice);
+    const abertura =
+      indice == null
+        ? null
+        : this.modelo().aberturas.find((item) => item.indiceControle === indice);
     this.estadoResize = {
-      alvo, indice, xInicial: evento.clientX, yInicial: evento.clientY,
-      larguraInicial: alvo === 'PAREDE' ? this.modelo().comprimentoParede : abertura?.largura ?? 0,
-      alturaInicial: alvo === 'PAREDE' ? this.modelo().alturaParede : abertura?.altura ?? 0,
-      larguraPixels: parede.clientWidth, alturaPixels: parede.clientHeight,
+      alvo,
+      indice,
+      xInicial: evento.clientX,
+      yInicial: evento.clientY,
+      larguraInicial:
+        alvo === 'PAREDE' ? this.modelo().comprimentoParede : (abertura?.largura ?? 0),
+      alturaInicial: alvo === 'PAREDE' ? this.modelo().alturaParede : (abertura?.altura ?? 0),
+      larguraPixels: parede.clientWidth,
+      alturaPixels: parede.clientHeight,
     };
     this.redimensionando.set(alvo === 'PAREDE' ? 'parede' : `abertura-${indice}`);
   }
@@ -171,19 +247,37 @@ export class FachadaPreviewComponent {
     if (!estado) return;
     evento.preventDefault();
     this.alterarDimensoes.emit({
-      alvo: estado.alvo, indice: estado.indice,
-      largura: estado.larguraInicial + (evento.clientX - estado.xInicial) / Math.max(1, estado.larguraPixels) * this.modelo().comprimentoParede,
-      altura: estado.alturaInicial + (estado.yInicial - evento.clientY) / Math.max(1, estado.alturaPixels) * this.modelo().alturaParede,
+      alvo: estado.alvo,
+      indice: estado.indice,
+      largura:
+        estado.larguraInicial +
+        ((evento.clientX - estado.xInicial) / Math.max(1, estado.larguraPixels)) *
+          this.modelo().comprimentoParede,
+      altura:
+        estado.alturaInicial +
+        ((estado.yInicial - evento.clientY) / Math.max(1, estado.alturaPixels)) *
+          this.modelo().alturaParede,
     });
   }
 
-  finalizarResize(): void { this.estadoResize = null; this.redimensionando.set(null); }
+  finalizarResize(): void {
+    this.estadoResize = null;
+    this.redimensionando.set(null);
+  }
 
-  ajustarDimensaoPeloTeclado(alvo: 'PAREDE' | 'ABERTURA', indice: number | null, evento: KeyboardEvent): void {
+  ajustarDimensaoPeloTeclado(
+    alvo: 'PAREDE' | 'ABERTURA',
+    indice: number | null,
+    evento: KeyboardEvent,
+  ): void {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(evento.key)) return;
-    evento.preventDefault(); evento.stopPropagation();
+    evento.preventDefault();
+    evento.stopPropagation();
     const passo = evento.shiftKey ? 0.1 : 0.01;
-    this.alterarDimensoes.emit({ alvo, indice, relativo: true,
+    this.alterarDimensoes.emit({
+      alvo,
+      indice,
+      relativo: true,
       largura: evento.key === 'ArrowRight' ? passo : evento.key === 'ArrowLeft' ? -passo : 0,
       altura: evento.key === 'ArrowUp' ? passo : evento.key === 'ArrowDown' ? -passo : 0,
     });
@@ -196,7 +290,12 @@ export class FachadaPreviewComponent {
 }
 
 interface EstadoRedimensionamento {
-  alvo: 'PAREDE' | 'ABERTURA'; indice: number | null;
-  xInicial: number; yInicial: number; larguraInicial: number; alturaInicial: number;
-  larguraPixels: number; alturaPixels: number;
+  alvo: 'PAREDE' | 'ABERTURA';
+  indice: number | null;
+  xInicial: number;
+  yInicial: number;
+  larguraInicial: number;
+  alturaInicial: number;
+  larguraPixels: number;
+  alturaPixels: number;
 }

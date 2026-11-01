@@ -1,9 +1,15 @@
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { converterParaMetros, type UnidadeComprimento } from '../../../shared/unidades/comprimento';
 import { criarContextoGeometriaAberturas } from '../geometria-aberturas/operacoes-aberturas';
-import { criarRetanguloAbertura, aberturaDentroDaParede, aberturasEntramEmConflito,
-  limitarPosicaoAbertura, reservaConflitaComFaixas, reservarElementosLocais,
-  type ContextoGeometriaAberturas } from '../geometria-aberturas/geometria-aberturas';
+import {
+  criarRetanguloAbertura,
+  aberturaDentroDaParede,
+  aberturasEntramEmConflito,
+  limitarPosicaoAbertura,
+  reservaConflitaComFaixas,
+  reservarElementosLocais,
+  type ContextoGeometriaAberturas,
+} from '../geometria-aberturas/geometria-aberturas';
 
 export interface AberturaParedeAdicional {
   indiceControle: number;
@@ -16,38 +22,56 @@ export interface AberturaParedeAdicional {
 
 export function comprimentoParedeAdicional(parede: ParedeAdicionalProjeto): number {
   return parede.eixo === 'X'
-    ? Math.abs(parede.fimZ - parede.inicioZ) : Math.abs(parede.fimX - parede.inicioX);
+    ? Math.abs(parede.fimZ - parede.inicioZ)
+    : Math.abs(parede.fimX - parede.inicioX);
 }
 
-export function aberturasParedeAdicional(parede: ParedeAdicionalProjeto): AberturaParedeAdicional[] {
+export function aberturasParedeAdicional(
+  parede: ParedeAdicionalProjeto,
+): AberturaParedeAdicional[] {
   const comprimento = comprimentoParedeAdicional(parede);
   const medida = (valor: unknown, unidade: unknown): number =>
     typeof valor === 'number' && Number.isFinite(valor)
-      ? converterParaMetros(valor, (unidade === 'cm' || unidade === 'mm' ? unidade : 'm') as UnidadeComprimento)
+      ? converterParaMetros(
+          valor,
+          (unidade === 'cm' || unidade === 'mm' ? unidade : 'm') as UnidadeComprimento,
+        )
       : NaN;
-  const candidatas = (parede.aberturas ?? []).map((abertura, indiceControle) => ({
-    indiceControle,
-    tipo: abertura['tipo'],
-    largura: medida(abertura['largura'], abertura['unidadeLargura']),
-    altura: medida(abertura['altura'], abertura['unidadeAltura']),
-    centro: abertura['centroHorizontal'],
-    distancia: abertura['distanciaPiso'],
-    unidadeDistancia: abertura['unidadeDistanciaPiso'],
-  })).filter(abertura => (abertura.tipo === 'PORTA' || abertura.tipo === 'JANELA')
-    && abertura.largura > 0 && abertura.altura > 0);
+  const candidatas = (parede.aberturas ?? [])
+    .map((abertura, indiceControle) => ({
+      indiceControle,
+      tipo: abertura['tipo'],
+      largura: medida(abertura['largura'], abertura['unidadeLargura']),
+      altura: medida(abertura['altura'], abertura['unidadeAltura']),
+      centro: abertura['centroHorizontal'],
+      distancia: abertura['distanciaPiso'],
+      unidadeDistancia: abertura['unidadeDistanciaPiso'],
+    }))
+    .filter(
+      (abertura) =>
+        (abertura.tipo === 'PORTA' || abertura.tipo === 'JANELA') &&
+        abertura.largura > 0 &&
+        abertura.altura > 0,
+    );
   const larguraOcupada = candidatas.reduce((total, abertura) => total + abertura.largura, 0);
   const intervalo = Math.max(0, comprimento - larguraOcupada) / (candidatas.length + 1);
   let cursor = intervalo;
-  return candidatas.map(abertura => {
+  return candidatas.map((abertura) => {
     const centroPadrao = cursor + abertura.largura / 2;
     cursor += abertura.largura + intervalo;
-    return { indiceControle: abertura.indiceControle,
-      tipo: abertura.tipo as 'PORTA' | 'JANELA', largura: abertura.largura,
+    return {
+      indiceControle: abertura.indiceControle,
+      tipo: abertura.tipo as 'PORTA' | 'JANELA',
+      largura: abertura.largura,
       altura: abertura.altura,
       centroHorizontal: typeof abertura.centro === 'number' ? abertura.centro : centroPadrao,
-      distanciaPiso: abertura.tipo === 'PORTA' ? 0 : typeof abertura.distancia === 'number'
-        ? medida(abertura.distancia, abertura.unidadeDistancia)
-        : Math.max(0, (parede.altura - abertura.altura) / 2) };
+      distanciaPiso:
+        abertura.tipo === 'PORTA'
+          ? 0
+          : typeof abertura.distancia === 'number'
+            ? medida(abertura.distancia, abertura.unidadeDistancia)
+            : Math.max(0, (parede.altura - abertura.altura) / 2),
+    };
   });
 }
 
@@ -55,59 +79,101 @@ export function contextoAberturasParedeAdicional(parede: ParedeAdicionalProjeto)
   const pilar = parede.valores?.['pilar'] as Record<string, unknown> | undefined;
   const comprimento = comprimentoParedeAdicional(parede);
   return criarContextoGeometriaAberturas({
-    comprimento, unidadeComprimento: 'm', altura: parede.altura, unidadeAltura: 'm',
-    lajeConfigurada: false, espessuraLaje: null, unidadeEspessuraLaje: 'cm',
+    comprimento,
+    unidadeComprimento: 'm',
+    altura: parede.altura,
+    unidadeAltura: 'm',
+    lajeConfigurada: false,
+    espessuraLaje: null,
+    unidadeEspessuraLaje: 'cm',
     madeira: parede.valores?.['codigoMaterial'] === 'TABUA_E_MATA_JUNTA',
     pilarConfigurado: pilar?.['incluir'] === true,
-    menorDimensaoPilar: parede.valores?.['codigoMaterial'] === 'TABUA_E_MATA_JUNTA' ? null
-      : typeof pilar?.['menorDimensao'] === 'number' ? pilar['menorDimensao'] : null,
-    unidadeMenorDimensaoPilar: pilar?.['unidadeMenorDimensao'] === 'm'
-      || pilar?.['unidadeMenorDimensao'] === 'mm' ? pilar['unidadeMenorDimensao'] : 'cm',
+    menorDimensaoPilar:
+      parede.valores?.['codigoMaterial'] === 'TABUA_E_MATA_JUNTA'
+        ? null
+        : typeof pilar?.['menorDimensao'] === 'number'
+          ? pilar['menorDimensao']
+          : null,
+    unidadeMenorDimensaoPilar:
+      pilar?.['unidadeMenorDimensao'] === 'm' || pilar?.['unidadeMenorDimensao'] === 'mm'
+        ? pilar['unidadeMenorDimensao']
+        : 'cm',
   });
 }
 
 export function reservaAberturaParedeAdicional(
-  abertura: AberturaParedeAdicional, contexto: ContextoGeometriaAberturas,
+  abertura: AberturaParedeAdicional,
+  contexto: ContextoGeometriaAberturas,
 ) {
-  return reservarElementosLocais(criarRetanguloAbertura(abertura.indiceControle,
-    abertura, abertura.centroHorizontal, abertura.distanciaPiso), contexto.alvenaria);
+  return reservarElementosLocais(
+    criarRetanguloAbertura(
+      abertura.indiceControle,
+      abertura,
+      abertura.centroHorizontal,
+      abertura.distanciaPiso,
+    ),
+    contexto.alvenaria,
+  );
 }
 
 export function posicaoValidaParedeAdicional(
-  parede: ParedeAdicionalProjeto, indice: number, centro: number, base: number,
+  parede: ParedeAdicionalProjeto,
+  indice: number,
+  centro: number,
+  base: number,
   dimensoes?: { largura: number; altura: number },
 ): { centro: number; base: number } | null {
   const aberturas = aberturasParedeAdicional(parede);
-  const atual = aberturas.find(abertura => abertura.indiceControle === indice);
+  const atual = aberturas.find((abertura) => abertura.indiceControle === indice);
   if (!atual) return null;
   const contexto = contextoAberturasParedeAdicional(parede);
   const abertura = { ...atual, ...dimensoes };
   if (abertura.largura <= 0 || abertura.altura <= 0) return null;
   const posicao = limitarPosicaoAbertura(abertura, centro, base, contexto);
   const retangulo = criarRetanguloAbertura(indice, abertura, posicao.centro, posicao.base);
-  if (!aberturaDentroDaParede(retangulo, contexto)
-    || reservaConflitaComFaixas(retangulo, contexto)
-    || aberturas.some(outra => outra.indiceControle !== indice
-      && aberturasEntramEmConflito(retangulo,
-        criarRetanguloAbertura(outra.indiceControle, outra,
-          outra.centroHorizontal, outra.distanciaPiso), contexto.alvenaria))) return null;
+  if (
+    !aberturaDentroDaParede(retangulo, contexto) ||
+    reservaConflitaComFaixas(retangulo, contexto) ||
+    aberturas.some(
+      (outra) =>
+        outra.indiceControle !== indice &&
+        aberturasEntramEmConflito(
+          retangulo,
+          criarRetanguloAbertura(
+            outra.indiceControle,
+            outra,
+            outra.centroHorizontal,
+            outra.distanciaPiso,
+          ),
+          contexto.alvenaria,
+        ),
+    )
+  )
+    return null;
   return { centro: posicao.centro, base: posicao.base };
 }
 
 export function pilarInicialCompartilhado(
-  parede: ParedeAdicionalProjeto, comprimentoPrincipal: number, espessuraPrincipal: number,
+  parede: ParedeAdicionalProjeto,
+  comprimentoPrincipal: number,
+  espessuraPrincipal: number,
   faixasPilaresPrincipais: { inicio: number; fim: number }[],
 ): boolean {
   if (parede.eixo !== 'X') return false;
   const dentroDaFace = Math.abs(parede.inicioZ) <= espessuraPrincipal / 2 + 0.015;
   const dentroDoComprimento = parede.inicioX >= 0 && parede.inicioX <= comprimentoPrincipal;
-  return dentroDaFace && dentroDoComprimento
-    && faixasPilaresPrincipais.some(faixa => parede.inicioX >= faixa.inicio - 0.015
-      && parede.inicioX <= faixa.fim + 0.015);
+  return (
+    dentroDaFace &&
+    dentroDoComprimento &&
+    faixasPilaresPrincipais.some(
+      (faixa) => parede.inicioX >= faixa.inicio - 0.015 && parede.inicioX <= faixa.fim + 0.015,
+    )
+  );
 }
 
 export function rebasearParedesAposPromocao(
-  promovida: ParedeAdicionalProjeto, restantes: ParedeAdicionalProjeto[],
+  promovida: ParedeAdicionalProjeto,
+  restantes: ParedeAdicionalProjeto[],
 ): ParedeAdicionalProjeto[] {
   // A parede promovida passa a começar em (0, 0) e a seguir o eixo X positivo.
   const direcaoX = promovida.eixo === 'Z' ? Math.sign(promovida.fimX - promovida.inicioX) : 0;
@@ -115,22 +181,35 @@ export function rebasearParedesAposPromocao(
   const coordenada = (x: number, z: number) => {
     const dx = x - promovida.inicioX;
     const dz = z - promovida.inicioZ;
-    return { x: Number((dx * direcaoX + dz * direcaoZ).toFixed(6)),
-      z: Number((-dx * direcaoZ + dz * direcaoX).toFixed(6)) };
+    return {
+      x: Number((dx * direcaoX + dz * direcaoZ).toFixed(6)),
+      z: Number((-dx * direcaoZ + dz * direcaoX).toFixed(6)),
+    };
   };
-  return restantes.map(parede => {
+  return restantes.map((parede) => {
     const inicio = coordenada(parede.inicioX, parede.inicioZ);
     const fim = coordenada(parede.fimX, parede.fimZ);
     const eixo = Math.abs(fim.x - inicio.x) >= Math.abs(fim.z - inicio.z) ? 'Z' : 'X';
     const sentido = Math.sign(eixo === 'Z' ? fim.x - inicio.x : fim.z - inicio.z) as -1 | 1;
-    return { ...parede, eixo, inicioX: inicio.x, inicioZ: inicio.z,
-      fimX: fim.x, fimZ: fim.z, baseY: parede.baseY - promovida.baseY, sentido };
+    return {
+      ...parede,
+      eixo,
+      inicioX: inicio.x,
+      inicioZ: inicio.z,
+      fimX: fim.x,
+      fimZ: fim.z,
+      baseY: parede.baseY - promovida.baseY,
+      sentido,
+    };
   });
 }
 
 export function projetarParedePerpendicular(
-  eixoDaFace: 'X' | 'Z', inicioX: number, inicioZ: number,
-  sentido: -1 | 1, comprimento: number,
+  eixoDaFace: 'X' | 'Z',
+  inicioX: number,
+  inicioZ: number,
+  sentido: -1 | 1,
+  comprimento: number,
 ): { eixo: 'X' | 'Z'; fimX: number; fimZ: number } {
   return eixoDaFace === 'X'
     ? { eixo: 'Z', fimX: inicioX + sentido * comprimento, fimZ: inicioZ }
@@ -138,14 +217,20 @@ export function projetarParedePerpendicular(
 }
 
 export function limitarRetanguloNaFace(
-  centro: number, espessura: number, minimo: number, maximo: number,
+  centro: number,
+  espessura: number,
+  minimo: number,
+  maximo: number,
 ): number {
   if (maximo - minimo <= espessura) return (minimo + maximo) / 2;
   return Math.max(minimo + espessura / 2, Math.min(maximo - espessura / 2, centro));
 }
 
 export function posicionarRetanguloForaDasReservas(
-  centro: number, espessura: number, minimo: number, maximo: number,
+  centro: number,
+  espessura: number,
+  minimo: number,
+  maximo: number,
   reservas: { inicio: number; fim: number }[],
 ): number | null {
   const metade = espessura / 2;
@@ -159,19 +244,22 @@ export function posicionarRetanguloForaDasReservas(
   const livres: { inicio: number; fim: number }[] = [];
   let cursor = primeiroCentro;
   for (const faixa of proibidas) {
-    if (faixa.inicio >= cursor) livres.push({ inicio: cursor, fim: Math.min(faixa.inicio, ultimoCentro) });
+    if (faixa.inicio >= cursor)
+      livres.push({ inicio: cursor, fim: Math.min(faixa.inicio, ultimoCentro) });
     cursor = Math.max(cursor, faixa.fim);
     if (cursor > ultimoCentro) break;
   }
-  if (cursor <= ultimoCentro)
-    livres.push({ inicio: cursor, fim: ultimoCentro });
+  if (cursor <= ultimoCentro) livres.push({ inicio: cursor, fim: ultimoCentro });
   if (!livres.length) return null;
-  return livres.reduce((melhor, faixa) => {
-    const candidato = Math.max(faixa.inicio, Math.min(faixa.fim, centro));
-    return Math.abs(candidato - centro) < Math.abs(melhor - centro) ? candidato : melhor;
-  }, Math.max(livres[0].inicio, Math.min(livres[0].fim, centro)));
+  return livres.reduce(
+    (melhor, faixa) => {
+      const candidato = Math.max(faixa.inicio, Math.min(faixa.fim, centro));
+      return Math.abs(candidato - centro) < Math.abs(melhor - centro) ? candidato : melhor;
+    },
+    Math.max(livres[0].inicio, Math.min(livres[0].fim, centro)),
+  );
 }
 
 export function coordenadaFaceParede(espessuraParede: number, normalZ: number): number {
-  return (normalZ >= 0 ? 1 : -1) * espessuraParede / 2;
+  return ((normalZ >= 0 ? 1 : -1) * espessuraParede) / 2;
 }

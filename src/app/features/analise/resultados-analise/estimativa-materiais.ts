@@ -1,5 +1,8 @@
 import { Component, input } from '@angular/core';
-import type { ConsolidacaoMateriais, EstimativaMaterial } from '../../../core/api/analise-geometrica.models';
+import type {
+  ConsolidacaoMateriais,
+  EstimativaMaterial,
+} from '../../../core/api/analise-geometrica.models';
 import { formatarNumeroResultado } from '../../../shared/formatacao/numero-resultado';
 
 @Component({
@@ -14,7 +17,9 @@ export class EstimativaMateriaisComponent {
   readonly exibirMemoriaAberturas = input(true);
 
   protected exibirQuantidade(valor: number, unidade: string): string {
-    return unidade === 'un' ? Math.ceil(valor).toLocaleString('pt-BR') : formatarNumeroResultado(valor);
+    return unidade === 'un'
+      ? Math.ceil(valor).toLocaleString('pt-BR')
+      : formatarNumeroResultado(valor);
   }
 
   protected volumeEmLitros(volumeMetrosCubicos: number): string {
@@ -24,7 +29,15 @@ export class EstimativaMateriaisComponent {
   protected textoParaExibicao(texto: string): string {
     const trechosPermitidos = texto
       .split(/(?<=[.!?])\s+/)
-      .filter((trecho) => !/(pendente|depend\w* de validação|validação técnica|avaliação técnica|revisão técnica|supervisora)/i.test(trecho));
-    return trechosPermitidos.join(' ').trim() || 'Consulte as hipóteses e limitações documentadas para este resultado.';
+      .filter(
+        (trecho) =>
+          !/(pendente|depend\w* de validação|validação técnica|avaliação técnica|revisão técnica|supervisora)/i.test(
+            trecho,
+          ),
+      );
+    return (
+      trechosPermitidos.join(' ').trim() ||
+      'Consulte as hipóteses e limitações documentadas para este resultado.'
+    );
   }
 }

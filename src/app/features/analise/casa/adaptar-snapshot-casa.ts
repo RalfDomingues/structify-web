@@ -38,17 +38,19 @@ export function adaptarSnapshotProjeto(snapshot: SnapshotProjeto): EstadoSnapsho
     };
     return {
       casa: null,
-      paredesAdicionais: snapshot.paredesAdicionais.map(parede => normalizarParedeAdicional(parede, base)),
+      paredesAdicionais: snapshot.paredesAdicionais.map((parede) =>
+        normalizarParedeAdicional(parede, base),
+      ),
       profundidadeCasa: null,
       paredeAtiva: { valores: snapshot.valores, aberturas: snapshot.aberturas },
     };
   }
 
-  const paredeAtiva = snapshot.paredes.find(parede => parede.id === snapshot.paredeAtivaId)!;
+  const paredeAtiva = snapshot.paredes.find((parede) => parede.id === snapshot.paredeAtivaId)!;
   return {
     casa: snapshot,
     paredesAdicionais: [],
-    profundidadeCasa: snapshot.paredes.find(parede => parede.id === 'fundos')?.origemZ ?? null,
+    profundidadeCasa: snapshot.paredes.find((parede) => parede.id === 'fundos')?.origemZ ?? null,
     paredeAtiva: conteudoParede(paredeAtiva),
   };
 }
