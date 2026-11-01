@@ -12,8 +12,9 @@ describe('ControlesEditorFachada3dComponent', () => {
     const raiz = fixture.nativeElement as HTMLElement;
     const janela = raiz.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!;
     expect(janela.textContent?.trim()).toBe('Inserir janela');
-    const porta = [...raiz.querySelectorAll<HTMLButtonElement>('button')]
-      .find(botao => botao.textContent?.trim() === 'Inserir porta')!;
+    const porta = [...raiz.querySelectorAll<HTMLButtonElement>('button')].find(
+      (botao) => botao.textContent?.trim() === 'Inserir porta',
+    )!;
     expect(porta.getAttribute('aria-pressed')).toBe('false');
     porta.click();
     expect(ferramentaEscolhida).toHaveBeenCalledExactlyOnceWith('PORTA');
@@ -31,8 +32,9 @@ describe('ControlesEditorFachada3dComponent', () => {
     await fixture.whenStable();
 
     const raiz = fixture.nativeElement as HTMLElement;
-    const adicionar = [...raiz.querySelectorAll<HTMLButtonElement>('button')]
-      .find(botao => botao.textContent?.trim() === 'Adicionar parede')!;
+    const adicionar = [...raiz.querySelectorAll<HTMLButtonElement>('button')].find(
+      (botao) => botao.textContent?.trim() === 'Adicionar parede',
+    )!;
     const laje = raiz.querySelector<HTMLButtonElement>('[aria-label="Mostrar laje na vista 3D"]')!;
     expect(adicionar.disabled).toBe(true);
     expect(laje.getAttribute('aria-pressed')).toBe('false');
@@ -54,10 +56,12 @@ describe('ControlesEditorFachada3dComponent', () => {
     await fixture.whenStable();
 
     const raiz = fixture.nativeElement as HTMLElement;
-    const confirmar = [...raiz.querySelectorAll<HTMLButtonElement>('button')]
-      .find(botao => botao.textContent?.trim() === 'Confirmar parede')!;
-    const descartar = [...raiz.querySelectorAll<HTMLButtonElement>('button')]
-      .find(botao => botao.textContent?.trim() === 'Descartar prévia')!;
+    const confirmar = [...raiz.querySelectorAll<HTMLButtonElement>('button')].find(
+      (botao) => botao.textContent?.trim() === 'Confirmar parede',
+    )!;
+    const descartar = [...raiz.querySelectorAll<HTMLButtonElement>('button')].find(
+      (botao) => botao.textContent?.trim() === 'Descartar prévia',
+    )!;
     confirmar.click();
     descartar.click();
     expect(confirmarParede).toHaveBeenCalledOnce();
@@ -78,12 +82,19 @@ describe('ControlesEditorFachada3dComponent', () => {
     await fixture.whenStable();
 
     const raiz = fixture.nativeElement as HTMLElement;
-    const rotulo = (nome: string) => [...raiz.querySelectorAll<HTMLButtonElement>('button')]
-      .find(botao => botao.textContent?.trim() === nome)!;
+    const rotulo = (nome: string) =>
+      [...raiz.querySelectorAll<HTMLButtonElement>('button')].find(
+        (botao) => botao.textContent?.trim() === nome,
+      )!;
     expect(rotulo('Excluir parede selecionada')).toBeTruthy();
-    expect(raiz.querySelector('button.excluir')?.textContent).toContain('Excluir parede selecionada');
-    expect([...raiz.querySelectorAll<HTMLButtonElement>('button')]
-      .some(botao => botao.textContent?.trim() === 'Excluir parede')).toBe(false);
+    expect(raiz.querySelector('button.excluir')?.textContent).toContain(
+      'Excluir parede selecionada',
+    );
+    expect(
+      [...raiz.querySelectorAll<HTMLButtonElement>('button')].some(
+        (botao) => botao.textContent?.trim() === 'Excluir parede',
+      ),
+    ).toBe(false);
     rotulo('Alinhar topo à laje').click();
     rotulo('Excluir parede selecionada').click();
     rotulo('Excluir abertura').click();
@@ -99,14 +110,18 @@ describe('ControlesEditorFachada3dComponent', () => {
     await fixture.whenStable();
 
     const raiz = fixture.nativeElement as HTMLElement;
-    const excluir = [...raiz.querySelectorAll<HTMLButtonElement>('button')]
-      .find(botao => botao.textContent?.trim() === 'Excluir parede')!;
+    const excluir = [...raiz.querySelectorAll<HTMLButtonElement>('button')].find(
+      (botao) => botao.textContent?.trim() === 'Excluir parede',
+    )!;
     excluir.click();
     expect(excluirParedePrincipal).toHaveBeenCalledOnce();
 
     fixture.componentRef.setInput('quantidadeParedes', 1);
     await fixture.whenStable();
-    expect([...raiz.querySelectorAll<HTMLButtonElement>('button')]
-      .some(botao => botao.textContent?.trim() === 'Excluir parede')).toBe(false);
+    expect(
+      [...raiz.querySelectorAll<HTMLButtonElement>('button')].some(
+        (botao) => botao.textContent?.trim() === 'Excluir parede',
+      ),
+    ).toBe(false);
   });
 });

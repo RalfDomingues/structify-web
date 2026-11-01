@@ -1,9 +1,7 @@
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
-import {
-  TipoAbertura,
-} from './core/api/analise-geometrica.models';
+import { TipoAbertura } from './core/api/analise-geometrica.models';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { ResultadosAnaliseComponent } from './features/analise/resultados-analise/resultados-analise';
 import { ConfiguracaoParedeComponent } from './features/analise/configuracao-parede/configuracao-parede';
@@ -19,7 +17,12 @@ import { FluxoObservacaoFormularioAnalise } from './features/analise/formulario-
 import { EstadoAnaliseFormulario } from './features/analise/formulario-analise/estado-analise-formulario';
 import { EstadoRevisaoFormulario } from './features/analise/formulario-analise/estado-revisao-formulario';
 import { PerfisLocaisComponent } from './features/perfis-locais/perfis-locais';
-import { PerfisLocaisService, type ProjetoLocal, type VersaoProjeto, type SnapshotProjeto } from './core/api/perfis-locais.service';
+import {
+  PerfisLocaisService,
+  type ProjetoLocal,
+  type VersaoProjeto,
+  type SnapshotProjeto,
+} from './core/api/perfis-locais.service';
 import { validarSnapshotProjeto } from './features/analise/casa/validar-snapshot-projeto';
 import { DialogoImportarProjetoComponent } from './features/analise/persistencia/dialogo-importar-projeto';
 import { DialogoConfirmacaoPaginaComponent } from './features/analise/persistencia/dialogo-confirmacao-pagina';
@@ -62,7 +65,7 @@ export class App implements OnInit {
   private readonly fluxoConfiguracaoFormulario = new FluxoConfiguracaoFormulario(
     this.formularioDimensoes,
     this.analiseGeometricaService,
-    mensagem => this.mensagemAnalise.set(mensagem),
+    (mensagem) => this.mensagemAnalise.set(mensagem),
   );
   protected readonly materiais = this.fluxoConfiguracaoFormulario.materiais;
   protected readonly mensagemMateriais = this.fluxoConfiguracaoFormulario.mensagemMateriais;
@@ -71,23 +74,25 @@ export class App implements OnInit {
   protected readonly secaoPilarAberta = this.fluxoConfiguracaoFormulario.secaoPilarAberta;
   private readonly estadoEditorCasa = new EstadoEditorCasa();
   private readonly editorAberturas: EditorAberturas = new EditorAberturas(
-    this.formularioDimensoes, this.formBuilder,
+    this.formularioDimensoes,
+    this.formBuilder,
     (): boolean => this.apresentacaoFormulario.lajeConfigurada(),
     (): boolean => this.apresentacaoFormulario.paredeDeMadeiraSelecionada(),
     (): boolean => this.apresentacaoFormulario.visualizacaoParedeValida(),
   );
-  protected readonly apresentacaoFormulario: ApresentacaoFormularioAnalise = new ApresentacaoFormularioAnalise(
-    this.formularioDimensoes,
-    this.editorAberturas.consultaGeometria,
-    () => this.materiais(),
-    () => ({
-      projetoId: this.projetoAtual()?.id ?? null,
-      versaoId: this.versaoAtualProjetoId() ?? null,
-      paredeAtivaId: this.casa()?.paredeAtivaId ?? this.paredeLivreAtivaId() ?? 'parede-unica',
-      revisaoEspacial: this.revisaoReferenciaEspacial(),
-    }),
-    () => this.mensagemAberturas(),
-  );
+  protected readonly apresentacaoFormulario: ApresentacaoFormularioAnalise =
+    new ApresentacaoFormularioAnalise(
+      this.formularioDimensoes,
+      this.editorAberturas.consultaGeometria,
+      () => this.materiais(),
+      () => ({
+        projetoId: this.projetoAtual()?.id ?? null,
+        versaoId: this.versaoAtualProjetoId() ?? null,
+        paredeAtivaId: this.casa()?.paredeAtivaId ?? this.paredeLivreAtivaId() ?? 'parede-unica',
+        revisaoEspacial: this.revisaoReferenciaEspacial(),
+      }),
+      () => this.mensagemAberturas(),
+    );
   private readonly fluxoCenariosDemonstracao = new FluxoCenariosDemonstracao(
     this.formularioDimensoes,
     this.editorAberturas,
@@ -99,7 +104,7 @@ export class App implements OnInit {
     {
       marcarAlteracoesNaoSalvas: () => this.alteracoesNaoSalvas.set(true),
       criarCasa: () => this.criarCasa(),
-      pedirConfirmacao: confirmacao => this.pedirConfirmacao(confirmacao),
+      pedirConfirmacao: (confirmacao) => this.pedirConfirmacao(confirmacao),
     },
   );
   private readonly fluxoAnalise = new FluxoAnaliseFormulario(
@@ -115,7 +120,9 @@ export class App implements OnInit {
       obterMateriais: () => this.materiais(),
       criarSnapshotAtual: () => this.criarSnapshotAtual(),
       obterParedePrincipalOuAtual: () =>
-        this.estadoEditorCasa.obterParedePrincipalOuAtual(this.restauradorFormularioProjeto.criarSnapshotParedeAtual()),
+        this.estadoEditorCasa.obterParedePrincipalOuAtual(
+          this.restauradorFormularioProjeto.criarSnapshotParedeAtual(),
+        ),
     },
   );
   protected readonly enviandoAnalise = this.estadoAnalise.enviandoAnalise;
@@ -125,9 +132,15 @@ export class App implements OnInit {
   protected readonly configuracaoAnalisada = this.estadoAnalise.configuracaoAnalisada;
   protected readonly analisesConjunto = this.estadoAnalise.analisesConjunto;
   protected readonly resultadoLajeConjunto = this.estadoAnalise.resultadoLajeConjunto;
-  protected readonly solicitacoesVigasCompartilhadas = this.estadoAnalise.solicitacoesVigasCompartilhadas;
+  protected readonly solicitacoesVigasCompartilhadas =
+    this.estadoAnalise.solicitacoesVigasCompartilhadas;
   private readonly fluxoObservacaoFormulario = new FluxoObservacaoFormularioAnalise(
-    this.formularioDimensoes, this.destroyRef, this.editorAberturas, this.apresentacaoFormulario, this.estadoAnalise, {
+    this.formularioDimensoes,
+    this.destroyRef,
+    this.editorAberturas,
+    this.apresentacaoFormulario,
+    this.estadoAnalise,
+    {
       estadoRevisao: this.estadoRevisaoFormulario,
       sincronizarParedeAtiva: () => this.sincronizarParedeAtiva(),
       marcarAlteracoesNaoSalvas: () => this.alteracoesNaoSalvas.set(true),
@@ -137,31 +150,40 @@ export class App implements OnInit {
   protected readonly secaoAberturasAberta = this.editorAberturas.secaoAberturasAberta;
   protected readonly preverPosicaoAbertura = (indice: number, centro: number, base: number) =>
     this.editorAberturas.consultaGeometria.preverPosicaoAbertura(indice, centro, base);
-  protected readonly podeInserirAberturaNoPonto = (evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }) =>
-    this.editorAberturas.consultaGeometria.podeInserirAberturaNoPonto(evento);
-  private readonly restauradorFormularioProjeto: RestauradorFormularioProjeto = new RestauradorFormularioProjeto(
-    this.formularioDimensoes,
-    this.editorAberturas,
-    this.apresentacaoFormulario,
-    this.estadoEditorCasa,
-    this.estadoRevisaoFormulario,
-    this.estadoAnalise,
-    this.fluxoConfiguracaoFormulario,
-    { analisarParede: () => this.analisarParede() },
-  );
-  private readonly fluxoPersistenciaProjeto: FluxoPersistenciaProjeto = new FluxoPersistenciaProjeto(
-    this.perfisLocaisService,
-    this.formularioDimensoes,
-    this.estadoRevisaoFormulario,
-    this.restauradorFormularioProjeto,
-    this.estadoAnalise,
-  );
+  protected readonly podeInserirAberturaNoPonto = (evento: {
+    tipo: TipoAbertura;
+    centroHorizontal: number;
+    centroVertical: number;
+  }) => this.editorAberturas.consultaGeometria.podeInserirAberturaNoPonto(evento);
+  private readonly restauradorFormularioProjeto: RestauradorFormularioProjeto =
+    new RestauradorFormularioProjeto(
+      this.formularioDimensoes,
+      this.editorAberturas,
+      this.apresentacaoFormulario,
+      this.estadoEditorCasa,
+      this.estadoRevisaoFormulario,
+      this.estadoAnalise,
+      this.fluxoConfiguracaoFormulario,
+      { analisarParede: () => this.analisarParede() },
+    );
+  private readonly fluxoPersistenciaProjeto: FluxoPersistenciaProjeto =
+    new FluxoPersistenciaProjeto(
+      this.perfisLocaisService,
+      this.formularioDimensoes,
+      this.estadoRevisaoFormulario,
+      this.restauradorFormularioProjeto,
+      this.estadoAnalise,
+    );
   protected readonly estadoSalvarProjeto = this.fluxoPersistenciaProjeto.estadoSalvar;
   protected readonly alteracoesNaoSalvas = this.fluxoPersistenciaProjeto.alteracoesNaoSalvas;
   protected readonly projetoAtual = this.fluxoPersistenciaProjeto.projetoAtual;
   private readonly fluxoSelecaoProjetoFormulario = new FluxoSelecaoProjetoFormulario(
-    this.formularioDimensoes, this.estadoEditorCasa,
-    projeto => this.fluxoPersistenciaProjeto.selecionar(projeto), this.estadoAnalise, this.estadoRevisaoFormulario, {
+    this.formularioDimensoes,
+    this.estadoEditorCasa,
+    (projeto) => this.fluxoPersistenciaProjeto.selecionar(projeto),
+    this.estadoAnalise,
+    this.estadoRevisaoFormulario,
+    {
       obterCodigoMaterialPadrao: () => this.materiais()[0]?.codigo ?? '',
       limparMensagemCasa: () => this.mensagemCasa.set(''),
       fecharSecaoAberturas: () => this.secaoAberturasAberta.set(false),
@@ -173,10 +195,15 @@ export class App implements OnInit {
   protected readonly paredeLivreAtivaId = this.estadoEditorCasa.paredeLivreAtivaId;
   protected readonly modeloParedePrincipal3d = this.estadoEditorCasa.modeloParedePrincipal3d;
   private readonly revisaoReferenciaEspacial = signal(0);
-  protected readonly resultadosPilaresCompartilhados = this.estadoAnalise.resultadosPilaresCompartilhados;
+  protected readonly resultadosPilaresCompartilhados =
+    this.estadoAnalise.resultadosPilaresCompartilhados;
 
-  protected get profundidadeCasa(): number | null { return this.estadoEditorCasa.profundidadeCasa; }
-  protected set profundidadeCasa(profundidade: number | null) { this.estadoEditorCasa.profundidadeCasa = profundidade; }
+  protected get profundidadeCasa(): number | null {
+    return this.estadoEditorCasa.profundidadeCasa;
+  }
+  protected set profundidadeCasa(profundidade: number | null) {
+    this.estadoEditorCasa.profundidadeCasa = profundidade;
+  }
   protected readonly mensagemCasa = signal('');
   protected readonly projetoImportado = this.fluxoPersistenciaProjeto.projetoImportado;
   protected readonly versoesProjeto = this.fluxoPersistenciaProjeto.versoes;
@@ -197,11 +224,18 @@ export class App implements OnInit {
     this.formularioDimensoes,
     this.apresentacaoFormulario,
     {
-      registrarAlteracaoEspacial: () => this.revisaoReferenciaEspacial.update(revisao => revisao + 1),
+      registrarAlteracaoEspacial: () =>
+        this.revisaoReferenciaEspacial.update((revisao) => revisao + 1),
       marcarAlteracoesNaoSalvas: () => this.alteracoesNaoSalvas.set(true),
-      definirMensagemCasa: mensagem => this.mensagemCasa.set(mensagem),
-      rolarAteCasa: () => globalThis.setTimeout(() => globalThis.document?.getElementById('titulo-casa')
-        ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0),
+      definirMensagemCasa: (mensagem) => this.mensagemCasa.set(mensagem),
+      rolarAteCasa: () =>
+        globalThis.setTimeout(
+          () =>
+            globalThis.document
+              ?.getElementById('titulo-casa')
+              ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }),
+          0,
+        ),
     },
   );
   ngOnInit(): void {
@@ -216,7 +250,7 @@ export class App implements OnInit {
   }
 
   protected abrirVersao(versao: VersaoProjeto): void {
-    this.fluxoPersistenciaProjeto.abrirVersao(versao, this.alteracoesNaoSalvas(), executar => {
+    this.fluxoPersistenciaProjeto.abrirVersao(versao, this.alteracoesNaoSalvas(), (executar) => {
       this.pedirConfirmacao({
         titulo: 'Descartar alterações?',
         mensagem: 'Há alterações não salvas. Se abrir esta versão, elas serão descartadas.',
@@ -251,12 +285,14 @@ export class App implements OnInit {
       arquivo,
       this.materiais(),
       this.formularioDimensoes.controls.codigoMaterial.value || this.materiais()[0]?.codigo || null,
-      codigoMaterial => this.pedirConfirmacao({
-        titulo: 'Material indisponível',
-        mensagem: `O arquivo usa um material que não está disponível. Deseja importar usando ${codigoMaterial}?`,
-        confirmar: 'Usar material disponível',
-        executar: () => this.fluxoPersistenciaProjeto.confirmarSubstituicaoMaterial(codigoMaterial),
-      }),
+      (codigoMaterial) =>
+        this.pedirConfirmacao({
+          titulo: 'Material indisponível',
+          mensagem: `O arquivo usa um material que não está disponível. Deseja importar usando ${codigoMaterial}?`,
+          confirmar: 'Usar material disponível',
+          executar: () =>
+            this.fluxoPersistenciaProjeto.confirmarSubstituicaoMaterial(codigoMaterial),
+        }),
     );
   }
 
@@ -265,14 +301,21 @@ export class App implements OnInit {
   }
 
   protected descartarRascunhoProjeto(projeto: ProjetoLocal): void {
-    this.fluxoPersistenciaProjeto.descartarRascunho(projeto, selecionado => this.selecionarProjeto(selecionado));
+    this.fluxoPersistenciaProjeto.descartarRascunho(projeto, (selecionado) =>
+      this.selecionarProjeto(selecionado),
+    );
   }
 
   protected salvarProjeto(solicitacao: { projeto: ProjetoLocal; recemCriado: boolean }): void {
-    if ((this.casa() || this.paredesAdicionais().length) && !validarSnapshotProjeto(this.criarSnapshotAtual())) {
-      this.mensagemCasa.set(this.casa()
-        ? 'A casa precisa manter quatro paredes conectadas e dimensões positivas antes de salvar.'
-        : 'Revise as dimensões e a configuração de cada parede antes de salvar.');
+    if (
+      (this.casa() || this.paredesAdicionais().length) &&
+      !validarSnapshotProjeto(this.criarSnapshotAtual())
+    ) {
+      this.mensagemCasa.set(
+        this.casa()
+          ? 'A casa precisa manter quatro paredes conectadas e dimensões positivas antes de salvar.'
+          : 'Revise as dimensões e a configuração de cada parede antes de salvar.',
+      );
       return;
     }
     this.mensagemCasa.set('');
@@ -311,12 +354,22 @@ export class App implements OnInit {
     this.fluxoAnalise.analisarParede();
   }
 
-  protected get aberturas(): FormArray { return this.editorAberturas.aberturas; }
-  protected adicionarAbertura(tipo: TipoAbertura): void { this.editorAberturas.adicionarAbertura(tipo); }
-  protected inserirAberturaNaPosicao(evento: { tipo: TipoAbertura; centroHorizontal: number; centroVertical: number }): void {
+  protected get aberturas(): FormArray {
+    return this.editorAberturas.aberturas;
+  }
+  protected adicionarAbertura(tipo: TipoAbertura): void {
+    this.editorAberturas.adicionarAbertura(tipo);
+  }
+  protected inserirAberturaNaPosicao(evento: {
+    tipo: TipoAbertura;
+    centroHorizontal: number;
+    centroVertical: number;
+  }): void {
     this.editorAberturas.inserirAberturaNaPosicao(evento);
   }
-  protected removerAbertura(indice: number): void { this.editorAberturas.removerAbertura(indice); }
+  protected removerAbertura(indice: number): void {
+    this.editorAberturas.removerAbertura(indice);
+  }
 
   protected removerDadosViga(): void {
     this.fluxoConfiguracaoFormulario.removerDadosViga();
@@ -374,27 +427,54 @@ export class App implements OnInit {
   }
 
   protected aplicarAlteracaoDimensoes(evento: {
-    alvo: 'PAREDE' | 'ABERTURA'; indice: number | null; largura: number; altura: number; relativo?: boolean;
-  }): void { this.editorAberturas.aplicarAlteracaoDimensoes(evento); }
+    alvo: 'PAREDE' | 'ABERTURA';
+    indice: number | null;
+    largura: number;
+    altura: number;
+    relativo?: boolean;
+  }): void {
+    this.editorAberturas.aplicarAlteracaoDimensoes(evento);
+  }
 
   protected definirPosicaoAbertura(indice: number, centro: number, base: number): void {
     this.editorAberturas.definirPosicaoAbertura(indice, centro, base);
   }
 
   // Delegações mantidas para consumidores existentes e testes do componente raiz.
-  protected modeloFachadaPreview() { return this.apresentacaoFormulario.modeloFachadaPreview(); }
-  protected aberturasParaVisualizacao() { return this.apresentacaoFormulario.aberturasParaVisualizacao(); }
-  protected pilaresParaVisualizacao() { return this.apresentacaoFormulario.pilaresParaVisualizacao(); }
-  protected identificacaoAbertura(indice: number): string { return this.apresentacaoFormulario.identificacaoAbertura(indice); }
-  protected mensagemConflitoAberturas(): string { return this.apresentacaoFormulario.mensagemConflitoAberturas(); }
-  protected proporcaoVisualParede(): string { return this.apresentacaoFormulario.proporcaoVisualParede(); }
-  protected mensagemConfiguracaoLaje(): string { return this.apresentacaoFormulario.mensagemConfiguracaoLaje(); }
-  protected mensagemConfiguracaoViga(): string { return this.apresentacaoFormulario.mensagemConfiguracaoViga(); }
-  protected mensagemConfiguracaoPilar(): string { return this.apresentacaoFormulario.mensagemConfiguracaoPilar(); }
-  protected lajeConfigurada(): boolean { return this.apresentacaoFormulario.lajeConfigurada(); }
-  protected vigaConfigurada(): boolean { return this.apresentacaoFormulario.vigaConfigurada(); }
+  protected modeloFachadaPreview() {
+    return this.apresentacaoFormulario.modeloFachadaPreview();
+  }
+  protected aberturasParaVisualizacao() {
+    return this.apresentacaoFormulario.aberturasParaVisualizacao();
+  }
+  protected pilaresParaVisualizacao() {
+    return this.apresentacaoFormulario.pilaresParaVisualizacao();
+  }
+  protected identificacaoAbertura(indice: number): string {
+    return this.apresentacaoFormulario.identificacaoAbertura(indice);
+  }
+  protected mensagemConflitoAberturas(): string {
+    return this.apresentacaoFormulario.mensagemConflitoAberturas();
+  }
+  protected proporcaoVisualParede(): string {
+    return this.apresentacaoFormulario.proporcaoVisualParede();
+  }
+  protected mensagemConfiguracaoLaje(): string {
+    return this.apresentacaoFormulario.mensagemConfiguracaoLaje();
+  }
+  protected mensagemConfiguracaoViga(): string {
+    return this.apresentacaoFormulario.mensagemConfiguracaoViga();
+  }
+  protected mensagemConfiguracaoPilar(): string {
+    return this.apresentacaoFormulario.mensagemConfiguracaoPilar();
+  }
+  protected lajeConfigurada(): boolean {
+    return this.apresentacaoFormulario.lajeConfigurada();
+  }
+  protected vigaConfigurada(): boolean {
+    return this.apresentacaoFormulario.vigaConfigurada();
+  }
   protected restaurarSnapshotProjeto(snapshot: SnapshotProjeto, recalcular: boolean): void {
     this.restauradorFormularioProjeto.restaurarSnapshot(snapshot, recalcular);
   }
-
 }

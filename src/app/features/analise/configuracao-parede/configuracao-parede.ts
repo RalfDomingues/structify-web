@@ -16,7 +16,9 @@ export class ConfiguracaoParedeComponent {
   readonly avisoEspessura = input('');
   readonly madeiraSelecionada = input(false);
 
-  protected mensagemCampo(nomeCampo: 'comprimento' | 'altura' | 'espessura' | 'codigoMaterial'): string {
+  protected mensagemCampo(
+    nomeCampo: 'comprimento' | 'altura' | 'espessura' | 'codigoMaterial',
+  ): string {
     const campo = this.formulario().controls[nomeCampo];
     if (campo.hasError('required')) return 'Campo obrigatório';
     if (campo.hasError('min')) return 'Informe um valor maior que zero';

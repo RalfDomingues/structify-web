@@ -17,7 +17,11 @@ export function criarGrupoAberturaEditor3d(
   criarAlca: (x: number, y: number, z: number) => THREE.Mesh,
 ): GrupoAberturaEditor3d {
   const grupo = new THREE.Group();
-  grupo.position.set(abertura.centroHorizontal - abertura.largura / 2, abertura.distanciaPiso, frente);
+  grupo.position.set(
+    abertura.centroHorizontal - abertura.largura / 2,
+    abertura.distanciaPiso,
+    frente,
+  );
   const janela = abertura.tipo === 'JANELA';
   const corpo = new THREE.Mesh(
     new THREE.BoxGeometry(abertura.largura, abertura.altura, janela ? 0.018 : 0.055),
@@ -76,13 +80,28 @@ export function criarGrupoAberturaEditor3d(
     grupo.add(aro);
   };
   criarAro(larguraAro, abertura.altura + larguraAro * 2, -larguraAro / 2, abertura.altura / 2, 0);
-  criarAro(larguraAro, abertura.altura + larguraAro * 2,
-    abertura.largura + larguraAro / 2, abertura.altura / 2, 0);
-  criarAro(abertura.largura + larguraAro * 2, larguraAro,
-    abertura.largura / 2, abertura.altura + larguraAro / 2, 0);
+  criarAro(
+    larguraAro,
+    abertura.altura + larguraAro * 2,
+    abertura.largura + larguraAro / 2,
+    abertura.altura / 2,
+    0,
+  );
+  criarAro(
+    abertura.largura + larguraAro * 2,
+    larguraAro,
+    abertura.largura / 2,
+    abertura.altura + larguraAro / 2,
+    0,
+  );
   if (janela) {
-    criarAro(abertura.largura + larguraAro * 2, larguraAro,
-      abertura.largura / 2, -larguraAro / 2, 0);
+    criarAro(
+      abertura.largura + larguraAro * 2,
+      larguraAro,
+      abertura.largura / 2,
+      -larguraAro / 2,
+      0,
+    );
     criarAro(larguraAro * 0.55, abertura.altura, abertura.largura / 2, abertura.altura / 2, 0.025);
     criarAro(abertura.largura, larguraAro * 0.55, abertura.largura / 2, abertura.altura / 2, 0.025);
   } else {

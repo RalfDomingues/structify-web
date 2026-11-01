@@ -27,12 +27,14 @@ describe('geometria de aberturas', () => {
   it('deve manter uma porta apoiada na base e dentro dos limites reservados da parede', () => {
     const porta = criarRetanguloAbertura(0, { tipo: 'PORTA', largura: 0.8, altura: 2.1 }, 0.5, 0);
 
-    expect(aberturaDentroDaParede(porta, {
-      comprimentoParede: 4,
-      alturaUtil: 2.8,
-      alvenaria: true,
-      faixasPilares: [],
-    })).toBe(true);
+    expect(
+      aberturaDentroDaParede(porta, {
+        comprimentoParede: 4,
+        alturaUtil: 2.8,
+        alvenaria: true,
+        faixasPilares: [],
+      }),
+    ).toBe(true);
   });
 
   it('aceita a folga operacional exata de 5 cm e rejeita valor inferior', () => {
@@ -45,15 +47,23 @@ describe('geometria de aberturas', () => {
     const porta = { tipo: 'PORTA' as const, largura: 0.8, altura: 2.1 };
 
     expect(aberturaDentroDaParede(criarRetanguloAbertura(0, porta, 0.45, 0), contexto)).toBe(true);
-    expect(aberturaDentroDaParede(criarRetanguloAbertura(0, porta, 0.44999, 0), contexto)).toBe(false);
+    expect(aberturaDentroDaParede(criarRetanguloAbertura(0, porta, 0.44999, 0), contexto)).toBe(
+      false,
+    );
     expect(aberturaDentroDaParede(criarRetanguloAbertura(0, porta, 3.55, 0), contexto)).toBe(true);
-    expect(aberturaDentroDaParede(criarRetanguloAbertura(0, porta, 3.55001, 0), contexto)).toBe(false);
+    expect(aberturaDentroDaParede(criarRetanguloAbertura(0, porta, 3.55001, 0), contexto)).toBe(
+      false,
+    );
 
     const janela = { tipo: 'JANELA' as const, largura: 1.2, altura: 1 };
     expect(aberturaDentroDaParede(criarRetanguloAbertura(1, janela, 2, 0.05), contexto)).toBe(true);
-    expect(aberturaDentroDaParede(criarRetanguloAbertura(1, janela, 2, 0.04999), contexto)).toBe(false);
+    expect(aberturaDentroDaParede(criarRetanguloAbertura(1, janela, 2, 0.04999), contexto)).toBe(
+      false,
+    );
     expect(aberturaDentroDaParede(criarRetanguloAbertura(1, janela, 2, 1.75), contexto)).toBe(true);
-    expect(aberturaDentroDaParede(criarRetanguloAbertura(1, janela, 2, 1.75001), contexto)).toBe(false);
+    expect(aberturaDentroDaParede(criarRetanguloAbertura(1, janela, 2, 1.75001), contexto)).toBe(
+      false,
+    );
   });
 
   it('deve detectar conflito entre as reservas mesmo sem intersecao dos vaos', () => {
@@ -66,26 +76,32 @@ describe('geometria de aberturas', () => {
   it('deve detectar a reserva de uma abertura sobre a faixa fisica de um pilar', () => {
     const porta = criarRetanguloAbertura(0, { tipo: 'PORTA', largura: 0.8, altura: 2.1 }, 0.65, 0);
 
-    expect(reservaConflitaComFaixas(porta, {
-      alvenaria: true,
-      faixasPilares: [{ inicio: 0, fim: 0.19 }],
-    })).toBe(true);
+    expect(
+      reservaConflitaComFaixas(porta, {
+        alvenaria: true,
+        faixasPilares: [{ inicio: 0, fim: 0.19 }],
+      }),
+    ).toBe(true);
   });
 
   it('deve limitar a posicao pretendida pela reserva tecnica e altura util', () => {
-    const posicao = limitarPosicaoAbertura(
-      { tipo: 'JANELA', largura: 1.2, altura: 1 },
-      0,
-      3,
-      { comprimentoParede: 4, alturaUtil: 2.7, alvenaria: true },
-    );
+    const posicao = limitarPosicaoAbertura({ tipo: 'JANELA', largura: 1.2, altura: 1 }, 0, 3, {
+      comprimentoParede: 4,
+      alturaUtil: 2.7,
+      alvenaria: true,
+    });
 
     expect(posicao.centro).toBeCloseTo(1);
     expect(posicao.base).toBeCloseTo(1.6);
   });
 
   it('deve encontrar a primeira regiao livre sem colidir com outra abertura', () => {
-    const existente = criarRetanguloAbertura(0, { tipo: 'PORTA', largura: 0.8, altura: 2.1 }, 0.5, 0);
+    const existente = criarRetanguloAbertura(
+      0,
+      { tipo: 'PORTA', largura: 0.8, altura: 2.1 },
+      0.5,
+      0,
+    );
 
     const posicao = procurarRegiaoLivre(
       1,
@@ -95,18 +111,22 @@ describe('geometria de aberturas', () => {
     );
 
     expect(posicao).not.toBeNull();
-    const encontrada = criarRetanguloAbertura(1, { tipo: 'PORTA', largura: 0.8, altura: 2.1 }, posicao!.centro, posicao!.base);
+    const encontrada = criarRetanguloAbertura(
+      1,
+      { tipo: 'PORTA', largura: 0.8, altura: 2.1 },
+      posicao!.centro,
+      posicao!.base,
+    );
     expect(aberturasEntramEmConflito(encontrada, existente, true)).toBe(false);
   });
 
   it('encontra a primeira posição de parede extremamente extensa sem construir a grade inteira', () => {
-    const posicao = procurarRegiaoLivre(
-      0,
-      { tipo: 'PORTA', largura: 0.8, altura: 2.1 },
-      [],
-      { comprimentoParede: 10_000_000_000, alturaUtil: 10_000_000_000,
-        alvenaria: false, faixasPilares: [] },
-    );
+    const posicao = procurarRegiaoLivre(0, { tipo: 'PORTA', largura: 0.8, altura: 2.1 }, [], {
+      comprimentoParede: 10_000_000_000,
+      alturaUtil: 10_000_000_000,
+      alvenaria: false,
+      faixasPilares: [],
+    });
 
     expect(posicao).toEqual({ centro: 0.45, base: 0 });
   });
@@ -117,12 +137,12 @@ describe('geometria de aberturas', () => {
       fim: (indice + 1) * 0.05,
     }));
 
-    const posicao = procurarRegiaoLivre(
-      0,
-      { tipo: 'PORTA', largura: 0.8, altura: 2.1 },
-      [],
-      { comprimentoParede: 8, alturaUtil: 2.8, alvenaria: false, faixasPilares },
-    );
+    const posicao = procurarRegiaoLivre(0, { tipo: 'PORTA', largura: 0.8, altura: 2.1 }, [], {
+      comprimentoParede: 8,
+      alturaUtil: 2.8,
+      alvenaria: false,
+      faixasPilares,
+    });
 
     expect(posicao).toEqual({ centro: 5.45, base: 0 });
   });
@@ -130,24 +150,37 @@ describe('geometria de aberturas', () => {
   it('aceita o espaço residual exato da abertura e rejeita dimensões ligeiramente maiores', () => {
     const abertura = { tipo: 'JANELA' as const, largura: 1.2, altura: 1 };
     const posicao = procurarRegiaoLivre(0, abertura, [], {
-      comprimentoParede: 2, alturaUtil: 1.2, alvenaria: true, faixasPilares: [],
+      comprimentoParede: 2,
+      alturaUtil: 1.2,
+      alvenaria: true,
+      faixasPilares: [],
     });
 
     expect(posicao).toEqual({ centro: 1, base: 0.1 });
-    expect(procurarRegiaoLivre(0, abertura, [], {
-      comprimentoParede: 1.99999, alturaUtil: 1.2, alvenaria: true, faixasPilares: [],
-    })).toBeNull();
-    expect(procurarRegiaoLivre(0, abertura, [], {
-      comprimentoParede: 2, alturaUtil: 1.19999, alvenaria: true, faixasPilares: [],
-    })).toBeNull();
+    expect(
+      procurarRegiaoLivre(0, abertura, [], {
+        comprimentoParede: 1.99999,
+        alturaUtil: 1.2,
+        alvenaria: true,
+        faixasPilares: [],
+      }),
+    ).toBeNull();
+    expect(
+      procurarRegiaoLivre(0, abertura, [], {
+        comprimentoParede: 2,
+        alturaUtil: 1.19999,
+        alvenaria: true,
+        faixasPilares: [],
+      }),
+    ).toBeNull();
   });
   it('deve retornar nulo quando a reserva nao cabe na parede', () => {
-    const posicao = procurarRegiaoLivre(
-      0,
-      { tipo: 'JANELA', largura: 1.2, altura: 1 },
-      [],
-      { comprimentoParede: 1.5, alturaUtil: 2.8, alvenaria: true, faixasPilares: [] },
-    );
+    const posicao = procurarRegiaoLivre(0, { tipo: 'JANELA', largura: 1.2, altura: 1 }, [], {
+      comprimentoParede: 1.5,
+      alturaUtil: 2.8,
+      alvenaria: true,
+      faixasPilares: [],
+    });
 
     expect(posicao).toBeNull();
   });

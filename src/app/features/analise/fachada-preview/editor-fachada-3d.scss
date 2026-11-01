@@ -1,84 +1,84 @@
-      :host {
-        display: block;
-        width: 100%;
-        min-width: 0;
-        color: #253a33;
-      }
-      button {
-        display: inline-flex;
-        align-items: center;
-        gap: .3rem;
-        padding: 0.5rem 0.75rem;
-        border: 1px solid #d0dad5;
-        border-radius: 0.45rem;
-        background: #fff;
-        color: #29483e;
-        font: inherit;
-        font-size: 0.8rem;
-        font-weight: 700;
-        cursor: pointer;
-        transition:
-          background 0.15s,
-          border-color 0.15s,
-          transform 0.15s;
-      }
-      button:hover {
-        border-color: #8da99c;
-        background: #f2f7f4;
-      }
-      button:active {
-        transform: translateY(1px);
-      }
-      button:focus-visible {
-        outline: 3px solid #319578;
-        outline-offset: 2px;
-      }
-      .palco {
-        position: relative;
-        height: clamp(32rem, 42vw, 40rem);
-        overflow: hidden;
-        border: 1px solid #d1ddd7;
-        border-radius: 0.8rem;
-        background: #e8f1ee;
-        outline: none;
-        box-shadow:
-          0 6px 18px #263c3312,
-          inset 0 1px #ffffffb0;
-      }
-      .palco:focus-visible {
-        box-shadow:
-          0 0 0 3px #1b78b5,
-          0 8px 24px #263c3318;
-      }
-      canvas {
-        display: block;
-        width: 100%;
-        height: 100%;
-        touch-action: none;
-        cursor: grab;
-      }
-      canvas.inserindo, canvas.adicionando {
-        cursor: crosshair;
-      }
-      canvas.arrastando {
-        cursor: grabbing;
-      }
-      .rodape {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.6rem;
-        padding: 0.6rem 0;
-        color: #52625d;
-        font-size: 0.78rem;
-      }
-      .rodape .dica {
-        color: #718078;
-        font-size: 0.72rem;
-      }
-      @media (max-width: 700px) {
-        .palco {
-          height: 25rem;
-        }
-      }
-    
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  color: #253a33;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d0dad5;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: #29483e;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.15s;
+}
+button:hover {
+  border-color: #8da99c;
+  background: #f2f7f4;
+}
+button:active {
+  transform: translateY(1px);
+}
+button:focus-visible {
+  outline: 3px solid #319578;
+  outline-offset: 2px;
+}
+.palco {
+  position: relative;
+  height: clamp(32rem, 42vw, 40rem);
+  overflow: hidden;
+  border: 1px solid #d1ddd7;
+  border-radius: 0.8rem;
+  background: #e8f1ee;
+  outline: none;
+  box-shadow:
+    0 6px 18px #263c3312,
+    inset 0 1px #ffffffb0;
+}
+.palco:focus-visible {
+  box-shadow:
+    0 0 0 3px #1b78b5,
+    0 8px 24px #263c3318;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+canvas.inserindo,
+canvas.adicionando {
+  cursor: crosshair;
+}
+canvas.arrastando {
+  cursor: grabbing;
+}
+.rodape {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0;
+  color: #52625d;
+  font-size: 0.78rem;
+}
+.rodape .dica {
+  color: #718078;
+  font-size: 0.72rem;
+}
+@media (max-width: 700px) {
+  .palco {
+    height: 25rem;
+  }
+}

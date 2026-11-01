@@ -21,18 +21,26 @@ export class AnaliseGeometricaService {
   private readonly apiUrl = obterConfiguracaoStructify().apiUrl;
 
   analisar(request: AnaliseGeometricaRequest): Observable<AnaliseGeometricaResponse> {
-    return this.http.post<AnaliseGeometricaResponse>(`${this.apiUrl}/api/analises-geometricas`, request);
+    return this.http.post<AnaliseGeometricaResponse>(
+      `${this.apiUrl}/api/analises-geometricas`,
+      request,
+    );
   }
 
   calcularSolicitacoesVigasCompartilhadas(
     request: SolicitacoesVigasCompartilhadasRequest,
   ): Observable<SolicitacoesVigasCompartilhadasResponse> {
     return this.http.post<SolicitacoesVigasCompartilhadasResponse>(
-      `${this.apiUrl}/api/vigas-compartilhadas/solicitacoes`, request);
+      `${this.apiUrl}/api/vigas-compartilhadas/solicitacoes`,
+      request,
+    );
   }
 
   calcularPilarCompartilhado(request: PilarCompartilhadoRequest): Observable<ResultadoPilar> {
-    return this.http.post<ResultadoPilar>(`${this.apiUrl}/api/pilares-compartilhados/predimensionamento`, request);
+    return this.http.post<ResultadoPilar>(
+      `${this.apiUrl}/api/pilares-compartilhados/predimensionamento`,
+      request,
+    );
   }
 
   listarMateriais(): Observable<MaterialDisponivel[]> {

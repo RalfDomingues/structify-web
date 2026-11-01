@@ -11,7 +11,12 @@ export interface AberturaFachadaVisual {
   altura: number;
   centroHorizontal: number;
   distanciaPiso: number;
-  reservaElementosLocais: { esquerda: number; base: number; largura: number; altura: number } | null;
+  reservaElementosLocais: {
+    esquerda: number;
+    base: number;
+    largura: number;
+    altura: number;
+  } | null;
   estiloZonaReserva: Record<string, string>;
   estilo: Record<string, string>;
 }

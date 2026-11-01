@@ -32,7 +32,9 @@ export class FluxoSelecaoProjetoFormulario {
     this.contexto.fecharSecaoAberturas();
     this.contexto.fecharSecoesEstruturais();
     if (projeto)
-      this.formulario.reset(valoresFormularioLimpo(this.contexto.obterCodigoMaterialPadrao()), { emitEvent: false });
+      this.formulario.reset(valoresFormularioLimpo(this.contexto.obterCodigoMaterialPadrao()), {
+        emitEvent: false,
+      });
     this.selecionarPersistencia(projeto);
   }
 }

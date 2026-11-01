@@ -9,17 +9,21 @@ describe('ConfiguracaoParedeComponent', () => {
     const fixture = TestBed.createComponent(ConfiguracaoParedeComponent);
     const formulario = criarFormularioAnalise(new FormBuilder());
     fixture.componentRef.setInput('formulario', formulario);
-    fixture.componentRef.setInput('materiais', [{
-      codigo: 'BLOCO_CERAMICO',
-      nome: 'Bloco cerâmico',
-      sistemaConstrutivo: 'ALVENARIA',
-      unidadeEstimativa: 'un',
-      percentualPerda: 0,
-      espessuraNominalMetros: 0.09,
-    }]);
+    fixture.componentRef.setInput('materiais', [
+      {
+        codigo: 'BLOCO_CERAMICO',
+        nome: 'Bloco cerâmico',
+        sistemaConstrutivo: 'ALVENARIA',
+        unidadeEstimativa: 'un',
+        percentualPerda: 0,
+        espessuraNominalMetros: 0.09,
+      },
+    ]);
     fixture.detectChanges();
 
-    const comprimento = fixture.nativeElement.querySelector('input[formControlName="comprimento"]') as HTMLInputElement;
+    const comprimento = fixture.nativeElement.querySelector(
+      'input[formControlName="comprimento"]',
+    ) as HTMLInputElement;
     comprimento.value = '4.5';
     comprimento.dispatchEvent(new Event('input'));
     await fixture.whenStable();

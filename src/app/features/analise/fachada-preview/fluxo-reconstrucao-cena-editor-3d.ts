@@ -38,8 +38,12 @@ export class FluxoReconstrucaoCenaEditor3d {
     const modelo = this.contexto.obterModelo();
     const paredes = this.contexto.obterParedes();
     const assinatura = JSON.stringify([modelo, paredes]);
-    if (!this.contexto.obterCena() || assinatura === this.assinatura
-      || this.contexto.gestoAberturaAdicionalAtivo()) return;
+    if (
+      !this.contexto.obterCena() ||
+      assinatura === this.assinatura ||
+      this.contexto.gestoAberturaAdicionalAtivo()
+    )
+      return;
     this.reconstruir(paredes);
   }
 
@@ -53,7 +57,13 @@ export class FluxoReconstrucaoCenaEditor3d {
     this.assinatura = JSON.stringify([modelo, paredes]);
     this.fluxoInsercaoParede.limparPrevia();
     this.geometriaTemporariaPendente = false;
-    this.estadoCena.reconstruir(cena, modelo, paredes, this.contexto.obterAnisotropia(), this.contexto.lajeVisivel());
+    this.estadoCena.reconstruir(
+      cena,
+      modelo,
+      paredes,
+      this.contexto.obterAnisotropia(),
+      this.contexto.lajeVisivel(),
+    );
     this.contexto.aplicarSelecaoAberturas();
     this.contexto.aplicarSelecaoParedes();
     this.contexto.posicionarCamera(false);

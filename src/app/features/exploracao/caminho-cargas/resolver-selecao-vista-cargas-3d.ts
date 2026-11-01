@@ -18,7 +18,8 @@ export function resolverElementoSelecionadoVistaCargas3d(
   const raycaster = new THREE.Raycaster();
   raycaster.setFromCamera(ponteiro, camera);
   const intersecao = raycaster.intersectObjects(
-    malhasSelecionaveis.filter(malha => malha.visible), false,
+    malhasSelecionaveis.filter((malha) => malha.visible),
+    false,
   )[0];
   return (intersecao?.object.userData['elementoCenaId'] as string | undefined) ?? null;
 }

@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { CenaAnalise, ElementoCena, GeometriaEspacialCena } from '../modelo-cena/modelo-cena';
-import { elementosEspaciaisVistaCargas, vistaCargasTemLaje } from './apresentacao-elementos-vista-cargas-3d';
+import {
+  elementosEspaciaisVistaCargas,
+  vistaCargasTemLaje,
+} from './apresentacao-elementos-vista-cargas-3d';
 
-function elemento(id: string, rotulo: string, geometria?: GeometriaEspacialCena,
-  tipo: ElementoCena['tipo'] = 'APOIO'): ElementoCena {
+function elemento(
+  id: string,
+  rotulo: string,
+  geometria?: GeometriaEspacialCena,
+  tipo: ElementoCena['tipo'] = 'APOIO',
+): ElementoCena {
   return {
     id,
     tipo,
@@ -15,7 +22,12 @@ function elemento(id: string, rotulo: string, geometria?: GeometriaEspacialCena,
 }
 
 const geometriaValida: GeometriaEspacialCena = {
-  x: 0, y: 0, z: 0, comprimento: 1, altura: 1, profundidade: 0.1,
+  x: 0,
+  y: 0,
+  z: 0,
+  comprimento: 1,
+  altura: 1,
+  profundidade: 0.1,
   esquematica: false,
 };
 
@@ -25,14 +37,16 @@ function cena(elementos: ElementoCena[]): CenaAnalise {
 
 describe('apresentação dos elementos espaciais da vista de cargas', () => {
   it('filtra elementos sem geometria válida e ordena rótulos numericamente', () => {
-    const resultado = elementosEspaciaisVistaCargas(cena([
-      elemento('p10', 'Parede 10', geometriaValida),
-      elemento('sem-geometria', 'Parede 2'),
-      elemento('invalido', 'Parede 1', { ...geometriaValida, comprimento: 0 }),
-      elemento('p2', 'Parede 2', geometriaValida),
-    ]));
+    const resultado = elementosEspaciaisVistaCargas(
+      cena([
+        elemento('p10', 'Parede 10', geometriaValida),
+        elemento('sem-geometria', 'Parede 2'),
+        elemento('invalido', 'Parede 1', { ...geometriaValida, comprimento: 0 }),
+        elemento('p2', 'Parede 2', geometriaValida),
+      ]),
+    );
 
-    expect(resultado.map(item => item.id)).toEqual(['p2', 'p10']);
+    expect(resultado.map((item) => item.id)).toEqual(['p2', 'p10']);
   });
 
   it('indica laje pela presença do elemento mesmo sem geometria espacial', () => {

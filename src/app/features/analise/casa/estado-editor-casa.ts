@@ -28,7 +28,11 @@ export type ResultadoCriarCasa =
 
 export type ResultadoExcluirParedePrincipal =
   | { tipo: 'limpar' }
-  | { tipo: 'promovida'; valores: Record<string, unknown>; aberturas: Array<Record<string, unknown>> };
+  | {
+      tipo: 'promovida';
+      valores: Record<string, unknown>;
+      aberturas: Array<Record<string, unknown>>;
+    };
 
 /** Mantém o estado e as transições geométricas da casa e das paredes adicionais do editor. */
 export class EstadoEditorCasa {
@@ -52,14 +56,24 @@ export class EstadoEditorCasa {
     this.paredePrincipalLivre = null;
   }
 
-  criarCasa(paredeInicial: SnapshotParedeProjeto, profundidade: number, formularioValido: boolean): ResultadoCriarCasa {
+  criarCasa(
+    paredeInicial: SnapshotParedeProjeto,
+    profundidade: number,
+    formularioValido: boolean,
+  ): ResultadoCriarCasa {
     if (this.casa()) return { tipo: 'existente' };
     if (!Number.isFinite(profundidade) || profundidade <= 0 || !formularioValido)
-      return { tipo: 'invalida', mensagem: 'Informe uma parede válida e uma profundidade positiva para criar a casa.' };
+      return {
+        tipo: 'invalida',
+        mensagem: 'Informe uma parede válida e uma profundidade positiva para criar a casa.',
+      };
     try {
       return { tipo: 'criada', casa: criarCasaRetangular(paredeInicial, profundidade) };
     } catch (erro) {
-      return { tipo: 'invalida', mensagem: erro instanceof Error ? erro.message : 'Não foi possível criar a casa.' };
+      return {
+        tipo: 'invalida',
+        mensagem: erro instanceof Error ? erro.message : 'Não foi possível criar a casa.',
+      };
     }
   }
 
@@ -70,15 +84,18 @@ export class EstadoEditorCasa {
 
   selecionarParedeCasa(id: string): ParedeCasaProjeto | null {
     const casa = this.casa();
-    const parede = casa?.paredes.find(item => item.id === id);
+    const parede = casa?.paredes.find((item) => item.id === id);
     if (!casa || !parede || id === casa.paredeAtivaId) return null;
     this.casa.set({ ...casa, paredeAtivaId: id });
     return parede;
   }
 
-  atualizarParedesAdicionais(paredes: ParedeAdicionalProjeto[], paredeAtual: SnapshotParedeProjeto): void {
+  atualizarParedesAdicionais(
+    paredes: ParedeAdicionalProjeto[],
+    paredeAtual: SnapshotParedeProjeto,
+  ): void {
     const base = this.paredePrincipalLivre ?? paredeAtual;
-    this.paredesAdicionais.set(paredes.map(parede => normalizarParedeAdicional(parede, base)));
+    this.paredesAdicionais.set(paredes.map((parede) => normalizarParedeAdicional(parede, base)));
   }
 
   selecionarParedeLivre(
@@ -92,9 +109,10 @@ export class EstadoEditorCasa {
       this.paredePrincipalLivre = paredeAtual;
       this.modeloParedePrincipal3d.set(modeloPrincipal);
     }
-    const destino = id === null
-      ? this.paredePrincipalLivre
-      : this.paredesAdicionais().find(parede => parede.id === id);
+    const destino =
+      id === null
+        ? this.paredePrincipalLivre
+        : this.paredesAdicionais().find((parede) => parede.id === id);
     if (!destino) return null;
 
     this.paredeLivreAtivaId.set(id);
@@ -125,13 +143,18 @@ export class EstadoEditorCasa {
   sincronizarParedeAtiva(paredeAtual: SnapshotParedeProjeto): void {
     const ativaLivre = this.paredeLivreAtivaId();
     if (ativaLivre !== null) {
-      this.paredesAdicionais.update(paredes => paredes.map(parede =>
-        parede.id === ativaLivre ? atualizarParedeAdicionalComSnapshot(parede, paredeAtual) : parede));
+      this.paredesAdicionais.update((paredes) =>
+        paredes.map((parede) =>
+          parede.id === ativaLivre
+            ? atualizarParedeAdicionalComSnapshot(parede, paredeAtual)
+            : parede,
+        ),
+      );
       return;
     }
     const casa = this.casa();
     if (!casa) return;
-    const atual = casa.paredes.find(parede => parede.id === casa.paredeAtivaId);
+    const atual = casa.paredes.find((parede) => parede.id === casa.paredeAtivaId);
     if (!atual) return;
     const parede: ParedeCasaProjeto = {
       ...atual,

@@ -21,11 +21,8 @@ export function adicionarResultadosPisoCompartilhado(
   atribuicaoVigas: ResultadoVigasCompartilhadas,
   acoesPorArea: PreparacaoVigasSuperiores['acoesPorArea'],
 ): void {
-  const {
-    areaAtribuidaPorVaos,
-    permanenteAtribuidaPorVaos,
-    variavelAtribuidaPorVaos,
-  } = atribuicaoVigas;
+  const { areaAtribuidaPorVaos, permanenteAtribuidaPorVaos, variavelAtribuidaPorVaos } =
+    atribuicaoVigas;
   if (laje.madeira)
     pisoCompartilhado.resultados.push(
       criarResultadoCena(
@@ -56,8 +53,9 @@ export function adicionarResultadosPisoCompartilhado(
   if (lajeReferencia)
     pisoCompartilhado.resultados = recomporResultadosLajeCompartilhada(
       lajeReferencia.resultados
-        .filter((resultado) =>
-          !laje.madeira || !['Carga solicitante', 'Limite resistente'].includes(resultado.rotulo),
+        .filter(
+          (resultado) =>
+            !laje.madeira || !['Carga solicitante', 'Limite resistente'].includes(resultado.rotulo),
         )
         .map((resultado) => ({ ...resultado })),
       pisoCompartilhado.resultados,

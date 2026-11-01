@@ -35,7 +35,10 @@ describe('resolverElementoSelecionadoVistaCargas3d', () => {
     const visivelMaisDistante = malha('distante', -7);
 
     const selecionado = resolverElementoSelecionadoVistaCargas3d(
-      evento(60, 70), { x: 60, y: 70 }, canvasComRetangulo(), camera(),
+      evento(60, 70),
+      { x: 60, y: 70 },
+      canvasComRetangulo(),
+      camera(),
       [visivelMaisDistante, ocultoMaisProximo, visivelMaisProximo],
     );
 
@@ -46,11 +49,23 @@ describe('resolverElementoSelecionadoVistaCargas3d', () => {
     const alvo = [malha('alvo', -4)];
     const cam = camera();
 
-    expect(resolverElementoSelecionadoVistaCargas3d(
-      evento(66, 70), { x: 60, y: 70 }, canvasComRetangulo(), cam, alvo,
-    )).toBeNull();
-    expect(resolverElementoSelecionadoVistaCargas3d(
-      evento(60, 70), { x: 60, y: 70 }, canvasComRetangulo(0, 100), cam, alvo,
-    )).toBeNull();
+    expect(
+      resolverElementoSelecionadoVistaCargas3d(
+        evento(66, 70),
+        { x: 60, y: 70 },
+        canvasComRetangulo(),
+        cam,
+        alvo,
+      ),
+    ).toBeNull();
+    expect(
+      resolverElementoSelecionadoVistaCargas3d(
+        evento(60, 70),
+        { x: 60, y: 70 },
+        canvasComRetangulo(0, 100),
+        cam,
+        alvo,
+      ),
+    ).toBeNull();
   });
 });

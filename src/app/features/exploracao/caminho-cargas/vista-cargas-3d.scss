@@ -1,97 +1,96 @@
-      :host {
-        display: block;
-        min-width: 0;
-      }
-      .palco-3d {
-        position: relative;
-        min-width: 0;
-        height: 30rem;
-        overflow: hidden;
-        border-radius: 0.75rem;
-        background: #e8f1ee;
-      }
-      canvas {
-        display: block;
-        width: 100%;
-        height: 100%;
-        outline: none;
-      }
-      .falha-3d {
-        position: absolute;
-        inset: 1rem auto auto 1rem;
-        padding: 0.5rem;
-        background: white;
-      }
-      .lista-elementos-3d {
-        position: absolute;
-        top: 0.65rem;
-        left: 0.65rem;
-        right: 0.65rem;
-        display: flex;
-        flex-wrap: nowrap;
-        justify-content: flex-start;
-        gap: 0.3rem;
-        overflow-x: auto;
-        overflow-y: hidden;
-        padding: 0.15rem 0.1rem 0.45rem;
-        overscroll-behavior-inline: contain;
-        scrollbar-color: #70867c #ffffffd9;
-        scrollbar-width: thin;
-      }
-      .lista-elementos-3d::-webkit-scrollbar {
-        height: 0.45rem;
-      }
-      .lista-elementos-3d::-webkit-scrollbar-thumb {
-        border-radius: 1rem;
-        background: #70867c;
-      }
-      .lista-elementos-3d:focus-visible {
-        outline: 2px solid #147d64;
-        outline-offset: -2px;
-      }
-      .lista-elementos-3d button {
-        flex: 0 0 auto;
-        white-space: nowrap;
-        border: 1px solid #70867c;
-        border-radius: 0.35rem;
-        padding: 0.25rem 0.45rem;
-        background: #fffffff0;
-        color: #243d34;
-        font-size: 0.72rem;
-        cursor: pointer;
-      }
-      .lista-elementos-3d button.selecionado {
-        background: #173c35;
-        color: white;
-      }
-      .controles-3d {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.5rem 0;
-        color: #52625d;
-        font-size: 0.78rem;
-      }
-      .controles-3d button {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        border: 1px solid #aab9b3;
-        border-radius: 0.4rem;
-        background: white;
-        padding: 0.4rem 0.7rem;
-        color: #173c35;
-        cursor: pointer;
-      }
-      .acoes-3d {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-      }
-      @media (max-width: 800px) {
-        .palco-3d {
-          height: 24rem;
-        }
-      }
-    
+:host {
+  display: block;
+  min-width: 0;
+}
+.palco-3d {
+  position: relative;
+  min-width: 0;
+  height: 30rem;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: #e8f1ee;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+.falha-3d {
+  position: absolute;
+  inset: 1rem auto auto 1rem;
+  padding: 0.5rem;
+  background: white;
+}
+.lista-elementos-3d {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  right: 0.65rem;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15rem 0.1rem 0.45rem;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: #70867c #ffffffd9;
+  scrollbar-width: thin;
+}
+.lista-elementos-3d::-webkit-scrollbar {
+  height: 0.45rem;
+}
+.lista-elementos-3d::-webkit-scrollbar-thumb {
+  border-radius: 1rem;
+  background: #70867c;
+}
+.lista-elementos-3d:focus-visible {
+  outline: 2px solid #147d64;
+  outline-offset: -2px;
+}
+.lista-elementos-3d button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border: 1px solid #70867c;
+  border-radius: 0.35rem;
+  padding: 0.25rem 0.45rem;
+  background: #fffffff0;
+  color: #243d34;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.lista-elementos-3d button.selecionado {
+  background: #173c35;
+  color: white;
+}
+.controles-3d {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  color: #52625d;
+  font-size: 0.78rem;
+}
+.controles-3d button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid #aab9b3;
+  border-radius: 0.4rem;
+  background: white;
+  padding: 0.4rem 0.7rem;
+  color: #173c35;
+  cursor: pointer;
+}
+.acoes-3d {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+@media (max-width: 800px) {
+  .palco-3d {
+    height: 24rem;
+  }
+}

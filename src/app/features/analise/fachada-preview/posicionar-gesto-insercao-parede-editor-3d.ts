@@ -32,11 +32,22 @@ export function limitarOrigemParedeNaFaceEditor3d(
   paredesAdicionais: ParedeAdicionalProjeto[],
   aplicarEncaixe = false,
 ): { valor: number; guia: string } {
-  const origem = resolverOrigemParedeNaFace(valor,
-    { eixo: gesto.eixo, inicioX: gesto.inicio.x, inicioZ: gesto.inicio.z,
-      espessura: gesto.espessura, limiteMin: gesto.limiteMin, limiteMax: gesto.limiteMax,
-      reservas: gesto.reservas, pilares: gesto.pilares,
-      sobreParedeOriginal: gesto.sobreParedeOriginal },
-    modelo, paredesAdicionais, aplicarEncaixe);
+  const origem = resolverOrigemParedeNaFace(
+    valor,
+    {
+      eixo: gesto.eixo,
+      inicioX: gesto.inicio.x,
+      inicioZ: gesto.inicio.z,
+      espessura: gesto.espessura,
+      limiteMin: gesto.limiteMin,
+      limiteMax: gesto.limiteMax,
+      reservas: gesto.reservas,
+      pilares: gesto.pilares,
+      sobreParedeOriginal: gesto.sobreParedeOriginal,
+    },
+    modelo,
+    paredesAdicionais,
+    aplicarEncaixe,
+  );
   return { valor: origem.valor, guia: origem.guia };
 }

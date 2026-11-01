@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import { criarGeometriaLajeRecortada } from '../../exploracao/modelo-cena/geometria-laje';
 import type { RetanguloPlanta } from '../../exploracao/modelo-cena/recortes-laje';
-import type { EncontroPilarEditor, FaixaPilarEditor } from './preparar-pilares-compartilhados-editor';
+import type {
+  EncontroPilarEditor,
+  FaixaPilarEditor,
+} from './preparar-pilares-compartilhados-editor';
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import { criarGeometriaParedeEditor } from './geometria-parede-editor';
 import { criarGrupoAberturaEditor3d } from './criar-grupo-abertura-editor';
@@ -38,7 +41,10 @@ export interface OpcoesConteudoCenaEditorFachada {
   lajeVisivel: boolean;
   criarMalhaParedeAdicional: (parede: ParedeAdicionalProjeto) => THREE.Mesh;
   criarAlca: (x: number, y: number, z: number, acao: AcaoMalhaEditor) => THREE.Mesh;
-  secoesPilaresSobLaje: (paredes: ParedeAdicionalProjeto[], alturaLaje: number) => RetanguloPlanta[];
+  secoesPilaresSobLaje: (
+    paredes: ParedeAdicionalProjeto[],
+    alturaLaje: number,
+  ) => RetanguloPlanta[];
 }
 
 /** Constrói o conteúdo de domínio da cena; seleção, câmera e ciclo de vida ficam no componente. */
@@ -49,19 +55,29 @@ export function construirConteudoCenaEditorFachada(
   const comprimento = modelo.comprimentoParede;
   const altura = modelo.alturaParede;
   const espessura = Math.max(0.08, modelo.espessuraMetros);
-  const alturaVigaVisual = modelo.vigaConfigurada ? Math.min(0.22, Math.max(0.12, altura * 0.06)) : 0;
+  const alturaVigaVisual = modelo.vigaConfigurada
+    ? Math.min(0.22, Math.max(0.12, altura * 0.06))
+    : 0;
   const nivelPiso = -alturaVigaVisual - 0.025;
   garantirAmbienteEditorFachada(cena, comprimento, nivelPiso);
 
   const grupoModelo = new THREE.Group();
   cena.add(grupoModelo);
-  const textura = modelo.paredeConcreto ? undefined : criarTexturaParedeEditor(
-    modelo.paredeMadeira, comprimento, altura, opcoes.anisotropia);
+  const textura = modelo.paredeConcreto
+    ? undefined
+    : criarTexturaParedeEditor(modelo.paredeMadeira, comprimento, altura, opcoes.anisotropia);
   const parede = new THREE.Mesh(
-    criarGeometriaParedeEditor(modelo.aberturas, faixasPilaresPrincipais.map((faixa, indice) => ({
-      indice: indice + 1, estilo: { left: `${faixa.inicio / comprimento * 100}%`,
-        width: `${(faixa.fim - faixa.inicio) / comprimento * 100}%` },
-    })), modelo),
+    criarGeometriaParedeEditor(
+      modelo.aberturas,
+      faixasPilaresPrincipais.map((faixa, indice) => ({
+        indice: indice + 1,
+        estilo: {
+          left: `${(faixa.inicio / comprimento) * 100}%`,
+          width: `${((faixa.fim - faixa.inicio) / comprimento) * 100}%`,
+        },
+      })),
+      modelo,
+    ),
     new THREE.MeshStandardMaterial({
       map: textura,
       color: modelo.paredeConcreto ? 0xadb6b9 : 0xffffff,
@@ -82,8 +98,10 @@ export function construirConteudoCenaEditorFachada(
     objetosInterativos.push(malha);
   }
   for (const encontro of encontrosPilares) {
-    const pilar = new THREE.Mesh(new THREE.BoxGeometry(encontro.secao, encontro.altura, encontro.secao),
-      new THREE.MeshBasicMaterial({ color: modelo.paredeMadeira ? 0x765032 : 0x596970 }));
+    const pilar = new THREE.Mesh(
+      new THREE.BoxGeometry(encontro.secao, encontro.altura, encontro.secao),
+      new THREE.MeshBasicMaterial({ color: modelo.paredeMadeira ? 0x765032 : 0x596970 }),
+    );
     pilar.position.set(encontro.x, encontro.base + encontro.altura / 2, encontro.z);
     pilar.castShadow = true;
     pilar.receiveShadow = true;
@@ -96,18 +114,29 @@ export function construirConteudoCenaEditorFachada(
   const gruposAberturas = new Map<number, THREE.Group>();
   const paineisAberturas = new Map<number, THREE.Mesh>();
   for (const abertura of modelo.aberturas) {
-    const visual = criarGrupoAberturaEditor3d(abertura, frente, espessura, modelo.paredeMadeira,
-      (x, y, z) => opcoes.criarAlca(x, y, z, {
-        tipo: 'REDIMENSIONAR_ABERTURA', indice: abertura.indiceControle,
-      }));
+    const visual = criarGrupoAberturaEditor3d(
+      abertura,
+      frente,
+      espessura,
+      modelo.paredeMadeira,
+      (x, y, z) =>
+        opcoes.criarAlca(x, y, z, {
+          tipo: 'REDIMENSIONAR_ABERTURA',
+          indice: abertura.indiceControle,
+        }),
+    );
     grupoModelo.add(visual.grupo);
     gruposAberturas.set(abertura.indiceControle, visual.grupo);
     objetosInterativos.push(visual.painel, visual.alca);
     paineisAberturas.set(abertura.indiceControle, visual.painel);
   }
 
-  for (const malha of criarMalhasEstruturaPrincipalEditor(modelo, espessura,
-    faixasPilaresPrincipais, opcoes.indicesPilaresCompartilhados)) {
+  for (const malha of criarMalhasEstruturaPrincipalEditor(
+    modelo,
+    espessura,
+    faixasPilaresPrincipais,
+    opcoes.indicesPilaresCompartilhados,
+  )) {
     grupoModelo.add(malha);
     objetosInterativos.push(malha);
   }
@@ -116,10 +145,21 @@ export function construirConteudoCenaEditorFachada(
     const espessuraLaje = Math.max(0.03, modelo.espessuraLajeMetros);
     const profundidadeLaje = Math.max(0.1, modelo.profundidadeLajeMetros);
     lajeMalha = new THREE.Mesh(
-      criarGeometriaLajeRecortada({ inicioX: -espessura / 2, fimX: comprimento + espessura / 2,
-        inicioZ: espessura / 2 - profundidadeLaje, fimZ: espessura / 2 }, altura - 0.005, espessuraLaje,
-      opcoes.secoesPilaresSobLaje(paredesAdicionais, altura - 0.005)),
-      new THREE.MeshStandardMaterial({ color: modelo.paredeMadeira ? 0xc89a64 : 0x9aaba6, roughness: 0.82 }),
+      criarGeometriaLajeRecortada(
+        {
+          inicioX: -espessura / 2,
+          fimX: comprimento + espessura / 2,
+          inicioZ: espessura / 2 - profundidadeLaje,
+          fimZ: espessura / 2,
+        },
+        altura - 0.005,
+        espessuraLaje,
+        opcoes.secoesPilaresSobLaje(paredesAdicionais, altura - 0.005),
+      ),
+      new THREE.MeshStandardMaterial({
+        color: modelo.paredeMadeira ? 0xc89a64 : 0x9aaba6,
+        roughness: 0.82,
+      }),
     );
     lajeMalha.castShadow = true;
     lajeMalha.receiveShadow = true;
@@ -127,9 +167,17 @@ export function construirConteudoCenaEditorFachada(
     grupoModelo.add(lajeMalha);
   }
 
-  const alcaParede = opcoes.criarAlca(comprimento, altura, frente, { tipo: 'REDIMENSIONAR_PAREDE' });
+  const alcaParede = opcoes.criarAlca(comprimento, altura, frente, {
+    tipo: 'REDIMENSIONAR_PAREDE',
+  });
   grupoModelo.add(alcaParede);
   objetosInterativos.push(alcaParede);
-  return { grupoModelo, paredeMalha: parede, lajeMalha, objetosInterativos,
-    gruposAberturas, paineisAberturas };
+  return {
+    grupoModelo,
+    paredeMalha: parede,
+    lajeMalha,
+    objetosInterativos,
+    gruposAberturas,
+    paineisAberturas,
+  };
 }

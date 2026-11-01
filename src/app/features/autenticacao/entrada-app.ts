@@ -25,7 +25,9 @@ export class EntradaAppComponent implements OnInit, OnDestroy {
   private verificacao?: ReturnType<typeof setInterval>;
   private atividadeDesdeVerificacao = false;
   private ultimoId: string | null = null;
-  private readonly registrarAtividade = () => { this.atividadeDesdeVerificacao = true; };
+  private readonly registrarAtividade = () => {
+    this.atividadeDesdeVerificacao = true;
+  };
 
   constructor() {
     effect(() => {
@@ -55,7 +57,7 @@ export class EntradaAppComponent implements OnInit, OnDestroy {
   }
 
   alternarModo(): void {
-    this.modo.update(atual => atual === 'login' ? 'cadastro' : 'login');
+    this.modo.update((atual) => (atual === 'login' ? 'cadastro' : 'login'));
     this.erro.set('');
     this.senha = '';
   }
@@ -64,15 +66,23 @@ export class EntradaAppComponent implements OnInit, OnDestroy {
     if (formulario.valid !== true || this.enviando()) return;
     this.enviando.set(true);
     this.erro.set('');
-    const requisicao = this.modo() === 'cadastro'
-      ? this.sessao.cadastrar(this.nome.trim(), this.email.trim(), this.senha)
-      : this.sessao.entrar(this.email.trim(), this.senha);
+    const requisicao =
+      this.modo() === 'cadastro'
+        ? this.sessao.cadastrar(this.nome.trim(), this.email.trim(), this.senha)
+        : this.sessao.entrar(this.email.trim(), this.senha);
     requisicao.pipe(finalize(() => this.enviando.set(false))).subscribe({
-      next: () => { this.senha = ''; this.perfis.limparConta(); },
-      error: erro => this.erro.set(erro.status === 401 ? 'E-mail ou senha inválidos.'
-        : erro.status === 409 ? 'Este e-mail já está cadastrado.'
-        : 'Não foi possível concluir. Confira os dados e tente novamente.'),
+      next: () => {
+        this.senha = '';
+        this.perfis.limparConta();
+      },
+      error: (erro) =>
+        this.erro.set(
+          erro.status === 401
+            ? 'E-mail ou senha inválidos.'
+            : erro.status === 409
+              ? 'Este e-mail já está cadastrado.'
+              : 'Não foi possível concluir. Confira os dados e tente novamente.',
+        ),
     });
   }
-
 }

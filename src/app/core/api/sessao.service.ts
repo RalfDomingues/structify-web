@@ -4,7 +4,11 @@ import { Observable, catchError, map, of, switchMap, tap } from 'rxjs';
 import { obterConfiguracaoStructify } from './configuracao-api';
 import { limparRascunhosConta } from './limpar-rascunhos-conta';
 
-export interface ContaAtual { id: string; nome: string; email: string; }
+export interface ContaAtual {
+  id: string;
+  nome: string;
+  email: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class SessaoService {
@@ -18,26 +22,33 @@ export class SessaoService {
   restaurar(): Observable<ContaAtual | null> {
     return this.prepararCsrf().pipe(
       switchMap(() => this.http.get<ContaAtual>(`${this.url}/sessao`)),
-      tap(conta => this.conta.set(conta)),
-      catchError(() => { this.conta.set(null); return of(null); }),
+      tap((conta) => this.conta.set(conta)),
+      catchError(() => {
+        this.conta.set(null);
+        return of(null);
+      }),
       tap(() => this.carregando.set(false)),
     );
   }
 
   cadastrar(nome: string, email: string, senha: string): Observable<ContaAtual> {
-    return this.prepararCsrf().pipe(switchMap(() => this.http.post<ContaAtual>(`${this.url}/cadastro`,
-      { nome, email, senha })), tap(conta => {
+    return this.prepararCsrf().pipe(
+      switchMap(() => this.http.post<ContaAtual>(`${this.url}/cadastro`, { nome, email, senha })),
+      tap((conta) => {
         this.logoutPendente.set(false);
         this.conta.set(conta);
-      }));
+      }),
+    );
   }
 
   entrar(email: string, senha: string): Observable<ContaAtual> {
-    return this.prepararCsrf().pipe(switchMap(() => this.http.post<ContaAtual>(`${this.url}/login`,
-      { email, senha })), tap(conta => {
+    return this.prepararCsrf().pipe(
+      switchMap(() => this.http.post<ContaAtual>(`${this.url}/login`, { email, senha })),
+      tap((conta) => {
         this.logoutPendente.set(false);
         this.conta.set(conta);
-      }));
+      }),
+    );
   }
 
   sair(): Observable<void> {
@@ -48,7 +59,7 @@ export class SessaoService {
         this.logoutPendente.set(false);
         this.conta.set(null);
       }),
-      catchError(erro => {
+      catchError((erro) => {
         if (contaId) limparRascunhosConta(contaId);
         this.logoutPendente.set(true);
         this.conta.set(null);
@@ -69,6 +80,8 @@ export class SessaoService {
 
   private prepararCsrf(): Observable<void> {
     return this.http.get<{ token: string }>(`${this.url}/csrf`).pipe(
-      tap(resposta => this.csrfToken.set(resposta.token)), map(() => undefined));
+      tap((resposta) => this.csrfToken.set(resposta.token)),
+      map(() => undefined),
+    );
   }
 }

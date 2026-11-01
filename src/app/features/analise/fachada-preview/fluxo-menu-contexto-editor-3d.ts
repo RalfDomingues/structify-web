@@ -26,15 +26,17 @@ export class FluxoMenuContextoEditor3d {
   }
 
   mover(evento: PointerEvent): void {
-    if (arrastouComBotaoDireito(this.inicioBotaoDireito,
-      { x: evento.clientX, y: evento.clientY })) this.arrastou = true;
+    if (arrastouComBotaoDireito(this.inicioBotaoDireito, { x: evento.clientX, y: evento.clientY }))
+      this.arrastou = true;
   }
 
   abrir(evento: MouseEvent): void {
     const contexto = this.contexto;
     evento.preventDefault();
-    if (this.arrastou || arrastouComBotaoDireito(this.inicioBotaoDireito,
-      { x: evento.clientX, y: evento.clientY })) {
+    if (
+      this.arrastou ||
+      arrastouComBotaoDireito(this.inicioBotaoDireito, { x: evento.clientX, y: evento.clientY })
+    ) {
       this.limpar();
       return;
     }
@@ -64,7 +66,9 @@ export class FluxoMenuContextoEditor3d {
     if (menu !== undefined) contexto.definirMenu(menu);
   }
 
-  cancelar(): void { this.limpar(); }
+  cancelar(): void {
+    this.limpar();
+  }
 
   private limpar(): void {
     this.inicioBotaoDireito = null;

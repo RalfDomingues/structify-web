@@ -19,7 +19,10 @@ import { RuntimeVistaCargas3d } from './runtime-vista-cargas-3d';
 import { descartarRecursosVistaCargas3d } from './descartar-recursos-vista-cargas-3d';
 import { resolverElementoSelecionadoVistaCargas3d } from './resolver-selecao-vista-cargas-3d';
 import { prepararCenaVistaCargas3d } from './preparar-cena-vista-cargas-3d';
-import { elementosEspaciaisVistaCargas, vistaCargasTemLaje } from './apresentacao-elementos-vista-cargas-3d';
+import {
+  elementosEspaciaisVistaCargas,
+  vistaCargasTemLaje,
+} from './apresentacao-elementos-vista-cargas-3d';
 import {
   definirVisibilidadeLajeVistaCargas3d,
   destacarElementoSelecionadoVistaCargas3d,
@@ -37,10 +40,18 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
   readonly selecionarElemento = output<string>();
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly runtime = new RuntimeVistaCargas3d();
-  private get renderer(): THREE.WebGLRenderer | undefined { return this.runtime.renderer; }
-  private get scene(): THREE.Scene | undefined { return this.runtime.scene; }
-  private get camera(): THREE.PerspectiveCamera | undefined { return this.runtime.camera; }
-  private get controls(): OrbitControls | undefined { return this.runtime.controls; }
+  private get renderer(): THREE.WebGLRenderer | undefined {
+    return this.runtime.renderer;
+  }
+  private get scene(): THREE.Scene | undefined {
+    return this.runtime.scene;
+  }
+  private get camera(): THREE.PerspectiveCamera | undefined {
+    return this.runtime.camera;
+  }
+  private get controls(): OrbitControls | undefined {
+    return this.runtime.controls;
+  }
   private pontoInicial: { x: number; y: number } | null = null;
   private readonly malhasSelecionaveis: THREE.Object3D[] = [];
   private readonly malhasLaje: THREE.Object3D[] = [];
@@ -65,8 +76,11 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     try {
-      this.runtime.iniciar(this.canvas().nativeElement,
-        () => this.atualizarTamanho(), () => this.renderizar());
+      this.runtime.iniciar(
+        this.canvas().nativeElement,
+        () => this.atualizarTamanho(),
+        () => this.renderizar(),
+      );
       this.construirCena();
       this.atualizarTamanho();
     } catch {
@@ -88,8 +102,13 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
     if (!this.camera || !this.renderer || !this.pontoInicial) return;
     const inicio = this.pontoInicial;
     this.pontoInicial = null;
-    const id = resolverElementoSelecionadoVistaCargas3d(evento, inicio,
-      this.renderer.domElement, this.camera, this.malhasSelecionaveis);
+    const id = resolverElementoSelecionadoVistaCargas3d(
+      evento,
+      inicio,
+      this.renderer.domElement,
+      this.camera,
+      this.malhasSelecionaveis,
+    );
     if (id) this.selecionarElemento.emit(id);
   }
 
@@ -109,7 +128,10 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
     if (!this.scene) return;
     prepararCenaVistaCargas3d(this.scene, this.malhasSelecionaveis, this.malhasLaje);
     const construtor = new ConstrutorMalhasVistaCargas3d(
-      this.scene, this.cena(), this.configuracao(), this.lajeVisivel(),
+      this.scene,
+      this.cena(),
+      this.configuracao(),
+      this.lajeVisivel(),
     );
     const malhas = construtor.construir();
     this.malhasSelecionaveis.push(...malhas.malhasSelecionaveis);
@@ -124,8 +146,12 @@ export class VistaCargas3dComponent implements AfterViewInit, OnDestroy {
   }
 
   private posicionarCamera(forcar = false): void {
-    this.runtime.posicionarCamera(this.configuracao(), this.cena().modeloConjunto,
-      this.malhasSelecionaveis, forcar);
+    this.runtime.posicionarCamera(
+      this.configuracao(),
+      this.cena().modeloConjunto,
+      this.malhasSelecionaveis,
+      forcar,
+    );
   }
 
   private atualizarTamanho(): void {

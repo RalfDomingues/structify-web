@@ -1,5 +1,11 @@
-import type { AnaliseGeometricaRequest, MaterialDisponivel } from '../../../core/api/analise-geometrica.models';
-import type { ParedeAdicionalProjeto, SnapshotParedeProjeto } from '../../../core/api/perfis-locais.service';
+import type {
+  AnaliseGeometricaRequest,
+  MaterialDisponivel,
+} from '../../../core/api/analise-geometrica.models';
+import type {
+  ParedeAdicionalProjeto,
+  SnapshotParedeProjeto,
+} from '../../../core/api/perfis-locais.service';
 import { converterParaMetros } from '../../../shared/unidades/comprimento';
 import { detectarMalhaApoiosLaje } from '../casa/apoios-laje-casa';
 import type { ConfiguracaoAnalisada } from '../modelos-analise';
@@ -50,34 +56,38 @@ export function prepararAnaliseConjunto(
         aberturas: principal.aberturas,
       },
     },
-    ...paredesAdicionais.map(parede => ({
+    ...paredesAdicionais.map((parede) => ({
       id: parede.id,
       rotulo: `Parede ${parede.id}`,
       parede,
     })),
   ];
-  const requisicoes = paredes.map(item => {
-    const material = materiais.find(opcao => opcao.codigo === item.parede.valores?.['codigoMaterial']);
-    const mapeada = item.id === paredeAtivaId
-      ? analiseAtiva
-      : mapearParedeAdicionalParaAnalise(
-        item.parede,
-        material?.nome ?? String(item.parede.valores?.['codigoMaterial'] ?? ''),
-      );
+  const requisicoes = paredes.map((item) => {
+    const material = materiais.find(
+      (opcao) => opcao.codigo === item.parede.valores?.['codigoMaterial'],
+    );
+    const mapeada =
+      item.id === paredeAtivaId
+        ? analiseAtiva
+        : mapearParedeAdicionalParaAnalise(
+            item.parede,
+            material?.nome ?? String(item.parede.valores?.['codigoMaterial'] ?? ''),
+          );
     return { ...item, configuracao: mapeada.configuracao, request: mapeada.request };
   });
 
-  const principalRequest = requisicoes.find(item => item.id === null)!.request;
-  const haLaje = principalRequest.viga?.areaInfluenciaLaje != null
-    || principalRequest.estruturaMadeira?.pisoSuperior != null;
+  const principalRequest = requisicoes.find((item) => item.id === null)!.request;
+  const haLaje =
+    principalRequest.viga?.areaInfluenciaLaje != null ||
+    principalRequest.estruturaMadeira?.pisoSuperior != null;
   const malhaApoios = haLaje
     ? detectarMalhaApoiosLaje(
-      requisicoes[0].configuracao.comprimento,
-      requisicoes[0].configuracao.larguraLaje ?? 0,
-      paredesAdicionais,
-      principalRequest.codigoMaterial === 'TABUA_E_MATA_JUNTA',
-      principalRequest.espessura,
-    )
+        requisicoes[0].configuracao.comprimento,
+        requisicoes[0].configuracao.larguraLaje ?? 0,
+        paredesAdicionais,
+        principalRequest.codigoMaterial === 'TABUA_E_MATA_JUNTA',
+        principalRequest.espessura,
+      )
     : null;
 
   return { requisicoes, principalRequest, malhaApoios, haLaje };
@@ -89,18 +99,22 @@ export function prepararRequestReferenciaLaje(
 ): AnaliseGeometricaRequest {
   return {
     ...principalRequest,
-    ...(principalRequest.viga ? {
-      posicoesApoiosIntermediarios: malhaApoios.apoiosIntermediariosPorParede.get(null),
-      viga: { ...principalRequest.viga, vaoLaje: malhaApoios.vaoMaximo },
-    } : {}),
-    ...(malhaApoios.eixoHorizontalZ !== null && principalRequest.estruturaMadeira?.pisoSuperior ? {
-      estruturaMadeira: {
-        ...principalRequest.estruturaMadeira,
-        pisoSuperior: {
-          ...principalRequest.estruturaMadeira.pisoSuperior,
-          apoiosIntermediarios: [-malhaApoios.eixoHorizontalZ],
-        },
-      },
-    } : {}),
+    ...(principalRequest.viga
+      ? {
+          posicoesApoiosIntermediarios: malhaApoios.apoiosIntermediariosPorParede.get(null),
+          viga: { ...principalRequest.viga, vaoLaje: malhaApoios.vaoMaximo },
+        }
+      : {}),
+    ...(malhaApoios.eixoHorizontalZ !== null && principalRequest.estruturaMadeira?.pisoSuperior
+      ? {
+          estruturaMadeira: {
+            ...principalRequest.estruturaMadeira,
+            pisoSuperior: {
+              ...principalRequest.estruturaMadeira.pisoSuperior,
+              apoiosIntermediarios: [-malhaApoios.eixoHorizontalZ],
+            },
+          },
+        }
+      : {}),
   };
 }

@@ -14,7 +14,7 @@ export function prepararCenaVistaCargas3d(
   malhasSelecionaveis.length = 0;
   malhasLaje.length = 0;
 
-  if (!cena.children.some(objeto => objeto.userData['fixo'])) {
+  if (!cena.children.some((objeto) => objeto.userData['fixo'])) {
     const luzAmbiente = new THREE.HemisphereLight(0xffffff, 0x64736c, 2);
     luzAmbiente.userData['fixo'] = true;
     const luz = new THREE.DirectionalLight(0xffffff, 2.2);

@@ -15,7 +15,7 @@ export function criarGeometriaParedeEditor(
 ): THREE.BufferGeometry {
   const { comprimentoParede, alturaParede, espessuraMetros } = dimensoes;
   const faixasPilares = pilares
-    .map(pilar => {
+    .map((pilar) => {
       const inicio = (parseFloat(pilar.estilo['left']) / 100) * comprimentoParede;
       const largura = (parseFloat(pilar.estilo['width']) / 100) * comprimentoParede;
       return {
@@ -67,6 +67,6 @@ export function criarGeometriaParedeEditor(
   if (geometrias.length === 0) return new THREE.BufferGeometry();
   if (geometrias.length === 1) return geometrias[0];
   const geometriaParede = mergeGeometries(geometrias);
-  geometrias.forEach(geometria => geometria.dispose());
+  geometrias.forEach((geometria) => geometria.dispose());
   return geometriaParede ?? new THREE.BufferGeometry();
 }

@@ -12,7 +12,8 @@ export function criarMalhasEstruturaPrincipalEditor(
   const malhas: THREE.Mesh[] = [];
   for (const [indice, faixa] of faixasPilares.entries()) {
     if (indicesPilaresCompartilhados.has(indice)) continue;
-    const left = faixa.inicio, largura = faixa.fim - faixa.inicio;
+    const left = faixa.inicio,
+      largura = faixa.fim - faixa.inicio;
     const secao = Math.max(espessuraVisual, largura);
     const pilar = new THREE.Mesh(
       new THREE.BoxGeometry(largura, modelo.alturaParede, secao),

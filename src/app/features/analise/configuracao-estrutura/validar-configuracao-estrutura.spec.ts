@@ -1,7 +1,11 @@
 import { FormBuilder } from '@angular/forms';
 
 import { criarFormularioAnalise } from '../formulario-analise/formulario-analise';
-import { validarConfiguracaoLaje, validarConfiguracaoPilar, validarConfiguracaoViga } from './validar-configuracao-estrutura';
+import {
+  validarConfiguracaoLaje,
+  validarConfiguracaoPilar,
+  validarConfiguracaoViga,
+} from './validar-configuracao-estrutura';
 
 describe('validacoes da configuracao estrutural', () => {
   function valoresValidos() {
@@ -14,24 +18,25 @@ describe('validacoes da configuracao estrutural', () => {
     const formulario = valoresValidos();
     formulario.controls.viga.patchValue({ comprimentoLaje: 4 });
 
-    expect(validarConfiguracaoLaje(formulario.getRawValue(), false))
-      .toBe('');
+    expect(validarConfiguracaoLaje(formulario.getRawValue(), false)).toBe('');
   });
 
   it('deve exigir profundidade quando a laje tem espessura ou carga configurada', () => {
     const formulario = valoresValidos();
     formulario.controls.viga.patchValue({ espessuraLaje: 10 });
 
-    expect(validarConfiguracaoLaje(formulario.getRawValue(), false))
-      .toContain('profundidade para dentro da fachada');
+    expect(validarConfiguracaoLaje(formulario.getRawValue(), false)).toContain(
+      'profundidade para dentro da fachada',
+    );
   });
 
   it('deve exigir profundidade e espessura do piso de madeira em conjunto', () => {
     const formulario = valoresValidos();
     formulario.controls.viga.patchValue({ larguraLaje: 2 });
 
-    expect(validarConfiguracaoLaje(formulario.getRawValue(), true))
-      .toBe('Informe a profundidade e a espessura das tábuas do piso superior.');
+    expect(validarConfiguracaoLaje(formulario.getRawValue(), true)).toBe(
+      'Informe a profundidade e a espessura das tábuas do piso superior.',
+    );
   });
 
   it('não exige largura manual porque a viga é selecionada automaticamente', () => {
@@ -45,7 +50,8 @@ describe('validacoes da configuracao estrutural', () => {
     const formulario = valoresValidos();
     formulario.controls.pilar.patchValue({ incluir: true, menorDimensao: 19 });
 
-    expect(validarConfiguracaoPilar(formulario.getRawValue(), false, false))
-      .toBe('Para calcular o pilar, informe primeiro os dados completos da viga.');
+    expect(validarConfiguracaoPilar(formulario.getRawValue(), false, false)).toBe(
+      'Para calcular o pilar, informe primeiro os dados completos da viga.',
+    );
   });
 });

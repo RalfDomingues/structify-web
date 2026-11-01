@@ -135,33 +135,41 @@ export function adicionarPisoMadeiraCompartilhado(
           valor == null ? 'não disponível' : `${formatarNumeroResultado(valor)} ${unidade}`;
         const formatarReacao = (valor: number | undefined) => formatarGrandeza(valor, 'kN');
         const resistencia = solicitacaoTrecho.resistenciaFlexao;
-        const cargaSolicitanteEquivalente = resistencia?.cargaSolicitanteEquivalenteKN ??
-          (resistencia?.estado === 'CALCULADO_COMPARAVEL' && resistencia.momentoSolicitanteKNm != null
-            ? resistencia.momentoSolicitanteKNm * 8 / vao
+        const cargaSolicitanteEquivalente =
+          resistencia?.cargaSolicitanteEquivalenteKN ??
+          (resistencia?.estado === 'CALCULADO_COMPARAVEL' &&
+          resistencia.momentoSolicitanteKNm != null
+            ? (resistencia.momentoSolicitanteKNm * 8) / vao
             : null);
         if (resistencia && cargaSolicitanteEquivalente != null)
-          resultadosBarrote.push(criarResultadoCena(
-            'Carga solicitante',
-            `${formatarNumeroResultado(cargaSolicitanteEquivalente)} kN`,
-            'VERIFICACAO', 'NAO_VERIFICADO',
-            `Trecho biapoiado de ${formatarNumeroResultado(vao)} m.`,
-            `Momento de cálculo ${formatarGrandeza(resistencia.momentoSolicitanteKNm ?? undefined, 'kN·m')}; ` +
-              `momentos característicos G ${formatarGrandeza(solicitacaoTrecho.momentoPermanenteCaracteristico, 'kN·m')} + ` +
-              `Q ${formatarGrandeza(solicitacaoTrecho.momentoVariavelCaracteristico, 'kN·m')}.`,
-            resistencia.fonte,
-            `${resistencia.limitacoes} A carga equivalente é obtida por 8M/L e só se aplica a este trecho associado por posição e vão.`,
-          ));
+          resultadosBarrote.push(
+            criarResultadoCena(
+              'Carga solicitante',
+              `${formatarNumeroResultado(cargaSolicitanteEquivalente)} kN`,
+              'VERIFICACAO',
+              'NAO_VERIFICADO',
+              `Trecho biapoiado de ${formatarNumeroResultado(vao)} m.`,
+              `Momento de cálculo ${formatarGrandeza(resistencia.momentoSolicitanteKNm ?? undefined, 'kN·m')}; ` +
+                `momentos característicos G ${formatarGrandeza(solicitacaoTrecho.momentoPermanenteCaracteristico, 'kN·m')} + ` +
+                `Q ${formatarGrandeza(solicitacaoTrecho.momentoVariavelCaracteristico, 'kN·m')}.`,
+              resistencia.fonte,
+              `${resistencia.limitacoes} A carga equivalente é obtida por 8M/L e só se aplica a este trecho associado por posição e vão.`,
+            ),
+          );
         if (resistencia?.limiteCargaEquivalenteKN != null)
-          resultadosBarrote.push(criarResultadoCena(
-            'Limite resistente',
-            `${formatarNumeroResultado(resistencia.limiteCargaEquivalenteKN)} kN`,
-            'VERIFICACAO', resistencia.secaoAtende ? 'ATENDIDO' : 'NAO_ATENDIDO',
-            `Seção hipotética ${formatarNumeroResultado(solicitacaoTrecho.largura)} × ${formatarNumeroResultado(solicitacaoTrecho.altura)} m, perfil ${resistencia.perfil}.`,
-            `Momento resistente ${formatarGrandeza(resistencia.momentoResistenteKNm ?? undefined, 'kN·m')}; ` +
-              `a flexão simples ${resistencia.secaoAtende ? 'atende' : 'não atende'} à comparação preliminar.`,
-            resistencia.fonte,
-            resistencia.limitacoes,
-          ));
+          resultadosBarrote.push(
+            criarResultadoCena(
+              'Limite resistente',
+              `${formatarNumeroResultado(resistencia.limiteCargaEquivalenteKN)} kN`,
+              'VERIFICACAO',
+              resistencia.secaoAtende ? 'ATENDIDO' : 'NAO_ATENDIDO',
+              `Seção hipotética ${formatarNumeroResultado(solicitacaoTrecho.largura)} × ${formatarNumeroResultado(solicitacaoTrecho.altura)} m, perfil ${resistencia.perfil}.`,
+              `Momento resistente ${formatarGrandeza(resistencia.momentoResistenteKNm ?? undefined, 'kN·m')}; ` +
+                `a flexão simples ${resistencia.secaoAtende ? 'atende' : 'não atende'} à comparação preliminar.`,
+              resistencia.fonte,
+              resistencia.limitacoes,
+            ),
+          );
         resultadosBarrote.push(
           criarResultadoCena(
             'Reações características do trecho (G/Q)',
@@ -203,14 +211,22 @@ export function adicionarPisoMadeiraCompartilhado(
         rotulo: `Barrote superior ${indiceBarrote} · pano ${indicePano + 1}`,
         paredesConjuntoIds: [],
         materialConjunto: 'Madeira',
-        posicao: pano.eixoBarrotes === 'X'
-          ? { x: 8 + pano.inicioX / laje.comprimento * 84,
-            y: 2 + (pano.inicioZ + centroTransversal + laje.profundidade) / laje.profundidade * 13,
-            largura: vao / laje.comprimento * 84, altura: Math.max(.5, .08 / laje.profundidade * 13) }
-          : { x: 8 + (centroX - .04) / laje.comprimento * 84,
-            y: 2 + (pano.inicioZ + laje.profundidade) / laje.profundidade * 13,
-            largura: Math.max(.5, .08 / laje.comprimento * 84),
-            altura: vao / laje.profundidade * 13 },
+        posicao:
+          pano.eixoBarrotes === 'X'
+            ? {
+                x: 8 + (pano.inicioX / laje.comprimento) * 84,
+                y:
+                  2 +
+                  ((pano.inicioZ + centroTransversal + laje.profundidade) / laje.profundidade) * 13,
+                largura: (vao / laje.comprimento) * 84,
+                altura: Math.max(0.5, (0.08 / laje.profundidade) * 13),
+              }
+            : {
+                x: 8 + ((centroX - 0.04) / laje.comprimento) * 84,
+                y: 2 + ((pano.inicioZ + laje.profundidade) / laje.profundidade) * 13,
+                largura: Math.max(0.5, (0.08 / laje.comprimento) * 84),
+                altura: (vao / laje.profundidade) * 13,
+              },
         geometriaEspacial: {
           x,
           y: basePiso - alturaSecao,
@@ -249,8 +265,10 @@ export function adicionarPisoMadeiraCompartilhado(
         if (idApoio === undefined) continue;
         const paredeApoio = paredeCenaNoPonto(elementos, idApoio, extremo.x, extremo.z);
         if (paredeApoio) {
-          if (paredeApoio.paredeConjuntoId
-            && !elementoBarrote.paredesConjuntoIds!.includes(paredeApoio.paredeConjuntoId)) {
+          if (
+            paredeApoio.paredeConjuntoId &&
+            !elementoBarrote.paredesConjuntoIds!.includes(paredeApoio.paredeConjuntoId)
+          ) {
             elementoBarrote.paredesConjuntoIds!.push(paredeApoio.paredeConjuntoId);
           }
           vinculos.push({

@@ -1,9 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { Subject, throwError } from 'rxjs';
 
 import { App } from './app';
 import type { AnaliseGeometricaResponse, TipoAbertura } from './core/api/analise-geometrica.models';
-import { acessarAppParaTeste, aguardarAppPronta, analiseGeometricaServiceMock, prepararAppTeste } from './suporte-testes-app';
+import {
+  acessarAppParaTeste,
+  aguardarAppPronta,
+  analiseGeometricaServiceMock,
+  prepararAppTeste,
+} from './suporte-testes-app';
 
 function tipoAberturaParaTeste(tipo: string): TipoAbertura {
   if (tipo === 'PORTA' || tipo === 'JANELA') return tipo;
@@ -20,7 +25,9 @@ describe('App', () => {
     await aguardarAppPronta(fixture);
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Configure. Visualize. Compreenda.');
+    expect(compiled.querySelector('h1')?.textContent).toContain(
+      'Configure. Visualize. Compreenda.',
+    );
     expect(compiled.querySelector('.ajuda-pagina')).toBeNull();
     expect(compiled.textContent).toContain('Análise preliminar de paredes');
     expect(compiled.querySelector<HTMLFormElement>('.fluxo-analise')?.noValidate).toBe(true);
@@ -37,8 +44,9 @@ describe('App', () => {
     expect(secoes[1].open).toBe(false);
     expect(secoes[2].open).toBe(false);
 
-    const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
-      .find((elemento) => elemento.textContent?.includes('Criar casa 2D exemplo'));
+    const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button')).find(
+      (elemento) => elemento.textContent?.includes('Criar casa 2D exemplo'),
+    );
     botao?.click();
     fixture.detectChanges();
 
@@ -72,7 +80,9 @@ describe('App', () => {
     app.formularioDimensoes.patchValue({ codigoMaterial: 'TABUA_E_MATA_JUNTA', espessura: 15 });
     fixture.detectChanges();
 
-    expect(compiled.textContent).toContain('A espessura informada ajusta proporcionalmente a bitola das peças');
+    expect(compiled.textContent).toContain(
+      'A espessura informada ajusta proporcionalmente a bitola das peças',
+    );
     expect(compiled.textContent).not.toContain('A espessura de referência deste modelo é 10 cm');
   });
 
@@ -83,7 +93,12 @@ describe('App', () => {
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.formularioDimensoes.patchValue({
+      comprimento: 4,
+      altura: 3,
+      espessura: 9,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
     app.analisarParede();
     app.formularioDimensoes.patchValue({ comprimento: 5 });
     resposta.next({ area: 12 });
@@ -102,7 +117,12 @@ describe('App', () => {
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.formularioDimensoes.patchValue({
+      comprimento: 4,
+      altura: 3,
+      espessura: 9,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
     app.analisarParede();
     app.analisarParede();
     segunda.next({ area: 12 });
@@ -142,26 +162,36 @@ describe('App', () => {
     expect(compiled.textContent).toContain('Bloco cerâmico 9 x 19 x 19 cm');
     expect(compiled.textContent).toContain('336');
     expect(compiled.textContent).toContain('Argamassa de assentamento');
-    expect(compiled.textContent).not.toContain('Perdas de blocos já consideradas pelo SINAPI · acréscimo adicional do Structify: 0%');
-    expect(compiled.textContent).not.toContain('Perda de material não confirmada para este componente');
+    expect(compiled.textContent).not.toContain(
+      'Perdas de blocos já consideradas pelo SINAPI · acréscimo adicional do Structify: 0%',
+    );
+    expect(compiled.textContent).not.toContain(
+      'Perda de material não confirmada para este componente',
+    );
     expect(compiled.textContent).not.toContain('Ver política de perda de material');
     expect(compiled.textContent).toContain('Configuração com ressalvas');
-    expect(compiled.textContent).toContain('A viga foi calculada como um único trecho preliminar, mas não possui pilares configurados para materializar seus apoios.');
+    expect(compiled.textContent).toContain(
+      'A viga foi calculada como um único trecho preliminar, mas não possui pilares configurados para materializar seus apoios.',
+    );
     expect(compiled.textContent).not.toContain('Verificação estrutural: NÃO VERIFICADO');
     expect(compiled.textContent).not.toContain('Recomendações técnicas');
     expect(compiled.textContent).not.toContain('Nenhuma recomendação técnica foi retornada.');
     expect(compiled.textContent).not.toContain('Como interpretar estes resultados');
     expect(compiled.textContent).toContain('Ação linear preliminar da parede sobre eventual viga');
-  expect(compiled.textContent).toContain('2,10 kN/m');
+    expect(compiled.textContent).toContain('2,10 kN/m');
     expect(compiled.textContent).toContain('ABNT NBR 6120:2019');
     expect(compiled.textContent).not.toContain('Referências atuais relacionadas:');
     expect(compiled.textContent).toContain('Viga biapoiada de concreto armado');
     expect(compiled.textContent).toContain('6,60 kN·m');
     expect(compiled.textContent).toContain('Carga característica total sobre a viga');
-    expect(compiled.textContent).toContain('Foram somadas somente as parcelas presentes nesta análise: Peso próprio da viga.');
+    expect(compiled.textContent).toContain(
+      'Foram somadas somente as parcelas presentes nesta análise: Peso próprio da viga.',
+    );
     expect(compiled.textContent).not.toContain('Peso próprio da viga e Carga distribuída da laje');
     expect(compiled.textContent).toContain('Refere-se somente ao peso da própria viga de concreto');
-    expect(compiled.textContent).toContain('não representa, isoladamente, a carga total de um pilar');
+    expect(compiled.textContent).toContain(
+      'não representa, isoladamente, a carga total de um pilar',
+    );
     expect(compiled.querySelector<HTMLElement>('.parede-visual')?.style.aspectRatio).toBe('4 / 3');
   });
 
@@ -170,21 +200,57 @@ describe('App', () => {
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.formularioDimensoes.patchValue({
+      comprimento: 4,
+      altura: 3,
+      espessura: 9,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
     app.analisarParede();
     await aguardarAppPronta(fixture);
     app.resultadoAnalise.set({
       ...app.resultadoAnalise(),
       consolidacaoMateriais: {
-        totais: [{ material: 'Argamassa de assentamento de peças 1:2:9', unidade: 'L', quantidade: 2.6,
-          parcelas: [{ origem: 'Verga 1', quantidade: 2.6, memoriaCalculo: '2 m × 1,3 L/m',
-            fonte: 'SINAPI 105037', politicaPerdas: 'Perda incorporada no coeficiente.' }] },
-          { material: 'Concreto usinado bombeável C25', unidade: 'L', quantidade: 1640.42572,
-            parcelas: [{ origem: 'Viga 1', quantidade: 758.02572,
-              memoriaCalculo: 'Volume geométrico × 1,103 × 1000.', fonte: 'SINAPI', politicaPerdas: '10,3% incorporados.' },
-            { origem: 'Laje (faixa de influência)', quantidade: 882.4,
-              memoriaCalculo: '0,8 m³ × 1,103 × 1000 L/m³.', fonte: 'SINAPI', politicaPerdas: '10,3% incorporados.' }] }],
-        volumesSemComposicao: [{ elemento: 'Viga 1', volume: 0.2, memoriaCalculo: 'Volume apenas geométrico.' }],
+        totais: [
+          {
+            material: 'Argamassa de assentamento de peças 1:2:9',
+            unidade: 'L',
+            quantidade: 2.6,
+            parcelas: [
+              {
+                origem: 'Verga 1',
+                quantidade: 2.6,
+                memoriaCalculo: '2 m × 1,3 L/m',
+                fonte: 'SINAPI 105037',
+                politicaPerdas: 'Perda incorporada no coeficiente.',
+              },
+            ],
+          },
+          {
+            material: 'Concreto usinado bombeável C25',
+            unidade: 'L',
+            quantidade: 1640.42572,
+            parcelas: [
+              {
+                origem: 'Viga 1',
+                quantidade: 758.02572,
+                memoriaCalculo: 'Volume geométrico × 1,103 × 1000.',
+                fonte: 'SINAPI',
+                politicaPerdas: '10,3% incorporados.',
+              },
+              {
+                origem: 'Laje (faixa de influência)',
+                quantidade: 882.4,
+                memoriaCalculo: '0,8 m³ × 1,103 × 1000 L/m³.',
+                fonte: 'SINAPI',
+                politicaPerdas: '10,3% incorporados.',
+              },
+            ],
+          },
+        ],
+        volumesSemComposicao: [
+          { elemento: 'Viga 1', volume: 0.2, memoriaCalculo: 'Volume apenas geométrico.' },
+        ],
         limitacao: 'Não equivale a consumo comercial.',
       },
     });
@@ -196,9 +262,13 @@ describe('App', () => {
     expect(texto).toContain('Verga 1');
     expect(texto).toContain('1.640,43 L');
     expect(texto).toContain('200,00 L');
-    const lista = (fixture.nativeElement as HTMLElement).querySelector('.lista-materiais-consolidados');
+    const lista = (fixture.nativeElement as HTMLElement).querySelector(
+      '.lista-materiais-consolidados',
+    );
     expect(lista?.querySelector('.parcelas-materiais-visiveis')).toBeNull();
-    const memoriaConcreto = lista?.querySelector('article:last-child details') as HTMLDetailsElement;
+    const memoriaConcreto = lista?.querySelector(
+      'article:last-child details',
+    ) as HTMLDetailsElement;
     expect(memoriaConcreto.open).toBe(false);
     expect(memoriaConcreto.textContent).toContain('Viga 1: 758,03 L');
     expect(memoriaConcreto.textContent).toContain('Laje (faixa de influência): 882,40 L');
@@ -210,7 +280,8 @@ describe('App', () => {
     {
       estado: 'CONFIGURACAO_COERENTE' as const,
       titulo: 'Configuração coerente',
-      resumo: 'Nenhum impedimento foi encontrado pelos critérios implementados e aplicáveis a este cenário. Isso não representa aprovação estrutural.',
+      resumo:
+        'Nenhum impedimento foi encontrado pelos critérios implementados e aplicáveis a este cenário. Isso não representa aprovação estrutural.',
       classe: 'avaliacao-coerente',
       impedimentos: [],
       ressalvas: [],
@@ -229,7 +300,10 @@ describe('App', () => {
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
-      comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
+      comprimento: 4,
+      altura: 3,
+      espessura: 9,
+      codigoMaterial: 'BLOCO_CERAMICO',
     });
     app.analisarParede();
     await aguardarAppPronta(fixture);
@@ -244,7 +318,9 @@ describe('App', () => {
     });
     fixture.detectChanges();
 
-    const painel = (fixture.nativeElement as HTMLElement).querySelector(`.avaliacao-configuracao.${avaliacao.classe}`);
+    const painel = (fixture.nativeElement as HTMLElement).querySelector(
+      `.avaliacao-configuracao.${avaliacao.classe}`,
+    );
     expect(painel?.textContent).toContain(avaliacao.titulo);
     expect(painel?.textContent).toContain(avaliacao.resumo);
     if (avaliacao.impedimentos.length > 0) {
@@ -286,15 +362,17 @@ describe('App', () => {
     await aguardarAppPronta(fixture);
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const botaoAdicionarPorta = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button')).find((botao) =>
-      botao.textContent?.includes('Adicionar porta'),
-    );
+    const botaoAdicionarPorta = Array.from(
+      compiled.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((botao) => botao.textContent?.includes('Adicionar porta'));
     botaoAdicionarPorta?.click();
     fixture.detectChanges();
     const app = acessarAppParaTeste(fixture);
     app.aberturas.at(0).patchValue({ unidadeLargura: 'cm', unidadeAltura: 'mm' });
 
-    const inputsParede = compiled.querySelectorAll<HTMLInputElement>('.grade-dimensoes > .campo-medida input');
+    const inputsParede = compiled.querySelectorAll<HTMLInputElement>(
+      '.grade-dimensoes > .campo-medida input',
+    );
     inputsParede[0].value = '4';
     inputsParede[0].dispatchEvent(new Event('input'));
     inputsParede[1].value = '3';
@@ -332,20 +410,55 @@ describe('App', () => {
 
   it.each([
     {
-      nome: 'uma porta', material: 'BLOCO_CERAMICO',
-      entradas: [{ tipo: 'PORTA', largura: 80, unidadeLargura: 'cm', altura: 2100, unidadeAltura: 'mm', quantidade: 1 }],
+      nome: 'uma porta',
+      material: 'BLOCO_CERAMICO',
+      entradas: [
+        {
+          tipo: 'PORTA',
+          largura: 80,
+          unidadeLargura: 'cm',
+          altura: 2100,
+          unidadeAltura: 'mm',
+          quantidade: 1,
+        },
+      ],
       esperado: [{ tipo: 'PORTA', largura: 0.8, altura: 2.1, quantidade: 1 }],
     },
     {
-      nome: 'uma janela', material: 'BLOCO_CONCRETO',
-      entradas: [{ tipo: 'JANELA', largura: 1.2, unidadeLargura: 'm', altura: 100, unidadeAltura: 'cm', quantidade: 1 }],
+      nome: 'uma janela',
+      material: 'BLOCO_CONCRETO',
+      entradas: [
+        {
+          tipo: 'JANELA',
+          largura: 1.2,
+          unidadeLargura: 'm',
+          altura: 100,
+          unidadeAltura: 'cm',
+          quantidade: 1,
+        },
+      ],
       esperado: [{ tipo: 'JANELA', largura: 1.2, altura: 1, quantidade: 1 }],
     },
     {
-      nome: 'uma porta e uma janela', material: 'TABUA_E_MATA_JUNTA',
+      nome: 'uma porta e uma janela',
+      material: 'TABUA_E_MATA_JUNTA',
       entradas: [
-        { tipo: 'PORTA', largura: 800, unidadeLargura: 'mm', altura: 2.1, unidadeAltura: 'm', quantidade: 1 },
-        { tipo: 'JANELA', largura: 120, unidadeLargura: 'cm', altura: 1000, unidadeAltura: 'mm', quantidade: 1 },
+        {
+          tipo: 'PORTA',
+          largura: 800,
+          unidadeLargura: 'mm',
+          altura: 2.1,
+          unidadeAltura: 'm',
+          quantidade: 1,
+        },
+        {
+          tipo: 'JANELA',
+          largura: 120,
+          unidadeLargura: 'cm',
+          altura: 1000,
+          unidadeAltura: 'mm',
+          quantidade: 1,
+        },
       ],
       esperado: [
         { tipo: 'PORTA', largura: 0.8, altura: 2.1, quantidade: 1 },
@@ -353,7 +466,8 @@ describe('App', () => {
       ],
     },
     {
-      nome: 'várias portas e janelas', material: 'BLOCO_CERAMICO',
+      nome: 'várias portas e janelas',
+      material: 'BLOCO_CERAMICO',
       entradas: [
         { tipo: 'PORTA', largura: 0.8, unidadeLargura: 'm', altura: 2.1, unidadeAltura: 'm' },
         { tipo: 'PORTA', largura: 0.8, unidadeLargura: 'm', altura: 2.1, unidadeAltura: 'm' },
@@ -368,10 +482,25 @@ describe('App', () => {
       ],
     },
     {
-      nome: 'portas com tamanhos diferentes', material: 'BLOCO_CONCRETO',
+      nome: 'portas com tamanhos diferentes',
+      material: 'BLOCO_CONCRETO',
       entradas: [
-        { tipo: 'PORTA', largura: 80, unidadeLargura: 'cm', altura: 210, unidadeAltura: 'cm', quantidade: 1 },
-        { tipo: 'PORTA', largura: 1200, unidadeLargura: 'mm', altura: 2400, unidadeAltura: 'mm', quantidade: 1 },
+        {
+          tipo: 'PORTA',
+          largura: 80,
+          unidadeLargura: 'cm',
+          altura: 210,
+          unidadeAltura: 'cm',
+          quantidade: 1,
+        },
+        {
+          tipo: 'PORTA',
+          largura: 1200,
+          unidadeLargura: 'mm',
+          altura: 2400,
+          unidadeAltura: 'mm',
+          quantidade: 1,
+        },
       ],
       esperado: [
         { tipo: 'PORTA', largura: 0.8, altura: 2.1, quantidade: 1 },
@@ -384,8 +513,13 @@ describe('App', () => {
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
-      comprimento: 8, unidadeComprimento: 'm', altura: 3, unidadeAltura: 'm',
-      espessura: 9, unidadeEspessura: 'cm', codigoMaterial: material,
+      comprimento: 8,
+      unidadeComprimento: 'm',
+      altura: 3,
+      unidadeAltura: 'm',
+      espessura: 9,
+      unidadeEspessura: 'cm',
+      codigoMaterial: material,
     });
     for (const entrada of entradas) {
       app.adicionarAbertura(tipoAberturaParaTeste(entrada.tipo));
@@ -395,13 +529,26 @@ describe('App', () => {
     app.analisarParede();
 
     const payload = analiseGeometricaServiceMock.analisar.mock.calls.at(-1)?.[0];
-    expect(payload).toEqual(expect.objectContaining({
-      comprimento: 8, altura: 3, espessura: 0.09, codigoMaterial: material, viga: null,
-    }));
-    expect(payload.aberturas).toEqual(esperado.map((abertura) => expect.objectContaining(abertura)));
-    expect(payload.aberturas).toEqual(expect.arrayContaining([
-      expect.objectContaining({ centroHorizontal: expect.any(Number), distanciaPiso: expect.any(Number) }),
-    ]));
+    expect(payload).toEqual(
+      expect.objectContaining({
+        comprimento: 8,
+        altura: 3,
+        espessura: 0.09,
+        codigoMaterial: material,
+        viga: null,
+      }),
+    );
+    expect(payload.aberturas).toEqual(
+      esperado.map((abertura) => expect.objectContaining(abertura)),
+    );
+    expect(payload.aberturas).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          centroHorizontal: expect.any(Number),
+          distanciaPiso: expect.any(Number),
+        }),
+      ]),
+    );
     expect(app.aberturasParaVisualizacao()).toHaveLength(esperado.length);
   });
 
@@ -432,99 +579,129 @@ describe('App', () => {
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
 
-    expect(compiled.textContent).toContain('A área total de aberturas não pode ser maior que a área da parede');
+    expect(compiled.textContent).toContain(
+      'A área total de aberturas não pode ser maior que a área da parede',
+    );
   });
 
-	 it('deve reunir todas as mensagens de validação de campos retornadas pela API', async () => {
-		analiseGeometricaServiceMock.analisar.mockReturnValue(
-			throwError(() => ({
-				error: {
-					mensagem: 'Dados inválidos',
-					campos: [
-						{ campo: 'viga.largura', mensagem: 'A largura da viga deve ser maior que zero' },
-						{ campo: 'pilar.alturaLivre', mensagem: 'A altura livre do pilar deve ser maior que zero' },
-					],
-				},
-			})),
-		);
-		const fixture = TestBed.createComponent(App);
-		fixture.detectChanges();
-		await aguardarAppPronta(fixture);
-		const app = acessarAppParaTeste(fixture);
-		app.formularioDimensoes.patchValue({
-			comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
-		});
+  it('deve reunir todas as mensagens de validação de campos retornadas pela API', async () => {
+    analiseGeometricaServiceMock.analisar.mockReturnValue(
+      throwError(() => ({
+        error: {
+          mensagem: 'Dados inválidos',
+          campos: [
+            { campo: 'viga.largura', mensagem: 'A largura da viga deve ser maior que zero' },
+            {
+              campo: 'pilar.alturaLivre',
+              mensagem: 'A altura livre do pilar deve ser maior que zero',
+            },
+          ],
+        },
+      })),
+    );
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
+    app.formularioDimensoes.patchValue({
+      comprimento: 4,
+      altura: 3,
+      espessura: 9,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
 
-		app.analisarParede();
-		fixture.detectChanges();
-		await aguardarAppPronta(fixture);
+    app.analisarParede();
+    fixture.detectChanges();
+    await aguardarAppPronta(fixture);
 
-		expect(app.mensagemAnalise()).toBe(
-			'A largura da viga deve ser maior que zero A altura livre do pilar deve ser maior que zero',
-		);
-		const painel = (fixture.nativeElement as HTMLElement).querySelector('.avaliacao-configuracao.avaliacao-inadequada');
-		expect(painel?.textContent).toContain('Configuração inadequada');
-		expect(painel?.textContent).toContain('A largura da viga deve ser maior que zero');
-	});
+    expect(app.mensagemAnalise()).toBe(
+      'A largura da viga deve ser maior que zero A altura livre do pilar deve ser maior que zero',
+    );
+    const painel = (fixture.nativeElement as HTMLElement).querySelector(
+      '.avaliacao-configuracao.avaliacao-inadequada',
+    );
+    expect(painel?.textContent).toContain('Configuração inadequada');
+    expect(painel?.textContent).toContain('A largura da viga deve ser maior que zero');
+  });
 
-	it('deve usar mensagem segura quando a falha da API não segue o contrato', async () => {
-		analiseGeometricaServiceMock.analisar.mockReturnValue(throwError(() => new Error('socket encerrado')));
-		const fixture = TestBed.createComponent(App);
-		fixture.detectChanges();
-		await aguardarAppPronta(fixture);
-		const app = acessarAppParaTeste(fixture);
-		app.formularioDimensoes.patchValue({
-			comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO',
-		});
+  it('deve usar mensagem segura quando a falha da API não segue o contrato', async () => {
+    analiseGeometricaServiceMock.analisar.mockReturnValue(
+      throwError(() => new Error('socket encerrado')),
+    );
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
+    app.formularioDimensoes.patchValue({
+      comprimento: 4,
+      altura: 3,
+      espessura: 9,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
 
-		app.analisarParede();
-		fixture.detectChanges();
-		await aguardarAppPronta(fixture);
+    app.analisarParede();
+    fixture.detectChanges();
+    await aguardarAppPronta(fixture);
 
-		expect(app.mensagemAnalise()).toBe(
-			'Não foi possível calcular a análise. Verifique se a API está disponível.',
-		);
-	});
+    expect(app.mensagemAnalise()).toBe(
+      'Não foi possível calcular a análise. Verifique se a API está disponível.',
+    );
+  });
 
+  it('deve carregar o preset correspondente ao material selecionado', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
 
-	it('deve carregar o preset correspondente ao material selecionado', async () => {
-		const fixture = TestBed.createComponent(App);
-		fixture.detectChanges();
-		await aguardarAppPronta(fixture);
-		const app = acessarAppParaTeste(fixture);
-
-		for (const codigo of ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA']) {
-			app.formularioDimensoes.controls.codigoMaterial.setValue(codigo);
-			app.carregarCenarioDemonstracao();
-			const valor = app.formularioDimensoes.getRawValue();
-			expect(valor.codigoMaterial).toBe(codigo);
-			expect(app.aberturas).toHaveLength(3);
-			if (codigo === 'TABUA_E_MATA_JUNTA') {
-				expect(valor.viga.largura).toBeNull();
-				expect(valor.viga.larguraLaje).toBe(3);
-				expect(valor.viga.espessuraLaje).toBe(2.5);
-			} else {
-				expect(valor.viga.largura).toBe(60);
-				expect(valor.viga.cargaLajePorArea).toBe(4);
-			}
-		}
-	});
+    for (const codigo of ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA']) {
+      app.formularioDimensoes.controls.codigoMaterial.setValue(codigo);
+      app.carregarCenarioDemonstracao();
+      const valor = app.formularioDimensoes.getRawValue();
+      expect(valor.codigoMaterial).toBe(codigo);
+      expect(app.aberturas).toHaveLength(3);
+      if (codigo === 'TABUA_E_MATA_JUNTA') {
+        expect(valor.viga.largura).toBeNull();
+        expect(valor.viga.larguraLaje).toBe(3);
+        expect(valor.viga.espessuraLaje).toBe(2.5);
+      } else {
+        expect(valor.viga.largura).toBe(60);
+        expect(valor.viga.cargaLajePorArea).toBe(4);
+      }
+    }
+  });
 
   it('deve restaurar todos os valores ao carregar o cenário repetidamente', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
     const compiled = fixture.nativeElement as HTMLElement;
-    const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button'))
-      .find((elemento) => elemento.textContent?.includes('Criar casa 2D exemplo'));
-    const valoresEsperados = ['8', '2.8', '9', '', '2', '10', '4', '1.2', '1.2', '0.9', '2.1', '1.2', '1.2'];
+    const botao = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button')).find(
+      (elemento) => elemento.textContent?.includes('Criar casa 2D exemplo'),
+    );
+    const valoresEsperados = [
+      '8',
+      '2.8',
+      '9',
+      '',
+      '2',
+      '10',
+      '4',
+      '1.2',
+      '1.2',
+      '0.9',
+      '2.1',
+      '1.2',
+      '1.2',
+    ];
 
     for (let clique = 0; clique < 3; clique++) {
       botao?.click();
       fixture.detectChanges();
 
-      const valoresExibidos = Array.from(compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input'))
-        .map((campo) => campo.value);
+      const valoresExibidos = Array.from(
+        compiled.querySelectorAll<HTMLInputElement>('.fluxo-analise input'),
+      ).map((campo) => campo.value);
       expect(valoresExibidos).toEqual(valoresEsperados);
       expect(compiled.querySelector<HTMLDetailsElement>('.secao-pilar')?.open).toBe(true);
       expect(compiled.querySelector('.pilar-visual')).toBeTruthy();
@@ -548,5 +725,4 @@ describe('App', () => {
     expect(app.configuracaoAnalisada()).toBeNull();
     expect(app.mensagemAnalise()).toBe('');
   });
-
 });

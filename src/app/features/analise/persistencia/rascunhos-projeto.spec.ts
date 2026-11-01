@@ -32,9 +32,14 @@ describe('rascunhos de projeto por proprietário', () => {
   });
 
   it('não importa um rascunho legado sem proprietário conhecido para uma conta', () => {
-    localStorage.setItem(`structify.rascunho.${projetoId}`, JSON.stringify({
-      valores: valoresFormularioLimpo('BLOCO_CERAMICO'), aberturas: [], versaoBaseId: null,
-    }));
+    localStorage.setItem(
+      `structify.rascunho.${projetoId}`,
+      JSON.stringify({
+        valores: valoresFormularioLimpo('BLOCO_CERAMICO'),
+        aberturas: [],
+        versaoBaseId: null,
+      }),
+    );
 
     expect(lerRascunhoProjeto(projetoId, contaA)).toBeNull();
   });

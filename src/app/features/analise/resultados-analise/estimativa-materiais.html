@@ -1,12 +1,17 @@
 <section aria-labelledby="titulo-quantitativos">
   <h3 id="titulo-quantitativos">Estimativa de materiais</h3>
   @if (estimativa().aplicavel && !consolidacao()) {
-    <p class="resultado-principal">{{ exibirQuantidade(estimativa().quantidade, estimativa().unidade) }} <span>{{ estimativa().unidade }}</span></p>
+    <p class="resultado-principal">
+      {{ exibirQuantidade(estimativa().quantidade, estimativa().unidade) }}
+      <span>{{ estimativa().unidade }}</span>
+    </p>
   } @else if (!consolidacao()) {
     <p class="selo-hipotese">Quantitativo não aplicável</p>
     <p class="texto-apoio">{{ estimativa().motivoNaoAplicabilidade }}</p>
   }
-  @if (!consolidacao()) { <p class="texto-apoio">{{ estimativa().nomeMaterial }}</p> }
+  @if (!consolidacao()) {
+    <p class="texto-apoio">{{ estimativa().nomeMaterial }}</p>
+  }
   @if (estimativa().aviso) {
     <p class="aviso-formulario"><strong>Atenção:</strong> {{ estimativa().aviso }}</p>
   }
@@ -15,24 +20,40 @@
       @for (componente of estimativa().componentes ?? []; track componente.componente) {
         <article>
           <span>{{ componente.componente }}</span>
-          <strong>{{ exibirQuantidade(componente.quantidade, componente.unidade) }} {{ componente.unidade }}</strong>
-          <details><summary>Ver memória</summary><p>{{ textoParaExibicao(componente.memoriaCalculo) }}</p></details>
+          <strong
+            >{{ exibirQuantidade(componente.quantidade, componente.unidade) }}
+            {{ componente.unidade }}</strong
+          >
+          <details>
+            <summary>Ver memória</summary>
+            <p>{{ textoParaExibicao(componente.memoriaCalculo) }}</p>
+          </details>
         </article>
       }
     </div>
   }
   @if (consolidacao(); as consolidado) {
     <h4>Montante consolidado por material</h4>
-    <p class="texto-apoio">Quantidades consolidadas por material; abra a memória de cada item para conferir origem, cálculo, fonte e perdas. Valores exibidos com duas casas decimais, arredondados para cima; a soma usa a precisão original.</p>
+    <p class="texto-apoio">
+      Quantidades consolidadas por material; abra a memória de cada item para conferir origem,
+      cálculo, fonte e perdas. Valores exibidos com duas casas decimais, arredondados para cima; a
+      soma usa a precisão original.
+    </p>
     <div class="lista-componentes lista-materiais-consolidados">
       @for (total of consolidado.totais; track total.material) {
         <article>
           <span>{{ total.material }}</span>
-          <strong>{{ exibirQuantidade(total.quantidade, total.unidade) }} {{ total.unidade }}</strong>
+          <strong
+            >{{ exibirQuantidade(total.quantidade, total.unidade) }} {{ total.unidade }}</strong
+          >
           <details>
             <summary>Ver memória completa</summary>
             @for (parcela of total.parcelas; track $index) {
-              <p><strong>{{ parcela.origem }}:</strong> {{ exibirQuantidade(parcela.quantidade, total.unidade) }} {{ total.unidade }}. {{ parcela.memoriaCalculo }} {{ parcela.fonte }} {{ parcela.politicaPerdas }}</p>
+              <p>
+                <strong>{{ parcela.origem }}:</strong>
+                {{ exibirQuantidade(parcela.quantidade, total.unidade) }} {{ total.unidade }}.
+                {{ parcela.memoriaCalculo }} {{ parcela.fonte }} {{ parcela.politicaPerdas }}
+              </p>
             }
             @if (total.material === 'Concreto usinado bombeável C25') {
               <p class="texto-apoio">{{ consolidado.limitacao }}</p>
@@ -44,7 +65,11 @@
     @for (componente of estimativa().componentes ?? []; track componente.componente) {
       @if (componente.componente === 'Tábuas equivalentes de 30 cm') {
         <details class="detalhe-tecnico">
-          <summary>Leitura alternativa das tábuas de fechamento: {{ exibirQuantidade(componente.quantidade, componente.unidade) }} {{ componente.unidade }}</summary>
+          <summary>
+            Leitura alternativa das tábuas de fechamento:
+            {{ exibirQuantidade(componente.quantidade, componente.unidade) }}
+            {{ componente.unidade }}
+          </summary>
           <p>{{ textoParaExibicao(componente.memoriaCalculo) }}</p>
           <p>Equivalência das mesmas tábuas já consolidadas; não somar ao total.</p>
         </details>
@@ -54,13 +79,18 @@
       <details class="detalhe-tecnico">
         <summary>Volumes estruturais ainda sem composição de consumo</summary>
         @for (volume of consolidado.volumesSemComposicao; track volume.elemento) {
-          <p>{{ volume.elemento }}: {{ volumeEmLitros(volume.volume) }} L. {{ volume.memoriaCalculo }} Memória: {{ volume.volume }} m³ × 1000 L/m³.</p>
+          <p>
+            {{ volume.elemento }}: {{ volumeEmLitros(volume.volume) }} L.
+            {{ volume.memoriaCalculo }} Memória: {{ volume.volume }} m³ × 1000 L/m³.
+          </p>
         }
       </details>
     }
   }
-  @if (exibirMemoriaAberturas()) { <details class="detalhe-tecnico">
-    <summary>Memória das aberturas</summary>
-    <p>{{ memoriaAberturas() }}</p>
-  </details> }
+  @if (exibirMemoriaAberturas()) {
+    <details class="detalhe-tecnico">
+      <summary>Memória das aberturas</summary>
+      <p>{{ memoriaAberturas() }}</p>
+    </details>
+  }
 </section>

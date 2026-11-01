@@ -2,9 +2,17 @@ import { TestBed } from '@angular/core/testing';
 import type { AbstractControl } from '@angular/forms';
 
 import { App } from './app';
-import { acessarAppParaTeste, aguardarAppPronta, analiseGeometricaServiceMock,
-  exigirSnapshotParedesLivres, prepararAppTeste } from './suporte-testes-app';
-import { criarCenaAnalise, criarLajeCompartilhadaAnalise } from './features/exploracao/modelo-cena/criar-cena-analise';
+import {
+  acessarAppParaTeste,
+  aguardarAppPronta,
+  analiseGeometricaServiceMock,
+  exigirSnapshotParedesLivres,
+  prepararAppTeste,
+} from './suporte-testes-app';
+import {
+  criarCenaAnalise,
+  criarLajeCompartilhadaAnalise,
+} from './features/exploracao/modelo-cena/criar-cena-analise';
 
 describe('App: casa e conjunto 3D', () => {
   beforeEach(prepararAppTeste);
@@ -36,9 +44,11 @@ describe('App: casa e conjunto 3D', () => {
     expect(app.aberturas.at(2).getRawValue()).toEqual(
       expect.objectContaining({ tipo: 'JANELA', largura: 1.2, altura: 1.2 }),
     );
-    expect(app.aberturas.controls.map((abertura: AbstractControl) => abertura.get('centroHorizontal')!.value)).toEqual([
-      1.775, 4.697, 6.3,
-    ]);
+    expect(
+      app.aberturas.controls.map(
+        (abertura: AbstractControl) => abertura.get('centroHorizontal')!.value,
+      ),
+    ).toEqual([1.775, 4.697, 6.3]);
     expect(app.mensagemConflitoAberturas()).toBe('');
     expect(app.mensagemAnalise()).toContain('Cenário carregado');
   });
@@ -50,12 +60,14 @@ describe('App: casa e conjunto 3D', () => {
     const app = acessarAppParaTeste(fixture);
     const pagina = fixture.nativeElement as HTMLElement;
     const botoes = Array.from(pagina.querySelectorAll<HTMLButtonElement>('button'));
-    const fachada = botoes.find(botao => botao.textContent?.includes('Criar casa 2D exemplo'))!;
+    const fachada = botoes.find((botao) => botao.textContent?.includes('Criar casa 2D exemplo'))!;
 
     fachada.click();
     expect(app.casa()).toBeNull();
     expect(app.criarSnapshotAtual().schemaVersion).toBe(1);
-    expect(botoes.some(botao => botao.textContent?.includes('Criar casa 3D de exemplo'))).toBe(true);
+    expect(botoes.some((botao) => botao.textContent?.includes('Criar casa 3D de exemplo'))).toBe(
+      true,
+    );
   });
 
   it('analisa todas as paredes do exemplo 3D e preserva os resultados ao trocar de aba', async () => {
@@ -72,17 +84,35 @@ describe('App: casa e conjunto 3D', () => {
     await aguardarAppPronta(fixture);
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(8);
     expect(app.analisesConjunto()).toHaveLength(7);
-    const laje = criarLajeCompartilhadaAnalise(app.analisesConjunto(), app.paredesAdicionais(),
-      app.resultadoLajeConjunto(), app.solicitacoesVigasCompartilhadas());
+    const laje = criarLajeCompartilhadaAnalise(
+      app.analisesConjunto(),
+      app.paredesAdicionais(),
+      app.resultadoLajeConjunto(),
+      app.solicitacoesVigasCompartilhadas(),
+    );
     expect(laje).toMatchObject({ comprimento: 8, profundidade: 6 });
     expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0].viga.vaoLaje).toBe(3);
-    const cena = criarCenaAnalise(app.analisesConjunto(), app.paredesAdicionais(), laje,
-      app.resultadosPilaresCompartilhados(), app.configuracaoAnalisada(), app.resultadoAnalise());
-    expect(cena?.elementos.filter((elemento: { tipo: string }) => elemento.tipo === 'LAJE')).toHaveLength(1);
-    expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
-      request.viga?.areaInfluenciaLaje)).toEqual([null, null, null, null, null, null, null]);
-    expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
-      request.posicoesApoiosIntermediarios)).toEqual([[4], [3], [2, 4], [3], [4, 6], [3], []]);
+    const cena = criarCenaAnalise(
+      app.analisesConjunto(),
+      app.paredesAdicionais(),
+      laje,
+      app.resultadosPilaresCompartilhados(),
+      app.configuracaoAnalisada(),
+      app.resultadoAnalise(),
+    );
+    expect(
+      cena?.elementos.filter((elemento: { tipo: string }) => elemento.tipo === 'LAJE'),
+    ).toHaveLength(1);
+    expect(
+      analiseGeometricaServiceMock.analisar.mock.calls
+        .slice(1)
+        .map(([request]) => request.viga?.areaInfluenciaLaje),
+    ).toEqual([null, null, null, null, null, null, null]);
+    expect(
+      analiseGeometricaServiceMock.analisar.mock.calls
+        .slice(1)
+        .map(([request]) => request.posicoesApoiosIntermediarios),
+    ).toEqual([[4], [3], [2, 4], [3], [4, 6], [3], []]);
     app.selecionarParedeLivre(2);
     expect(app.resultadoAnalise()).toEqual(app.analisesConjunto()[2].resultado);
     expect(app.configuracaoAnalisada()).toEqual(app.analisesConjunto()[2].configuracao);
@@ -94,7 +124,9 @@ describe('App: casa e conjunto 3D', () => {
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
     app.carregarModelo3dDemonstracao();
-    app.paredesAdicionais.set(app.paredesAdicionais().filter((parede: { id: number }) => parede.id !== 5));
+    app.paredesAdicionais.set(
+      app.paredesAdicionais().filter((parede: { id: number }) => parede.id !== 5),
+    );
     analiseGeometricaServiceMock.analisar.mockClear();
 
     app.analisarParede();
@@ -102,11 +134,16 @@ describe('App: casa e conjunto 3D', () => {
 
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(7);
     expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0]).toMatchObject({
-      comprimento: 8, viga: { areaInfluenciaLaje: 48, vaoLaje: 3 },
+      comprimento: 8,
+      viga: { areaInfluenciaLaje: 48, vaoLaje: 3 },
     });
     expect(app.analisesConjunto()).toHaveLength(6);
-    const laje = criarLajeCompartilhadaAnalise(app.analisesConjunto(), app.paredesAdicionais(),
-      app.resultadoLajeConjunto(), app.solicitacoesVigasCompartilhadas());
+    const laje = criarLajeCompartilhadaAnalise(
+      app.analisesConjunto(),
+      app.paredesAdicionais(),
+      app.resultadoLajeConjunto(),
+      app.solicitacoesVigasCompartilhadas(),
+    );
     expect(laje?.malhaApoios?.tipo).toBe('GRADE_INTERNA');
     expect(app.mensagemAnalise()).toBe('');
   });
@@ -117,7 +154,9 @@ describe('App: casa e conjunto 3D', () => {
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
     app.carregarModelo3dDemonstracao();
-    app.paredesAdicionais.set(app.paredesAdicionais().filter((parede: { id: number }) => parede.id <= 3));
+    app.paredesAdicionais.set(
+      app.paredesAdicionais().filter((parede: { id: number }) => parede.id <= 3),
+    );
     analiseGeometricaServiceMock.analisar.mockClear();
 
     app.analisarParede();
@@ -126,8 +165,11 @@ describe('App: casa e conjunto 3D', () => {
     expect(app.mensagemAnalise()).toBe('');
     expect(app.analisesConjunto()).toHaveLength(4);
     expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(5);
-    expect(analiseGeometricaServiceMock.analisar.mock.calls.slice(1).map(([request]) =>
-      request.viga?.areaInfluenciaLaje)).toEqual([null, null, null, null]);
+    expect(
+      analiseGeometricaServiceMock.analisar.mock.calls
+        .slice(1)
+        .map(([request]) => request.viga?.areaInfluenciaLaje),
+    ).toEqual([null, null, null, null]);
   });
 
   it('persiste o novo comprimento e a altura após redimensionar uma parede secundária no 3D', async () => {
@@ -179,8 +221,14 @@ describe('App: casa e conjunto 3D', () => {
     app.formularioDimensoes.controls.codigoMaterial.setValue('TABUA_E_MATA_JUNTA');
     app.carregarCasaDemonstracao();
     expect(app.casa()?.paredes).toHaveLength(4);
-    expect(app.casa()?.paredes.every((parede: { valores: Record<string, unknown> }) =>
-      parede.valores['codigoMaterial'] === 'TABUA_E_MATA_JUNTA')).toBe(true);
+    expect(
+      app
+        .casa()
+        ?.paredes.every(
+          (parede: { valores: Record<string, unknown> }) =>
+            parede.valores['codigoMaterial'] === 'TABUA_E_MATA_JUNTA',
+        ),
+    ).toBe(true);
     expect(app.casa()?.paredes[0].aberturas).toHaveLength(3);
     expect(app.casa()?.paredes[1].valores['comprimento']).toBe(6);
   });

@@ -5,13 +5,27 @@ export function mapearErroAnalise(erro: unknown): string {
 }
 
 function possuiMensagemErroApi(erro: unknown): erro is { error: { mensagem: string } } {
-  return typeof erro === 'object' && erro !== null && 'error' in erro
-    && typeof erro.error === 'object' && erro.error !== null
-    && 'mensagem' in erro.error && typeof erro.error.mensagem === 'string' && erro.error.mensagem.length > 0;
+  return (
+    typeof erro === 'object' &&
+    erro !== null &&
+    'error' in erro &&
+    typeof erro.error === 'object' &&
+    erro.error !== null &&
+    'mensagem' in erro.error &&
+    typeof erro.error.mensagem === 'string' &&
+    erro.error.mensagem.length > 0
+  );
 }
 
 function possuiErroDeCampos(erro: unknown): erro is { error: { campos: { mensagem: string }[] } } {
-  return typeof erro === 'object' && erro !== null && 'error' in erro
-    && typeof erro.error === 'object' && erro.error !== null
-    && 'campos' in erro.error && Array.isArray(erro.error.campos) && erro.error.campos.length > 0;
+  return (
+    typeof erro === 'object' &&
+    erro !== null &&
+    'error' in erro &&
+    typeof erro.error === 'object' &&
+    erro.error !== null &&
+    'campos' in erro.error &&
+    Array.isArray(erro.error.campos) &&
+    erro.error.campos.length > 0
+  );
 }

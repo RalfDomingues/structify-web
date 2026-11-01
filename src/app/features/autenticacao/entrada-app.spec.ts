@@ -17,17 +17,25 @@ describe('EntradaAppComponent', () => {
       carregando: signal(false),
       restaurar: vi.fn().mockReturnValue(of(null)),
       entrar: vi.fn().mockReturnValue(of({ id: 'conta-1', nome: 'Ana', email: 'ana@exemplo.com' })),
-      cadastrar: vi.fn().mockReturnValue(of({ id: 'conta-1', nome: 'Ana', email: 'ana@exemplo.com' })),
-      sair: vi.fn().mockImplementation(() => { conta.set(null); return of(undefined); }),
+      cadastrar: vi
+        .fn()
+        .mockReturnValue(of({ id: 'conta-1', nome: 'Ana', email: 'ana@exemplo.com' })),
+      sair: vi.fn().mockImplementation(() => {
+        conta.set(null);
+        return of(undefined);
+      }),
       trocarSenha: vi.fn().mockReturnValue(of(undefined)),
     };
     const perfis = { limparConta: vi.fn() };
-    TestBed.configureTestingModule({ providers: [
-      { provide: SessaoService, useValue: sessao },
-      { provide: PerfisLocaisService, useValue: perfis },
-    ] });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SessaoService, useValue: sessao },
+        { provide: PerfisLocaisService, useValue: perfis },
+      ],
+    });
     TestBed.overrideComponent(EntradaAppComponent, {
-      remove: { imports: [App] }, add: { imports: [FerramentaFalsa] },
+      remove: { imports: [App] },
+      add: { imports: [FerramentaFalsa] },
     });
     const fixture = TestBed.createComponent(EntradaAppComponent);
     fixture.detectChanges();

@@ -5,21 +5,32 @@ import type { PerfisLocaisService } from '../../core/api/perfis-locais.service';
 
 /** Coordena carregamento e operações CRUD dos perfis locais. */
 export class FluxoPerfisLocais {
-  get perfilAtualId() { return this.service.perfilAtualId; }
+  get perfilAtualId() {
+    return this.service.perfilAtualId;
+  }
   readonly perfis = signal<PerfilLocal[]>([]);
-  readonly perfilAtual = computed(() => this.perfis().find(perfil => perfil.id === this.perfilAtualId()) ?? null);
+  readonly perfilAtual = computed(
+    () => this.perfis().find((perfil) => perfil.id === this.perfilAtualId()) ?? null,
+  );
 
-  constructor(private readonly service: PerfisLocaisService,
-    readonly salvando: WritableSignal<boolean>, readonly mensagem: WritableSignal<string>) {}
+  constructor(
+    private readonly service: PerfisLocaisService,
+    readonly salvando: WritableSignal<boolean>,
+    readonly mensagem: WritableSignal<string>,
+  ) {}
 
   carregar(selecionar: (id: string | null) => void): void {
     this.service.listar().subscribe({
-      next: perfis => {
+      next: (perfis) => {
         this.perfis.set(perfis);
-        const selecionado = perfis.find(perfil => perfil.id === this.perfilAtualId()) ?? perfis[0];
+        const selecionado =
+          perfis.find((perfil) => perfil.id === this.perfilAtualId()) ?? perfis[0];
         selecionar(selecionado?.id ?? null);
       },
-      error: () => this.mensagem.set('Perfis locais indisponíveis. Ative LOCAL_PROFILES_ENABLED na API local.'),
+      error: () =>
+        this.mensagem.set(
+          'Perfis locais indisponíveis. Ative LOCAL_PROFILES_ENABLED na API local.',
+        ),
     });
   }
 
@@ -27,8 +38,10 @@ export class FluxoPerfisLocais {
     if (!nome || this.salvando()) return;
     this.salvando.set(true);
     this.service.criar(nome).subscribe({
-      next: perfil => {
-        this.perfis.update(atuais => [...atuais, perfil].sort((a, b) => a.nome.localeCompare(b.nome)));
+      next: (perfil) => {
+        this.perfis.update((atuais) =>
+          [...atuais, perfil].sort((a, b) => a.nome.localeCompare(b.nome)),
+        );
         aoCriar(perfil);
         this.salvando.set(false);
       },
@@ -43,9 +56,12 @@ export class FluxoPerfisLocais {
     if (!nome || this.salvando()) return;
     this.salvando.set(true);
     this.service.renomear(id, nome).subscribe({
-      next: perfil => {
-        this.perfis.update(atuais => atuais.map(atual => atual.id === id ? perfil : atual)
-          .sort((a, b) => a.nome.localeCompare(b.nome)));
+      next: (perfil) => {
+        this.perfis.update((atuais) =>
+          atuais
+            .map((atual) => (atual.id === id ? perfil : atual))
+            .sort((a, b) => a.nome.localeCompare(b.nome)),
+        );
         aoRenomear(perfil);
         this.salvando.set(false);
       },
@@ -61,7 +77,7 @@ export class FluxoPerfisLocais {
     this.salvando.set(true);
     this.service.excluirPerfil(id).subscribe({
       next: () => {
-        this.perfis.update(perfis => perfis.filter(perfil => perfil.id !== id));
+        this.perfis.update((perfis) => perfis.filter((perfil) => perfil.id !== id));
         aoConcluir();
         selecionar(this.perfis()[0]?.id ?? null);
         this.salvando.set(false);
@@ -73,5 +89,4 @@ export class FluxoPerfisLocais {
       },
     });
   }
-
 }

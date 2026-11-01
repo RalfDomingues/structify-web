@@ -1,14 +1,19 @@
 import { FormArray, FormBuilder } from '@angular/forms';
 import { TestBed } from '@angular/core/testing';
 
-import { criarFormularioAbertura, criarFormularioAnalise } from '../formulario-analise/formulario-analise';
+import {
+  criarFormularioAbertura,
+  criarFormularioAnalise,
+} from '../formulario-analise/formulario-analise';
 import { EditorAberturasComponent } from './editor-aberturas';
 
 describe('EditorAberturasComponent', () => {
   it('deve emitir as intencoes de adicionar e remover sem alterar diretamente a colecao', () => {
     const formBuilder = new FormBuilder();
     const formulario = criarFormularioAnalise(formBuilder);
-    (formulario.controls.aberturas as FormArray).push(criarFormularioAbertura(formBuilder, 'PORTA'));
+    (formulario.controls.aberturas as FormArray).push(
+      criarFormularioAbertura(formBuilder, 'PORTA'),
+    );
     const fixture = TestBed.createComponent(EditorAberturasComponent);
     fixture.componentRef.setInput('formulario', formulario);
     fixture.componentRef.setInput('alturaUtilMetros', 2.8);
@@ -18,7 +23,9 @@ describe('EditorAberturasComponent', () => {
     fixture.componentInstance.remover.subscribe(remover);
     fixture.detectChanges();
 
-    const botoes = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    const botoes = fixture.nativeElement.querySelectorAll(
+      'button',
+    ) as NodeListOf<HTMLButtonElement>;
     botoes[0].click();
     botoes[botoes.length - 1].click();
 
@@ -39,8 +46,12 @@ describe('EditorAberturasComponent', () => {
     fixture.componentRef.setInput('alturaUtilMetros', 2.7);
     fixture.detectChanges();
 
-    const largura = fixture.nativeElement.querySelector('input[formControlName="largura"]') as HTMLInputElement;
-    const altura = fixture.nativeElement.querySelector('input[formControlName="altura"]') as HTMLInputElement;
+    const largura = fixture.nativeElement.querySelector(
+      'input[formControlName="largura"]',
+    ) as HTMLInputElement;
+    const altura = fixture.nativeElement.querySelector(
+      'input[formControlName="altura"]',
+    ) as HTMLInputElement;
     expect(largura.max).toBe('4000');
     expect(altura.max).toBe('270');
   });
@@ -70,7 +81,7 @@ describe('EditorAberturasComponent', () => {
     fixture.componentRef.setInput('formulario', criarFormularioAnalise(new FormBuilder()));
     fixture.componentRef.setInput('alturaUtilMetros', 2.8);
     const alteracoes: boolean[] = [];
-    fixture.componentInstance.abertaChange.subscribe(valor => alteracoes.push(valor));
+    fixture.componentInstance.abertaChange.subscribe((valor) => alteracoes.push(valor));
     fixture.detectChanges();
     const secao = fixture.nativeElement.querySelector('details') as HTMLDetailsElement;
 

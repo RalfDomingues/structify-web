@@ -17,7 +17,7 @@ export function criarLajeCompartilhadaAnalise(
   resultado: AnaliseGeometricaResponse | null,
   solicitacoesVigasCompartilhadas: SolicitacoesVigasCompartilhadasResponse | null,
 ): LajeCompartilhada | null {
-  const principalAnalise = analises.find(item => item.id === null);
+  const principalAnalise = analises.find((item) => item.id === null);
   const principal = principalAnalise?.configuracao;
   if (!principalAnalise || !principal?.larguraLaje || !principal.espessuraLaje) return null;
 
@@ -29,8 +29,13 @@ export function criarLajeCompartilhadaAnalise(
     altura: principal.altura,
     espessuraParede: principal.espessura,
     madeira,
-    malhaApoios: detectarMalhaApoiosLaje(principal.comprimento, principal.larguraLaje,
-      paredesAdicionais, madeira, principal.espessura),
+    malhaApoios: detectarMalhaApoiosLaje(
+      principal.comprimento,
+      principal.larguraLaje,
+      paredesAdicionais,
+      madeira,
+      principal.espessura,
+    ),
     resultado,
     solicitacoesVigasCompartilhadas,
   };

@@ -24,7 +24,7 @@ export class FluxoNavegacaoPerfisProjetos {
   ) {}
 
   carregarPerfis(): void {
-    this.perfis.carregar(id => this.aplicarSelecaoPerfil(id));
+    this.perfis.carregar((id) => this.aplicarSelecaoPerfil(id));
   }
 
   /** Seleciona sem confirmação para fluxos de criação, exclusão e carregamento inicial. */
@@ -38,7 +38,7 @@ export class FluxoNavegacaoPerfisProjetos {
       return;
     }
     if (this.haAlteracoesNaoSalvas()) {
-      const nome = this.perfis.perfis().find(perfil => perfil.id === id)?.nome ?? 'outro perfil';
+      const nome = this.perfis.perfis().find((perfil) => perfil.id === id)?.nome ?? 'outro perfil';
       this.trocaPendente.set({ tipo: 'perfil', id, nome });
       return;
     }
@@ -48,7 +48,8 @@ export class FluxoNavegacaoPerfisProjetos {
   solicitarTrocaProjeto(id: string | null): void {
     if (id === this.projetos.projetoAtualId()) return;
     if (this.haAlteracoesNaoSalvas()) {
-      const nome = this.projetos.projetos().find(projeto => projeto.id === id)?.nome ?? 'Sem projeto';
+      const nome =
+        this.projetos.projetos().find((projeto) => projeto.id === id)?.nome ?? 'Sem projeto';
       this.trocaPendente.set({ tipo: 'projeto', id, nome });
       return;
     }
