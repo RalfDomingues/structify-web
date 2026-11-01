@@ -39,17 +39,25 @@ export function recomporResultadosLajeCompartilhada(
   const demaisResultadosCompartilhados = resultadosCompartilhados.filter(
     (resultado) => !rotulosVerificacaoFaixaLaje.has(resultado.rotulo),
   );
-  const referenciaPorRotulo = new Map(resultadosReferenciaSemVerificacao.map(resultado =>
-    [resultado.rotulo, resultado]));
-  const resultadosUnicos = demaisResultadosCompartilhados.map(resultado => {
+  const referenciaPorRotulo = new Map(
+    resultadosReferenciaSemVerificacao.map((resultado) => [resultado.rotulo, resultado]),
+  );
+  const resultadosUnicos = demaisResultadosCompartilhados.map((resultado) => {
     const referencia = referenciaPorRotulo.get(resultado.rotulo);
-    if (referencia && /^(Não calculad[oa]|Indisponível)$/.test(resultado.valor)
-      && !/^(Não calculad[oa]|Indisponível)$/.test(referencia.valor)) return referencia;
+    if (
+      referencia &&
+      /^(Não calculad[oa]|Indisponível)$/.test(resultado.valor) &&
+      !/^(Não calculad[oa]|Indisponível)$/.test(referencia.valor)
+    )
+      return referencia;
     return resultado;
   });
-  const rotulosCompartilhados = new Set(demaisResultadosCompartilhados.map(resultado => resultado.rotulo));
-  const complementaresReferencia = resultadosReferenciaSemVerificacao.filter(resultado =>
-    !rotulosCompartilhados.has(resultado.rotulo));
+  const rotulosCompartilhados = new Set(
+    demaisResultadosCompartilhados.map((resultado) => resultado.rotulo),
+  );
+  const complementaresReferencia = resultadosReferenciaSemVerificacao.filter(
+    (resultado) => !rotulosCompartilhados.has(resultado.rotulo),
+  );
   return [
     ...verificacoesCompartilhadas,
     ...resultadosUnicos,

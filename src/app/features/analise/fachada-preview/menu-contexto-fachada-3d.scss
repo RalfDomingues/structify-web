@@ -1,4 +1,7 @@
-:host { position: absolute; z-index: 5; }
+:host {
+  position: absolute;
+  z-index: 5;
+}
 
 .menu-contexto {
   display: grid;
@@ -20,5 +23,10 @@ button {
   cursor: pointer;
 }
 
-button:hover, button:focus-visible { background: #e8f1ee; }
-.excluir-menu { color: #92352d; }
+button:hover,
+button:focus-visible {
+  background: #e8f1ee;
+}
+.excluir-menu {
+  color: #92352d;
+}

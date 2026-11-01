@@ -8,5 +8,7 @@ export function limparRascunhosConta(contaId: string): void {
       const chave = armazenamento.key(indice);
       if (chave?.startsWith(prefixo)) armazenamento.removeItem(chave);
     }
-  } catch { /* A limpeza não pode impedir a saída da conta. */ }
+  } catch {
+    /* A limpeza não pode impedir a saída da conta. */
+  }
 }

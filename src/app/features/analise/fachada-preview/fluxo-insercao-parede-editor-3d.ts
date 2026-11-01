@@ -1,11 +1,16 @@
 import * as THREE from 'three';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import type { ModeloFachadaPreview } from './projetar-fachada';
-import { atualizarFimGestoParedeEditor3d, prepararGestoInsercaoParedeEditor3d,
-  type GestoParedeEditor3d } from './gesto-insercao-parede-editor-3d';
+import {
+  atualizarFimGestoParedeEditor3d,
+  prepararGestoInsercaoParedeEditor3d,
+  type GestoParedeEditor3d,
+} from './gesto-insercao-parede-editor-3d';
 import { criarParedeAdicionalDoGesto } from './gestos-editor-3d';
-import { limitarOrigemParedeNaFaceEditor3d, origemParedePeloCursorEditor3d }
-  from './posicionar-gesto-insercao-parede-editor-3d';
+import {
+  limitarOrigemParedeNaFaceEditor3d,
+  origemParedePeloCursorEditor3d,
+} from './posicionar-gesto-insercao-parede-editor-3d';
 import { anexarPreviaParedeEditor3d, removerPreviaParedeEditor3d } from './previa-parede-editor-3d';
 
 export interface ContextoFluxoInsercaoParedeEditor3d {
@@ -16,7 +21,11 @@ export interface ContextoFluxoInsercaoParedeEditor3d {
   intersecarHit(evento: Pick<MouseEvent, 'clientX' | 'clientY'>): THREE.Intersection | null;
   profundidadeCamera(): number;
   controlesDisponiveis(): boolean;
-  intersecarPlanoVertical(evento: MouseEvent, eixo: 'X' | 'Z', coordenada: number): THREE.Vector3 | null;
+  intersecarPlanoVertical(
+    evento: MouseEvent,
+    eixo: 'X' | 'Z',
+    coordenada: number,
+  ): THREE.Vector3 | null;
   nivelInferiorLaje(): number;
   definirAviso(mensagem: string): void;
   definirInicio(valor: boolean): void;
@@ -41,8 +50,12 @@ export class FluxoInsercaoParedeEditor3d {
 
   constructor(private readonly contexto: ContextoFluxoInsercaoParedeEditor3d) {}
 
-  get gestoAtivo(): boolean { return this.gesto !== null; }
-  get arrastandoPreviaAtiva(): boolean { return this.arrastandoPrevia; }
+  get gestoAtivo(): boolean {
+    return this.gesto !== null;
+  }
+  get arrastandoPreviaAtiva(): boolean {
+    return this.arrastandoPrevia;
+  }
 
   iniciar(evento: Pick<MouseEvent, 'clientX' | 'clientY'>): void {
     const contexto = this.contexto;
@@ -50,12 +63,21 @@ export class FluxoInsercaoParedeEditor3d {
     const modelo = contexto.modelo();
     const hit = contexto.intersecarHit(evento);
     if (!hit) return;
-    const acao = hit.object.userData['acao'] as Parameters<typeof prepararGestoInsercaoParedeEditor3d>[1];
-    const resultado = prepararGestoInsercaoParedeEditor3d(hit, acao,
-      contexto.profundidadeCamera(), modelo, contexto.paredes());
+    const acao = hit.object.userData['acao'] as Parameters<
+      typeof prepararGestoInsercaoParedeEditor3d
+    >[1];
+    const resultado = prepararGestoInsercaoParedeEditor3d(
+      hit,
+      acao,
+      contexto.profundidadeCamera(),
+      modelo,
+      contexto.paredes(),
+    );
     if (!resultado) return;
     if (resultado.tipo === 'SEM_ESPACO') {
-      contexto.definirAviso('Não há espaço nesta face fora das áreas reservadas às aberturas. Escolha outra face.');
+      contexto.definirAviso(
+        'Não há espaço nesta face fora das áreas reservadas às aberturas. Escolha outra face.',
+      );
       return;
     }
     contexto.definirAviso('');
@@ -71,8 +93,7 @@ export class FluxoInsercaoParedeEditor3d {
     if (!this.gesto) return;
     const contexto = this.contexto;
     this.arrastandoPrevia = true;
-    this.deslocamento.set(hit.point.x - this.gesto.inicio.x, 0,
-      hit.point.z - this.gesto.inicio.z);
+    this.deslocamento.set(hit.point.x - this.gesto.inicio.x, 0, hit.point.z - this.gesto.inicio.z);
     contexto.capturarPonteiro(evento, false);
     this.moverPrevia(evento);
   }
@@ -81,17 +102,23 @@ export class FluxoInsercaoParedeEditor3d {
     const contexto = this.contexto;
     const gesto = this.gesto;
     if (!contexto.cena() || !gesto) return;
-    const ponto = contexto.intersecarPlanoVertical(evento, gesto.eixo,
-      gesto.eixo === 'X' ? gesto.inicio.x : gesto.inicio.z);
+    const ponto = contexto.intersecarPlanoVertical(
+      evento,
+      gesto.eixo,
+      gesto.eixo === 'X' ? gesto.inicio.x : gesto.inicio.z,
+    );
     if (!ponto) return;
-    const origem = origemParedePeloCursorEditor3d(ponto, gesto, this.deslocamento,
-      (valor, alvo) => this.limitarNaFace(valor, alvo, false));
+    const origem = origemParedePeloCursorEditor3d(ponto, gesto, this.deslocamento, (valor, alvo) =>
+      this.limitarNaFace(valor, alvo, false),
+    );
     gesto.inicio.copy(origem);
     atualizarFimGestoParedeEditor3d(gesto);
     this.desenharPrevia();
   }
 
-  soltarPrevia(): void { this.arrastandoPrevia = false; }
+  soltarPrevia(): void {
+    this.arrastandoPrevia = false;
+  }
 
   confirmar(): void {
     const contexto = this.contexto;
@@ -108,9 +135,13 @@ export class FluxoInsercaoParedeEditor3d {
     this.arrastandoPrevia = false;
     if (gesto.comprimento >= 0.5) {
       const paredes = contexto.paredes();
-      const id = Math.max(0, ...paredes.map(parede => parede.id)) + 1;
-      const { parede, alturaAlinhada } = criarParedeAdicionalDoGesto(gesto, id,
-        contexto.modelo().lajeConfigurada, contexto.nivelInferiorLaje());
+      const id = Math.max(0, ...paredes.map((parede) => parede.id)) + 1;
+      const { parede, alturaAlinhada } = criarParedeAdicionalDoGesto(
+        gesto,
+        id,
+        contexto.modelo().lajeConfigurada,
+        contexto.nivelInferiorLaje(),
+      );
       contexto.definirParedeSelecionada(parede);
       contexto.definirNivelLaje(alturaAlinhada);
       contexto.emitirParedes([...paredes, parede]);
@@ -154,15 +185,24 @@ export class FluxoInsercaoParedeEditor3d {
     const contexto = this.contexto;
     const cena = contexto.cena();
     if (!cena || !this.gesto) return;
-    this.previa = anexarPreviaParedeEditor3d(cena, contexto.objetosInterativos(),
-      this.previa, this.gesto);
+    this.previa = anexarPreviaParedeEditor3d(
+      cena,
+      contexto.objetosInterativos(),
+      this.previa,
+      this.gesto,
+    );
     contexto.renderizar();
   }
 
   limitarNaFace(valor: number, gesto: GestoParedeEditor3d, aplicarEncaixe = false): number {
     const contexto = this.contexto;
-    const origem = limitarOrigemParedeNaFaceEditor3d(valor, gesto, contexto.modelo(),
-      contexto.paredes(), aplicarEncaixe);
+    const origem = limitarOrigemParedeNaFaceEditor3d(
+      valor,
+      gesto,
+      contexto.modelo(),
+      contexto.paredes(),
+      aplicarEncaixe,
+    );
     contexto.definirEncaixe(origem.guia);
     return origem.valor;
   }

@@ -21,7 +21,10 @@ export interface MargensReserva {
   topo: number;
 }
 
-export interface FaixaOcupada { inicio: number; fim: number; }
+export interface FaixaOcupada {
+  inicio: number;
+  fim: number;
+}
 
 export interface ContextoGeometriaAberturas {
   comprimentoParede: number;
@@ -30,7 +33,10 @@ export interface ContextoGeometriaAberturas {
   faixasPilares: FaixaOcupada[];
 }
 
-export interface PosicaoAbertura { centro: number; base: number; }
+export interface PosicaoAbertura {
+  centro: number;
+  base: number;
+}
 export interface PosicaoAberturaLimitada extends PosicaoAbertura {
   centroMinimo: number;
   centroMaximo: number;
@@ -45,9 +51,14 @@ export function criarRetanguloAbertura(
   base: number,
 ): RetanguloAbertura {
   return {
-    indice, tipo: abertura.tipo, largura: abertura.largura, altura: abertura.altura,
-    esquerda: centro - abertura.largura / 2, direita: centro + abertura.largura / 2,
-    base, topo: base + abertura.altura,
+    indice,
+    tipo: abertura.tipo,
+    largura: abertura.largura,
+    altura: abertura.altura,
+    esquerda: centro - abertura.largura / 2,
+    direita: centro + abertura.largura / 2,
+    base,
+    topo: base + abertura.altura,
   };
 }
 
@@ -99,10 +110,12 @@ export function retangulosSeInterceptam(
   afastamento = 0,
 ): boolean {
   const metadeAfastamento = afastamento / 2;
-  return primeiro.esquerda - metadeAfastamento < segundo.direita + metadeAfastamento - TOLERANCIA
-    && primeiro.direita + metadeAfastamento > segundo.esquerda - metadeAfastamento + TOLERANCIA
-    && primeiro.base - metadeAfastamento < segundo.topo + metadeAfastamento - TOLERANCIA
-    && primeiro.topo + metadeAfastamento > segundo.base - metadeAfastamento + TOLERANCIA;
+  return (
+    primeiro.esquerda - metadeAfastamento < segundo.direita + metadeAfastamento - TOLERANCIA &&
+    primeiro.direita + metadeAfastamento > segundo.esquerda - metadeAfastamento + TOLERANCIA &&
+    primeiro.base - metadeAfastamento < segundo.topo + metadeAfastamento - TOLERANCIA &&
+    primeiro.topo + metadeAfastamento > segundo.base - metadeAfastamento + TOLERANCIA
+  );
 }
 
 export function aberturasEntramEmConflito(
@@ -112,13 +125,12 @@ export function aberturasEntramEmConflito(
 ): boolean {
   const reservaPrimeira = reservarElementosLocais(primeira, alvenaria);
   const reservaSegunda = reservarElementosLocais(segunda, alvenaria);
-  const afastamento = elementosLocaisAplicaveis(reservaPrimeira, alvenaria)
-    && elementosLocaisAplicaveis(reservaSegunda, alvenaria) ? 0 : AFASTAMENTO_OPERACIONAL_ABERTURAS;
-  return retangulosSeInterceptam(
-    reservaPrimeira,
-    reservaSegunda,
-    afastamento,
-  );
+  const afastamento =
+    elementosLocaisAplicaveis(reservaPrimeira, alvenaria) &&
+    elementosLocaisAplicaveis(reservaSegunda, alvenaria)
+      ? 0
+      : AFASTAMENTO_OPERACIONAL_ABERTURAS;
+  return retangulosSeInterceptam(reservaPrimeira, reservaSegunda, afastamento);
 }
 
 export function aberturaDentroDaParede(
@@ -128,10 +140,12 @@ export function aberturaDentroDaParede(
   const afastamento = afastamentoOperacionalAplicavel(abertura, contexto.alvenaria);
   const reserva = reservarElementosLocais(abertura, contexto.alvenaria);
   const baseMinima = abertura.tipo === 'PORTA' ? 0 : afastamento;
-  return reserva.esquerda >= afastamento - TOLERANCIA
-    && reserva.direita <= contexto.comprimentoParede - afastamento + TOLERANCIA
-    && reserva.base >= baseMinima - TOLERANCIA
-    && reserva.topo <= contexto.alturaUtil - afastamento + TOLERANCIA;
+  return (
+    reserva.esquerda >= afastamento - TOLERANCIA &&
+    reserva.direita <= contexto.comprimentoParede - afastamento + TOLERANCIA &&
+    reserva.base >= baseMinima - TOLERANCIA &&
+    reserva.topo <= contexto.alturaUtil - afastamento + TOLERANCIA
+  );
 }
 
 export function limitarPosicaoAbertura(
@@ -146,12 +160,14 @@ export function limitarPosicaoAbertura(
   const centroMinimo = afastamento + margens.esquerda + metade;
   const centroMaximo = contexto.comprimentoParede - afastamento - margens.direita - metade;
   const baseMinima = abertura.tipo === 'PORTA' ? 0 : afastamento + margens.base;
-  const baseMaxima = abertura.tipo === 'PORTA'
-    ? 0
-    : contexto.alturaUtil - afastamento - margens.topo - abertura.altura;
+  const baseMaxima =
+    abertura.tipo === 'PORTA'
+      ? 0
+      : contexto.alturaUtil - afastamento - margens.topo - abertura.altura;
   return {
     centro: Math.min(centroMaximo, Math.max(centroMinimo, centroPretendido)),
-    base: abertura.tipo === 'PORTA' ? 0 : Math.min(baseMaxima, Math.max(baseMinima, basePretendida)),
+    base:
+      abertura.tipo === 'PORTA' ? 0 : Math.min(baseMaxima, Math.max(baseMinima, basePretendida)),
     centroMinimo,
     centroMaximo,
     baseMinima,
@@ -164,9 +180,11 @@ export function reservaConflitaComFaixas(
   contexto: Pick<ContextoGeometriaAberturas, 'alvenaria' | 'faixasPilares'>,
 ): boolean {
   const reserva = reservarElementosLocais(abertura, contexto.alvenaria);
-  return contexto.faixasPilares.some((faixa) =>
-    reserva.esquerda < faixa.fim + AFASTAMENTO_OPERACIONAL_ABERTURAS - TOLERANCIA
-      && reserva.direita > faixa.inicio - AFASTAMENTO_OPERACIONAL_ABERTURAS + TOLERANCIA);
+  return contexto.faixasPilares.some(
+    (faixa) =>
+      reserva.esquerda < faixa.fim + AFASTAMENTO_OPERACIONAL_ABERTURAS - TOLERANCIA &&
+      reserva.direita > faixa.inicio - AFASTAMENTO_OPERACIONAL_ABERTURAS + TOLERANCIA,
+  );
 }
 
 export function procurarRegiaoLivre(
@@ -177,25 +195,35 @@ export function procurarRegiaoLivre(
 ): PosicaoAbertura | null {
   const afastamento = afastamentoOperacionalAplicavel(abertura, contexto.alvenaria);
   const margens = margensElementosLocais(abertura, contexto.alvenaria);
-  if (abertura.largura + margens.esquerda + margens.direita + 2 * afastamento > contexto.comprimentoParede + TOLERANCIA
-      || abertura.altura + margens.base + margens.topo + afastamento > contexto.alturaUtil + TOLERANCIA) return null;
+  if (
+    abertura.largura + margens.esquerda + margens.direita + 2 * afastamento >
+      contexto.comprimentoParede + TOLERANCIA ||
+    abertura.altura + margens.base + margens.topo + afastamento > contexto.alturaUtil + TOLERANCIA
+  )
+    return null;
   const passo = 0.05;
-  const bases: Iterable<number> = abertura.tipo === 'PORTA' ? [0] : valoresBusca(
-    afastamento + margens.base,
-    contexto.alturaUtil - afastamento - margens.topo - abertura.altura,
-    passo,
-  );
-  const procurarCentros = () => valoresBusca(
-    afastamento + margens.esquerda + abertura.largura / 2,
-    contexto.comprimentoParede - afastamento - margens.direita - abertura.largura / 2,
-    passo,
-  );
+  const bases: Iterable<number> =
+    abertura.tipo === 'PORTA'
+      ? [0]
+      : valoresBusca(
+          afastamento + margens.base,
+          contexto.alturaUtil - afastamento - margens.topo - abertura.altura,
+          passo,
+        );
+  const procurarCentros = () =>
+    valoresBusca(
+      afastamento + margens.esquerda + abertura.largura / 2,
+      contexto.comprimentoParede - afastamento - margens.direita - abertura.largura / 2,
+      passo,
+    );
 
   for (const base of bases) {
     for (const centro of procurarCentros()) {
       const candidato = criarRetanguloAbertura(indice, abertura, centro, base);
-      if (!reservaConflitaComFaixas(candidato, contexto)
-          && !outras.some((outra) => aberturasEntramEmConflito(candidato, outra, contexto.alvenaria))) {
+      if (
+        !reservaConflitaComFaixas(candidato, contexto) &&
+        !outras.some((outra) => aberturasEntramEmConflito(candidato, outra, contexto.alvenaria))
+      ) {
         return { centro, base };
       }
     }
@@ -212,4 +240,6 @@ function* valoresBusca(inicio: number, fim: number, passo: number): IterableIter
   if (ultimo === null || Math.abs(ultimo - fim) > TOLERANCIA) yield fim;
 }
 
-function arredondarMedida(valor: number): number { return Number(valor.toFixed(3)); }
+function arredondarMedida(valor: number): number {
+  return Number(valor.toFixed(3));
+}

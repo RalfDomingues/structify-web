@@ -7,7 +7,10 @@ describe('DialogoConfirmacaoPaginaComponent', () => {
     const confirmar = vi.fn();
     fixture.componentInstance.confirmar.subscribe(confirmar);
     fixture.componentRef.setInput('confirmacao', {
-      titulo: 'Excluir projeto?', mensagem: 'Esta ação não pode ser desfeita.', confirmar: 'Excluir', perigosa: true,
+      titulo: 'Excluir projeto?',
+      mensagem: 'Esta ação não pode ser desfeita.',
+      confirmar: 'Excluir',
+      perigosa: true,
     });
     await fixture.whenStable();
 
@@ -24,7 +27,9 @@ describe('DialogoConfirmacaoPaginaComponent', () => {
     const cancelar = vi.fn();
     fixture.componentInstance.cancelar.subscribe(cancelar);
     fixture.componentRef.setInput('confirmacao', {
-      titulo: 'Sair?', mensagem: 'Descartar alterações?', confirmar: 'Sair',
+      titulo: 'Sair?',
+      mensagem: 'Descartar alterações?',
+      confirmar: 'Sair',
     });
     await fixture.whenStable();
 
@@ -39,7 +44,9 @@ describe('DialogoConfirmacaoPaginaComponent', () => {
     const cancelar = vi.fn();
     fixture.componentInstance.cancelar.subscribe(cancelar);
     fixture.componentRef.setInput('confirmacao', {
-      titulo: 'Continuar?', mensagem: 'Confirme para prosseguir.', confirmar: 'Continuar',
+      titulo: 'Continuar?',
+      mensagem: 'Confirme para prosseguir.',
+      confirmar: 'Continuar',
     });
     await fixture.whenStable();
 

@@ -1,4 +1,7 @@
-import type { SnapshotProjeto, ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
+import type {
+  SnapshotProjeto,
+  ParedeAdicionalProjeto,
+} from '../../../core/api/perfis-locais.service';
 import type { ConteudoProjeto } from '../formulario-analise/conteudo-projeto';
 import type { OperacoesFormularioCasa } from './operacoes-formulario-casa';
 import type { EstadoEditorCasa } from './estado-editor-casa';
@@ -29,7 +32,9 @@ export class FluxoEdicaoCasa {
   criarCasa(profundidade: number | null): void {
     if (this.estadoCasa.paredeLivreAtivaId() !== null) this.selecionarParedeLivre(null);
     const resultado = this.estadoCasa.criarCasa(
-      this.restauradorFormulario.criarSnapshotParedeAtual(), profundidade ?? Number.NaN, this.formulario.valid,
+      this.restauradorFormulario.criarSnapshotParedeAtual(),
+      profundidade ?? Number.NaN,
+      this.formulario.valid,
     );
     if (resultado.tipo === 'existente') return;
     if (resultado.tipo === 'invalida') {
@@ -40,7 +45,9 @@ export class FluxoEdicaoCasa {
     this.estadoCasa.registrarCasaCriada(resultado.casa);
     this.estadoRevisao.registrarAlteracaoFormulario();
     this.contexto.marcarAlteracoesNaoSalvas();
-    this.contexto.definirMensagemCasa('Quatro paredes criadas. Selecione uma parede para editar e salve o projeto.');
+    this.contexto.definirMensagemCasa(
+      'Quatro paredes criadas. Selecione uma parede para editar e salve o projeto.',
+    );
     this.contexto.rolarAteCasa();
   }
 
@@ -49,17 +56,24 @@ export class FluxoEdicaoCasa {
     const parede = this.estadoCasa.selecionarParedeCasa(id);
     if (!parede) return;
     this.contexto.marcarAlteracoesNaoSalvas();
-    this.restauradorFormulario.restaurarRascunho({
-      valores: { ...parede.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
-      aberturas: parede.aberturas as ConteudoProjeto['aberturas'],
-    }, true);
+    this.restauradorFormulario.restaurarRascunho(
+      {
+        valores: { ...parede.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+        aberturas: parede.aberturas as ConteudoProjeto['aberturas'],
+      },
+      true,
+    );
   }
 
   atualizarParedesAdicionais(paredes: ParedeAdicionalProjeto[]): void {
-    this.estadoCasa.atualizarParedesAdicionais(paredes, this.restauradorFormulario.criarSnapshotParedeAtual());
+    this.estadoCasa.atualizarParedesAdicionais(
+      paredes,
+      this.restauradorFormulario.criarSnapshotParedeAtual(),
+    );
     this.estadoAnalise.limparResultadosAoAtualizarParedes();
     const ativa = this.estadoCasa.paredeLivreAtivaId();
-    if (ativa !== null && !paredes.some(parede => parede.id === ativa)) this.selecionarParedeLivre(null);
+    if (ativa !== null && !paredes.some((parede) => parede.id === ativa))
+      this.selecionarParedeLivre(null);
     this.estadoRevisao.registrarAlteracaoFormulario();
     this.contexto.marcarAlteracoesNaoSalvas();
   }
@@ -68,31 +82,41 @@ export class FluxoEdicaoCasa {
     if (id === this.estadoCasa.paredeLivreAtivaId()) return;
     this.sincronizarParedeAtiva();
     const parede = this.estadoCasa.selecionarParedeLivre(
-      id, this.restauradorFormulario.criarSnapshotParedeAtual(), this.apresentacao.modeloFachadaPreview(),
+      id,
+      this.restauradorFormulario.criarSnapshotParedeAtual(),
+      this.apresentacao.modeloFachadaPreview(),
     );
     if (!parede) return;
-    this.restauradorFormulario.restaurarRascunho({
-      valores: { ...parede.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
-      aberturas: parede.aberturas as ConteudoProjeto['aberturas'],
-    }, false);
-    const analise = this.estadoAnalise.analisesConjunto().find(item => item.id === id);
+    this.restauradorFormulario.restaurarRascunho(
+      {
+        valores: { ...parede.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+        aberturas: parede.aberturas as ConteudoProjeto['aberturas'],
+      },
+      false,
+    );
+    const analise = this.estadoAnalise.analisesConjunto().find((item) => item.id === id);
     this.estadoAnalise.selecionarResultadoDaParede(analise);
   }
 
   excluirParedePrincipal(): void {
     this.estadoAnalise.limparAnalisesConjunto();
     if (this.estadoCasa.paredesAdicionais().length) this.sincronizarParedeAtiva();
-    const resultado = this.estadoCasa.excluirParedePrincipal(this.restauradorFormulario.criarSnapshotParedeAtual());
+    const resultado = this.estadoCasa.excluirParedePrincipal(
+      this.restauradorFormulario.criarSnapshotParedeAtual(),
+    );
     if (resultado.tipo === 'limpar') {
       this.estadoCasa.limpar(true);
       this.restauradorFormulario.limparFormulario();
       return;
     }
     this.contexto.registrarAlteracaoEspacial();
-    this.restauradorFormulario.restaurarRascunho({
-      valores: { ...resultado.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
-      aberturas: resultado.aberturas as ConteudoProjeto['aberturas'],
-    }, false);
+    this.restauradorFormulario.restaurarRascunho(
+      {
+        valores: { ...resultado.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+        aberturas: resultado.aberturas as ConteudoProjeto['aberturas'],
+      },
+      false,
+    );
     this.contexto.marcarAlteracoesNaoSalvas();
     this.contexto.definirMensagemCasa('A parede adicional mais antiga agora é a parede principal.');
   }

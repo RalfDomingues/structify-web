@@ -8,7 +8,7 @@ export function destacarElementoSelecionadoVistaCargas3d(
     const corBase = malha.userData['corBase'] as number;
     const material = (malha as THREE.Mesh).material;
     const materiais = Array.isArray(material) ? material : [material];
-    materiais.forEach(item => {
+    materiais.forEach((item) => {
       if ('color' in item) {
         (item as THREE.MeshStandardMaterial).color.setHex(
           malha.userData['elementoCenaId'] === idSelecionado ? 0x147d64 : corBase,

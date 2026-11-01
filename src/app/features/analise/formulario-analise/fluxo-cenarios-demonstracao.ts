@@ -5,7 +5,11 @@ import type { EstadoAnaliseFormulario } from './estado-analise-formulario';
 import type { FluxoConfiguracaoFormulario } from './fluxo-configuracao-formulario';
 import type { AberturaCenario } from './cenarios-formulario';
 import type { ConfirmacaoPagina } from '../confirmacao-pagina';
-import { criarCenarioCasa3d, criarCenarioDemonstracao, criarParedesCasaDemonstracao } from './cenarios-formulario';
+import {
+  criarCenarioCasa3d,
+  criarCenarioDemonstracao,
+  criarParedesCasaDemonstracao,
+} from './cenarios-formulario';
 
 interface ContextoFluxoCenarios {
   marcarAlteracoesNaoSalvas(): void;
@@ -33,7 +37,9 @@ export class FluxoCenariosDemonstracao {
     this.editorAberturas.secaoAberturasAberta.set(true);
     this.fluxoConfiguracao.abrirSecoes();
     this.estadoAnalise.limparResultadosDemonstracao();
-    this.estadoAnalise.mensagemAnalise.set('Cenário carregado. Revise a configuração e selecione “Analisar parede”.');
+    this.estadoAnalise.mensagemAnalise.set(
+      'Cenário carregado. Revise a configuração e selecione “Analisar parede”.',
+    );
   }
 
   carregarCenarioDemonstracao(): void {
@@ -79,13 +85,16 @@ export class FluxoCenariosDemonstracao {
     this.estadoCasa.paredesAdicionais.set(criarParedesCasaDemonstracao(codigoMaterial));
     this.estadoCasa.paredeLivreAtivaId.set(null);
     this.contexto.marcarAlteracoesNaoSalvas();
-    this.estadoAnalise.mensagemAnalise.set('Casa de exemplo com sala, cozinha, dois quartos e banheiro carregada. Analise o conjunto e salve o projeto.');
+    this.estadoAnalise.mensagemAnalise.set(
+      'Casa de exemplo com sala, cozinha, dois quartos e banheiro carregada. Analise o conjunto e salve o projeto.',
+    );
   }
 
   private selecionarCodigoMaterial(fallback = ''): string {
     const atual = this.obterCodigoMaterialAtual();
     return ['BLOCO_CONCRETO', 'BLOCO_CERAMICO', 'TABUA_E_MATA_JUNTA'].includes(atual ?? '')
-      ? atual! : (this.obterCodigoMaterialPadrao() || fallback);
+      ? atual!
+      : this.obterCodigoMaterialPadrao() || fallback;
   }
 
   private aplicarCasaDemonstracao(): void {
@@ -94,7 +103,9 @@ export class FluxoCenariosDemonstracao {
     this.estadoCasa.profundidadeCasa = 6;
     this.contexto.criarCasa();
     if (this.estadoCasa.casa())
-      this.estadoAnalise.mensagemAnalise.set('Casa de exemplo carregada. Selecione uma parede no modelo 3D e analise cada lado separadamente.');
+      this.estadoAnalise.mensagemAnalise.set(
+        'Casa de exemplo carregada. Selecione uma parede no modelo 3D e analise cada lado separadamente.',
+      );
   }
 
   private aplicarModelo3dDemonstracao(): void {

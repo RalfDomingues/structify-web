@@ -51,7 +51,12 @@ describe('RuntimeVistaCargas3d.redimensionar', () => {
     cena.add(malha);
     runtime.scene = cena;
     const configuracao: ConfiguracaoCena = {
-      comprimento: 4, altura: 3, espessura: 0.12, material: 'concreto', portas: 0, janelas: 0,
+      comprimento: 4,
+      altura: 3,
+      espessura: 0.12,
+      material: 'concreto',
+      portas: 0,
+      janelas: 0,
     };
 
     expect(runtime.posicionarCamera(configuracao, true, [malha])).toBe(true);

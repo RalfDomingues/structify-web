@@ -15,8 +15,12 @@ describe('FluxoProjetosLocais', () => {
       mensagem,
     );
     const projeto: ProjetoLocal = {
-      id: 'projeto-1', usuarioId: 'perfil-1', nome: 'Projeto ativo', arquivado: false,
-      criadoEm: '2026-01-01T00:00:00Z', atualizadoEm: '2026-01-01T00:00:00Z',
+      id: 'projeto-1',
+      usuarioId: 'perfil-1',
+      nome: 'Projeto ativo',
+      arquivado: false,
+      criadoEm: '2026-01-01T00:00:00Z',
+      atualizadoEm: '2026-01-01T00:00:00Z',
     };
     const emitirSelecao = vi.fn();
     fluxo.projetos.set([projeto]);
@@ -38,8 +42,12 @@ describe('FluxoProjetosLocais', () => {
 
   it('seleciona o primeiro projeto quando não consegue ler a seleção salva', () => {
     const projeto: ProjetoLocal = {
-      id: 'projeto-inicial', usuarioId: 'perfil-1', nome: 'Primeiro projeto', arquivado: false,
-      criadoEm: '2026-01-01T00:00:00Z', atualizadoEm: '2026-01-01T00:00:00Z',
+      id: 'projeto-inicial',
+      usuarioId: 'perfil-1',
+      nome: 'Primeiro projeto',
+      arquivado: false,
+      criadoEm: '2026-01-01T00:00:00Z',
+      atualizadoEm: '2026-01-01T00:00:00Z',
     };
     const service = {
       listarProjetos: vi.fn().mockReturnValue(of([projeto])),
@@ -72,7 +80,9 @@ describe('FluxoProjetosLocais', () => {
     } as unknown as PerfisLocaisService;
     const fluxo = new FluxoProjetosLocais(service, () => 'perfil-vazio', signal(false), signal(''));
     const emitirSelecao = vi.fn();
-    const removeItem = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => undefined);
+    const removeItem = vi
+      .spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(() => undefined);
 
     try {
       fluxo.carregar('perfil-vazio', emitirSelecao);
@@ -88,10 +98,22 @@ describe('FluxoProjetosLocais', () => {
   });
   it('usa o primeiro projeto quando a seleção salva não existe mais na lista', () => {
     const projetos: ProjetoLocal[] = [
-      { id: 'projeto-1', usuarioId: 'perfil-1', nome: 'Primeiro', arquivado: false,
-        criadoEm: '', atualizadoEm: '' },
-      { id: 'projeto-2', usuarioId: 'perfil-1', nome: 'Segundo', arquivado: false,
-        criadoEm: '', atualizadoEm: '' },
+      {
+        id: 'projeto-1',
+        usuarioId: 'perfil-1',
+        nome: 'Primeiro',
+        arquivado: false,
+        criadoEm: '',
+        atualizadoEm: '',
+      },
+      {
+        id: 'projeto-2',
+        usuarioId: 'perfil-1',
+        nome: 'Segundo',
+        arquivado: false,
+        criadoEm: '',
+        atualizadoEm: '',
+      },
     ];
     const service = {
       listarProjetos: vi.fn().mockReturnValue(of(projetos)),

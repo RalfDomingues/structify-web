@@ -16,23 +16,36 @@ export class RaycasterEditorFachada3d {
     return this.raycaster.intersectObjects(objetos, false)[0] ?? null;
   }
 
-  intersecarPlano(evento: MouseEvent, canvas: HTMLCanvasElement, camera: THREE.Camera,
-    coordenadaZ: number): THREE.Vector3 | null {
+  intersecarPlano(
+    evento: MouseEvent,
+    canvas: HTMLCanvasElement,
+    camera: THREE.Camera,
+    coordenadaZ: number,
+  ): THREE.Vector3 | null {
     this.definirRaio(evento, canvas, camera);
     const plano = new THREE.Plane(new THREE.Vector3(0, 0, 1), -coordenadaZ);
     return this.raycaster.ray.intersectPlane(plano, this.ponto)?.clone() ?? null;
   }
 
-  intersecarPlanoVertical(evento: MouseEvent, canvas: HTMLCanvasElement, camera: THREE.Camera,
-    eixo: 'X' | 'Z', coordenada: number): THREE.Vector3 | null {
+  intersecarPlanoVertical(
+    evento: MouseEvent,
+    canvas: HTMLCanvasElement,
+    camera: THREE.Camera,
+    eixo: 'X' | 'Z',
+    coordenada: number,
+  ): THREE.Vector3 | null {
     this.definirRaio(evento, canvas, camera);
     const normal = eixo === 'X' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
     const plano = new THREE.Plane(normal, -coordenada);
     return this.raycaster.ray.intersectPlane(plano, this.ponto)?.clone() ?? null;
   }
 
-  intersecarPlanoParede(evento: MouseEvent, canvas: HTMLCanvasElement, camera: THREE.Camera,
-    parede: THREE.Mesh): THREE.Vector3 | null {
+  intersecarPlanoParede(
+    evento: MouseEvent,
+    canvas: HTMLCanvasElement,
+    camera: THREE.Camera,
+    parede: THREE.Mesh,
+  ): THREE.Vector3 | null {
     this.definirRaio(evento, canvas, camera);
     parede.updateWorldMatrix(true, false);
     const normal = new THREE.Vector3(0, 0, 1).transformDirection(parede.matrixWorld);
@@ -42,15 +55,23 @@ export class RaycasterEditorFachada3d {
     return ponto ? parede.worldToLocal(ponto) : null;
   }
 
-  intersecarPlanoTransformado(evento: MouseEvent, canvas: HTMLCanvasElement, camera: THREE.Camera,
-    plano: THREE.Plane, inversa: THREE.Matrix4): THREE.Vector3 | null {
+  intersecarPlanoTransformado(
+    evento: MouseEvent,
+    canvas: HTMLCanvasElement,
+    camera: THREE.Camera,
+    plano: THREE.Plane,
+    inversa: THREE.Matrix4,
+  ): THREE.Vector3 | null {
     this.definirRaio(evento, canvas, camera);
     const ponto = this.raycaster.ray.intersectPlane(plano, new THREE.Vector3());
     return ponto?.applyMatrix4(inversa) ?? null;
   }
 
-  private definirRaio(evento: Pick<MouseEvent, 'clientX' | 'clientY'>,
-    canvas: HTMLCanvasElement, camera: THREE.Camera): void {
+  private definirRaio(
+    evento: Pick<MouseEvent, 'clientX' | 'clientY'>,
+    canvas: HTMLCanvasElement,
+    camera: THREE.Camera,
+  ): void {
     const retangulo = canvas.getBoundingClientRect();
     this.ponteiro.set(
       ((evento.clientX - retangulo.left) / retangulo.width) * 2 - 1,

@@ -20,7 +20,7 @@ export class FluxoConfiguracaoFormulario {
   carregarMateriais(projetoAtivo: () => boolean): void {
     this.mensagemMateriais.set('');
     this.api.listarMateriais().subscribe({
-      next: materiais => {
+      next: (materiais) => {
         this.materiais.set(materiais);
         const codigoMaterial = this.formulario.controls.codigoMaterial;
         if (!projetoAtivo() && !codigoMaterial.value)
@@ -42,7 +42,9 @@ export class FluxoConfiguracaoFormulario {
       naturezaCargaAdicional: null,
     });
     this.secaoVigaAberta.set(false);
-    this.definirMensagemAnalise('Dados da viga removidos. A parede pode ser analisada sem esse elemento.');
+    this.definirMensagemAnalise(
+      'Dados da viga removidos. A parede pode ser analisada sem esse elemento.',
+    );
   }
 
   removerDadosLaje(): void {
@@ -70,7 +72,9 @@ export class FluxoConfiguracaoFormulario {
       unidadeMenorDimensao: 'cm',
     });
     this.secaoPilarAberta.set(false);
-    this.definirMensagemAnalise('Dados do pilar removidos. A análise pode continuar sem esse elemento.');
+    this.definirMensagemAnalise(
+      'Dados do pilar removidos. A análise pode continuar sem esse elemento.',
+    );
   }
 
   alternarSecaoViga(evento: Event): void {

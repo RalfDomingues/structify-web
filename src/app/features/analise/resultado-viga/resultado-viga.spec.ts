@@ -10,7 +10,9 @@ describe('ResultadoVigaComponent', () => {
     fixture.detectChanges();
 
     const texto = fixture.nativeElement.textContent;
-    expect(texto).toContain('Peso próprio da viga, Peso próprio da vedação e Carga distribuída da laje');
+    expect(texto).toContain(
+      'Peso próprio da viga, Peso próprio da vedação e Carga distribuída da laje',
+    );
     expect(texto).not.toContain('Carga adicional informada');
   });
 
@@ -45,9 +47,27 @@ function criarResultadoViga(): ResultadoViga {
     alturaAdotada: 0.4,
     fck: 25,
     parcelasCarga: [
-      { codigo: 'PESO_PROPRIO_VIGA', descricao: 'Peso próprio da viga', valor: 1.2, unidade: 'kN/m', memoriaCalculo: 'q_pp = b × h × 25' },
-      { codigo: 'PAREDE', descricao: 'Peso próprio da vedação', valor: 2.1, unidade: 'kN/m', memoriaCalculo: 'q_PAR' },
-      { codigo: 'LAJE', descricao: 'Carga distribuída da laje', valor: 10, unidade: 'kN/m', memoriaCalculo: 'q_RL' },
+      {
+        codigo: 'PESO_PROPRIO_VIGA',
+        descricao: 'Peso próprio da viga',
+        valor: 1.2,
+        unidade: 'kN/m',
+        memoriaCalculo: 'q_pp = b × h × 25',
+      },
+      {
+        codigo: 'PAREDE',
+        descricao: 'Peso próprio da vedação',
+        valor: 2.1,
+        unidade: 'kN/m',
+        memoriaCalculo: 'q_PAR',
+      },
+      {
+        codigo: 'LAJE',
+        descricao: 'Carga distribuída da laje',
+        valor: 10,
+        unidade: 'kN/m',
+        memoriaCalculo: 'q_RL',
+      },
     ],
     cargaCaracteristicaTotal: 13.3,
     momentoFletorCaracteristicoMaximo: 26.6,

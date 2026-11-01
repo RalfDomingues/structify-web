@@ -12,7 +12,14 @@ export type SecaoConfiguracaoEstrutural = 'PILAR' | 'VIGA' | 'LAJE';
 
 @Component({
   selector: 'app-configuracao-estrutura',
-  imports: [MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatTooltipModule, ReactiveFormsModule],
+  imports: [
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+    MatTooltipModule,
+    ReactiveFormsModule,
+  ],
   templateUrl: './configuracao-estrutura.html',
   styleUrl: './configuracao-estrutura.scss',
 })
@@ -20,7 +27,11 @@ export class ConfiguracaoEstruturaComponent {
   readonly formulario = input.required<FormularioAnalise>();
   readonly madeira = input(false);
   readonly paredeSecundaria = input(false);
-  readonly secoesVisiveis = input<readonly SecaoConfiguracaoEstrutural[]>(['PILAR', 'VIGA', 'LAJE']);
+  readonly secoesVisiveis = input<readonly SecaoConfiguracaoEstrutural[]>([
+    'PILAR',
+    'VIGA',
+    'LAJE',
+  ]);
   readonly vigaAberta = input(false);
   readonly lajeAberta = input(false);
   readonly pilarAberto = input(false);

@@ -18,7 +18,9 @@ describe('ConfiguracaoEstruturaComponent', () => {
     const elemento = fixture.nativeElement as HTMLElement;
 
     expect(elemento.querySelector('input[formControlName="largura"]')).toBeNull();
-    expect(elemento.textContent).not.toContain('A largura é escolhida automaticamente a partir de 12 cm');
+    expect(elemento.textContent).not.toContain(
+      'A largura é escolhida automaticamente a partir de 12 cm',
+    );
     expect(elemento.textContent).not.toContain('Escolha a classe para incluir a viga');
     expect(elemento.querySelector('mat-select[formControlName="fck"]')).not.toBeNull();
   });
@@ -28,7 +30,9 @@ describe('ConfiguracaoEstruturaComponent', () => {
     const elemento = fixture.nativeElement as HTMLElement;
 
     expect(elemento.querySelector('input[formControlName="menorDimensao"]')).toBeNull();
-    expect(elemento.textContent).toContain('A seção inicial de cada pilar é escolhida automaticamente');
+    expect(elemento.textContent).toContain(
+      'A seção inicial de cada pilar é escolhida automaticamente',
+    );
   });
 
   it('deve apresentar a configuracao propria da madeira sem oferecer viga de concreto', () => {
@@ -37,19 +41,29 @@ describe('ConfiguracaoEstruturaComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Esteios de madeira');
     expect(fixture.nativeElement.textContent).toContain('Laje');
     expect(fixture.nativeElement.textContent).not.toContain('Primeira viga de concreto armado');
-    expect((fixture.nativeElement as HTMLElement).querySelector('input[formControlName="menorDimensao"]'))
-      .toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'input[formControlName="menorDimensao"]',
+      ),
+    ).toBeNull();
   });
 
   it('deve mostrar o comprimento integral da parede sem permitir editar o comprimento da laje', () => {
     const fixture = criarFixture();
     const formulario = fixture.componentInstance.formulario();
-    formulario.patchValue({ comprimento: 8, unidadeComprimento: 'm',
-      viga: { larguraLaje: 2, unidadeLarguraLaje: 'm', espessuraLaje: 10 } });
+    formulario.patchValue({
+      comprimento: 8,
+      unidadeComprimento: 'm',
+      viga: { larguraLaje: 2, unidadeLarguraLaje: 'm', espessuraLaje: 10 },
+    });
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Comprimento da laje (igual à parede): 8 m');
-    expect((fixture.nativeElement as HTMLElement).querySelector('[formControlName="comprimentoLaje"]')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Comprimento da laje (igual à parede): 8 m',
+    );
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[formControlName="comprimentoLaje"]'),
+    ).toBeNull();
   });
 
   it('deve emitir a remocao da laje para o componente coordenador', () => {
@@ -57,8 +71,9 @@ describe('ConfiguracaoEstruturaComponent', () => {
     const remover = vi.fn();
     fixture.componentInstance.removerLaje.subscribe(remover);
 
-    const botao = [...fixture.nativeElement.querySelectorAll('button')]
-      .find((elemento: HTMLButtonElement) => elemento.textContent?.includes('Remover dados da laje')) as HTMLButtonElement;
+    const botao = [...fixture.nativeElement.querySelectorAll('button')].find(
+      (elemento: HTMLButtonElement) => elemento.textContent?.includes('Remover dados da laje'),
+    ) as HTMLButtonElement;
     botao.click();
 
     expect(remover).toHaveBeenCalledOnce();

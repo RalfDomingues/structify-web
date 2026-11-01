@@ -33,23 +33,29 @@ export interface ContextoAberturasCompleto extends ContextoGeometriaAberturas {
 export function criarContextoGeometriaAberturas(
   valores: ValoresFormularioAberturas,
 ): ContextoAberturasCompleto {
-  const comprimentoParede = converterParaMetros(valores.comprimento ?? 0.01, valores.unidadeComprimento ?? 'm');
+  const comprimentoParede = converterParaMetros(
+    valores.comprimento ?? 0.01,
+    valores.unidadeComprimento ?? 'm',
+  );
   const alturaParede = converterParaMetros(valores.altura ?? 0.01, valores.unidadeAltura ?? 'm');
-  const alturaLaje = valores.espessuraLaje == null ? 0
-    : converterParaMetros(valores.espessuraLaje, valores.unidadeEspessuraLaje ?? 'cm');
-  const alturaUtil = Math.max(0, alturaParede
-    - (valores.lajeConfigurada && !valores.madeira ? alturaLaje : 0));
+  const alturaLaje =
+    valores.espessuraLaje == null
+      ? 0
+      : converterParaMetros(valores.espessuraLaje, valores.unidadeEspessuraLaje ?? 'cm');
+  const alturaUtil = Math.max(
+    0,
+    alturaParede - (valores.lajeConfigurada && !valores.madeira ? alturaLaje : 0),
+  );
   const unidadePilar = valores.unidadeMenorDimensaoPilar ?? 'cm';
   const dimensaoPadrao = unidadePilar === 'm' ? 0.19 : unidadePilar === 'mm' ? 190 : 19;
-  const dimensaoPilar = valores.madeira ? 0.10 : converterParaMetros(
-    valores.menorDimensaoPilar ?? dimensaoPadrao,
-    unidadePilar,
-  );
+  const dimensaoPilar = valores.madeira
+    ? 0.1
+    : converterParaMetros(valores.menorDimensaoPilar ?? dimensaoPadrao, unidadePilar);
   const faixasPilares: Array<{ inicio: number; fim: number }> = [];
 
   if (valores.pilarConfigurado && dimensaoPilar > 0 && dimensaoPilar <= comprimentoParede) {
-    const quantidadePaineis = comprimentoParede <= 7
-      ? 1 : Math.max(2, Math.round(comprimentoParede / 4.5));
+    const quantidadePaineis =
+      comprimentoParede <= 7 ? 1 : Math.max(2, Math.round(comprimentoParede / 4.5));
     const modulo = comprimentoParede / quantidadePaineis;
     for (let indice = 0; indice <= quantidadePaineis; indice++) {
       if (indice === 0) faixasPilares.push({ inicio: 0, fim: dimensaoPilar });
@@ -112,8 +118,12 @@ export function proporPosicaoAbertura(
 ): PosicaoAberturaLimitada | null {
   const posicao = limitarPosicaoAbertura(abertura, centroPretendido, basePretendida, contexto);
   const candidato = criarRetanguloAbertura(indice, abertura, posicao.centro, posicao.base);
-  const conflita = reservaConflitaComFaixas(candidato, contexto)
-    || outras.some((outra) => outra.indice !== indice && aberturasEntramEmConflito(candidato, outra, contexto.alvenaria));
+  const conflita =
+    reservaConflitaComFaixas(candidato, contexto) ||
+    outras.some(
+      (outra) =>
+        outra.indice !== indice && aberturasEntramEmConflito(candidato, outra, contexto.alvenaria),
+    );
   return conflita ? null : posicao;
 }
 
@@ -122,9 +132,11 @@ export function validarInsercaoAbertura(
   outras: RetanguloAbertura[],
   contexto: ContextoGeometriaAberturas,
 ): boolean {
-  return aberturaDentroDaParede(abertura, contexto)
-    && !reservaConflitaComFaixas(abertura, contexto)
-    && !outras.some((outra) => aberturasEntramEmConflito(abertura, outra, contexto.alvenaria));
+  return (
+    aberturaDentroDaParede(abertura, contexto) &&
+    !reservaConflitaComFaixas(abertura, contexto) &&
+    !outras.some((outra) => aberturasEntramEmConflito(abertura, outra, contexto.alvenaria))
+  );
 }
 
 export function proporRevalidacaoAbertura(
@@ -135,9 +147,10 @@ export function proporRevalidacaoAbertura(
   contexto: ContextoGeometriaAberturas,
 ): { centro: number; base: number } | null {
   const atual = criarRetanguloAbertura(indice, abertura, posicaoAtual.centro, posicaoAtual.base);
-  const atualValido = aberturaDentroDaParede(atual, contexto)
-    && !reservaConflitaComFaixas(atual, contexto)
-    && !outras.some((outra) => aberturasEntramEmConflito(atual, outra, contexto.alvenaria));
+  const atualValido =
+    aberturaDentroDaParede(atual, contexto) &&
+    !reservaConflitaComFaixas(atual, contexto) &&
+    !outras.some((outra) => aberturasEntramEmConflito(atual, outra, contexto.alvenaria));
   return atualValido ? posicaoAtual : procurarRegiaoLivre(indice, abertura, outras, contexto);
 }
 

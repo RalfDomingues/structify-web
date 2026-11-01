@@ -3,11 +3,26 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { FormArray } from '@angular/forms';
 import { of } from 'rxjs';
 
-import type { AnaliseGeometricaResponse, ResultadoPilar, SolicitacoesVigasCompartilhadasResponse } from './core/api/analise-geometrica.models';
+import type {
+  AnaliseGeometricaResponse,
+  ResultadoPilar,
+  SolicitacoesVigasCompartilhadasResponse,
+} from './core/api/analise-geometrica.models';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { App } from './app';
-import type { ParedeAdicionalProjeto, ProjetoLocal, SnapshotCasaProjeto, SnapshotParedeProjeto, SnapshotParedesLivresProjeto, SnapshotProjeto, VersaoProjeto } from './core/api/perfis-locais.service';
-import type { ConfiguracaoAnalisada, AnaliseParedeConjunto } from './features/analise/modelos-analise';
+import type {
+  ParedeAdicionalProjeto,
+  ProjetoLocal,
+  SnapshotCasaProjeto,
+  SnapshotParedeProjeto,
+  SnapshotParedesLivresProjeto,
+  SnapshotProjeto,
+  VersaoProjeto,
+} from './core/api/perfis-locais.service';
+import type {
+  ConfiguracaoAnalisada,
+  AnaliseParedeConjunto,
+} from './features/analise/modelos-analise';
 import type { ConfirmacaoPagina } from './features/analise/confirmacao-pagina';
 import type { EditorAberturas } from './features/analise/geometria-aberturas/editor-aberturas';
 import type { ApresentacaoFormularioAnalise } from './features/analise/formulario-analise/apresentacao-formulario-analise';
@@ -64,9 +79,19 @@ export interface AppTeste {
   carregarCasaDemonstracao(): void;
   carregarModelo3dDemonstracao(): void;
   adicionarAbertura(tipo: 'PORTA' | 'JANELA'): void;
-  inserirAberturaNaPosicao(evento: { tipo: 'PORTA' | 'JANELA'; centroHorizontal: number; centroVertical: number }): void;
+  inserirAberturaNaPosicao(evento: {
+    tipo: 'PORTA' | 'JANELA';
+    centroHorizontal: number;
+    centroVertical: number;
+  }): void;
   removerAbertura(indice: number): void;
-  aplicarAlteracaoDimensoes(evento: { alvo: 'PAREDE' | 'ABERTURA'; indice: number | null; largura: number; altura: number; relativo?: boolean }): void;
+  aplicarAlteracaoDimensoes(evento: {
+    alvo: 'PAREDE' | 'ABERTURA';
+    indice: number | null;
+    largura: number;
+    altura: number;
+    relativo?: boolean;
+  }): void;
   definirPosicaoAbertura(indice: number, centro: number, base: number): void;
   analisarParede(): void;
   criarSnapshotAtual(): SnapshotProjeto;
@@ -93,7 +118,9 @@ export function acessarAppParaTeste(fixture: ComponentFixture<App>): AppTeste {
   return fixture.componentInstance as unknown as AppTeste;
 }
 
-export function exigirSnapshotParedesLivres(snapshot: SnapshotProjeto): asserts snapshot is SnapshotParedesLivresProjeto {
+export function exigirSnapshotParedesLivres(
+  snapshot: SnapshotProjeto,
+): asserts snapshot is SnapshotParedesLivresProjeto {
   if (snapshot.schemaVersion !== 3) throw new Error('Era esperado um snapshot de paredes livres.');
 }
 
@@ -110,14 +137,18 @@ class IntersectionObserverTeste implements IntersectionObserver {
   constructor(private readonly callback: IntersectionObserverCallback) {}
 
   observe(alvo: Element): void {
-    setTimeout(() => this.callback(
-      [{ target: alvo, isIntersecting: true } as IntersectionObserverEntry], this,
-    ), 0);
+    setTimeout(
+      () =>
+        this.callback([{ target: alvo, isIntersecting: true } as IntersectionObserverEntry], this),
+      0,
+    );
   }
 
   unobserve(): void {}
   disconnect(): void {}
-  takeRecords(): IntersectionObserverEntry[] { return []; }
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
 }
 
 function prepararIntersectionObserver(): void {
@@ -133,7 +164,7 @@ export function prepararIntersectionObserverTeste(): void {
 export async function aguardarAppPronta(fixture: ComponentFixture<App>): Promise<void> {
   await fixture.whenStable();
   for (let tentativa = 0; tentativa < 3; tentativa++) {
-    await new Promise<void>(resolver => setTimeout(resolver, 0));
+    await new Promise<void>((resolver) => setTimeout(resolver, 0));
     fixture.detectChanges();
     await fixture.whenStable();
   }

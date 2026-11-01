@@ -25,9 +25,18 @@ export function iniciarGestoRedimensionamentoParedeAdicionalEditor3d(
   plano: THREE.Plane,
 ): GestoRedimensionamentoParedeAdicionalEditor3d {
   const comprimento = comprimentoParedeAdicional(dados);
-  return { parede, dados, comprimento, altura: dados.altura,
-    inicioX: ponto.x, inicioY: ponto.y, inversaInicial, plano,
-    larguraNova: comprimento, alturaNova: dados.altura };
+  return {
+    parede,
+    dados,
+    comprimento,
+    altura: dados.altura,
+    inicioX: ponto.x,
+    inicioY: ponto.y,
+    inversaInicial,
+    plano,
+    larguraNova: comprimento,
+    alturaNova: dados.altura,
+  };
 }
 
 export function atualizarGestoRedimensionamentoParedeAdicionalEditor3d(
@@ -40,8 +49,7 @@ export function atualizarGestoRedimensionamentoParedeAdicionalEditor3d(
   const previa = resolverPreviaDimensoesParedeAdicional(gesto, ponto, principal, paredes, laje);
   gesto.larguraNova = previa.largura;
   gesto.alturaNova = previa.altura;
-  gesto.parede.scale.set(gesto.larguraNova / gesto.comprimento,
-    gesto.alturaNova / gesto.altura, 1);
+  gesto.parede.scale.set(gesto.larguraNova / gesto.comprimento, gesto.alturaNova / gesto.altura, 1);
   return previa;
 }
 
@@ -52,7 +60,13 @@ export function finalizarGestoRedimensionamentoParedeAdicionalEditor3d(
   laje: Parameters<typeof encaixarDimensoesParedeAdicional>[5],
 ): { comprimento: number; altura: number } {
   gesto.parede.scale.set(1, 1, 1);
-  const encaixe = encaixarDimensoesParedeAdicional(gesto.dados,
-    gesto.larguraNova, gesto.alturaNova, principal, paredes, laje);
+  const encaixe = encaixarDimensoesParedeAdicional(
+    gesto.dados,
+    gesto.larguraNova,
+    gesto.alturaNova,
+    principal,
+    paredes,
+    laje,
+  );
   return { comprimento: encaixe.comprimento, altura: encaixe.altura };
 }

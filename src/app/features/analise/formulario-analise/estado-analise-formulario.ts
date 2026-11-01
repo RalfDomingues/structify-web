@@ -15,7 +15,9 @@ export class EstadoAnaliseFormulario {
   readonly configuracaoAnalisada = signal<ConfiguracaoAnalisada | null>(null);
   readonly analisesConjunto = signal<AnaliseParedeConjunto[]>([]);
   readonly resultadoLajeConjunto = signal<AnaliseGeometricaResponse | null>(null);
-  readonly solicitacoesVigasCompartilhadas = signal<SolicitacoesVigasCompartilhadasResponse | null>(null);
+  readonly solicitacoesVigasCompartilhadas = signal<SolicitacoesVigasCompartilhadasResponse | null>(
+    null,
+  );
   readonly resultadosPilaresCompartilhados = signal<ReadonlyMap<string, ResultadoPilar>>(new Map());
 
   limparParaTrocaProjeto(): void {

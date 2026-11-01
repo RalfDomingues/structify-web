@@ -5,26 +5,55 @@ import { of } from 'rxjs';
 import { App } from './app';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
 import { PerfisLocaisService } from './core/api/perfis-locais.service';
-import { aberturaDentroDaParede, retangulosSeInterceptam } from './features/analise/geometria-aberturas/geometria-aberturas';
-import { acessarAppParaTeste, aguardarAppPronta, prepararIntersectionObserverTeste } from './suporte-testes-app';
+import {
+  aberturaDentroDaParede,
+  retangulosSeInterceptam,
+} from './features/analise/geometria-aberturas/geometria-aberturas';
+import {
+  acessarAppParaTeste,
+  aguardarAppPronta,
+  prepararIntersectionObserverTeste,
+} from './suporte-testes-app';
 
 describe('App: geometria e visualização', () => {
   const seisPermutacoes = [
-    ['ABC', [0, 1, 2]], ['ACB', [0, 2, 1]], ['BAC', [1, 0, 2]],
-    ['BCA', [1, 2, 0]], ['CAB', [2, 0, 1]], ['CBA', [2, 1, 0]],
+    ['ABC', [0, 1, 2]],
+    ['ACB', [0, 2, 1]],
+    ['BAC', [1, 0, 2]],
+    ['BCA', [1, 2, 0]],
+    ['CAB', [2, 0, 1]],
+    ['CBA', [2, 1, 0]],
   ] as const;
   const analiseGeometricaServiceMock = {
     analisar: vi.fn(),
-    listarMateriais: vi.fn().mockReturnValue(of([
-      { codigo: 'BLOCO_CERAMICO', nome: 'Bloco cerâmico 9 x 19 x 19 cm', espessuraNominalMetros: 0.09 },
-      { codigo: 'BLOCO_CONCRETO', nome: 'Bloco de concreto 9 x 19 x 39 cm', espessuraNominalMetros: 0.09 },
-      { codigo: 'TABUA_E_MATA_JUNTA', nome: 'Vedação de tábuas de madeira com mata-juntas nas duas faces', espessuraNominalMetros: 0.1 },
-    ])),
+    listarMateriais: vi.fn().mockReturnValue(
+      of([
+        {
+          codigo: 'BLOCO_CERAMICO',
+          nome: 'Bloco cerâmico 9 x 19 x 19 cm',
+          espessuraNominalMetros: 0.09,
+        },
+        {
+          codigo: 'BLOCO_CONCRETO',
+          nome: 'Bloco de concreto 9 x 19 x 39 cm',
+          espessuraNominalMetros: 0.09,
+        },
+        {
+          codigo: 'TABUA_E_MATA_JUNTA',
+          nome: 'Vedação de tábuas de madeira com mata-juntas nas duas faces',
+          espessuraNominalMetros: 0.1,
+        },
+      ]),
+    ),
   };
   const perfisLocaisServiceMock = {
     perfilAtualId: signal<string | null>(null),
     listar: vi.fn().mockReturnValue(of([])),
-    criar: vi.fn(), renomear: vi.fn(), selecionar: vi.fn(), obterVersaoAtual: vi.fn(), salvarVersao: vi.fn(),
+    criar: vi.fn(),
+    renomear: vi.fn(),
+    selecionar: vi.fn(),
+    obterVersaoAtual: vi.fn(),
+    salvarVersao: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -69,8 +98,13 @@ describe('App: geometria e visualização', () => {
     fixture.detectChanges();
 
     expect(app.aberturas.length).toBe(1);
-    expect(app.modeloFachadaPreview().aberturas[0]).toMatchObject({ centroHorizontal: 2, distanciaPiso: 1.2 });
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.linha-abertura')).toHaveLength(1);
+    expect(app.modeloFachadaPreview().aberturas[0]).toMatchObject({
+      centroHorizontal: 2,
+      distanciaPiso: 1.2,
+    });
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.linha-abertura')).toHaveLength(
+      1,
+    );
   });
 
   it('deve preservar o valor digitado e apenas invalidar abertura maior que a parede', async () => {
@@ -81,7 +115,9 @@ describe('App: geometria e visualização', () => {
     app.formularioDimensoes.patchValue({ comprimento: 8, altura: 2.8 });
     app.adicionarAbertura('PORTA');
     fixture.detectChanges();
-    const alturaAbertura = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('.linha-abertura input')[1];
+    const alturaAbertura = (
+      fixture.nativeElement as HTMLElement
+    ).querySelectorAll<HTMLInputElement>('.linha-abertura input')[1];
 
     alturaAbertura.value = '12';
     alturaAbertura.dispatchEvent(new Event('input'));
@@ -143,12 +179,20 @@ describe('App: geometria e visualização', () => {
     app.adicionarAbertura('JANELA');
     fixture.detectChanges();
 
-    const abertura = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.janela-visual');
+    const abertura = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.janela-visual',
+    );
     expect(abertura).toBeTruthy();
     expect(getComputedStyle(abertura!).width).not.toBe('0px');
     expect(fixture.nativeElement.textContent).not.toContain('Informe largura e altura');
-    expect(app.aberturas.at(0).getRawValue()).toEqual(expect.objectContaining({ largura: 0.6, altura: 0.6 }));
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.linha-abertura .mat-form-field-invalid')).toHaveLength(0);
+    expect(app.aberturas.at(0).getRawValue()).toEqual(
+      expect.objectContaining({ largura: 0.6, altura: 0.6 }),
+    );
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.linha-abertura .mat-form-field-invalid',
+      ),
+    ).toHaveLength(0);
   });
 
   it('deve manter novas aberturas incompletas dentro da parede e sem sobreposição visual', async () => {
@@ -171,8 +215,8 @@ describe('App: geometria e visualização', () => {
     expect(primeiraEsquerda + primeiraLargura).toBeLessThanOrEqual(100);
     expect(segundaEsquerda + segundaLargura).toBeLessThanOrEqual(100);
     expect(
-      primeiraEsquerda + primeiraLargura <= segundaEsquerda
-      || segundaEsquerda + segundaLargura <= primeiraEsquerda,
+      primeiraEsquerda + primeiraLargura <= segundaEsquerda ||
+        segundaEsquerda + segundaLargura <= primeiraEsquerda,
     ).toBe(true);
   });
 
@@ -190,7 +234,12 @@ describe('App: geometria e visualização', () => {
     const retangulos = app.editorAberturas.obterRetangulosAberturas();
     expect(retangulos).toHaveLength(3);
     for (let indice = 0; indice < retangulos.length; indice++) {
-      expect(aberturaDentroDaParede(retangulos[indice], app.editorAberturas.contextoGeometriaAberturas())).toBe(true);
+      expect(
+        aberturaDentroDaParede(
+          retangulos[indice],
+          app.editorAberturas.contextoGeometriaAberturas(),
+        ),
+      ).toBe(true);
       for (let outro = indice + 1; outro < retangulos.length; outro++) {
         expect(retangulosSeInterceptam(retangulos[indice], retangulos[outro])).toBe(false);
       }
@@ -204,7 +253,9 @@ describe('App: geometria e visualização', () => {
     const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     app.adicionarAbertura('JANELA');
-    app.aberturas.at(0).patchValue({ largura: 1.2, altura: 1.2, centroHorizontal: 2, distanciaPiso: 0.8 });
+    app.aberturas
+      .at(0)
+      .patchValue({ largura: 1.2, altura: 1.2, centroHorizontal: 2, distanciaPiso: 0.8 });
 
     app.adicionarAbertura('PORTA');
     app.aberturas.at(1).patchValue({ largura: 0.8, altura: 2.1 });
@@ -245,7 +296,9 @@ describe('App: geometria e visualização', () => {
 
     expect(app.mensagemAberturas()).toContain('Não há espaço livre');
     expect(app.aberturas).toHaveLength(1);
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.porta-visual')).toHaveLength(1);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.porta-visual')).toHaveLength(
+      1,
+    );
   });
 
   it('deve inserir uma janela na posição escolhida pelo menu da parede', async () => {
@@ -258,9 +311,13 @@ describe('App: geometria e visualização', () => {
     app.inserirAberturaNaPosicao({ tipo: 'JANELA', centroHorizontal: 2, centroVertical: 1.5 });
 
     expect(app.aberturas).toHaveLength(1);
-    expect(app.aberturas.at(0).getRawValue()).toEqual(expect.objectContaining({
-      tipo: 'JANELA', centroHorizontal: 2, distanciaPiso: 1.2,
-    }));
+    expect(app.aberturas.at(0).getRawValue()).toEqual(
+      expect.objectContaining({
+        tipo: 'JANELA',
+        centroHorizontal: 2,
+        distanciaPiso: 1.2,
+      }),
+    );
     expect(app.mensagemConflitoAberturas()).toBe('');
   });
 
@@ -300,10 +357,14 @@ describe('App: geometria e visualização', () => {
     const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     fixture.detectChanges();
-    const alca = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.alca-parede')!;
+    const alca = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.alca-parede',
+    )!;
 
     alca.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    alca.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }));
+    alca.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }),
+    );
     fixture.detectChanges();
 
     expect(app.formularioDimensoes.controls.comprimento.value).toBe(4.01);
@@ -322,9 +383,13 @@ describe('App: geometria e visualização', () => {
     app.aberturas.at(0).patchValue({ largura: 1, altura: 2 });
     app.aberturas.at(1).patchValue({ largura: 1.2, altura: 1.2 });
     fixture.detectChanges();
-    const alcas = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.alca-abertura');
+    const alcas = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      '.alca-abertura',
+    );
 
-    alcas[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true }));
+    alcas[1].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true }),
+    );
     alcas[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
 
     expect(app.aberturas.at(0).get('largura')!.value).toBe(1);
@@ -337,13 +402,20 @@ describe('App: geometria e visualização', () => {
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.formularioDimensoes.patchValue({
+      comprimento: 4,
+      altura: 3,
+      espessura: 9,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
     fixture.detectChanges();
     app.resultadoAnalise.set({ area: 12 });
     app.configuracaoAnalisada.set({});
     expect(app.resultadoAnalise()).not.toBeNull();
 
-    const alca = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.alca-parede')!;
+    const alca = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.alca-parede',
+    )!;
     alca.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 
     expect(app.resultadoAnalise()).toBeNull();
@@ -360,12 +432,19 @@ describe('App: geometria e visualização', () => {
     app.adicionarAbertura('JANELA');
     app.aberturas.at(0).patchValue({ largura: 1.2, altura: 1.2, centroHorizontal: 1 });
     fixture.detectChanges();
-    const janela = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.janela-visual')!;
+    const janela = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.janela-visual',
+    )!;
 
-    janela.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }));
+    janela.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }),
+    );
 
     expect(app.aberturas.at(0).get('centroHorizontal')!.value).toBe(1.1);
-    expect(Number.parseFloat(app.aberturasParaVisualizacao()[0].estilo['left'])).toBeCloseTo(6.25, 5);
+    expect(Number.parseFloat(app.aberturasParaVisualizacao()[0].estilo['left'])).toBeCloseTo(
+      6.25,
+      5,
+    );
   });
 
   it('deve mover uma janela verticalmente e manter a porta apoiada no piso', async () => {
@@ -380,11 +459,19 @@ describe('App: geometria e visualização', () => {
     app.aberturas.at(1).patchValue({ largura: 1, altura: 2, centroHorizontal: 3 });
     fixture.detectChanges();
 
-    const janela = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.janela-visual')!;
-    const porta = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.porta-visual')!;
+    const janela = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.janela-visual',
+    )!;
+    const porta = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.porta-visual',
+    )!;
     const distanciaInicial = app.aberturas.at(0).get('distanciaPiso')!.value;
-    janela.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }));
-    porta.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }));
+    janela.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }),
+    );
+    porta.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }),
+    );
 
     expect(app.aberturas.at(0).get('distanciaPiso')!.value).toBeCloseTo(distanciaInicial + 0.1, 5);
     expect(app.aberturas.at(1).get('distanciaPiso')!.value).toBeNull();
@@ -396,11 +483,17 @@ describe('App: geometria e visualização', () => {
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 4, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.formularioDimensoes.patchValue({
+      comprimento: 4,
+      altura: 4,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
     app.adicionarAbertura('PORTA');
     app.adicionarAbertura('JANELA');
     app.aberturas.at(0).patchValue({ largura: 1, altura: 2, centroHorizontal: 2 });
-    app.aberturas.at(1).patchValue({ largura: 1, altura: 1, centroHorizontal: 2, distanciaPiso: 2.05 });
+    app.aberturas
+      .at(1)
+      .patchValue({ largura: 1, altura: 1, centroHorizontal: 2, distanciaPiso: 2.05 });
 
     expect(app.mensagemConflitoAberturas()).toContain('zonas de verga e contraverga');
 
@@ -414,15 +507,27 @@ describe('App: geometria e visualização', () => {
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.formularioDimensoes.patchValue({
+      comprimento: 4,
+      altura: 3,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
     app.adicionarAbertura('JANELA');
-    app.aberturas.at(0).patchValue({ largura: 1, altura: 1, centroHorizontal: 2, distanciaPiso: 1 });
+    app.aberturas
+      .at(0)
+      .patchValue({ largura: 1, altura: 1, centroHorizontal: 2, distanciaPiso: 1 });
     fixture.detectChanges();
 
     const visual = app.aberturasParaVisualizacao()[0];
-    expect(Number.parseFloat(visual.estiloZonaReserva['width'])).toBeGreaterThan(Number.parseFloat(visual.estilo['width']));
-    expect(Number.parseFloat(visual.estiloZonaReserva['height'])).toBeGreaterThan(Number.parseFloat(visual.estilo['height']));
-    expect((fixture.nativeElement as HTMLElement).querySelector('.zona-reserva-abertura')).toBeTruthy();
+    expect(Number.parseFloat(visual.estiloZonaReserva['width'])).toBeGreaterThan(
+      Number.parseFloat(visual.estilo['width']),
+    );
+    expect(Number.parseFloat(visual.estiloZonaReserva['height'])).toBeGreaterThan(
+      Number.parseFloat(visual.estilo['height']),
+    );
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.zona-reserva-abertura'),
+    ).toBeTruthy();
   });
 
   it('deve manter pilares extremos dentro do comprimento total da parede', async () => {
@@ -431,14 +536,18 @@ describe('App: geometria e visualização', () => {
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({
-      comprimento: 8, altura: 3, codigoMaterial: 'BLOCO_CERAMICO',
+      comprimento: 8,
+      altura: 3,
+      codigoMaterial: 'BLOCO_CERAMICO',
       pilar: { incluir: true, menorDimensao: 19, unidadeMenorDimensao: 'cm' },
     });
 
     const pilares = app.pilaresParaVisualizacao();
     expect(pilares).toHaveLength(3);
     expect(pilares[0].estilo).toEqual(expect.objectContaining({ left: '0%', width: '2.375%' }));
-    expect(Number.parseFloat(pilares[2].estilo['left']) + Number.parseFloat(pilares[2].estilo['width'])).toBeCloseTo(100, 8);
+    expect(
+      Number.parseFloat(pilares[2].estilo['left']) + Number.parseFloat(pilares[2].estilo['width']),
+    ).toBeCloseTo(100, 8);
   });
 
   it('deve aplicar a faixa do pilar às aberturas somente quando o pilar for informado', async () => {
@@ -446,13 +555,19 @@ describe('App: geometria e visualização', () => {
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.formularioDimensoes.patchValue({
+      comprimento: 8,
+      altura: 3,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
     app.adicionarAbertura('JANELA');
-    app.aberturas.at(0).patchValue({ largura: .6, altura: 1, centroHorizontal: .8, distanciaPiso: 1 });
+    app.aberturas
+      .at(0)
+      .patchValue({ largura: 0.6, altura: 1, centroHorizontal: 0.8, distanciaPiso: 1 });
     expect(app.mensagemConflitoAberturas()).toBe('');
 
     app.formularioDimensoes.controls.pilar.patchValue({ incluir: true, menorDimensao: 19 });
-    app.aberturas.at(0).patchValue({ centroHorizontal: .8 });
+    app.aberturas.at(0).patchValue({ centroHorizontal: 0.8 });
 
     expect(app.mensagemConflitoAberturas()).toContain('seção física do pilar');
   });
@@ -462,76 +577,102 @@ describe('App: geometria e visualização', () => {
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.formularioDimensoes.patchValue({
+      comprimento: 8,
+      altura: 3,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
     app.formularioDimensoes.controls.viga.patchValue({ largura: 12, fck: 25 });
     app.formularioDimensoes.controls.pilar.patchValue({ incluir: true, menorDimensao: 19 });
     app.adicionarAbertura('JANELA');
 
-    app.aberturas.at(0).patchValue({ largura: 1, altura: 1, centroHorizontal: 3, distanciaPiso: 1 });
+    app.aberturas
+      .at(0)
+      .patchValue({ largura: 1, altura: 1, centroHorizontal: 3, distanciaPiso: 1 });
     expect(app.mensagemConflitoAberturas()).toContain('preservar 5 cm');
 
     app.aberturas.at(0).patchValue({ centroHorizontal: 2.955 });
     expect(app.mensagemConflitoAberturas()).toBe('');
   });
 
-  it.each(seisPermutacoes)('deve manter tres aberturas validas na permutacao %s', async (_ordem, indices) => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    await aguardarAppPronta(fixture);
-    const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 12, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
-    app.formularioDimensoes.controls.viga.patchValue({ largura: 12, fck: 25 });
-    app.formularioDimensoes.controls.pilar.patchValue({ incluir: true, menorDimensao: 19 });
-    const cenarios = [
-      { tipo: 'PORTA', largura: .9, altura: 2.1, centroHorizontal: 1.2, distanciaPiso: 0 },
-      { tipo: 'JANELA', largura: 1, altura: 1, centroHorizontal: 6, distanciaPiso: 1 },
-      { tipo: 'JANELA', largura: .8, altura: 1.2, centroHorizontal: 10, distanciaPiso: .8 },
-    ] as const;
+  it.each(seisPermutacoes)(
+    'deve manter tres aberturas validas na permutacao %s',
+    async (_ordem, indices) => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      await aguardarAppPronta(fixture);
+      const app = acessarAppParaTeste(fixture);
+      app.formularioDimensoes.patchValue({
+        comprimento: 12,
+        altura: 3,
+        codigoMaterial: 'BLOCO_CERAMICO',
+      });
+      app.formularioDimensoes.controls.viga.patchValue({ largura: 12, fck: 25 });
+      app.formularioDimensoes.controls.pilar.patchValue({ incluir: true, menorDimensao: 19 });
+      const cenarios = [
+        { tipo: 'PORTA', largura: 0.9, altura: 2.1, centroHorizontal: 1.2, distanciaPiso: 0 },
+        { tipo: 'JANELA', largura: 1, altura: 1, centroHorizontal: 6, distanciaPiso: 1 },
+        { tipo: 'JANELA', largura: 0.8, altura: 1.2, centroHorizontal: 10, distanciaPiso: 0.8 },
+      ] as const;
 
-    for (const indice of indices) {
-      const cenario = cenarios[indice];
-      app.adicionarAbertura(cenario.tipo);
-      app.aberturas.at(app.aberturas.length - 1).patchValue(cenario, { emitEvent: false });
-    }
+      for (const indice of indices) {
+        const cenario = cenarios[indice];
+        app.adicionarAbertura(cenario.tipo);
+        app.aberturas.at(app.aberturas.length - 1).patchValue(cenario, { emitEvent: false });
+      }
 
-    expect(app.aberturas).toHaveLength(3);
-    expect(app.aberturasParaVisualizacao()).toHaveLength(3);
-    expect(app.mensagemConflitoAberturas()).toBe('');
-  });
+      expect(app.aberturas).toHaveLength(3);
+      expect(app.aberturasParaVisualizacao()).toHaveLength(3);
+      expect(app.mensagemConflitoAberturas()).toBe('');
+    },
+  );
 
-  it.each(seisPermutacoes)('deve detectar contraverga junto ao pilar na permutacao %s', async (_ordem, indices) => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    await aguardarAppPronta(fixture);
-    const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 12, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
-    app.formularioDimensoes.controls.viga.patchValue({ largura: 12, fck: 25 });
-    app.formularioDimensoes.controls.pilar.patchValue({ incluir: true, menorDimensao: 19 });
-    const cenarios = [
-      { tipo: 'JANELA', largura: 1, altura: 1, centroHorizontal: 3.35, distanciaPiso: 1 },
-      { tipo: 'PORTA', largura: .9, altura: 2.1, centroHorizontal: 6, distanciaPiso: 0 },
-      { tipo: 'JANELA', largura: .8, altura: 1.2, centroHorizontal: 10, distanciaPiso: .8 },
-    ] as const;
+  it.each(seisPermutacoes)(
+    'deve detectar contraverga junto ao pilar na permutacao %s',
+    async (_ordem, indices) => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      await aguardarAppPronta(fixture);
+      const app = acessarAppParaTeste(fixture);
+      app.formularioDimensoes.patchValue({
+        comprimento: 12,
+        altura: 3,
+        codigoMaterial: 'BLOCO_CERAMICO',
+      });
+      app.formularioDimensoes.controls.viga.patchValue({ largura: 12, fck: 25 });
+      app.formularioDimensoes.controls.pilar.patchValue({ incluir: true, menorDimensao: 19 });
+      const cenarios = [
+        { tipo: 'JANELA', largura: 1, altura: 1, centroHorizontal: 3.35, distanciaPiso: 1 },
+        { tipo: 'PORTA', largura: 0.9, altura: 2.1, centroHorizontal: 6, distanciaPiso: 0 },
+        { tipo: 'JANELA', largura: 0.8, altura: 1.2, centroHorizontal: 10, distanciaPiso: 0.8 },
+      ] as const;
 
-    for (const indice of indices) {
-      const cenario = cenarios[indice];
-      app.adicionarAbertura(cenario.tipo);
-      app.aberturas.at(app.aberturas.length - 1).patchValue(cenario, { emitEvent: false });
-    }
+      for (const indice of indices) {
+        const cenario = cenarios[indice];
+        app.adicionarAbertura(cenario.tipo);
+        app.aberturas.at(app.aberturas.length - 1).patchValue(cenario, { emitEvent: false });
+      }
 
-    expect(app.mensagemConflitoAberturas()).toContain('preservar 5 cm');
-  });
+      expect(app.mensagemConflitoAberturas()).toContain('preservar 5 cm');
+    },
+  );
 
   it('deve impedir janela lateral cuja contraverga atravesse uma porta', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3, codigoMaterial: 'BLOCO_CERAMICO' });
+    app.formularioDimensoes.patchValue({
+      comprimento: 8,
+      altura: 3,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
     app.adicionarAbertura('PORTA');
     app.adicionarAbertura('JANELA');
-    app.aberturas.at(0).patchValue({ largura: .9, altura: 2.1, centroHorizontal: 3 });
-    app.aberturas.at(1).patchValue({ largura: 1.2, altura: 1, centroHorizontal: 4.1, distanciaPiso: .9 });
+    app.aberturas.at(0).patchValue({ largura: 0.9, altura: 2.1, centroHorizontal: 3 });
+    app.aberturas
+      .at(1)
+      .patchValue({ largura: 1.2, altura: 1, centroHorizontal: 4.1, distanciaPiso: 0.9 });
 
     expect(app.mensagemConflitoAberturas()).toContain('zonas de verga e contraverga');
 
@@ -554,7 +695,9 @@ describe('App: geometria e visualização', () => {
 
     expect(app.aberturas).toHaveLength(2);
     expect(app.aberturasParaVisualizacao()).toHaveLength(2);
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.janela-visual')).toHaveLength(2);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.janela-visual')).toHaveLength(
+      2,
+    );
     expect(app.aberturas.at(0).get('quantidade')).toBeNull();
   });
 
@@ -563,7 +706,11 @@ describe('App: geometria e visualização', () => {
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
-    app.formularioDimensoes.patchValue({ comprimento: 8, altura: 3, viga: { largura: 12, fck: 25 } });
+    app.formularioDimensoes.patchValue({
+      comprimento: 8,
+      altura: 3,
+      viga: { largura: 12, fck: 25 },
+    });
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('.viga-visual')).toBeTruthy();
@@ -582,7 +729,9 @@ describe('App: geometria e visualização', () => {
     });
     fixture.detectChanges();
 
-    const laje = (fixture.nativeElement as HTMLElement).querySelector('.laje-visual') as HTMLElement;
+    const laje = (fixture.nativeElement as HTMLElement).querySelector(
+      '.laje-visual',
+    ) as HTMLElement;
     expect(laje).toBeTruthy();
     expect(laje.style.height).toBe('5%');
     expect(app.lajeConfigurada()).toBe(true);
@@ -603,7 +752,9 @@ describe('App: geometria e visualização', () => {
       viga: { larguraLaje: 3, espessuraLaje: 20, unidadeEspessuraLaje: 'cm' },
     });
     app.adicionarAbertura('JANELA');
-    app.aberturas.at(0).patchValue({ largura: 1, altura: 1, centroHorizontal: 2, distanciaPiso: 1.75 });
+    app.aberturas
+      .at(0)
+      .patchValue({ largura: 1, altura: 1, centroHorizontal: 2, distanciaPiso: 1.75 });
 
     expect(app.mensagemConflitoAberturas()).toContain('faixa ocupada pela laje');
   });
@@ -612,9 +763,14 @@ describe('App: geometria e visualização', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
-    const elementos = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.secao-laje, .secao-aberturas')];
+    const elementos = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.secao-laje, .secao-aberturas'),
+    ];
 
-    expect(elementos.map((elemento) => elemento.classList.contains('secao-laje'))).toEqual([true, false]);
+    expect(elementos.map((elemento) => elemento.classList.contains('secao-laje'))).toEqual([
+      true,
+      false,
+    ]);
   });
 
   it('deve bloquear a análise e manter as aberturas visíveis quando ultrapassarem a parede', async () => {
@@ -635,8 +791,8 @@ describe('App: geometria e visualização', () => {
     expect(app.mensagemConflitoAberturas()).toContain('ultrapassa os limites');
     expect(app.aberturasParaVisualizacao()).toHaveLength(2);
     expect(analiseGeometricaServiceMock.analisar).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain(
-      'ultrapassa os limites',
-    );
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent,
+    ).toContain('ultrapassa os limites');
   });
 });

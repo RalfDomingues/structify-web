@@ -22,8 +22,12 @@ export class ConsultasInteracaoEditorFachada3d {
     const renderer = this.obterRenderer();
     const camera = this.obterCamera();
     if (!renderer || !camera) return null;
-    return this.raycaster.intersecarObjetos(evento, renderer.domElement, camera,
-      this.obterObjetosInterativos());
+    return this.raycaster.intersecarObjetos(
+      evento,
+      renderer.domElement,
+      camera,
+      this.obterObjetosInterativos(),
+    );
   }
 
   intersectarPlano(evento: MouseEvent): THREE.Vector3 | null {
@@ -41,20 +45,37 @@ export class ConsultasInteracaoEditorFachada3d {
     return this.raycaster.intersecarPlanoParede(evento, renderer.domElement, camera, parede);
   }
 
-  intersectarPlanoTransformado(evento: MouseEvent, plano: THREE.Plane,
-    inversa: THREE.Matrix4): THREE.Vector3 | null {
+  intersectarPlanoTransformado(
+    evento: MouseEvent,
+    plano: THREE.Plane,
+    inversa: THREE.Matrix4,
+  ): THREE.Vector3 | null {
     const renderer = this.obterRenderer();
     const camera = this.obterCamera();
     if (!renderer || !camera) return null;
-    return this.raycaster.intersecarPlanoTransformado(evento, renderer.domElement,
-      camera, plano, inversa);
+    return this.raycaster.intersecarPlanoTransformado(
+      evento,
+      renderer.domElement,
+      camera,
+      plano,
+      inversa,
+    );
   }
 
-  intersectarPlanoVertical(evento: MouseEvent, eixo: 'X' | 'Z', coordenada: number): THREE.Vector3 | null {
+  intersectarPlanoVertical(
+    evento: MouseEvent,
+    eixo: 'X' | 'Z',
+    coordenada: number,
+  ): THREE.Vector3 | null {
     const renderer = this.obterRenderer();
     const camera = this.obterCamera();
     if (!renderer || !camera) return null;
-    return this.raycaster.intersecarPlanoVertical(evento, renderer.domElement,
-      camera, eixo, coordenada);
+    return this.raycaster.intersecarPlanoVertical(
+      evento,
+      renderer.domElement,
+      camera,
+      eixo,
+      coordenada,
+    );
   }
 }

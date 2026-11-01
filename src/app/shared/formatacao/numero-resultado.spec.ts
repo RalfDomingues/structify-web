@@ -14,7 +14,9 @@ describe('formatarNumeroResultado', () => {
   });
 
   it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
-    'usa traço para resultado não finito (%s)', valor => {
+    'usa traço para resultado não finito (%s)',
+    (valor) => {
       expect(formatarNumeroResultado(valor)).toBe('—');
-    });
+    },
+  );
 });

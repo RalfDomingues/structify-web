@@ -1,15 +1,27 @@
 <div [formGroup]="formulario()">
   <div class="campo-material">
     <label for="codigo-material">Sistema construtivo e material</label>
-    <select id="codigo-material" formControlName="codigoMaterial" aria-label="Sistema construtivo e material"
-      [attr.aria-invalid]="formulario().controls.codigoMaterial.touched && formulario().controls.codigoMaterial.invalid">
+    <select
+      id="codigo-material"
+      formControlName="codigoMaterial"
+      aria-label="Sistema construtivo e material"
+      [attr.aria-invalid]="
+        formulario().controls.codigoMaterial.touched && formulario().controls.codigoMaterial.invalid
+      "
+    >
       @for (material of materiais(); track material.codigo) {
         <option [value]="material.codigo">
-          {{ material.codigo === 'TABUA_E_MATA_JUNTA' ? 'Madeira — tábuas e mata-juntas' : 'Alvenaria — ' + material.nome }}
+          {{
+            material.codigo === 'TABUA_E_MATA_JUNTA'
+              ? 'Madeira — tábuas e mata-juntas'
+              : 'Alvenaria — ' + material.nome
+          }}
         </option>
       }
     </select>
-    @if (formulario().controls.codigoMaterial.touched && formulario().controls.codigoMaterial.invalid) {
+    @if (
+      formulario().controls.codigoMaterial.touched && formulario().controls.codigoMaterial.invalid
+    ) {
       <span class="mensagem-campo" role="alert">{{ mensagemCampo('codigoMaterial') }}</span>
     }
   </div>
@@ -19,24 +31,48 @@
     <div class="campo-medida">
       <div class="campo-nativo">
         <label for="comprimento-parede">Comprimento</label>
-        <input id="comprimento-parede" type="number" min="0.01" step="0.01" formControlName="comprimento"
-          [attr.aria-invalid]="formulario().controls.comprimento.touched && formulario().controls.comprimento.invalid" />
-        @if (formulario().controls.comprimento.touched && formulario().controls.comprimento.invalid) {
+        <input
+          id="comprimento-parede"
+          type="number"
+          min="0.01"
+          step="0.01"
+          formControlName="comprimento"
+          [attr.aria-invalid]="
+            formulario().controls.comprimento.touched && formulario().controls.comprimento.invalid
+          "
+        />
+        @if (
+          formulario().controls.comprimento.touched && formulario().controls.comprimento.invalid
+        ) {
           <span class="mensagem-campo" role="alert">{{ mensagemCampo('comprimento') }}</span>
         }
       </div>
       <div class="campo-nativo seletor-unidade">
         <label for="unidade-comprimento">Unidade</label>
-        <select id="unidade-comprimento" formControlName="unidadeComprimento" aria-label="Unidade do comprimento">
-          <option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option>
+        <select
+          id="unidade-comprimento"
+          formControlName="unidadeComprimento"
+          aria-label="Unidade do comprimento"
+        >
+          <option value="m">m</option>
+          <option value="cm">cm</option>
+          <option value="mm">mm</option>
         </select>
       </div>
     </div>
     <div class="campo-medida">
       <div class="campo-nativo">
         <label for="altura-parede">Altura</label>
-        <input id="altura-parede" type="number" min="0.01" step="0.01" formControlName="altura"
-          [attr.aria-invalid]="formulario().controls.altura.touched && formulario().controls.altura.invalid" />
+        <input
+          id="altura-parede"
+          type="number"
+          min="0.01"
+          step="0.01"
+          formControlName="altura"
+          [attr.aria-invalid]="
+            formulario().controls.altura.touched && formulario().controls.altura.invalid
+          "
+        />
         @if (formulario().controls.altura.touched && formulario().controls.altura.invalid) {
           <span class="mensagem-campo" role="alert">{{ mensagemCampo('altura') }}</span>
         }
@@ -44,23 +80,39 @@
       <div class="campo-nativo seletor-unidade">
         <label for="unidade-altura">Unidade</label>
         <select id="unidade-altura" formControlName="unidadeAltura" aria-label="Unidade da altura">
-          <option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option>
+          <option value="m">m</option>
+          <option value="cm">cm</option>
+          <option value="mm">mm</option>
         </select>
       </div>
     </div>
     <div class="campo-medida">
       <div class="campo-nativo">
         <label for="espessura-parede">Espessura</label>
-        <input id="espessura-parede" type="number" min="0.1" step="0.1" formControlName="espessura"
-          [attr.aria-invalid]="formulario().controls.espessura.touched && formulario().controls.espessura.invalid" />
+        <input
+          id="espessura-parede"
+          type="number"
+          min="0.1"
+          step="0.1"
+          formControlName="espessura"
+          [attr.aria-invalid]="
+            formulario().controls.espessura.touched && formulario().controls.espessura.invalid
+          "
+        />
         @if (formulario().controls.espessura.touched && formulario().controls.espessura.invalid) {
           <span class="mensagem-campo" role="alert">{{ mensagemCampo('espessura') }}</span>
         }
       </div>
       <div class="campo-nativo seletor-unidade">
         <label for="unidade-espessura">Unidade</label>
-        <select id="unidade-espessura" formControlName="unidadeEspessura" aria-label="Unidade da espessura">
-          <option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option>
+        <select
+          id="unidade-espessura"
+          formControlName="unidadeEspessura"
+          aria-label="Unidade da espessura"
+        >
+          <option value="m">m</option>
+          <option value="cm">cm</option>
+          <option value="mm">mm</option>
         </select>
       </div>
     </div>
@@ -69,6 +121,11 @@
     <p class="mensagem mensagem-referencia" role="status">{{ avisoEspessura() }}</p>
   }
   @if (madeiraSelecionada()) {
-    <p class="texto-apoio">A Casa de Araucária usa uma camada de tábuas verticais com mata-juntas nas duas faces. A espessura informada ajusta proporcionalmente a bitola das peças: 10 cm de parede correspondem a tábuas de 2,5 cm e mata-juntas de 1,2 cm. O peso e o limite teórico usam essa bitola física. Frechais, baldrames, esteios e eventual laje são de madeira.</p>
+    <p class="texto-apoio">
+      A Casa de Araucária usa uma camada de tábuas verticais com mata-juntas nas duas faces. A
+      espessura informada ajusta proporcionalmente a bitola das peças: 10 cm de parede correspondem
+      a tábuas de 2,5 cm e mata-juntas de 1,2 cm. O peso e o limite teórico usam essa bitola física.
+      Frechais, baldrames, esteios e eventual laje são de madeira.
+    </p>
   }
 </div>

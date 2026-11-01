@@ -3,7 +3,10 @@ import type { ApresentacaoFormularioAnalise } from '../formulario-analise/aprese
 import { valoresFormularioLimpo } from '../formulario-analise/valores-padrao-formulario';
 import type { FormularioAnalise } from '../formulario-analise/formulario-analise';
 import type { EditorAberturas } from '../geometria-aberturas/editor-aberturas';
-import type { SnapshotParedeProjeto, SnapshotProjeto } from '../../../core/api/perfis-locais.service';
+import type {
+  SnapshotParedeProjeto,
+  SnapshotProjeto,
+} from '../../../core/api/perfis-locais.service';
 import type { ConteudoProjeto } from '../formulario-analise/conteudo-projeto';
 import type { OperacoesFormularioCasa } from '../casa/operacoes-formulario-casa';
 import type { EstadoRevisaoFormulario } from '../formulario-analise/estado-revisao-formulario';
@@ -28,7 +31,9 @@ export class RestauradorFormularioProjeto implements OperacoesFormularioCasa {
   ) {}
 
   limparFormulario(): void {
-    this.formulario.reset(valoresFormularioLimpo(this.fluxoConfiguracao.materiais()[0]?.codigo ?? ''));
+    this.formulario.reset(
+      valoresFormularioLimpo(this.fluxoConfiguracao.materiais()[0]?.codigo ?? ''),
+    );
     this.editorAberturas.aberturas.clear();
     this.estadoAnalise.limparResultadoPrincipal(false);
     this.estadoAnalise.limparMensagens();
@@ -49,17 +54,20 @@ export class RestauradorFormularioProjeto implements OperacoesFormularioCasa {
   restaurarSnapshot(snapshot: SnapshotProjeto, recalcular: boolean): void {
     this.estadoAnalise.limparAnalisesConjunto();
     const parede = this.estadoCasa.restaurarSnapshot(snapshot);
-    this.restaurarRascunho({
-      valores: { ...parede.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
-      aberturas: parede.aberturas as ConteudoProjeto['aberturas'],
-    }, recalcular);
+    this.restaurarRascunho(
+      {
+        valores: { ...parede.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+        aberturas: parede.aberturas as ConteudoProjeto['aberturas'],
+      },
+      recalcular,
+    );
   }
 
   restaurarRascunho(rascunho: ConteudoProjeto, recalcular: boolean): void {
     this.editorAberturas.aberturas.clear({ emitEvent: false });
     this.formulario.reset({ ...rascunho.valores, aberturas: [] }, { emitEvent: false });
     this.apresentacao.sincronizarComprimentoLaje();
-    rascunho.aberturas.forEach(abertura => {
+    rascunho.aberturas.forEach((abertura) => {
       const controle = this.editorAberturas.criarAbertura(abertura.tipo);
       controle.patchValue(abertura, { emitEvent: false });
       this.editorAberturas.aberturas.push(controle, { emitEvent: false });
@@ -71,8 +79,11 @@ export class RestauradorFormularioProjeto implements OperacoesFormularioCasa {
     const secoes = {
       aberturas: rascunho.aberturas.length > 0,
       viga: viga.largura !== null || viga.fck !== null || viga.cargaAdicionalLinear !== null,
-      laje: viga.larguraLaje !== null || viga.espessuraLaje !== null
-        || viga.cargaLajePorArea !== null || viga.tipoUsoLaje !== null,
+      laje:
+        viga.larguraLaje !== null ||
+        viga.espessuraLaje !== null ||
+        viga.cargaLajePorArea !== null ||
+        viga.tipoUsoLaje !== null,
       pilar: rascunho.valores.pilar.incluir === true,
     };
     this.editorAberturas.secaoAberturasAberta.set(secoes.aberturas);

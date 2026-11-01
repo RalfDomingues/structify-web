@@ -5,12 +5,21 @@ import { HistoricoProjeto } from './historico-projeto';
 
 describe('HistoricoProjeto', () => {
   const projeto: ProjetoLocal = {
-    id: 'projeto-historico', usuarioId: 'perfil-teste', nome: 'Parede',
-    arquivado: false, criadoEm: '', atualizadoEm: '',
+    id: 'projeto-historico',
+    usuarioId: 'perfil-teste',
+    nome: 'Parede',
+    arquivado: false,
+    criadoEm: '',
+    atualizadoEm: '',
   };
   const versao = (numeroVersao: number): VersaoProjeto => ({
-    id: `versao-${numeroVersao}`, cenarioId: projeto.id, numeroVersao,
-    versaoPaiId: null, autorId: projeto.usuarioId, formatoVersao: 1, criadoEm: '',
+    id: `versao-${numeroVersao}`,
+    cenarioId: projeto.id,
+    numeroVersao,
+    versaoPaiId: null,
+    autorId: projeto.usuarioId,
+    formatoVersao: 1,
+    criadoEm: '',
     snapshot: { schemaVersion: 1, valores: {}, aberturas: [] },
   });
 
@@ -23,8 +32,8 @@ describe('HistoricoProjeto', () => {
 
     historico.atualizar(projeto);
 
-    expect(historico.arvoreVersoes().map(linha => linha.versao.numeroVersao)).toEqual([3, 2, 1]);
-    expect(historico.arvoreVersoes().every(linha => linha.nivel === 0)).toBe(true);
+    expect(historico.arvoreVersoes().map((linha) => linha.versao.numeroVersao)).toEqual([3, 2, 1]);
+    expect(historico.arvoreVersoes().every((linha) => linha.nivel === 0)).toBe(true);
     expect(historico.versaoAtualId()).toBe('versao-3');
   });
 
@@ -35,7 +44,10 @@ describe('HistoricoProjeto', () => {
     const segundaAtual = new Subject<VersaoProjeto>();
     const service = {
       listarVersoes: vi.fn().mockReturnValueOnce(primeiraLista).mockReturnValueOnce(segundaLista),
-      obterVersaoAtual: vi.fn().mockReturnValueOnce(primeiraAtual).mockReturnValueOnce(segundaAtual),
+      obterVersaoAtual: vi
+        .fn()
+        .mockReturnValueOnce(primeiraAtual)
+        .mockReturnValueOnce(segundaAtual),
     };
     const historico = new HistoricoProjeto(service as any, vi.fn());
 
@@ -81,7 +93,9 @@ describe('HistoricoProjeto', () => {
 
     historico.atualizar(projeto);
 
-    expect(erroListagem).toHaveBeenCalledWith('Não foi possível atualizar o histórico deste projeto.');
+    expect(erroListagem).toHaveBeenCalledWith(
+      'Não foi possível atualizar o histórico deste projeto.',
+    );
     expect(historico.versaoAtualId()).toBeNull();
   });
 });

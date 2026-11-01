@@ -50,34 +50,48 @@ export class ConstrutorMalhasVistaCargas3d {
     const material = elemento.materialConjunto ?? this.configuracao.material;
     const madeira = cenarioMadeira(material);
     if (madeira && elemento.transformacaoConjunto)
-      geometria = encaixarElementoMadeira(geometria, elemento.transformacaoConjunto,
-        this.cena.elementos.filter(item => item.tipo === 'PILAR'));
-    const sobreposicaoEsteio = madeira ? .04 : .01;
+      geometria = encaixarElementoMadeira(
+        geometria,
+        elemento.transformacaoConjunto,
+        this.cena.elementos.filter((item) => item.tipo === 'PILAR'),
+      );
+    const sobreposicaoEsteio = madeira ? 0.04 : 0.01;
     // O editor recorta a parede somente nas faixas dos pilares que ele realmente
     // desenha. Apoios absorvidos por um encontro não devem criar um segundo vazio.
     const faixasPilares = this.cena.elementos
-      .filter(item => item.tipo === 'PILAR' && item.paredeConjuntoId === elemento.paredeConjuntoId)
-      .map(item => item.geometriaEspacial)
-      .filter((apoio): apoio is GeometriaEspacialCena => !!apoio
-        && apoio.y <= geometria.y + .002
-        && apoio.y + apoio.altura >= geometria.y + geometria.altura - .002)
+      .filter(
+        (item) => item.tipo === 'PILAR' && item.paredeConjuntoId === elemento.paredeConjuntoId,
+      )
+      .map((item) => item.geometriaEspacial)
+      .filter(
+        (apoio): apoio is GeometriaEspacialCena =>
+          !!apoio &&
+          apoio.y <= geometria.y + 0.002 &&
+          apoio.y + apoio.altura >= geometria.y + geometria.altura - 0.002,
+      )
       // A vedação de madeira entra 4 cm sob o esteio. Em alvenaria, conserva
       // a sobreposição menor usada para resolver artefatos de rasterização.
-      .map(apoio => ({ inicio: Math.max(geometria.x, apoio.x + sobreposicaoEsteio),
-        fim: Math.min(geometria.x + geometria.comprimento, apoio.x + apoio.comprimento - sobreposicaoEsteio) }))
-      .filter(faixa => faixa.fim - faixa.inicio > .002)
+      .map((apoio) => ({
+        inicio: Math.max(geometria.x, apoio.x + sobreposicaoEsteio),
+        fim: Math.min(
+          geometria.x + geometria.comprimento,
+          apoio.x + apoio.comprimento - sobreposicaoEsteio,
+        ),
+      }))
+      .filter((faixa) => faixa.fim - faixa.inicio > 0.002)
       .sort((a, b) => a.inicio - b.inicio);
     const trechosParede: Array<{ inicio: number; fim: number }> = [];
     let cursor = geometria.x;
     for (const faixa of faixasPilares) {
-      if (faixa.inicio > cursor + .002) trechosParede.push({ inicio: cursor, fim: faixa.inicio });
+      if (faixa.inicio > cursor + 0.002) trechosParede.push({ inicio: cursor, fim: faixa.inicio });
       cursor = Math.max(cursor, faixa.fim);
     }
-    if (cursor < geometria.x + geometria.comprimento - .002)
+    if (cursor < geometria.x + geometria.comprimento - 0.002)
       trechosParede.push({ inicio: cursor, fim: geometria.x + geometria.comprimento });
-    const aberturas = this.cena.elementos.filter(item => item.tipo === 'ABERTURA'
-      && item.paredeConjuntoId === elemento.paredeConjuntoId);
-    const geometrias = trechosParede.map(trecho => {
+    const aberturas = this.cena.elementos.filter(
+      (item) => item.tipo === 'ABERTURA' && item.paredeConjuntoId === elemento.paredeConjuntoId,
+    );
+    const geometrias = trechosParede.map((trecho) => {
       const larguraTrecho = trecho.fim - trecho.inicio;
       const forma = new THREE.Shape();
       forma.moveTo(0, 0);
@@ -92,7 +106,7 @@ export class ConstrutorMalhasVistaCargas3d {
         const fim = Math.min(vazio.x + vazio.comprimento, trecho.fim);
         const base = Math.max(vazio.y, geometria.y);
         const topo = Math.min(vazio.y + vazio.altura, geometria.y + geometria.altura);
-        if (fim - inicio <= .002 || topo <= base) continue;
+        if (fim - inicio <= 0.002 || topo <= base) continue;
         const furo = new THREE.Path();
         furo.moveTo(inicio - trecho.inicio, base - geometria.y);
         furo.lineTo(inicio - trecho.inicio, topo - geometria.y);
@@ -101,17 +115,24 @@ export class ConstrutorMalhasVistaCargas3d {
         furo.closePath();
         forma.holes.push(furo);
       }
-      return new THREE.ExtrudeGeometry(forma, { depth: geometria.profundidade, bevelEnabled: false })
-        .translate(trecho.inicio - geometria.x, 0, 0);
+      return new THREE.ExtrudeGeometry(forma, {
+        depth: geometria.profundidade,
+        bevelEnabled: false,
+      }).translate(trecho.inicio - geometria.x, 0, 0);
     });
-    const geometriaParede = geometrias.length > 1
-      ? mergeGeometries(geometrias) ?? geometrias[0]
-      : geometrias[0] ?? new THREE.BufferGeometry();
-    if (geometrias.length > 1) geometrias.forEach(geometriaTrecho => geometriaTrecho.dispose());
+    const geometriaParede =
+      geometrias.length > 1
+        ? (mergeGeometries(geometrias) ?? geometrias[0])
+        : (geometrias[0] ?? new THREE.BufferGeometry());
+    if (geometrias.length > 1) geometrias.forEach((geometriaTrecho) => geometriaTrecho.dispose());
     const corBase = madeira ? 0xb17b4c : cenarioConcreto(material) ? 0xadb6b9 : 0xcdbb9d;
     const malha = new THREE.Mesh(
       geometriaParede,
-      new THREE.MeshStandardMaterial({ color: corBase, roughness: madeira ? 0.92 : 0.85, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({
+        color: corBase,
+        roughness: madeira ? 0.92 : 0.85,
+        side: THREE.DoubleSide,
+      }),
     );
     malha.position.set(geometria.x, geometria.y, geometria.z);
     this.registrarMalha(elemento, malha, corBase);
@@ -127,46 +148,127 @@ export class ConstrutorMalhasVistaCargas3d {
     const profundidadeAro = Math.min(0.07, geometria.profundidade * 0.65);
     const profundidadePainel = Math.max(0.012, Math.min(0.04, geometria.profundidade * 0.45));
     const centroZ = geometria.z + geometria.profundidade / 2;
-    const adicionarPeca = (largura: number, altura: number, profundidade: number,
-      x: number, y: number, z: number, cor: number, rugosidade = 0.72): THREE.Mesh => {
-      const peca = new THREE.Mesh(new THREE.BoxGeometry(largura, altura, profundidade),
-        new THREE.MeshStandardMaterial({ color: cor, roughness: rugosidade,
-          transparent: janela && cor === 0x8bcddd, opacity: janela && cor === 0x8bcddd ? 0.72 : 1 }));
+    const adicionarPeca = (
+      largura: number,
+      altura: number,
+      profundidade: number,
+      x: number,
+      y: number,
+      z: number,
+      cor: number,
+      rugosidade = 0.72,
+    ): THREE.Mesh => {
+      const peca = new THREE.Mesh(
+        new THREE.BoxGeometry(largura, altura, profundidade),
+        new THREE.MeshStandardMaterial({
+          color: cor,
+          roughness: rugosidade,
+          transparent: janela && cor === 0x8bcddd,
+          opacity: janela && cor === 0x8bcddd ? 0.72 : 1,
+        }),
+      );
       peca.position.set(x, y, z);
       peca.castShadow = true;
       this.adicionarObjeto(peca);
       return peca;
     };
-    const corAro = cenarioMadeira(elemento.materialConjunto ?? this.configuracao.material) ? 0x70482d : 0xf0e4d0;
+    const corAro = cenarioMadeira(elemento.materialConjunto ?? this.configuracao.material)
+      ? 0x70482d
+      : 0xf0e4d0;
     const larguraInterior = Math.max(0.01, geometria.comprimento - larguraAro * 2);
     const alturaInterior = Math.max(0.01, geometria.altura - larguraAro * 2);
     const base = geometria.y + geometria.altura / 2;
-    const aroEsquerdo = adicionarPeca(larguraAro, geometria.altura, profundidadeAro,
-      geometria.x + larguraAro / 2, base, centroZ, corAro);
-    const aroDireito = adicionarPeca(larguraAro, geometria.altura, profundidadeAro,
-      geometria.x + geometria.comprimento - larguraAro / 2, base, centroZ, corAro);
-    const aroSuperior = adicionarPeca(larguraInterior, larguraAro, profundidadeAro,
-      geometria.x + geometria.comprimento / 2, geometria.y + geometria.altura - larguraAro / 2, centroZ, corAro);
-    [aroEsquerdo, aroDireito, aroSuperior].forEach((peca) => { peca.userData['decorativa'] = true; });
+    const aroEsquerdo = adicionarPeca(
+      larguraAro,
+      geometria.altura,
+      profundidadeAro,
+      geometria.x + larguraAro / 2,
+      base,
+      centroZ,
+      corAro,
+    );
+    const aroDireito = adicionarPeca(
+      larguraAro,
+      geometria.altura,
+      profundidadeAro,
+      geometria.x + geometria.comprimento - larguraAro / 2,
+      base,
+      centroZ,
+      corAro,
+    );
+    const aroSuperior = adicionarPeca(
+      larguraInterior,
+      larguraAro,
+      profundidadeAro,
+      geometria.x + geometria.comprimento / 2,
+      geometria.y + geometria.altura - larguraAro / 2,
+      centroZ,
+      corAro,
+    );
+    [aroEsquerdo, aroDireito, aroSuperior].forEach((peca) => {
+      peca.userData['decorativa'] = true;
+    });
     let painel: THREE.Mesh;
     if (janela) {
-      const aroInferior = adicionarPeca(larguraInterior, larguraAro, profundidadeAro,
-        geometria.x + geometria.comprimento / 2, geometria.y + larguraAro / 2, centroZ, corAro);
+      const aroInferior = adicionarPeca(
+        larguraInterior,
+        larguraAro,
+        profundidadeAro,
+        geometria.x + geometria.comprimento / 2,
+        geometria.y + larguraAro / 2,
+        centroZ,
+        corAro,
+      );
       aroInferior.userData['decorativa'] = true;
-      painel = adicionarPeca(larguraInterior, alturaInterior, profundidadePainel,
-        geometria.x + geometria.comprimento / 2, base, centroZ, 0x8bcddd, 0.2);
-      const montante = adicionarPeca(Math.max(0.018, larguraAro * 0.55), alturaInterior, profundidadePainel * 1.2,
-        geometria.x + geometria.comprimento / 2, base, centroZ + profundidadePainel / 2, corAro);
-      const travessa = adicionarPeca(larguraInterior, Math.max(0.018, larguraAro * 0.55), profundidadePainel * 1.2,
-        geometria.x + geometria.comprimento / 2, base, centroZ + profundidadePainel / 2, corAro);
+      painel = adicionarPeca(
+        larguraInterior,
+        alturaInterior,
+        profundidadePainel,
+        geometria.x + geometria.comprimento / 2,
+        base,
+        centroZ,
+        0x8bcddd,
+        0.2,
+      );
+      const montante = adicionarPeca(
+        Math.max(0.018, larguraAro * 0.55),
+        alturaInterior,
+        profundidadePainel * 1.2,
+        geometria.x + geometria.comprimento / 2,
+        base,
+        centroZ + profundidadePainel / 2,
+        corAro,
+      );
+      const travessa = adicionarPeca(
+        larguraInterior,
+        Math.max(0.018, larguraAro * 0.55),
+        profundidadePainel * 1.2,
+        geometria.x + geometria.comprimento / 2,
+        base,
+        centroZ + profundidadePainel / 2,
+        corAro,
+      );
       montante.userData['decorativa'] = true;
       travessa.userData['decorativa'] = true;
     } else {
-      painel = adicionarPeca(larguraInterior, alturaInterior, profundidadePainel,
-        geometria.x + geometria.comprimento / 2, base, centroZ, 0x79533f);
-      const puxador = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.018, larguraAro * 0.48), 12, 8),
-        new THREE.MeshStandardMaterial({ color: 0xd7c18b, metalness: 0.72, roughness: 0.28 }));
-      puxador.position.set(geometria.x + geometria.comprimento * 0.8, base, centroZ + profundidadePainel / 2);
+      painel = adicionarPeca(
+        larguraInterior,
+        alturaInterior,
+        profundidadePainel,
+        geometria.x + geometria.comprimento / 2,
+        base,
+        centroZ,
+        0x79533f,
+      );
+      const puxador = new THREE.Mesh(
+        new THREE.SphereGeometry(Math.max(0.018, larguraAro * 0.48), 12, 8),
+        new THREE.MeshStandardMaterial({ color: 0xd7c18b, metalness: 0.72, roughness: 0.28 }),
+      );
+      puxador.position.set(
+        geometria.x + geometria.comprimento * 0.8,
+        base,
+        centroZ + profundidadePainel / 2,
+      );
       this.adicionarObjeto(puxador);
     }
     this.registrarMalha(elemento, painel, janela ? 0x8bcddd : 0x79533f);
@@ -174,10 +276,17 @@ export class ConstrutorMalhasVistaCargas3d {
 
   private adicionarVolume(elemento: ElementoCena, geometria: GeometriaEspacialCena): void {
     const madeira = cenarioMadeira(elemento.materialConjunto ?? this.configuracao.material);
-    if (madeira && elemento.transformacaoConjunto && elemento.tipo === 'VIGA'
-      && /(^|:)(baldrame|frechal)-/.test(elemento.id))
-      geometria = encaixarElementoMadeira(geometria, elemento.transformacaoConjunto,
-        this.cena.elementos.filter(item => item.tipo === 'PILAR'));
+    if (
+      madeira &&
+      elemento.transformacaoConjunto &&
+      elemento.tipo === 'VIGA' &&
+      /(^|:)(baldrame|frechal)-/.test(elemento.id)
+    )
+      geometria = encaixarElementoMadeira(
+        geometria,
+        elemento.transformacaoConjunto,
+        this.cena.elementos.filter((item) => item.tipo === 'PILAR'),
+      );
     const corBase = corElemento(elemento, false, madeira);
     const corrigirContatoParedeViga = elemento.tipo === 'VIGA' && !madeira;
     const material = new THREE.MeshStandardMaterial({
@@ -193,18 +302,27 @@ export class ConstrutorMalhasVistaCargas3d {
     });
     const lajeRecortada = elemento.tipo === 'LAJE' && elemento.recortesPlanta;
     const malha = new THREE.Mesh(
-      lajeRecortada ? criarGeometriaLajeRecortada({ inicioX: geometria.x,
-        fimX: geometria.x + geometria.comprimento,
-        inicioZ: geometria.z, fimZ: geometria.z + geometria.profundidade },
-      geometria.y, geometria.altura, elemento.recortesPlanta!)
+      lajeRecortada
+        ? criarGeometriaLajeRecortada(
+            {
+              inicioX: geometria.x,
+              fimX: geometria.x + geometria.comprimento,
+              inicioZ: geometria.z,
+              fimZ: geometria.z + geometria.profundidade,
+            },
+            geometria.y,
+            geometria.altura,
+            elemento.recortesPlanta!,
+          )
         : new THREE.BoxGeometry(geometria.comprimento, geometria.altura, geometria.profundidade),
       material,
     );
-    if (!lajeRecortada) malha.position.set(
-      geometria.x + geometria.comprimento / 2,
-      geometria.y + geometria.altura / 2,
-      geometria.z + geometria.profundidade / 2,
-    );
+    if (!lajeRecortada)
+      malha.position.set(
+        geometria.x + geometria.comprimento / 2,
+        geometria.y + geometria.altura / 2,
+        geometria.z + geometria.profundidade / 2,
+      );
     this.registrarMalha(elemento, malha, corBase);
   }
 
@@ -223,7 +341,6 @@ export class ConstrutorMalhasVistaCargas3d {
   private adicionarObjeto(objeto: THREE.Object3D): void {
     (this.grupoParedeAtual ?? this.scene)?.add(objeto);
   }
-
 }
 
 function corElemento(elemento: ElementoCena, selecionado: boolean, madeira: boolean): number {

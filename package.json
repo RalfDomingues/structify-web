@@ -12,7 +12,9 @@
     "commit": "cz",
     "prepare": "lefthook install",
     "hooks:install": "lefthook install",
-    "commitlint": "commitlint"
+    "commitlint": "commitlint",
+    "format:all": "prettier --write \"src/**/*.{ts,html,scss,css,json,md}\" && eslint --fix \"src/**/*.ts\"",
+    "lint:fix": "eslint --fix \"src/**/*.ts\""
   },
   "private": true,
   "packageManager": "npm@11.13.0",
@@ -46,6 +48,9 @@
     "lefthook": "^2.1.9",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
-    "vitest": "^4.0.8"
+    "vitest": "^4.0.8",
+    "eslint": "^9.39.0",
+    "@typescript-eslint/parser": "^8.46.0",
+    "eslint-plugin-unused-imports": "^4.2.0"
   }
 }

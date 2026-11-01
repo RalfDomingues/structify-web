@@ -20,11 +20,21 @@ describe('ConstrutorMalhasVistaCargas3d', () => {
     const cena: CenaAnalise = {
       elementos: [
         elemento('apoio-invalido', {
-          x: 0, y: 0, z: 0, comprimento: 1, altura: 1, profundidade: 0,
+          x: 0,
+          y: 0,
+          z: 0,
+          comprimento: 1,
+          altura: 1,
+          profundidade: 0,
           esquematica: false,
         }),
         elemento('apoio-valido', {
-          x: -1, y: 0, z: 2, comprimento: 1, altura: 0.2, profundidade: 0.1,
+          x: -1,
+          y: 0,
+          z: 2,
+          comprimento: 1,
+          altura: 0.2,
+          profundidade: 0.1,
           esquematica: false,
         }),
       ],
@@ -34,11 +44,20 @@ describe('ConstrutorMalhasVistaCargas3d', () => {
     };
     const scene = new THREE.Scene();
     const configuracao: ConfiguracaoCena = {
-      comprimento: 4, altura: 2.5, espessura: 0.12,
-      material: 'concreto', portas: 0, janelas: 0,
+      comprimento: 4,
+      altura: 2.5,
+      espessura: 0.12,
+      material: 'concreto',
+      portas: 0,
+      janelas: 0,
     };
 
-    const resultado = new ConstrutorMalhasVistaCargas3d(scene, cena, configuracao, true).construir();
+    const resultado = new ConstrutorMalhasVistaCargas3d(
+      scene,
+      cena,
+      configuracao,
+      true,
+    ).construir();
 
     expect(resultado.malhasSelecionaveis).toHaveLength(1);
     expect(resultado.malhasSelecionaveis[0].userData['elementoCenaId']).toBe('apoio-valido');

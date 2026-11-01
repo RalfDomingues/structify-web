@@ -14,15 +14,22 @@ export class ResultadoVigaComponent {
 
   protected explicacaoParcelaCarga(parcela: ParcelaCargaViga): string {
     const explicacoes: Record<string, string> = {
-      PESO_PROPRIO_VIGA: 'Refere-se somente ao peso da própria viga de concreto, distribuído ao longo do vão.',
-      PAREDE: 'Refere-se ao peso próprio da parede de vedação apoiada nesta viga, distribuído ao longo do comprimento analisado.',
-      LAJE_PESO_PROPRIO: 'Refere-se ao peso próprio da laje calculado pela espessura e transferido para esta viga.',
-      LAJE_PERMANENTE_ADICIONAL: 'Refere-se às demais ações permanentes da laje transferidas para esta viga.',
+      PESO_PROPRIO_VIGA:
+        'Refere-se somente ao peso da própria viga de concreto, distribuído ao longo do vão.',
+      PAREDE:
+        'Refere-se ao peso próprio da parede de vedação apoiada nesta viga, distribuído ao longo do comprimento analisado.',
+      LAJE_PESO_PROPRIO:
+        'Refere-se ao peso próprio da laje calculado pela espessura e transferido para esta viga.',
+      LAJE_PERMANENTE_ADICIONAL:
+        'Refere-se às demais ações permanentes da laje transferidas para esta viga.',
       LAJE_SOBRECARGA: 'Refere-se à sobrecarga variável de uso da laje transferida para esta viga.',
-      ADICIONAL: 'Refere-se à carga linear adicional informada pelo usuário e aplicada sobre esta viga.',
+      ADICIONAL:
+        'Refere-se à carga linear adicional informada pelo usuário e aplicada sobre esta viga.',
     };
 
-    return explicacoes[parcela.codigo] ?? 'Esta é uma parcela de carga aplicada sobre a viga analisada.';
+    return (
+      explicacoes[parcela.codigo] ?? 'Esta é uma parcela de carga aplicada sobre a viga analisada.'
+    );
   }
 
   protected composicaoCargaTotal(): string {

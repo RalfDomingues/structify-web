@@ -118,14 +118,20 @@ export class RuntimeEditorFachada3d {
   }
 
   posicionarCamera(comprimento: number, altura: number, forcar = false): boolean {
-    if (!this.camera || !this.controls || (this.cameraConfigurada && !forcar) || !this.canvas) return false;
+    if (!this.camera || !this.controls || (this.cameraConfigurada && !forcar) || !this.canvas)
+      return false;
     const proporcao = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     const tangente = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const distancia = Math.max((comprimento * 1.24) / (2 * tangente * Math.max(0.5, proporcao)),
-      (altura * 1.42) / (2 * tangente));
+    const distancia = Math.max(
+      (comprimento * 1.24) / (2 * tangente * Math.max(0.5, proporcao)),
+      (altura * 1.42) / (2 * tangente),
+    );
     this.controls.target.set(comprimento / 2, altura * 0.47, 0);
-    this.camera.position.set(comprimento / 2 + distancia * 0.1,
-      altura * 0.47 + distancia * 0.13, distancia);
+    this.camera.position.set(
+      comprimento / 2 + distancia * 0.1,
+      altura * 0.47 + distancia * 0.13,
+      distancia,
+    );
     this.camera.near = 0.01;
     this.camera.far = Math.max(1000, comprimento * 10);
     this.camera.updateProjectionMatrix();

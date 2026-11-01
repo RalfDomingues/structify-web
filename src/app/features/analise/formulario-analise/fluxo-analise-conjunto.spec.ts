@@ -14,7 +14,9 @@ describe('FluxoAnaliseConjunto', () => {
     estado.enviandoAnalise.set(true);
     const obterMateriais = vi.fn(() => []);
     const obterParedeAtivaId = vi.fn(() => null);
-    const obterParedePrincipalOuAtual = vi.fn(() => { throw new Error('não deveria consultar a parede'); });
+    const obterParedePrincipalOuAtual = vi.fn(() => {
+      throw new Error('não deveria consultar a parede');
+    });
     const criarSnapshotAtual = vi.fn(() => ({
       schemaVersion: 1 as const,
       valores: {},
@@ -22,12 +24,22 @@ describe('FluxoAnaliseConjunto', () => {
     }));
     const api = { analisar: vi.fn(() => of({})) } as unknown as AnaliseGeometricaService;
     const request: AnaliseGeometricaRequest = {
-      comprimento: 8, altura: 2.8, espessura: 0.09, codigoMaterial: 'BLOCO_CERAMICO',
-      aberturas: [], viga: null, pilar: null,
+      comprimento: 8,
+      altura: 2.8,
+      espessura: 0.09,
+      codigoMaterial: 'BLOCO_CERAMICO',
+      aberturas: [],
+      viga: null,
+      pilar: null,
     };
     const configuracao: ConfiguracaoAnalisada = {
-      comprimento: 8, altura: 2.8, espessura: 0.09, material: 'Bloco cerâmico',
-      portas: 0, janelas: 0, aberturas: [],
+      comprimento: 8,
+      altura: 2.8,
+      espessura: 0.09,
+      material: 'Bloco cerâmico',
+      portas: 0,
+      janelas: 0,
+      aberturas: [],
     };
     const fluxo = new FluxoAnaliseConjunto(api, estado, {
       estadoRevisao: new EstadoRevisaoFormulario(),

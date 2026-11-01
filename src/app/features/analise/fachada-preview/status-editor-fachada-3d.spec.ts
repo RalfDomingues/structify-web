@@ -25,8 +25,9 @@ describe('StatusEditorFachada3dComponent', () => {
     fixture.detectChanges();
 
     const raiz = fixture.nativeElement as HTMLElement;
-    const mensagens = Array.from(raiz.querySelectorAll<HTMLElement>('[role="status"]'))
-      .map(element => element.textContent?.replace(/\s+/g, ' ').trim());
+    const mensagens = Array.from(raiz.querySelectorAll<HTMLElement>('[role="status"]')).map(
+      (element) => element.textContent?.replace(/\s+/g, ' ').trim(),
+    );
 
     expect(mensagens).toEqual([
       'Janela 2 · 1.2 × 1 m selecionada',

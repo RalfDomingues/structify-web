@@ -28,7 +28,9 @@ export function mensagemConflitoAberturas(
 
   for (let indice = 0; indice < aberturas.length; indice++) {
     for (let outroIndice = indice + 1; outroIndice < aberturas.length; outroIndice++) {
-      if (aberturasEntramEmConflito(aberturas[indice], aberturas[outroIndice], contexto.alvenaria)) {
+      if (
+        aberturasEntramEmConflito(aberturas[indice], aberturas[outroIndice], contexto.alvenaria)
+      ) {
         return `Conflito de espaço: as aberturas ${indice + 1} e ${outroIndice + 1} devem preservar também as zonas de verga e contraverga.`;
       }
     }

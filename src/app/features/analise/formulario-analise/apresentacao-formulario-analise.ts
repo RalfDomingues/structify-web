@@ -32,15 +32,23 @@ export class ApresentacaoFormularioAnalise {
     private readonly formulario: FormularioAnalise,
     private readonly consultaAberturas: ConsultaAberturasFormulario,
     private readonly materiais: () => MaterialDisponivel[],
-    private readonly contextoProjeto: () => { projetoId: string | null; versaoId: string | null;
-      paredeAtivaId: string | number | null; revisaoEspacial: number },
+    private readonly contextoProjeto: () => {
+      projetoId: string | null;
+      versaoId: string | null;
+      paredeAtivaId: string | number | null;
+      revisaoEspacial: number;
+    },
     private readonly avisoEdicao: () => string,
   ) {}
 
   avisoEspessuraMaterial(): string {
     const dimensoes = this.formulario.getRawValue();
-    return calcularAvisoEspessuraMaterial(this.materiais(), dimensoes.codigoMaterial,
-      dimensoes.espessura, dimensoes.unidadeEspessura);
+    return calcularAvisoEspessuraMaterial(
+      this.materiais(),
+      dimensoes.codigoMaterial,
+      dimensoes.espessura,
+      dimensoes.unidadeEspessura,
+    );
   }
 
   visualizacaoParedeValida(): boolean {
@@ -50,15 +58,20 @@ export class ApresentacaoFormularioAnalise {
 
   mensagemConflitoAberturas(): string {
     return mensagemConflitoAberturas(
-      this.consultaAberturas.obterRetangulosAberturas(), this.consultaAberturas.contextoGeometriaAberturas(),
+      this.consultaAberturas.obterRetangulosAberturas(),
+      this.consultaAberturas.contextoGeometriaAberturas(),
       this.lajeConfigurada(),
     );
   }
 
   proporcaoVisualParede(): string {
     const dimensoes = this.formulario.getRawValue();
-    return calcularProporcaoVisualParede(dimensoes.comprimento, dimensoes.unidadeComprimento,
-      dimensoes.altura, dimensoes.unidadeAltura);
+    return calcularProporcaoVisualParede(
+      dimensoes.comprimento,
+      dimensoes.unidadeComprimento,
+      dimensoes.altura,
+      dimensoes.unidadeAltura,
+    );
   }
 
   paredeDeMadeiraSelecionada(): boolean {
@@ -82,22 +95,33 @@ export class ApresentacaoFormularioAnalise {
     if (this.paredeDeMadeiraSelecionada()) return false;
     const viga = this.formulario.controls.viga.getRawValue();
     const pilarIncluido = this.formulario.controls.pilar.controls.incluir.value;
-    return (viga.largura != null || viga.fck != null || pilarIncluido || viga.larguraLaje != null
-      || viga.espessuraLaje != null || viga.cargaLajePorArea != null || viga.cargaAdicionalLinear != null)
-      && !this.mensagemConfiguracaoViga();
+    return (
+      (viga.largura != null ||
+        viga.fck != null ||
+        pilarIncluido ||
+        viga.larguraLaje != null ||
+        viga.espessuraLaje != null ||
+        viga.cargaLajePorArea != null ||
+        viga.cargaAdicionalLinear != null) &&
+      !this.mensagemConfiguracaoViga()
+    );
   }
 
   lajeConfigurada(): boolean {
     const laje = this.formulario.controls.viga.getRawValue();
-    return laje.larguraLaje != null && laje.espessuraLaje != null && !this.mensagemConfiguracaoLaje();
+    return (
+      laje.larguraLaje != null && laje.espessuraLaje != null && !this.mensagemConfiguracaoLaje()
+    );
   }
 
   sincronizarComprimentoLaje(): void {
     if (this.paredeDeMadeiraSelecionada()) return;
     const dimensoes = this.formulario.getRawValue();
     const viga = this.formulario.controls.viga;
-    const comprimento = viga.controls.larguraLaje.value == null || dimensoes.comprimento == null
-      ? null : converterParaMetros(dimensoes.comprimento, dimensoes.unidadeComprimento ?? 'm');
+    const comprimento =
+      viga.controls.larguraLaje.value == null || dimensoes.comprimento == null
+        ? null
+        : converterParaMetros(dimensoes.comprimento, dimensoes.unidadeComprimento ?? 'm');
     if (viga.controls.comprimentoLaje.value !== comprimento)
       viga.controls.comprimentoLaje.setValue(comprimento, { emitEvent: false });
     if (viga.controls.unidadeComprimentoLaje.value !== 'm')
@@ -108,7 +132,7 @@ export class ApresentacaoFormularioAnalise {
     const alturaParede = this.alturaParedeMetros();
     if (!this.lajeConfigurada() || alturaParede <= 0) return '0%';
     if (this.paredeDeMadeiraSelecionada()) return '3%';
-    return `${Math.min(100, this.espessuraLajeMetros() / alturaParede * 100)}%`;
+    return `${Math.min(100, (this.espessuraLajeMetros() / alturaParede) * 100)}%`;
   }
 
   cargaPermanentePisoMadeira(): string {
@@ -119,16 +143,24 @@ export class ApresentacaoFormularioAnalise {
   }
 
   mensagemConfiguracaoLaje(): string {
-    return validarConfiguracaoLaje(this.formulario.getRawValue(), this.paredeDeMadeiraSelecionada());
+    return validarConfiguracaoLaje(
+      this.formulario.getRawValue(),
+      this.paredeDeMadeiraSelecionada(),
+    );
   }
 
   mensagemConfiguracaoViga(): string {
-    return validarConfiguracaoViga(this.formulario.getRawValue(), this.paredeDeMadeiraSelecionada());
+    return validarConfiguracaoViga(
+      this.formulario.getRawValue(),
+      this.paredeDeMadeiraSelecionada(),
+    );
   }
 
   mensagemConfiguracaoPilar(): string {
     return validarConfiguracaoPilar(
-      this.formulario.getRawValue(), this.paredeDeMadeiraSelecionada(), this.vigaConfigurada(),
+      this.formulario.getRawValue(),
+      this.paredeDeMadeiraSelecionada(),
+      this.vigaConfigurada(),
     );
   }
 
@@ -138,24 +170,31 @@ export class ApresentacaoFormularioAnalise {
 
   aberturasParaVisualizacao(): AberturaFachadaVisual[] {
     if (!this.visualizacaoParedeValida()) return [];
-    const aberturas = this.consultaAberturas.obterAberturasRequest().map((abertura, indiceControle) => ({
-      ...abertura, indiceControle,
-    }));
+    const aberturas = this.consultaAberturas
+      .obterAberturasRequest()
+      .map((abertura, indiceControle) => ({
+        ...abertura,
+        indiceControle,
+      }));
     return projetarAberturasFachada(
-      aberturas, this.comprimentoParedeMetros(), this.alturaParedeMetros(), !this.paredeDeMadeiraSelecionada(),
+      aberturas,
+      this.comprimentoParedeMetros(),
+      this.alturaParedeMetros(),
+      !this.paredeDeMadeiraSelecionada(),
     );
   }
 
   pilaresParaVisualizacao(): PilarFachadaVisual[] {
     return projetarPilaresFachada(
-      this.consultaAberturas.faixasPilaresConfigurados(), this.comprimentoParedeMetros(),
+      this.consultaAberturas.faixasPilaresConfigurados(),
+      this.comprimentoParedeMetros(),
     );
   }
 
   modeloFachadaPreview(): ModeloFachadaPreview {
     const contextoCena = this.contextoProjeto();
     const geometriaEstrutural = this.formulario.controls.viga.getRawValue();
-    const aberturas = this.aberturasParaVisualizacao().map(abertura => ({
+    const aberturas = this.aberturasParaVisualizacao().map((abertura) => ({
       ...abertura,
       identificacao: this.identificacaoAbertura(abertura.indiceControle),
       posicao: this.posicaoAberturaMetros(abertura.indiceControle),
@@ -167,9 +206,14 @@ export class ApresentacaoFormularioAnalise {
     const alturaParede = this.alturaParedeMetros();
     const dimensoesForm = this.formulario.getRawValue();
     const espessuraInformadaMetros = converterParaMetros(
-      dimensoesForm.espessura ?? 15, dimensoesForm.unidadeEspessura ?? 'cm');
+      dimensoesForm.espessura ?? 15,
+      dimensoesForm.unidadeEspessura ?? 'cm',
+    );
     const espessuraAdotada = obterEspessuraAlvenariaAdotada(
-      this.materiais(), dimensoesForm.codigoMaterial, espessuraInformadaMetros);
+      this.materiais(),
+      dimensoesForm.codigoMaterial,
+      espessuraInformadaMetros,
+    );
 
     return {
       contextoProjeto: `${contextoCena.projetoId ?? 'novo'}:${contextoCena.versaoId ?? 'rascunho'}:${contextoCena.paredeAtivaId ?? 'parede-unica'}:${contextoCena.revisaoEspacial}`,
@@ -185,18 +229,35 @@ export class ApresentacaoFormularioAnalise {
       vigaConfigurada: this.vigaConfigurada(),
       pilarConfigurado: this.pilarConfigurado(),
       nomeMaterial: this.nomeMaterialSelecionado(),
-      espessura: espessuraAdotada !== null
-        && Math.abs(espessuraAdotada - espessuraInformadaMetros) >= 0.000001
-        ? `${formatarNumeroResultado(espessuraAdotada * 100)} cm` : this.espessuraInformada(),
+      espessura:
+        espessuraAdotada !== null &&
+        Math.abs(espessuraAdotada - espessuraInformadaMetros) >= 0.000001
+          ? `${formatarNumeroResultado(espessuraAdotada * 100)} cm`
+          : this.espessuraInformada(),
       comprimentoParede,
       alturaParede,
       espessuraMetros: espessuraAdotada ?? espessuraInformadaMetros,
-      larguraVigaMetros: geometriaEstrutural.largura == null ? 0
-        : converterParaMetros(geometriaEstrutural.largura, geometriaEstrutural.unidadeLargura ?? 'cm'),
-      profundidadeLajeMetros: geometriaEstrutural.larguraLaje == null ? 0
-        : converterParaMetros(geometriaEstrutural.larguraLaje, geometriaEstrutural.unidadeLarguraLaje ?? 'm'),
-      espessuraLajeMetros: geometriaEstrutural.espessuraLaje == null ? 0
-        : converterParaMetros(geometriaEstrutural.espessuraLaje, geometriaEstrutural.unidadeEspessuraLaje ?? 'cm'),
+      larguraVigaMetros:
+        geometriaEstrutural.largura == null
+          ? 0
+          : converterParaMetros(
+              geometriaEstrutural.largura,
+              geometriaEstrutural.unidadeLargura ?? 'cm',
+            ),
+      profundidadeLajeMetros:
+        geometriaEstrutural.larguraLaje == null
+          ? 0
+          : converterParaMetros(
+              geometriaEstrutural.larguraLaje,
+              geometriaEstrutural.unidadeLarguraLaje ?? 'm',
+            ),
+      espessuraLajeMetros:
+        geometriaEstrutural.espessuraLaje == null
+          ? 0
+          : converterParaMetros(
+              geometriaEstrutural.espessuraLaje,
+              geometriaEstrutural.unidadeEspessuraLaje ?? 'cm',
+            ),
     };
   }
 
@@ -216,9 +277,15 @@ export class ApresentacaoFormularioAnalise {
     return `${Number(base.toFixed(2)).toLocaleString('pt-BR')} m`;
   }
 
-  comprimentoParedeMetros(): number { return this.consultaAberturas.comprimentoParedeMetros(); }
-  alturaParedeMetros(): number { return this.consultaAberturas.alturaParedeMetros(); }
-  alturaUtilAberturasMetros(): number { return this.consultaAberturas.alturaUtilAberturasMetros(); }
+  comprimentoParedeMetros(): number {
+    return this.consultaAberturas.comprimentoParedeMetros();
+  }
+  alturaParedeMetros(): number {
+    return this.consultaAberturas.alturaParedeMetros();
+  }
+  alturaUtilAberturasMetros(): number {
+    return this.consultaAberturas.alturaUtilAberturasMetros();
+  }
 
   private espessuraLajeMetros(): number {
     const laje = this.formulario.controls.viga.getRawValue();

@@ -3,7 +3,10 @@ import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.ser
 import { mapearErroAnalise } from '../../../core/api/mapear-erro-analise';
 import { ConsultaAberturasFormulario } from '../geometria-aberturas/consulta-aberturas-formulario';
 import { ApresentacaoFormularioAnalise } from './apresentacao-formulario-analise';
-import { FluxoAnaliseConjunto, type DependenciasFluxoAnaliseConjunto } from './fluxo-analise-conjunto';
+import {
+  FluxoAnaliseConjunto,
+  type DependenciasFluxoAnaliseConjunto,
+} from './fluxo-analise-conjunto';
 import { FormularioAnalise } from './formulario-analise';
 import { mapearAnalise } from './mapear-analise';
 import { EstadoAnaliseFormulario } from './estado-analise-formulario';
@@ -27,15 +30,33 @@ export class FluxoAnaliseFormulario {
     this.fluxoAnaliseConjunto = new FluxoAnaliseConjunto(api, estado, dependencias);
   }
 
-  get enviandoAnalise() { return this.estado.enviandoAnalise; }
-  get mensagemAnalise() { return this.estado.mensagemAnalise; }
-  get erroAnalise() { return this.estado.erroAnalise; }
-  get resultadoAnalise() { return this.estado.resultadoAnalise; }
-  get configuracaoAnalisada() { return this.estado.configuracaoAnalisada; }
-  get analisesConjunto() { return this.estado.analisesConjunto; }
-  get resultadoLajeConjunto() { return this.estado.resultadoLajeConjunto; }
-  get solicitacoesVigasCompartilhadas() { return this.estado.solicitacoesVigasCompartilhadas; }
-  get resultadosPilaresCompartilhados() { return this.estado.resultadosPilaresCompartilhados; }
+  get enviandoAnalise() {
+    return this.estado.enviandoAnalise;
+  }
+  get mensagemAnalise() {
+    return this.estado.mensagemAnalise;
+  }
+  get erroAnalise() {
+    return this.estado.erroAnalise;
+  }
+  get resultadoAnalise() {
+    return this.estado.resultadoAnalise;
+  }
+  get configuracaoAnalisada() {
+    return this.estado.configuracaoAnalisada;
+  }
+  get analisesConjunto() {
+    return this.estado.analisesConjunto;
+  }
+  get resultadoLajeConjunto() {
+    return this.estado.resultadoLajeConjunto;
+  }
+  get solicitacoesVigasCompartilhadas() {
+    return this.estado.solicitacoesVigasCompartilhadas;
+  }
+  get resultadosPilaresCompartilhados() {
+    return this.estado.resultadosPilaresCompartilhados;
+  }
 
   analisarParede(): void {
     this.apresentacao.sincronizarComprimentoLaje();
@@ -85,7 +106,9 @@ export class FluxoAnaliseFormulario {
 
     const aberturas = this.consultaAberturas.obterAberturasRequest();
     const { configuracao, request } = mapearAnalise(
-      dimensoes, aberturas, this.apresentacao.nomeMaterialSelecionado(),
+      dimensoes,
+      aberturas,
+      this.apresentacao.nomeMaterialSelecionado(),
       this.apresentacao.paredeDeMadeiraSelecionada(),
     );
     const revisaoAnalisada = this.dependencias.estadoRevisao.obterRevisaoFormulario();
@@ -94,19 +117,23 @@ export class FluxoAnaliseFormulario {
     const paredesAdicionais = this.dependencias.obterParedesAdicionais();
     if (paredesAdicionais.length) {
       this.fluxoAnaliseConjunto.analisar(
-        configuracao, request, paredesAdicionais, revisaoAnalisada, requisicaoAnalisada,
+        configuracao,
+        request,
+        paredesAdicionais,
+        revisaoAnalisada,
+        requisicaoAnalisada,
       );
       return;
     }
 
     this.api.analisar(request).subscribe({
-      next: resultado => {
+      next: (resultado) => {
         if (!this.requisicaoAtual(revisaoAnalisada, requisicaoAnalisada)) return;
         this.resultadoAnalise.set(resultado);
         this.configuracaoAnalisada.set(configuracao);
         this.enviandoAnalise.set(false);
       },
-      error: erro => {
+      error: (erro) => {
         if (!this.requisicaoAtual(revisaoAnalisada, requisicaoAnalisada)) return;
         this.mensagemAnalise.set(mapearErroAnalise(erro));
         this.enviandoAnalise.set(false);
@@ -115,7 +142,9 @@ export class FluxoAnaliseFormulario {
   }
 
   private requisicaoAtual(revisao: number, sequencia: number): boolean {
-    return revisao === this.dependencias.estadoRevisao.obterRevisaoFormulario()
-      && sequencia === this.dependencias.estadoRevisao.obterSequenciaAnalise();
+    return (
+      revisao === this.dependencias.estadoRevisao.obterRevisaoFormulario() &&
+      sequencia === this.dependencias.estadoRevisao.obterSequenciaAnalise()
+    );
   }
 }

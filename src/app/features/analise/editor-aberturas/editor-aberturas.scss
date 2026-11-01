@@ -1,36 +1,153 @@
-:host { display: block; container-type: inline-size; }
-.secao-objeto { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--linha); }
-.secao-objeto > summary { list-style: none; cursor: pointer; }
-.secao-objeto > summary::-webkit-details-marker { display: none; }
-.texto-apoio { margin-bottom: 0; color: var(--texto-suave); font-size: 0.88rem; line-height: 1.5; }
-.indicador-expansao { color: var(--azul); font-size: 1.5rem; }
-.secao-objeto[open] > summary .indicador-expansao { transform: rotate(180deg); }
-.conteudo-secao-recolhivel { padding-top: 1rem; }
-.cabecalho-aberturas, .acoes-aberturas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
-.cabecalho-aberturas { justify-content: space-between; }
-.cabecalho-aberturas h3 { margin-bottom: 0.2rem; }
-.acoes-aberturas { margin-bottom: 0.85rem; }
-.lista-aberturas { display: grid; gap: 0.75rem; }
-.linha-abertura { display: grid; grid-template-columns: minmax(6.5rem, .55fr) minmax(12rem, 1fr) minmax(17rem, 1.4fr); gap: .55rem; align-items: start; min-width: 0; margin: 0; padding: .9rem; border: 1px solid var(--linha); border-radius: .55rem; }
-.linha-abertura > mat-form-field { width: 100%; max-width: 9rem; min-width: 0; }
-.linha-abertura legend { padding: 0 .35rem; color: var(--texto-suave); font-size: .75rem; font-weight: 700; }
-.campo-medida-abertura { display: grid; grid-template-columns: minmax(0, 1fr) 7.75rem; gap: .4rem; min-width: 0; }
-.campo-medida-abertura mat-form-field { width: 100%; min-width: 0; }
-.campo-medida-abertura .seletor-unidade-abertura { width: 7.75rem; min-width: 7.75rem; }
-.campo-medida-altura { grid-template-columns: minmax(0, 1fr) 7.75rem auto; align-items: start; }
-.acao-remover { align-self: start; min-height: 3.5rem; margin: 0; padding-inline: .75rem; color: #92352d; }
-.estado-vazio-compacto { margin: 0; padding: .8rem .9rem; border: 1px dashed #c8c3b7; border-radius: .45rem; color: var(--texto-suave); font-size: .84rem; }
-.mensagem { margin: .8rem 0 0; padding: .75rem .9rem; border-radius: .45rem; font-size: .88rem; font-weight: 650; }
-.mensagem-erro { border-left: .22rem solid #ad443a; background: #fbeae7; color: #762920; }
+:host {
+  display: block;
+  container-type: inline-size;
+}
+.secao-objeto {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--linha);
+}
+.secao-objeto > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.secao-objeto > summary::-webkit-details-marker {
+  display: none;
+}
+.texto-apoio {
+  margin-bottom: 0;
+  color: var(--texto-suave);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.indicador-expansao {
+  color: var(--azul);
+  font-size: 1.5rem;
+}
+.secao-objeto[open] > summary .indicador-expansao {
+  transform: rotate(180deg);
+}
+.conteudo-secao-recolhivel {
+  padding-top: 1rem;
+}
+.cabecalho-aberturas,
+.acoes-aberturas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.cabecalho-aberturas {
+  justify-content: space-between;
+}
+.cabecalho-aberturas h3 {
+  margin-bottom: 0.2rem;
+}
+.acoes-aberturas {
+  margin-bottom: 0.85rem;
+}
+.lista-aberturas {
+  display: grid;
+  gap: 0.75rem;
+}
+.linha-abertura {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 0.55fr) minmax(12rem, 1fr) minmax(17rem, 1.4fr);
+  gap: 0.55rem;
+  align-items: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0.9rem;
+  border: 1px solid var(--linha);
+  border-radius: 0.55rem;
+}
+.linha-abertura > mat-form-field {
+  width: 100%;
+  max-width: 9rem;
+  min-width: 0;
+}
+.linha-abertura legend {
+  padding: 0 0.35rem;
+  color: var(--texto-suave);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.campo-medida-abertura {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.75rem;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.campo-medida-abertura mat-form-field {
+  width: 100%;
+  min-width: 0;
+}
+.campo-medida-abertura .seletor-unidade-abertura {
+  width: 7.75rem;
+  min-width: 7.75rem;
+}
+.campo-medida-altura {
+  grid-template-columns: minmax(0, 1fr) 7.75rem auto;
+  align-items: start;
+}
+.acao-remover {
+  align-self: start;
+  min-height: 3.5rem;
+  margin: 0;
+  padding-inline: 0.75rem;
+  color: #92352d;
+}
+.estado-vazio-compacto {
+  margin: 0;
+  padding: 0.8rem 0.9rem;
+  border: 1px dashed #c8c3b7;
+  border-radius: 0.45rem;
+  color: var(--texto-suave);
+  font-size: 0.84rem;
+}
+.mensagem {
+  margin: 0.8rem 0 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.45rem;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.mensagem-erro {
+  border-left: 0.22rem solid #ad443a;
+  background: #fbeae7;
+  color: #762920;
+}
 @container (max-width: 760px) {
-  .linha-abertura { grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); }
-  .campo-medida-abertura { grid-template-columns: minmax(0, 1fr) 7.75rem; }
-  .campo-medida-altura { grid-column: 1 / -1; grid-template-columns: minmax(8rem, 1fr) 7.75rem auto; max-width: 34rem; }
-  .acao-remover { min-height: 3.5rem; padding-inline: .6rem; border: 1px solid #b74b41; border-radius: .4rem; background: #fff9f7; }
+  .linha-abertura {
+    grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  }
+  .campo-medida-abertura {
+    grid-template-columns: minmax(0, 1fr) 7.75rem;
+  }
+  .campo-medida-altura {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(8rem, 1fr) 7.75rem auto;
+    max-width: 34rem;
+  }
+  .acao-remover {
+    min-height: 3.5rem;
+    padding-inline: 0.6rem;
+    border: 1px solid #b74b41;
+    border-radius: 0.4rem;
+    background: #fff9f7;
+  }
 }
 @container (max-width: 620px) {
-  .linha-abertura { grid-template-columns: 1fr; }
-  .linha-abertura > mat-form-field { max-width: 9rem; }
-  .campo-medida-abertura { grid-template-columns: minmax(0, 1fr) 7.75rem; }
-  .campo-medida-altura { grid-template-columns: minmax(0, 1fr) 7.75rem auto; }
+  .linha-abertura {
+    grid-template-columns: 1fr;
+  }
+  .linha-abertura > mat-form-field {
+    max-width: 9rem;
+  }
+  .campo-medida-abertura {
+    grid-template-columns: minmax(0, 1fr) 7.75rem;
+  }
+  .campo-medida-altura {
+    grid-template-columns: minmax(0, 1fr) 7.75rem auto;
+  }
 }

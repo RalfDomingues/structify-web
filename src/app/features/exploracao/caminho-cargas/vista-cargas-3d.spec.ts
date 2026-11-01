@@ -10,10 +10,18 @@ describe('VistaCargas3dComponent', () => {
     });
     const fixture = TestBed.createComponent(VistaCargas3dComponent);
     fixture.componentRef.setInput('cena', {
-      elementos: [], vinculos: [], parcelasCarga: [], elementoInicialSelecionadoId: '',
+      elementos: [],
+      vinculos: [],
+      parcelasCarga: [],
+      elementoInicialSelecionadoId: '',
     });
     fixture.componentRef.setInput('configuracao', {
-      comprimento: 4, altura: 3, espessura: 0.12, material: 'concreto', portas: 0, janelas: 0,
+      comprimento: 4,
+      altura: 3,
+      espessura: 0.12,
+      material: 'concreto',
+      portas: 0,
+      janelas: 0,
     });
     fixture.componentRef.setInput('elementoSelecionadoId', '');
     fixture.detectChanges();
@@ -22,8 +30,9 @@ describe('VistaCargas3dComponent', () => {
 
     const status = fixture.nativeElement.querySelector('[role="status"]') as HTMLElement | null;
     expect(iniciar).toHaveBeenCalledOnce();
-    expect(status?.textContent?.trim(), fixture.nativeElement.innerHTML)
-      .toBe('A vista 3D não pôde ser iniciada neste navegador. Use a vista 2D.');
+    expect(status?.textContent?.trim(), fixture.nativeElement.innerHTML).toBe(
+      'A vista 3D não pôde ser iniciada neste navegador. Use a vista 2D.',
+    );
     fixture.destroy();
   });
 });

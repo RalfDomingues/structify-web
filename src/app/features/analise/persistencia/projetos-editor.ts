@@ -1,7 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { PerfisLocaisService, ProjetoLocal, SnapshotProjeto, VersaoProjeto } from '../../../core/api/perfis-locais.service';
-import { lerRascunhoProjeto, removerRascunhoProjeto, rascunhoIgualAoSnapshot, RascunhoAbertura } from './rascunhos-projeto';
+import {
+  PerfisLocaisService,
+  ProjetoLocal,
+  SnapshotProjeto,
+  VersaoProjeto,
+} from '../../../core/api/perfis-locais.service';
+import {
+  lerRascunhoProjeto,
+  removerRascunhoProjeto,
+  rascunhoIgualAoSnapshot,
+  RascunhoAbertura,
+} from './rascunhos-projeto';
 import { validarSnapshotProjeto } from '../casa/validar-snapshot-projeto';
 import type { ConteudoProjeto } from '../formulario-analise/conteudo-projeto';
 import type { OperacoesFormularioProjeto } from './operacoes-formulario-projeto';
@@ -44,8 +54,9 @@ export class ProjetosEditor {
     }
     this.formulario.controls.aberturas.clear({ emitEvent: false });
     this.service.obterVersaoAtual(projeto).subscribe({
-      next: versao => {
-        if (this.projetoAtivoId !== projeto.id || carregamento !== this.sequenciaCarregamento) return;
+      next: (versao) => {
+        if (this.projetoAtivoId !== projeto.id || carregamento !== this.sequenciaCarregamento)
+          return;
         if (!validarSnapshotProjeto(versao.snapshot)) {
           this.estadoSalvar.set('erro');
           this.mensagem('A versão salva contém dados incompatíveis e não foi carregada.');
@@ -53,11 +64,16 @@ export class ProjetosEditor {
         }
         this.versaoBaseId = versao.id;
         const rascunhoAntigo = lerRascunhoProjeto(projeto.id, projeto.usuarioId);
-        if (versao.snapshot.schemaVersion === 1 && rascunhoAntigo
-          && !rascunhoIgualAoSnapshot(rascunhoAntigo, versao.snapshot)) {
+        if (
+          versao.snapshot.schemaVersion === 1 &&
+          rascunhoAntigo &&
+          !rascunhoIgualAoSnapshot(rascunhoAntigo, versao.snapshot)
+        ) {
           this.restaurar(rascunhoAntigo, false);
           this.alteracoesNaoSalvas.set(true);
-          this.mensagem('Rascunho antigo do navegador recuperado. Salve o projeto para gravá-lo no banco de dados.');
+          this.mensagem(
+            'Rascunho antigo do navegador recuperado. Salve o projeto para gravá-lo no banco de dados.',
+          );
           if (rascunhoAntigo.versaoBaseId !== versao.id) {
             this.versaoBaseId = rascunhoAntigo.versaoBaseId;
             this.estadoSalvar.set('conflito');
@@ -69,7 +85,8 @@ export class ProjetosEditor {
         }
       },
       error: (erro: unknown) => {
-        if (this.projetoAtivoId !== projeto.id || carregamento !== this.sequenciaCarregamento) return;
+        if (this.projetoAtivoId !== projeto.id || carregamento !== this.sequenciaCarregamento)
+          return;
         if (!(erro instanceof HttpErrorResponse) || erro.status !== 404) {
           this.estadoSalvar.set('erro');
           this.mensagem('Não foi possível carregar a versão salva deste projeto.');
@@ -79,7 +96,9 @@ export class ProjetosEditor {
         if (rascunhoAntigo) {
           this.restaurar(rascunhoAntigo, false);
           this.alteracoesNaoSalvas.set(true);
-          this.mensagem('Rascunho antigo do navegador recuperado. Salve o projeto para gravá-lo no banco de dados.');
+          this.mensagem(
+            'Rascunho antigo do navegador recuperado. Salve o projeto para gravá-lo no banco de dados.',
+          );
         }
       },
     });
@@ -87,13 +106,18 @@ export class ProjetosEditor {
 
   carregarVersao(versao: VersaoProjeto, aoCarregar: () => void = () => {}): void {
     const projeto = this.projetoSelecionado;
-    if (!projeto || projeto.id !== versao.cenarioId || !validarSnapshotProjeto(versao.snapshot)) return;
+    if (!projeto || projeto.id !== versao.cenarioId || !validarSnapshotProjeto(versao.snapshot))
+      return;
     const carregamento = ++this.sequenciaCarregamento;
     this.service.selecionarVersao(projeto, versao.id).subscribe({
-      next: selecionada => {
-        if (this.projetoAtivoId !== projeto.id || carregamento !== this.sequenciaCarregamento) return;
-        if (selecionada.id !== versao.id || selecionada.cenarioId !== projeto.id
-          || !validarSnapshotProjeto(selecionada.snapshot)) {
+      next: (selecionada) => {
+        if (this.projetoAtivoId !== projeto.id || carregamento !== this.sequenciaCarregamento)
+          return;
+        if (
+          selecionada.id !== versao.id ||
+          selecionada.cenarioId !== projeto.id ||
+          !validarSnapshotProjeto(selecionada.snapshot)
+        ) {
           this.estadoSalvar.set('erro');
           this.mensagem('A versão retornada contém dados incompatíveis e não foi carregada.');
           return;
@@ -127,7 +151,7 @@ export class ProjetosEditor {
     const versaoBaseId = this.versaoBaseId;
     this.estadoSalvar.set('salvando');
     this.service.salvarVersao(solicitacao.projeto, snapshot, versaoBaseId).subscribe({
-      next: versao => {
+      next: (versao) => {
         if (this.projetoAtivoId !== solicitacao.projeto.id) return;
         this.versaoBaseId = versao.id;
         if (this.obterRevisao() === revisaoSalva) {
@@ -143,7 +167,9 @@ export class ProjetosEditor {
       },
       error: (erro: unknown) => {
         if (this.projetoAtivoId === solicitacao.projeto.id)
-          this.estadoSalvar.set(erro instanceof HttpErrorResponse && erro.status === 409 ? 'conflito' : 'erro');
+          this.estadoSalvar.set(
+            erro instanceof HttpErrorResponse && erro.status === 409 ? 'conflito' : 'erro',
+          );
       },
     });
   }
@@ -158,16 +184,24 @@ export class ProjetosEditor {
   private snapshotParedeAtual(): SnapshotProjeto {
     const valores = this.formulario.getRawValue() as Record<string, unknown>;
     delete valores['aberturas'];
-    return { schemaVersion: 1, valores,
-      aberturas: this.formulario.controls.aberturas.getRawValue() as Array<Record<string, unknown>> };
+    return {
+      schemaVersion: 1,
+      valores,
+      aberturas: this.formulario.controls.aberturas.getRawValue() as Array<Record<string, unknown>>,
+    };
   }
 
   private restaurarVersao(snapshot: SnapshotProjeto): void {
     if (this.restaurarSnapshot) {
       this.restaurarSnapshot(snapshot, true);
     } else if (snapshot.schemaVersion === 1) {
-      this.restaurar({ valores: { ...snapshot.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
-        aberturas: snapshot.aberturas as RascunhoAbertura[] }, true);
+      this.restaurar(
+        {
+          valores: { ...snapshot.valores, aberturas: [] } as unknown as ConteudoProjeto['valores'],
+          aberturas: snapshot.aberturas as RascunhoAbertura[],
+        },
+        true,
+      );
     }
   }
 }

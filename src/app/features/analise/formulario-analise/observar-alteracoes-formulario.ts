@@ -8,7 +8,9 @@ interface AcoesObservacaoFormulario {
   aoAlterarDimensao(campo: 'comprimento' | 'unidadeComprimento' | 'altura' | 'unidadeAltura'): void;
   aoAlterarMaterial(): void;
   aoAlterarPilar(campo: 'incluir' | 'menorDimensao' | 'unidadeMenorDimensao'): void;
-  aoAlterarLaje(campo: 'comprimentoLaje' | 'larguraLaje' | 'espessuraLaje' | 'unidadeEspessuraLaje'): void;
+  aoAlterarLaje(
+    campo: 'comprimentoLaje' | 'larguraLaje' | 'espessuraLaje' | 'unidadeEspessuraLaje',
+  ): void;
 }
 
 export function observarAlteracoesFormulario(
@@ -25,11 +27,20 @@ export function observarAlteracoesFormulario(
   observarControle(formulario.controls.codigoMaterial, destroyRef, () => acoes.aoAlterarMaterial());
 
   for (const campo of ['incluir', 'menorDimensao', 'unidadeMenorDimensao'] as const) {
-    observarControle(formulario.controls.pilar.controls[campo], destroyRef, () => acoes.aoAlterarPilar(campo));
+    observarControle(formulario.controls.pilar.controls[campo], destroyRef, () =>
+      acoes.aoAlterarPilar(campo),
+    );
   }
 
-  for (const campo of ['comprimentoLaje', 'larguraLaje', 'espessuraLaje', 'unidadeEspessuraLaje'] as const) {
-    observarControle(formulario.controls.viga.controls[campo], destroyRef, () => acoes.aoAlterarLaje(campo));
+  for (const campo of [
+    'comprimentoLaje',
+    'larguraLaje',
+    'espessuraLaje',
+    'unidadeEspessuraLaje',
+  ] as const) {
+    observarControle(formulario.controls.viga.controls[campo], destroyRef, () =>
+      acoes.aoAlterarLaje(campo),
+    );
   }
 }
 
