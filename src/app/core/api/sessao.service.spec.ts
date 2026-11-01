@@ -50,8 +50,8 @@ describe('SessaoService', () => {
 
     cliente.post(`${raiz}/analises-geometricas`, {}).subscribe();
     const calculo = http.expectOne(`${raiz}/analises-geometricas`);
-    expect(calculo.request.withCredentials).toBe(false);
-    expect(calculo.request.headers.has('X-XSRF-TOKEN')).toBe(false);
+    expect(calculo.request.withCredentials).toBe(true);
+    expect(calculo.request.headers.get('X-XSRF-TOKEN')).toBe('csrf-2');
     calculo.flush({});
 
     sessao.sair().subscribe();

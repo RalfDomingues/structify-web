@@ -10,7 +10,10 @@ export const credenciaisInterceptor: HttpInterceptorFn = (request, next) => {
   const sessao = inject(SessaoService);
   const usaSessao =
     request.url.startsWith(`${origemApi}/api/autenticacao/`) ||
-    request.url.startsWith(`${origemApi}/api/projetos`);
+    request.url.startsWith(`${origemApi}/api/projetos`) ||
+    request.url.startsWith(`${origemApi}/api/analises-geometricas`) ||
+    request.url.startsWith(`${origemApi}/api/vigas-compartilhadas/`) ||
+    request.url.startsWith(`${origemApi}/api/pilares-compartilhados/`);
   const mutacao = !['GET', 'HEAD', 'OPTIONS'].includes(request.method);
   const csrf = usaSessao && mutacao ? sessao.csrfToken() : null;
   const autorizada = request.clone({
