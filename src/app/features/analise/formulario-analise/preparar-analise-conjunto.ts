@@ -59,7 +59,13 @@ export function prepararAnaliseConjunto(
     ...paredesAdicionais.map((parede) => ({
       id: parede.id,
       rotulo: `Parede ${parede.id}`,
-      parede,
+      parede: {
+        ...parede,
+        valores: {
+          ...(parede.valores ?? {}),
+          codigoMaterial: principal.valores['codigoMaterial'],
+        },
+      },
     })),
   ];
   const requisicoes = paredes.map((item) => {

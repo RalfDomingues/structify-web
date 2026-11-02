@@ -1,4 +1,5 @@
 <div [formGroup]="formulario()">
+  @if (materialEditavel()) {
   <div class="campo-material">
     <label for="codigo-material">Sistema construtivo e material</label>
     <select
@@ -25,6 +26,7 @@
       <span class="mensagem-campo" role="alert">{{ mensagemCampo('codigoMaterial') }}</span>
     }
   </div>
+  }
 
   <div class="titulo-subsecao"><h3>Dimensões da parede</h3></div>
   <div class="grade-dimensoes">
