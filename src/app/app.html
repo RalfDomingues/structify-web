@@ -181,6 +181,12 @@
           {{ casa() ? 'Descartar casa e limpar' : 'Limpar' }}
         </button>
       </div>
+      @if (aguardandoLimiteCalculos()) {
+        <p class="mensagem" role="status" aria-live="polite">
+          Limite temporário de análises atingido. Aguardando a liberação para repetir
+          automaticamente.
+        </p>
+      }
       @if (mensagemAnalise() && !resultadoAnalise()) {
         <p class="mensagem" [class.mensagem-erro]="erroAnalise()" role="status">
           {{ mensagemAnalise() }}

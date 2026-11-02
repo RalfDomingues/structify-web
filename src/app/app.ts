@@ -3,6 +3,7 @@ import { FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { TipoAbertura } from './core/api/analise-geometrica.models';
 import { AnaliseGeometricaService } from './core/api/analise-geometrica.service';
+import { EstadoLimiteCalculosService } from './core/api/estado-limite-calculos.service';
 import { ResultadosAnaliseComponent } from './features/analise/resultados-analise/resultados-analise';
 import { ConfiguracaoParedeComponent } from './features/analise/configuracao-parede/configuracao-parede';
 import { EditorAberturasComponent } from './features/analise/editor-aberturas/editor-aberturas';
@@ -57,6 +58,7 @@ export class App implements OnInit {
   private readonly analiseGeometricaService = inject(AnaliseGeometricaService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly perfisLocaisService = inject(PerfisLocaisService);
+  private readonly estadoLimiteCalculos = inject(EstadoLimiteCalculosService);
 
   protected readonly formularioDimensoes = criarFormularioAnalise(this.formBuilder);
   private readonly estadoAnalise = new EstadoAnaliseFormulario();
@@ -126,6 +128,7 @@ export class App implements OnInit {
     },
   );
   protected readonly enviandoAnalise = this.estadoAnalise.enviandoAnalise;
+  protected readonly aguardandoLimiteCalculos = this.estadoLimiteCalculos.aguardando;
   protected readonly mensagemAnalise = this.estadoAnalise.mensagemAnalise;
   protected readonly erroAnalise = this.estadoAnalise.erroAnalise;
   protected readonly resultadoAnalise = this.estadoAnalise.resultadoAnalise;
