@@ -1,11 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { obterConfiguracaoStructify } from './configuracao-api';
 import {
   AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
+  AnaliseGeometricaLoteItemResponse,
   PilarCompartilhadoRequest,
   ResultadoPilar,
   MaterialDisponivel,
@@ -27,6 +28,16 @@ export class AnaliseGeometricaService {
     );
   }
 
+  analisarLote(
+    requests: AnaliseGeometricaRequest[],
+  ): Observable<AnaliseGeometricaLoteItemResponse[]> {
+    return this.http
+      .post<{
+        resultados: AnaliseGeometricaLoteItemResponse[];
+      }>(`${this.apiUrl}/api/analises-geometricas/lote`, { analises: requests })
+      .pipe(map((resposta) => resposta.resultados));
+  }
+
   calcularSolicitacoesVigasCompartilhadas(
     request: SolicitacoesVigasCompartilhadasRequest,
   ): Observable<SolicitacoesVigasCompartilhadasResponse> {
@@ -40,6 +51,15 @@ export class AnaliseGeometricaService {
     return this.http.post<ResultadoPilar>(
       `${this.apiUrl}/api/pilares-compartilhados/predimensionamento`,
       request,
+    );
+  }
+
+  calcularPilaresCompartilhadosLote(
+    requests: PilarCompartilhadoRequest[],
+  ): Observable<ResultadoPilar[]> {
+    return this.http.post<ResultadoPilar[]>(
+      `${this.apiUrl}/api/pilares-compartilhados/predimensionamento/lote`,
+      { analises: requests },
     );
   }
 

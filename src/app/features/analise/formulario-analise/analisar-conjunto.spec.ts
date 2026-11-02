@@ -1,4 +1,5 @@
 import { lastValueFrom, of } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 import type {
   AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
@@ -70,6 +71,117 @@ function resposta(
 }
 
 describe('analisarConjunto', () => {
+  it('conclui a análise de uma mansão de 36 cômodos com 85 paredes de madeira', async () => {
+    const aberturas: NonNullable<AnaliseGeometricaRequest['aberturas']> = [
+      {
+        tipo: 'PORTA',
+        largura: 1,
+        altura: 2.1,
+        quantidade: 1,
+        distanciaPiso: 0,
+      },
+      {
+        tipo: 'JANELA',
+        largura: 1.2,
+        altura: 1.2,
+        quantidade: 2,
+        distanciaPiso: 1,
+      },
+    ];
+    const request: AnaliseGeometricaRequest = {
+      comprimento: 8,
+      altura: 3.2,
+      espessura: 0.1,
+      codigoMaterial: 'TABUA_E_MATA_JUNTA',
+      aberturas,
+      viga: null,
+      estruturaMadeira: {
+        larguraPilar: 0.19,
+        pisoSuperior: null,
+      },
+    };
+    const configuracao = {
+      comprimento: 8,
+      altura: 3.2,
+      espessura: 0.1,
+      material: 'Madeira',
+      portas: 1,
+      janelas: 2,
+      aberturas: [],
+    };
+    const paredes: ParedeAdicionalProjeto[] = [];
+    let id = 1;
+    // Malha ortogonal conectada: 9 × 4 cômodos, com vãos de 8 m.
+    for (let linha = 0; linha <= 4; linha++)
+      for (let coluna = 0; coluna < 9; coluna++)
+        paredes.push({
+          id: id++,
+          eixo: 'X',
+          inicioX: coluna * 8,
+          inicioZ: linha * 8,
+          fimX: (coluna + 1) * 8,
+          fimZ: linha * 8,
+          baseY: 0,
+          altura: 3.2,
+          espessura: 0.1,
+          sentido: 1,
+        });
+    for (let coluna = 0; coluna <= 9; coluna++)
+      for (let linha = 0; linha < 4; linha++)
+        paredes.push({
+          id: id++,
+          eixo: 'Z',
+          inicioX: coluna * 8,
+          inicioZ: linha * 8,
+          fimX: coluna * 8,
+          fimZ: (linha + 1) * 8,
+          baseY: 0,
+          altura: 3.2,
+          espessura: 0.1,
+          sentido: 1,
+        });
+    const requisicoes: RequisicaoParedeConjunto[] = [
+      {
+        id: null,
+        rotulo: 'Parede principal',
+        parede: paredes[0],
+        configuracao,
+        request,
+      },
+      ...paredes.slice(1).map((parede) => ({
+        id: parede.id,
+        rotulo: `Parede ${parede.id}`,
+        parede,
+        configuracao,
+        request: { ...request },
+      })),
+    ];
+    const analisarLote = vi.fn((requests: AnaliseGeometricaRequest[]) =>
+      of(
+        requests.map(() => ({
+          status: 200,
+          mensagem: null,
+          resultado: resposta(null),
+          campos: [],
+        })),
+      ),
+    );
+    const api = {
+      analisarLote,
+    } as unknown as AnaliseGeometricaService;
+
+    const resultado = await lastValueFrom(
+      analisarConjunto(api, requisicoes, paredes, null, request, request, false),
+    );
+
+    expect(paredes).toHaveLength(85);
+    expect(api.analisarLote).toHaveBeenCalledTimes(1);
+    expect(api.analisarLote).toHaveBeenCalledWith(expect.arrayContaining([request]));
+    expect(analisarLote.mock.calls[0][0]).toHaveLength(85);
+    expect(resultado.resultados).toHaveLength(85);
+    expect(resultado.resultadosPilares.size).toBe(0);
+  });
+
   it('envia a área da malha de madeira à parede apoiada e não atribui área às paredes laterais', async () => {
     const parede = (
       id: number,
@@ -173,8 +285,18 @@ describe('analisarConjunto', () => {
           primeiraChamada = false;
           return of(resultadoReferencia);
         }
-        requestsRecebidos.push(request);
         return of(resultadoParede);
+      }),
+      analisarLote: vi.fn((requests: AnaliseGeometricaRequest[]) => {
+        requestsRecebidos.push(...requests);
+        return of(
+          requests.map(() => ({
+            status: 200,
+            mensagem: null,
+            resultado: resultadoParede,
+            campos: [],
+          })),
+        );
       }),
     } as unknown as AnaliseGeometricaService;
 
@@ -362,6 +484,16 @@ describe('analisarConjunto', () => {
     });
     const api = {
       analisar,
+      analisarLote: vi.fn((requests: AnaliseGeometricaRequest[]) =>
+        of(
+          requests.map(() => ({
+            status: 200,
+            mensagem: null,
+            resultado: paredeResponse,
+            campos: [],
+          })),
+        ),
+      ),
       calcularSolicitacoesVigasCompartilhadas: calcularVigas,
     } as unknown as AnaliseGeometricaService;
 

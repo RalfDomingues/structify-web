@@ -139,6 +139,13 @@ export interface AnaliseGeometricaResponse {
   casaAraucaria?: ResultadoCasaAraucaria | null;
 }
 
+export interface AnaliseGeometricaLoteItemResponse {
+  status: number;
+  mensagem: string | null;
+  resultado: AnaliseGeometricaResponse | null;
+  campos: Array<{ campo: string; mensagem: string }>;
+}
+
 export interface ResultadoCasaAraucaria {
   paineis: Array<{
     indice: number;
