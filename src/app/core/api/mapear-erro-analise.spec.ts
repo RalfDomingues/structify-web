@@ -35,4 +35,10 @@ describe('mapearErroAnalise', () => {
       'Não foi possível calcular a análise. Verifique se a API está disponível.',
     );
   });
+
+  it('deve identificar quando a API limita temporariamente as chamadas', () => {
+    expect(mapearErroAnalise({ status: 429 })).toBe(
+      'A análise atingiu temporariamente o limite de chamadas. Aguarde e tente novamente.',
+    );
+  });
 });

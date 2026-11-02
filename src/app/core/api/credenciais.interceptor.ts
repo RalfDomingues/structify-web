@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, retry, throwError, timer } from 'rxjs';
 import { obterConfiguracaoStructify } from './configuracao-api';
 import { SessaoService } from './sessao.service';
 
@@ -14,6 +14,11 @@ export const credenciaisInterceptor: HttpInterceptorFn = (request, next) => {
     request.url.startsWith(`${origemApi}/api/analises-geometricas`) ||
     request.url.startsWith(`${origemApi}/api/vigas-compartilhadas/`) ||
     request.url.startsWith(`${origemApi}/api/pilares-compartilhados/`);
+  const ehCalculo = [
+    `${origemApi}/api/analises-geometricas`,
+    `${origemApi}/api/vigas-compartilhadas/`,
+    `${origemApi}/api/pilares-compartilhados/`,
+  ].some((prefixo) => request.url.startsWith(prefixo));
   const mutacao = !['GET', 'HEAD', 'OPTIONS'].includes(request.method);
   const csrf = usaSessao && mutacao ? sessao.csrfToken() : null;
   const autorizada = request.clone({
@@ -21,6 +26,18 @@ export const credenciaisInterceptor: HttpInterceptorFn = (request, next) => {
     setHeaders: csrf ? { 'X-XSRF-TOKEN': csrf } : {},
   });
   return next(autorizada).pipe(
+    retry({
+      delay: (erro) => {
+        if (!ehCalculo || !(erro instanceof HttpErrorResponse) || erro.status !== 429)
+          return throwError(() => erro);
+        const retryAfter = erro.headers.get('Retry-After');
+        if (retryAfter === null) return throwError(() => erro);
+        const segundosAguardar = Number(retryAfter);
+        if (!Number.isFinite(segundosAguardar) || segundosAguardar < 0)
+          return throwError(() => erro);
+        return timer(Math.max(1, segundosAguardar) * 1000 + Math.floor(Math.random() * 1000));
+      },
+    }),
     catchError((erro) => {
       if (
         erro instanceof HttpErrorResponse &&
