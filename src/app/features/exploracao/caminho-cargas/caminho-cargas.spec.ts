@@ -281,7 +281,7 @@ describe('CaminhoCargasComponent', () => {
     expect(painel?.textContent).not.toContain('Não verificado quanto à capacidade resistente');
     expect(
       [...painel!.querySelectorAll('.grupo-resultados summary.titulo-grupo-resultados')].map(
-        (titulo) => titulo.textContent,
+        (titulo) => titulo.textContent?.trim(),
       ),
     ).toEqual(['Geometria', 'Quantitativos', 'Cargas e efeitos na peça — abrir detalhes']);
     expect(painel?.textContent).not.toContain('Sem informação aplicável neste nível');

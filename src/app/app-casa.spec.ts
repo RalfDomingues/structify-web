@@ -82,7 +82,8 @@ describe('App: casa e conjunto 3D', () => {
     expect(app.mensagemConflitoAberturas()).toBe('');
     app.analisarParede();
     await aguardarAppPronta(fixture);
-    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(8);
+    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(1);
+    expect(requisicoesAnaliseConjunto()).toHaveLength(8);
     expect(app.analisesConjunto()).toHaveLength(7);
     const laje = criarLajeCompartilhadaAnalise(
       app.analisesConjunto(),
@@ -91,7 +92,7 @@ describe('App: casa e conjunto 3D', () => {
       app.solicitacoesVigasCompartilhadas(),
     );
     expect(laje).toMatchObject({ comprimento: 8, profundidade: 6 });
-    expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0].viga.vaoLaje).toBe(3);
+    expect(requisicoesAnaliseConjunto()[0].viga.vaoLaje).toBe(3);
     const cena = criarCenaAnalise(
       app.analisesConjunto(),
       app.paredesAdicionais(),
@@ -104,14 +105,14 @@ describe('App: casa e conjunto 3D', () => {
       cena?.elementos.filter((elemento: { tipo: string }) => elemento.tipo === 'LAJE'),
     ).toHaveLength(1);
     expect(
-      analiseGeometricaServiceMock.analisar.mock.calls
+      requisicoesAnaliseConjunto()
         .slice(1)
-        .map(([request]) => request.viga?.areaInfluenciaLaje),
+        .map((request) => request.viga?.areaInfluenciaLaje),
     ).toEqual([null, null, null, null, null, null, null]);
     expect(
-      analiseGeometricaServiceMock.analisar.mock.calls
+      requisicoesAnaliseConjunto()
         .slice(1)
-        .map(([request]) => request.posicoesApoiosIntermediarios),
+        .map((request) => request.posicoesApoiosIntermediarios),
     ).toEqual([[4], [3], [2, 4], [3], [4, 6], [3], []]);
     app.selecionarParedeLivre(2);
     expect(app.resultadoAnalise()).toEqual(app.analisesConjunto()[2].resultado);
@@ -132,8 +133,8 @@ describe('App: casa e conjunto 3D', () => {
     app.analisarParede();
     await aguardarAppPronta(fixture);
 
-    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(7);
-    expect(analiseGeometricaServiceMock.analisar.mock.calls[0][0]).toMatchObject({
+    expect(requisicoesAnaliseConjunto()).toHaveLength(7);
+    expect(requisicoesAnaliseConjunto()[0]).toMatchObject({
       comprimento: 8,
       viga: { areaInfluenciaLaje: 48, vaoLaje: 3 },
     });
@@ -164,11 +165,11 @@ describe('App: casa e conjunto 3D', () => {
 
     expect(app.mensagemAnalise()).toBe('');
     expect(app.analisesConjunto()).toHaveLength(4);
-    expect(analiseGeometricaServiceMock.analisar).toHaveBeenCalledTimes(5);
+    expect(requisicoesAnaliseConjunto()).toHaveLength(5);
     expect(
-      analiseGeometricaServiceMock.analisar.mock.calls
+      requisicoesAnaliseConjunto()
         .slice(1)
-        .map(([request]) => request.viga?.areaInfluenciaLaje),
+        .map((request) => request.viga?.areaInfluenciaLaje),
     ).toEqual([null, null, null, null]);
   });
 
@@ -233,3 +234,10 @@ describe('App: casa e conjunto 3D', () => {
     expect(app.casa()?.paredes[1].valores['comprimento']).toBe(6);
   });
 });
+
+function requisicoesAnaliseConjunto() {
+  return [
+    ...analiseGeometricaServiceMock.analisar.mock.calls.map(([request]) => request),
+    ...analiseGeometricaServiceMock.analisarLote.mock.calls.flatMap(([requests]) => requests),
+  ];
+}
