@@ -1,7 +1,15 @@
 export function mapearErroAnalise(erro: unknown): string {
   if (possuiErroDeCampos(erro)) return erro.error.campos.map((campo) => campo.mensagem).join(' ');
   if (possuiMensagemErroApi(erro)) return erro.error.mensagem;
+  if (possuiStatusHttp(erro) && erro.status === 429)
+    return 'A análise atingiu temporariamente o limite de chamadas. Aguarde e tente novamente.';
   return 'Não foi possível calcular a análise. Verifique se a API está disponível.';
+}
+
+function possuiStatusHttp(erro: unknown): erro is { status: number } {
+  return (
+    typeof erro === 'object' && erro !== null && 'status' in erro && typeof erro.status === 'number'
+  );
 }
 
 function possuiMensagemErroApi(erro: unknown): erro is { error: { mensagem: string } } {
