@@ -1,5 +1,6 @@
-import { catchError, forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
+import { concatMap, from, map, of, switchMap, throwError, toArray, type Observable } from 'rxjs';
 import type {
+  AnaliseGeometricaLoteItemResponse,
   AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
 } from '../../../core/api/analise-geometrica.models';
@@ -11,65 +12,137 @@ export interface ResultadoParedeComAvisos {
   avisos: string[];
 }
 
-/** Preserva a análise da parede e omite somente apoios rejeitados por aberturas. */
-export function analisarParedeConjunto(
+/** Agrupa análise e validações de apoio do conjunto em operações de lote. */
+export function analisarParedesConjunto(
   api: AnaliseGeometricaService,
-  request: AnaliseGeometricaRequest,
-): Observable<ResultadoParedeComAvisos> {
-  return api.analisar(request).pipe(
-    map((resultado) => ({ resultado, request, avisos: [] })),
-    catchError((erro) => {
-      const mensagem =
-        erro &&
-        typeof erro === 'object' &&
-        'error' in erro &&
-        erro.error &&
-        typeof erro.error === 'object' &&
-        'mensagem' in erro.error
-          ? String(erro.error.mensagem)
-          : '';
-      const apoios = request.posicoesApoiosIntermediarios ?? [];
-      if (!conflitoApoio(mensagem) || apoios.length === 0) return throwError(() => erro);
+  requests: AnaliseGeometricaRequest[],
+): Observable<ResultadoParedeComAvisos[]> {
+  return analisarLoteEmPartes(api, requests).pipe(
+    switchMap((itensIniciais) => {
+      const estados = requests.map((request) => ({
+        request,
+        resultado: null as AnaliseGeometricaResponse | null,
+        avisos: [] as string[],
+      }));
+      const sondagens: Array<{ parede: number; apoio: number; request: AnaliseGeometricaRequest }> =
+        [];
 
-      // Valida cada apoio isoladamente para retirar somente os que colidem com aberturas.
-      return forkJoin(
-        apoios.map((apoio) =>
-          api.analisar({ ...request, posicoesApoiosIntermediarios: [apoio] }).pipe(
-            map(() => apoio),
-            catchError((erroApoio) => {
-              const mensagemApoio =
-                erroApoio &&
-                typeof erroApoio === 'object' &&
-                'error' in erroApoio &&
-                erroApoio.error &&
-                typeof erroApoio.error === 'object' &&
-                'mensagem' in erroApoio.error
-                  ? String(erroApoio.error.mensagem)
-                  : '';
-              return conflitoApoio(mensagemApoio) ? of(null) : throwError(() => erroApoio);
-            }),
-          ),
-        ),
+      for (const [indice, item] of itensIniciais.entries()) {
+        const resultado = resultadoDoLote(item);
+        if (resultado.resultado) {
+          estados[indice].resultado = resultado.resultado;
+          continue;
+        }
+        const apoios = requests[indice].posicoesApoiosIntermediarios ?? [];
+        if (!conflitoApoio(resultado.erro.error.mensagem) || apoios.length === 0)
+          return throwError(() => resultado.erro);
+        for (const apoio of apoios)
+          sondagens.push({
+            parede: indice,
+            apoio,
+            request: { ...requests[indice], posicoesApoiosIntermediarios: [apoio] },
+          });
+      }
+
+      if (sondagens.length === 0)
+        return of(
+          estados.map((estado) => ({
+            resultado: estado.resultado!,
+            request: estado.request,
+            avisos: estado.avisos,
+          })),
+        );
+
+      return analisarLoteEmPartes(
+        api,
+        sondagens.map((item) => item.request),
       ).pipe(
-        switchMap((apoiosValidados) => {
-          const apoiosValidos = apoiosValidados.filter((apoio): apoio is number => apoio !== null);
-          const requestRevisado = { ...request, posicoesApoiosIntermediarios: apoiosValidos };
-          return api.analisar(requestRevisado).pipe(
-            map((resultado) => ({
-              resultado,
-              request: requestRevisado,
-              avisos: apoiosValidados.flatMap((apoio, indice) =>
-                apoio === null
-                  ? [
-                      `Apoio intermediário em ${apoios[indice]} m omitido após conflito com abertura; a ligação nesse ponto não foi verificada.`,
-                    ]
-                  : [],
-              ),
-            })),
+        switchMap((resultadosSondagem) => {
+          const apoiosPorParede = new Map<number, Array<number | null>>();
+          for (const [indice, item] of resultadosSondagem.entries()) {
+            const sondagem = sondagens[indice];
+            const resultado = resultadoDoLote(item);
+            let valido: number | null;
+            if (resultado.resultado) valido = sondagem.apoio;
+            else if (conflitoApoio(resultado.erro.error.mensagem)) valido = null;
+            else return throwError(() => resultado.erro);
+            const apoios = apoiosPorParede.get(sondagem.parede) ?? [];
+            apoios.push(valido);
+            apoiosPorParede.set(sondagem.parede, apoios);
+          }
+
+          const paredesRevisadas: number[] = [];
+          const requestsRevisados = estados.map((estado, indice) => {
+            const apoios = apoiosPorParede.get(indice);
+            if (!apoios) return estado.request;
+            paredesRevisadas.push(indice);
+            const originais = requests[indice].posicoesApoiosIntermediarios ?? [];
+            const validos = apoios.filter((apoio): apoio is number => apoio !== null);
+            estado.request = { ...estado.request, posicoesApoiosIntermediarios: validos };
+            estado.avisos = apoios.flatMap((apoio, apoioIndice) =>
+              apoio === null
+                ? [
+                    `Apoio intermediário em ${originais[apoioIndice]} m omitido após conflito com abertura; a ligação nesse ponto não foi verificada.`,
+                  ]
+                : [],
+            );
+            return estado.request;
+          });
+
+          return analisarLoteEmPartes(
+            api,
+            paredesRevisadas.map((indice) => requestsRevisados[indice]),
+          ).pipe(
+            map((resultadosRevisados) => {
+              for (const [indice, item] of resultadosRevisados.entries()) {
+                const resultado = resultadoDoLote(item);
+                if (resultado.erro) throw resultado.erro;
+                estados[paredesRevisadas[indice]].resultado = resultado.resultado;
+              }
+              return estados.map((estado) => ({
+                resultado: estado.resultado!,
+                request: estado.request,
+                avisos: estado.avisos,
+              }));
+            }),
           );
         }),
       );
     }),
+  );
+}
+
+function resultadoDoLote(item: AnaliseGeometricaLoteItemResponse):
+  | { resultado: AnaliseGeometricaResponse; erro?: never }
+  | {
+      resultado?: never;
+      erro: { status: number; error: { mensagem: string; campos: typeof item.campos } };
+    } {
+  if (item.status >= 200 && item.status < 300 && item.resultado)
+    return { resultado: item.resultado };
+  return {
+    erro: {
+      status: item.status,
+      error: {
+        mensagem: item.mensagem ?? 'Não foi possível analisar uma das paredes.',
+        campos: item.campos,
+      },
+    },
+  };
+}
+
+function analisarLoteEmPartes(
+  api: AnaliseGeometricaService,
+  requests: AnaliseGeometricaRequest[],
+): Observable<AnaliseGeometricaLoteItemResponse[]> {
+  const lotes: AnaliseGeometricaRequest[][] = [];
+  for (let indice = 0; indice < requests.length; indice += 500)
+    lotes.push(requests.slice(indice, indice + 500));
+  if (lotes.length === 0) return of([]);
+  return from(lotes).pipe(
+    concatMap((lote) => api.analisarLote(lote)),
+    toArray(),
+    map((lotesResposta) => lotesResposta.flat()),
   );
 }
 

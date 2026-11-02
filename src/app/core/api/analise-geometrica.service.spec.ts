@@ -279,4 +279,40 @@ describe('AnaliseGeometricaService', () => {
     });
     http.verify();
   });
+
+  it('envia vários pilares em uma única chamada de lote', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const service = TestBed.inject(AnaliseGeometricaService);
+    const http = TestBed.inject(HttpTestingController);
+    const request: PilarCompartilhadoRequest = {
+      alturaLivre: 2.8,
+      fck: 25,
+      posicao: 'CANTO',
+      acoes: [
+        {
+          codigo: 'LAJE_PERMANENTE',
+          descricao: 'Reação permanente',
+          valorCaracteristico: 12,
+          natureza: 'PERMANENTE',
+        },
+      ],
+    };
+    const resultados = [respostaPilarCompleta(), respostaPilarCompleta()];
+    let recebidos: ResultadoPilar[] | undefined;
+
+    service.calcularPilaresCompartilhadosLote([request, request]).subscribe((resposta) => {
+      recebidos = resposta;
+    });
+
+    const chamada = http.expectOne(
+      `${obterConfiguracaoStructify().apiUrl}/api/pilares-compartilhados/predimensionamento/lote`,
+    );
+    expect(chamada.request.method).toBe('POST');
+    expect(chamada.request.body).toEqual({ analises: [request, request] });
+    chamada.flush(resultados);
+    expect(recebidos).toEqual(resultados);
+    http.verify();
+  });
 });
