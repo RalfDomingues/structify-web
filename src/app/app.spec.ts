@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, throwError } from 'rxjs';
 
 import { App } from './app';
+import { EstadoLimiteCalculosService } from './core/api/estado-limite-calculos.service';
 import type { AnaliseGeometricaResponse, TipoAbertura } from './core/api/analise-geometrica.models';
 import {
   acessarAppParaTeste,
@@ -31,6 +32,21 @@ describe('App', () => {
     expect(compiled.querySelector('.ajuda-pagina')).toBeNull();
     expect(compiled.textContent).toContain('Análise preliminar de paredes');
     expect(compiled.querySelector<HTMLFormElement>('.fluxo-analise')?.noValidate).toBe(true);
+  });
+
+  it('deve avisar quando a análise está aguardando o limite temporário', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await aguardarAppPronta(fixture);
+    const estadoLimiteCalculos = TestBed.inject(EstadoLimiteCalculosService);
+    estadoLimiteCalculos.iniciarEspera();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Limite temporário de análises atingido. Aguardando a liberação para repetir automaticamente.',
+    );
+
+    estadoLimiteCalculos.finalizarEspera();
   });
 
   it('deve iniciar seções opcionais fechadas e abri-las ao carregar o cenário', async () => {
