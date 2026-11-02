@@ -104,6 +104,9 @@
             [materiais]="materiais()"
             [avisoEspessura]="apresentacaoFormulario.avisoEspessuraMaterial()"
             [madeiraSelecionada]="apresentacaoFormulario.paredeDeMadeiraSelecionada()"
+            [materialEditavel]="
+              casa() ? casa()?.paredeAtivaId === 'frente' : paredeLivreAtivaId() === null
+            "
           />
           @defer (on viewport) {
             <app-configuracao-estrutura

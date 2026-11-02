@@ -15,6 +15,7 @@ export class ConfiguracaoParedeComponent {
   readonly materiais = input.required<MaterialDisponivel[]>();
   readonly avisoEspessura = input('');
   readonly madeiraSelecionada = input(false);
+  readonly materialEditavel = input(true);
 
   protected mensagemCampo(
     nomeCampo: 'comprimento' | 'altura' | 'espessura' | 'codigoMaterial',

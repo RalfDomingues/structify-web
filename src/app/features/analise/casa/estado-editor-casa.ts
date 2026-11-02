@@ -86,8 +86,19 @@ export class EstadoEditorCasa {
     const casa = this.casa();
     const parede = casa?.paredes.find((item) => item.id === id);
     if (!casa || !parede || id === casa.paredeAtivaId) return null;
-    this.casa.set({ ...casa, paredeAtivaId: id });
-    return parede;
+    const materialPrincipal =
+      casa.paredes.find((item) => item.id === 'frente')?.valores['codigoMaterial'] ??
+      parede.valores['codigoMaterial'];
+    const paredes = casa.paredes.map((item) =>
+      item.id === 'frente'
+        ? item
+        : { ...item, valores: { ...item.valores, codigoMaterial: materialPrincipal } },
+    );
+    this.casa.set({ ...casa, paredeAtivaId: id, paredes });
+    return {
+      ...parede,
+      valores: { ...parede.valores, codigoMaterial: materialPrincipal },
+    };
   }
 
   atualizarParedesAdicionais(
@@ -116,7 +127,15 @@ export class EstadoEditorCasa {
     if (!destino) return null;
 
     this.paredeLivreAtivaId.set(id);
-    const valores = id === null ? destino.valores : semLajeSecundaria(destino.valores ?? {});
+    const valores =
+      id === null
+        ? destino.valores
+        : semLajeSecundaria({
+            ...(destino.valores ?? {}),
+            codigoMaterial:
+              this.paredePrincipalLivre?.valores['codigoMaterial'] ??
+              paredeAtual.valores['codigoMaterial'],
+          });
     const aberturas = destino.aberturas ?? [];
     if (id === null) {
       this.paredePrincipalLivre = null;
@@ -153,7 +172,16 @@ export class EstadoEditorCasa {
       return;
     }
     const casa = this.casa();
-    if (!casa) return;
+    if (!casa) {
+      const codigoMaterial = paredeAtual.valores['codigoMaterial'];
+      this.paredesAdicionais.update((paredes) =>
+        paredes.map((parede) => ({
+          ...parede,
+          valores: { ...(parede.valores ?? {}), codigoMaterial },
+        })),
+      );
+      return;
+    }
     const atual = casa.paredes.find((parede) => parede.id === casa.paredeAtivaId);
     if (!atual) return;
     const parede: ParedeCasaProjeto = {
@@ -161,7 +189,25 @@ export class EstadoEditorCasa {
       valores: paredeAtual.valores,
       aberturas: paredeAtual.aberturas,
     };
-    this.casa.set(atualizarParedeCasa(casa, parede));
+    const casaAtualizada = atualizarParedeCasa(casa, parede);
+    this.casa.set(
+      atual.id === 'frente'
+        ? {
+            ...casaAtualizada,
+            paredes: casaAtualizada.paredes.map((item) =>
+              item.id === 'frente'
+                ? item
+                : {
+                    ...item,
+                    valores: {
+                      ...item.valores,
+                      codigoMaterial: paredeAtual.valores['codigoMaterial'],
+                    },
+                  },
+            ),
+          }
+        : casaAtualizada,
+    );
   }
 
   criarSnapshotAtual(paredeAtual: SnapshotParedeProjeto): SnapshotProjeto {
