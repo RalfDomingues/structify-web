@@ -1,9 +1,10 @@
 import { signal, type Signal, type WritableSignal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { FormArray } from '@angular/forms';
-import { of } from 'rxjs';
+import { map, of } from 'rxjs';
 
 import type {
+  AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
   ResultadoPilar,
   SolicitacoesVigasCompartilhadasResponse,
@@ -170,8 +171,17 @@ export async function aguardarAppPronta(fixture: ComponentFixture<App>): Promise
   }
 }
 
+const analisarGeometriaMock = vi.fn();
+
 export const analiseGeometricaServiceMock = {
-  analisar: vi.fn(),
+  analisar: analisarGeometriaMock,
+  analisarLote: vi.fn((requests: AnaliseGeometricaRequest[]) =>
+    analisarGeometriaMock.mock.results[0].value.pipe(
+      map((resultado: AnaliseGeometricaResponse) =>
+        requests.map(() => ({ status: 200, mensagem: null, resultado, campos: [] })),
+      ),
+    ),
+  ),
   listarMateriais: vi.fn(),
 };
 
