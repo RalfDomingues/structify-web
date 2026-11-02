@@ -7,7 +7,9 @@ export function mapearErroAnalise(erro: unknown): string {
 }
 
 function possuiStatusHttp(erro: unknown): erro is { status: number } {
-  return typeof erro === 'object' && erro !== null && 'status' in erro && typeof erro.status === 'number';
+  return (
+    typeof erro === 'object' && erro !== null && 'status' in erro && typeof erro.status === 'number'
+  );
 }
 
 function possuiMensagemErroApi(erro: unknown): erro is { error: { mensagem: string } } {

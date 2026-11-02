@@ -179,15 +179,13 @@ function calcularPilaresEmLotes(
 
   return from(lotes).pipe(
     concatMap((lote) =>
-      api
-        .calcularPilaresCompartilhadosLote(lote.map((pedido) => pedido.request))
-        .pipe(
-          map((resultados) => {
-            if (resultados.length !== lote.length)
-              throw new Error('A API devolveu uma quantidade inesperada de resultados de pilares.');
-            return lote.map((pedido, indice) => [pedido.id, resultados[indice]] as const);
-          }),
-        ),
+      api.calcularPilaresCompartilhadosLote(lote.map((pedido) => pedido.request)).pipe(
+        map((resultados) => {
+          if (resultados.length !== lote.length)
+            throw new Error('A API devolveu uma quantidade inesperada de resultados de pilares.');
+          return lote.map((pedido, indice) => [pedido.id, resultados[indice]] as const);
+        }),
+      ),
     ),
     toArray(),
     map((resultados) => new Map(resultados.flat())),
