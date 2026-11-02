@@ -1,4 +1,4 @@
-import { forkJoin, from, map, of, switchMap, type Observable } from 'rxjs';
+import { concatMap, from, map, of, switchMap, toArray, type Observable } from 'rxjs';
 import type {
   AnaliseGeometricaRequest,
   AnaliseGeometricaResponse,
@@ -17,8 +17,11 @@ import {
   semDistribuirCargaDaLaje,
 } from './analise-conjunto';
 import type { RequisicaoParedeConjunto } from './preparar-analise-conjunto';
-import { prepararPedidosPilaresConjunto } from './preparar-pedidos-pilares-conjunto';
-import { analisarParedeConjunto } from './analisar-parede-conjunto';
+import {
+  prepararPedidosPilaresConjunto,
+  type PedidoPilarConjunto,
+} from './preparar-pedidos-pilares-conjunto';
+import { analisarParedesConjunto } from './analisar-parede-conjunto';
 
 export interface ResultadoAnaliseConjunto {
   resultadoLaje: AnaliseGeometricaResponse | null;
@@ -71,11 +74,7 @@ export function analisarConjunto(
             : requestParede,
         );
 
-      return forkJoin(
-        requestsDistribuidos.map((requestParede, indice) =>
-          analisarParedeConjunto(api, requestParede),
-        ),
-      ).pipe(
+      return analisarParedesConjunto(api, requestsDistribuidos).pipe(
         switchMap((paredesAnalisadas) => {
           const resultados = paredesAnalisadas.map((item) => item.resultado);
           const requestsEfetivos = paredesAnalisadas.map((item) => item.request);
@@ -161,15 +160,34 @@ export function analisarConjunto(
 
           if (!pedidos.length)
             return of({ ...dados, resultadosPilares: new Map<string, ResultadoPilar>() });
-          return forkJoin(
-            pedidos.map((pedido) =>
-              api
-                .calcularPilarCompartilhado(pedido.request)
-                .pipe(map((resultado) => [pedido.id, resultado] as const)),
-            ),
-          ).pipe(map((resultados) => ({ ...dados, resultadosPilares: new Map(resultados) })));
+          return calcularPilaresEmLotes(api, pedidos).pipe(
+            map((resultadosPilares) => ({ ...dados, resultadosPilares })),
+          );
         }),
       );
     }),
+  );
+}
+
+function calcularPilaresEmLotes(
+  api: AnaliseGeometricaService,
+  pedidos: PedidoPilarConjunto[],
+): Observable<Map<string, ResultadoPilar>> {
+  const lotes: PedidoPilarConjunto[][] = [];
+  for (let indice = 0; indice < pedidos.length; indice += 500)
+    lotes.push(pedidos.slice(indice, indice + 500));
+
+  return from(lotes).pipe(
+    concatMap((lote) =>
+      api.calcularPilaresCompartilhadosLote(lote.map((pedido) => pedido.request)).pipe(
+        map((resultados) => {
+          if (resultados.length !== lote.length)
+            throw new Error('A API devolveu uma quantidade inesperada de resultados de pilares.');
+          return lote.map((pedido, indice) => [pedido.id, resultados[indice]] as const);
+        }),
+      ),
+    ),
+    toArray(),
+    map((resultados) => new Map(resultados.flat())),
   );
 }
