@@ -1,8 +1,20 @@
-import { Component, ElementRef, HostListener, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { TipoAbertura } from '../../../core/api/analise-geometrica.models';
 import { EditorFachada3dComponent } from './editor-fachada-3d';
 import type { ModeloFachadaPreview } from './projetar-fachada';
+import { projetarPilaresFachada } from './projetar-fachada';
+import { posicaoPilarAdicionalEditor } from './geometria-pilares-adicionais-editor';
+import { faixasPilaresCompartilhadosEditor } from './preparar-pilares-compartilhados-editor';
 import { moverAberturaPeloTeclado } from './comandos-teclado-editor';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import type { AnaliseParedeConjunto } from '../modelos-analise';
@@ -46,6 +58,21 @@ export class FachadaPreviewComponent {
   readonly selecionarParede = output<number | null>();
   readonly modelo3d = input<ModeloFachadaPreview | null>(null);
   readonly paredeAtivaId = input<number | null>(null);
+  readonly pilaresVisuais = computed(() => {
+    const modeloAtivo = this.modelo();
+    const modeloBase = this.modelo3d() ?? modeloAtivo;
+    const paredes = this.paredesAdicionais();
+    if (!paredes.length) return modeloAtivo.pilares;
+    const faixas = faixasPilaresCompartilhadosEditor(
+      modeloBase,
+      paredes,
+      posicaoPilarAdicionalEditor,
+    );
+    const paredeAtivaId = this.paredeAtivaId();
+    const faixasAtivas =
+      paredeAtivaId === null ? faixas.principal : (faixas.adicionais.get(paredeAtivaId) ?? []);
+    return projetarPilaresFachada(faixasAtivas, modeloAtivo.comprimentoParede);
+  });
   readonly preverPosicaoAbertura =
     input.required<
       (indice: number, centro: number, base: number) => { centro: number; base: number } | null
@@ -63,6 +90,7 @@ export class FachadaPreviewComponent {
     centroVertical: number;
   }>();
   readonly excluirAbertura = output<number>();
+  readonly excluirAberturaAdicional = output<{ paredeId: number; indice: number }>();
   readonly posicionarAbertura = output<PosicaoAberturaPretendida>();
   readonly alterarDimensoes = output<DimensoesPretendidas>();
   readonly menuContexto = signal<MenuContextoFachada | null>(null);

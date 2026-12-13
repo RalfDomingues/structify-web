@@ -4,6 +4,9 @@ import { criarResultadoCena } from './criar-resultado-cena';
 import type { CenaAnalise, ElementoCena } from './modelo-cena';
 import type { LajeCompartilhada } from './laje-compartilhada';
 
+const INICIO_PLANTA_PISO_2D = 5;
+const EXTENSAO_PLANTA_PISO_2D = 9;
+
 function idParedeApoioNoPonto(
   x: number,
   z: number,
@@ -11,6 +14,20 @@ function idParedeApoioNoPonto(
   laje: LajeCompartilhada,
   paredes: ParedeAdicionalProjeto[],
 ): number | null | undefined {
+  const linhasApoio = laje.malhaApoios?.linhasApoio;
+  if (linhasApoio?.length) {
+    const eixoLinha = eixoBarrote;
+    const coordenada = eixoBarrote === 'Z' ? z : x;
+    const coordenadaVariavel = eixoBarrote === 'Z' ? x : z;
+    const linha = linhasApoio.find(
+      (apoio) =>
+        apoio.eixo === eixoLinha &&
+        Math.abs(apoio.coordenada - coordenada) <= 0.2 &&
+        coordenadaVariavel >= apoio.inicio - 0.2 &&
+        coordenadaVariavel <= apoio.fim + 0.2,
+    );
+    return linha?.idParede;
+  }
   if (eixoBarrote === 'Z' && Math.abs(z) <= 0.01 && x >= -0.01 && x <= laje.comprimento + 0.01)
     return null;
   const parede = paredes.find((item) =>
@@ -216,16 +233,20 @@ export function adicionarPisoMadeiraCompartilhado(
             ? {
                 x: 8 + (pano.inicioX / laje.comprimento) * 84,
                 y:
-                  2 +
-                  ((pano.inicioZ + centroTransversal + laje.profundidade) / laje.profundidade) * 13,
+                  INICIO_PLANTA_PISO_2D +
+                  ((pano.inicioZ + centroTransversal + laje.profundidade) / laje.profundidade) *
+                    EXTENSAO_PLANTA_PISO_2D,
                 largura: (vao / laje.comprimento) * 84,
-                altura: Math.max(0.5, (0.08 / laje.profundidade) * 13),
+                altura: Math.max(0.5, (0.08 / laje.profundidade) * EXTENSAO_PLANTA_PISO_2D),
               }
             : {
                 x: 8 + ((centroX - 0.04) / laje.comprimento) * 84,
-                y: 2 + ((pano.inicioZ + laje.profundidade) / laje.profundidade) * 13,
+                y:
+                  INICIO_PLANTA_PISO_2D +
+                  ((pano.inicioZ + laje.profundidade) / laje.profundidade) *
+                    EXTENSAO_PLANTA_PISO_2D,
                 largura: Math.max(0.5, (0.08 / laje.comprimento) * 84),
-                altura: (vao / laje.profundidade) * 13,
+                altura: (vao / laje.profundidade) * EXTENSAO_PLANTA_PISO_2D,
               },
         geometriaEspacial: {
           x,
@@ -263,14 +284,11 @@ export function adicionarPisoMadeiraCompartilhado(
           paredes,
         );
         if (idApoio === undefined) continue;
+        const idConjuntoApoio = idApoio === null ? 'principal' : String(idApoio);
+        if (!elementoBarrote.paredesConjuntoIds!.includes(idConjuntoApoio))
+          elementoBarrote.paredesConjuntoIds!.push(idConjuntoApoio);
         const paredeApoio = paredeCenaNoPonto(elementos, idApoio, extremo.x, extremo.z);
         if (paredeApoio) {
-          if (
-            paredeApoio.paredeConjuntoId &&
-            !elementoBarrote.paredesConjuntoIds!.includes(paredeApoio.paredeConjuntoId)
-          ) {
-            elementoBarrote.paredesConjuntoIds!.push(paredeApoio.paredeConjuntoId);
-          }
           vinculos.push({
             origemId: idBarrote,
             destinoId: paredeApoio.id,

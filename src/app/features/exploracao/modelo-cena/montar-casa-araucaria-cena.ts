@@ -24,11 +24,13 @@ export function adaptarCasaAraucariaParaCena(
   const baldrameReferencia = casa.inventarioEstrutura.pecas.find(
     (peca) => peca.tipo === 'BALDRAME',
   );
-  const frechalReferencia = casa.inventarioEstrutura.pecas.find((peca) => peca.tipo === 'FRECHAL');
   const alturaBaldrame = baldrameReferencia?.alturaOuProfundidadeSecao ?? 0;
-  const alturaFrechal = frechalReferencia?.alturaOuProfundidadeSecao ?? 0;
   for (const painel of casa.paineis) {
     const id = `painel-${painel.indice}`;
+    const alturaFrechal =
+      casa.inventarioEstrutura.pecas.find(
+        (peca) => peca.tipo === 'FRECHAL' && peca.indice === painel.indice,
+      )?.alturaOuProfundidadeSecao ?? 0;
     elementos.push({
       id,
       tipo: 'PAREDE',
@@ -43,14 +45,14 @@ export function adaptarCasaAraucariaParaCena(
         altura: 46,
       },
       geometriaEspacial: {
-        // Os painéis entram 4 cm sob os esteios; o trecho fica oculto pela
-        // seção de madeira e evita uma fresta visível nos encontros 3D.
-        x: Math.max(0, painel.inicioVedacao - 0.04),
+        // Reserva 1 cm de encontro sob o esteio para fechar a união sem
+        // encobrir a maior parte da seção visível no renderizador 3D.
+        x: Math.max(0, painel.inicioVedacao - 0.01),
         y: alturaBaldrame,
         z: -configuracao.espessura / 2,
         comprimento:
-          Math.min(configuracao.comprimento, painel.fimVedacao + 0.04) -
-          Math.max(0, painel.inicioVedacao - 0.04),
+          Math.min(configuracao.comprimento, painel.fimVedacao + 0.01) -
+          Math.max(0, painel.inicioVedacao - 0.01),
         altura: Math.max(0.01, configuracao.altura - alturaBaldrame - alturaFrechal),
         profundidade: configuracao.espessura,
         esquematica: false,
@@ -85,10 +87,14 @@ export function adaptarCasaAraucariaParaCena(
         : peca.tipo === 'FRECHAL'
           ? casa.solicitacoes.frechais[peca.indice - 1]
           : null;
+    const painelDaPeca =
+      peca.tipo === 'PILAR' ? undefined : casa.paineis[peca.indice - 1];
+    const inicioVisualPeca = painelDaPeca?.inicioVedacao ?? peca.inicioHorizontal;
+    const fimVisualPeca = painelDaPeca?.fimVedacao ?? peca.fimHorizontal;
     const largura =
       peca.tipo === 'PILAR'
         ? (peca.larguraSecao / configuracao.comprimento) * 84
-        : ((peca.fimHorizontal - peca.inicioHorizontal) / configuracao.comprimento) * 84;
+        : ((fimVisualPeca - inicioVisualPeca) / configuracao.comprimento) * 84;
     const x =
       peca.tipo === 'PILAR'
         ? peca.indice === 1
@@ -96,7 +102,7 @@ export function adaptarCasaAraucariaParaCena(
           : peca.indice === casa.paineis.length + 1
             ? escala(configuracao.comprimento - peca.larguraSecao)
             : escala(peca.inicioHorizontal) - largura / 2
-        : escala(peca.inicioHorizontal);
+        : escala(inicioVisualPeca);
     const geometriaEspacial =
       peca.tipo === 'PILAR'
         ? {

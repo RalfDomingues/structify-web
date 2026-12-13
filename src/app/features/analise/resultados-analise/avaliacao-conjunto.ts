@@ -2,6 +2,7 @@ import type { EstadoAvaliacao } from '../../../core/api/analise-geometrica.model
 import type { CenaAnalise } from '../../exploracao/modelo-cena/modelo-cena';
 import type { AnaliseParedeConjunto } from '../modelos-analise';
 import { detectarConflitosPilaresAberturasConjunto } from './conflitos-pilares-aberturas-conjunto';
+import { detectarConflitosVigasSuperioresAberturas } from './conflitos-vigas-superiores-aberturas';
 
 export interface SecaoAvaliacaoConjunto {
   id: number | null;
@@ -116,6 +117,14 @@ export function avaliarConjunto(analises: AnaliseParedeConjunto[], cena: CenaAna
     };
   });
   for (const conflito of detectarConflitosPilaresAberturasConjunto(cena)) {
+    const secao = secoes.find(
+      (item) => (item.id === null ? 'principal' : String(item.id)) === conflito.paredeId,
+    );
+    if (!secao) continue;
+    secao.impedimentos.push({ texto: conflito.texto, elementoId: conflito.aberturaId });
+    secao.estado = 'CONFIGURACAO_INADEQUADA';
+  }
+  for (const conflito of detectarConflitosVigasSuperioresAberturas(cena)) {
     const secao = secoes.find(
       (item) => (item.id === null ? 'principal' : String(item.id)) === conflito.paredeId,
     );

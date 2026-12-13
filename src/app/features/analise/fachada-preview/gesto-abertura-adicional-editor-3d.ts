@@ -29,8 +29,9 @@ export function iniciarGestoAberturaAdicionalEditor3d(
 export function aplicarMovimentoAberturaAdicionalEditor3d(
   gesto: GestoAberturaAdicionalEditor3d,
   ponto: { x: number; y: number },
+  faixasPilaresCompartilhados: Array<{ inicio: number; fim: number }> = [],
 ): MovimentoAberturaAdicional3d | null {
-  const movimento = resolverMovimentoAberturaAdicional(gesto, ponto);
+  const movimento = resolverMovimentoAberturaAdicional(gesto, ponto, faixasPilaresCompartilhados);
   if (!movimento) return null;
   if (movimento.modo === 'REDIMENSIONAR') {
     gesto.grupo.scale.set(movimento.largura / gesto.largura, movimento.altura / gesto.altura, 1);

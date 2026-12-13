@@ -664,8 +664,8 @@ describe('adaptarAnaliseParaCena', () => {
             comprimento: 4,
             altura: 0,
             larguraSecao: 0.06,
-            alturaOuProfundidadeSecao: 0.16,
-            volume: 0.0384,
+            alturaOuProfundidadeSecao: 0.46,
+            volume: 0.1104,
             pesoProprio: 0.207,
           },
           ...([0, 4] as const).map((eixo, indice) => ({
@@ -758,6 +758,10 @@ describe('adaptarAnaliseParaCena', () => {
       analise,
     );
     const esteio = cena.elementos.find((elemento) => elemento.id === 'pilar-1')!;
+    expect(cena.elementos.find((elemento) => elemento.id === 'frechal-1')?.geometriaEspacial)
+      .toMatchObject({ y: 2.54, altura: 0.46 });
+    expect(cena.elementos.find((elemento) => elemento.id === 'painel-1')?.geometriaEspacial)
+      .toMatchObject({ altura: 2.38 });
     expect(esteio.geometriaEspacial).toMatchObject({ comprimento: 0.19, profundidade: 0.19 });
     expect(
       esteio.resultados.find((resultado) => resultado.rotulo === 'Dimensões da peça')?.valor,

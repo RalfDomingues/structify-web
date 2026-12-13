@@ -64,7 +64,7 @@ export class FluxoAnaliseConjunto {
     if (haLaje && !malhaApoios) {
       this.estado.enviandoAnalise.set(false);
       this.estado.mensagemAnalise.set(
-        'A laje do conjunto exige contorno fechado e linhas de apoio internas contínuas. Revise as paredes antes de analisar.',
+        'Não foi possível identificar uma malha de apoio válida para a laje. Verifique se o contorno está fechado e se as paredes marcadas como estruturais formam linhas contínuas de apoio. Paredes divisórias parciais podem impedir esta análise quando são consideradas apoios da laje.',
       );
       // Mantém a requisição de referência inspecionável sem distribuir carga sem malha reconhecida.
       this.api.analisar(principalRequest).subscribe({ error: () => {} });

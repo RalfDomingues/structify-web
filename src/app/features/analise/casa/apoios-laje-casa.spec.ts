@@ -2,6 +2,47 @@ import { criarParedesCasaDemonstracao } from '../formulario-analise/cenarios-for
 import { detectarMalhaApoiosLaje } from './apoios-laje-casa';
 
 describe('apoios físicos da casa demonstrativa', () => {
+  it('trata como apoio de extremidade o cruzamento quase coincidente do snapshot v9', () => {
+    const parede = (
+      id: number,
+      eixo: 'X' | 'Z',
+      inicioX: number,
+      inicioZ: number,
+      fimX: number,
+      fimZ: number,
+      larguraViga = 30,
+    ) => ({
+      id,
+      eixo,
+      inicioX,
+      inicioZ,
+      fimX,
+      fimZ,
+      espessura: 0.09,
+      baseY: 0,
+      altura: 2.8,
+      sentido: -1 as const,
+      valores: {
+        pilar: { incluir: true, menorDimensao: 25, unidadeMenorDimensao: 'cm' },
+        viga: { largura: larguraViga, unidadeLargura: 'cm' },
+      },
+    });
+    const paredes = [
+      parede(1, 'X', 8, 0, 8, -6),
+      parede(2, 'Z', 8, -6, 0, -6, 35),
+      parede(3, 'X', 0, -6, 0, 0),
+      parede(4, 'Z', 0, -3, 8, -3, 60),
+      parede(5, 'X', 4, 0, 4, -6, 60),
+      parede(6, 'X', 2.1031462260933687, -3.045, 2.1031462260933687, -6.045),
+    ];
+
+    const malha = detectarMalhaApoiosLaje(8, 6, paredes, false, 0.09);
+
+    expect(malha?.tipo).toBe('GRADE_INTERNA');
+    expect(malha?.apoiosIntermediariosPorParede.get(6)).toEqual([]);
+    expect(malha?.apoiosIntermediariosPorParede.get(4)).toEqual([2.103146, 4]);
+  });
+
   it('reconhece dois panos com o encontro pelas faces da parede interna na versão 27', () => {
     const parede = (
       id: number,

@@ -2,6 +2,8 @@ import type { AberturaRequest, TipoAbertura } from '../../../core/api/analise-ge
 
 const TOLERANCIA = 0.000001;
 export const AFASTAMENTO_OPERACIONAL_ABERTURAS = 0.05;
+/** Reserva geométrica mínima de parede acima do vão para acomodar o apoio superior. */
+export const ALTURA_MINIMA_PAREDE_ACIMA_ABERTURAS = 0.2;
 
 export interface RetanguloAbertura {
   indice: number;
@@ -144,6 +146,7 @@ export function aberturaDentroDaParede(
     reserva.esquerda >= afastamento - TOLERANCIA &&
     reserva.direita <= contexto.comprimentoParede - afastamento + TOLERANCIA &&
     reserva.base >= baseMinima - TOLERANCIA &&
+    abertura.topo <= contexto.alturaUtil - ALTURA_MINIMA_PAREDE_ACIMA_ABERTURAS + TOLERANCIA &&
     reserva.topo <= contexto.alturaUtil - afastamento + TOLERANCIA
   );
 }
@@ -162,8 +165,11 @@ export function limitarPosicaoAbertura(
   const baseMinima = abertura.tipo === 'PORTA' ? 0 : afastamento + margens.base;
   const baseMaxima =
     abertura.tipo === 'PORTA'
-      ? 0
-      : contexto.alturaUtil - afastamento - margens.topo - abertura.altura;
+      ? Math.min(0, contexto.alturaUtil - ALTURA_MINIMA_PAREDE_ACIMA_ABERTURAS - abertura.altura)
+      : Math.min(
+          contexto.alturaUtil - afastamento - margens.topo - abertura.altura,
+          contexto.alturaUtil - ALTURA_MINIMA_PAREDE_ACIMA_ABERTURAS - abertura.altura,
+        );
   return {
     centro: Math.min(centroMaximo, Math.max(centroMinimo, centroPretendido)),
     base:
@@ -198,7 +204,11 @@ export function procurarRegiaoLivre(
   if (
     abertura.largura + margens.esquerda + margens.direita + 2 * afastamento >
       contexto.comprimentoParede + TOLERANCIA ||
-    abertura.altura + margens.base + margens.topo + afastamento > contexto.alturaUtil + TOLERANCIA
+    abertura.altura +
+      margens.base +
+      Math.max(margens.topo, ALTURA_MINIMA_PAREDE_ACIMA_ABERTURAS) +
+      afastamento >
+      contexto.alturaUtil + TOLERANCIA
   )
     return null;
   const passo = 0.05;
@@ -207,7 +217,10 @@ export function procurarRegiaoLivre(
       ? [0]
       : valoresBusca(
           afastamento + margens.base,
-          contexto.alturaUtil - afastamento - margens.topo - abertura.altura,
+          Math.min(
+            contexto.alturaUtil - afastamento - margens.topo - abertura.altura,
+            contexto.alturaUtil - ALTURA_MINIMA_PAREDE_ACIMA_ABERTURAS - abertura.altura,
+          ),
           passo,
         );
   const procurarCentros = () =>

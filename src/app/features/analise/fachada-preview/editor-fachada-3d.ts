@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   OnDestroy,
+  computed,
   effect,
   input,
   output,
@@ -42,6 +43,8 @@ import {
   type ContextoInteracaoPonteiroEditor3d,
 } from './fluxo-interacao-ponteiro-editor-3d';
 import type { AcaoEditor3d } from './acoes-editor-fachada-3d';
+import { posicaoPilarAdicionalEditor } from './geometria-pilares-adicionais-editor';
+import { faixasPilaresCompartilhadosEditor } from './preparar-pilares-compartilhados-editor';
 
 type Acao = AcaoEditor3d;
 @Component({
@@ -72,6 +75,7 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     centroVertical: number;
   }>();
   readonly excluirAbertura = output<number>();
+  readonly excluirAberturaAdicional = output<{ paredeId: number; indice: number }>();
   readonly posicionarAbertura = output<{ indice: number; centro: number; base: number }>();
   readonly alterarDimensoes = output<{
     alvo: 'PAREDE' | 'ABERTURA';
@@ -113,11 +117,13 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     emitirDimensoes: (evento) => this.alterarDimensoes.emit(evento),
     emitirPosicaoAbertura: (posicao) => this.posicionarAbertura.emit(posicao),
     obterAberturaSelecionada: () => this.aberturaSelecionada(),
+    obterParedeAtivaId: () => this.paredeAtivaId(),
     definirAberturaSelecionada: (indice) => this.aberturaSelecionada.set(indice),
     definirMenuContexto: (menu) => this.menuContexto.set(menu),
     obterMenuContexto: () => this.menuContexto(),
     emitirSelecaoParede: (id) => this.selecionarParede.emit(id),
     emitirExclusaoAbertura: (indice) => this.excluirAbertura.emit(indice),
+    emitirExclusaoAberturaAdicional: (evento) => this.excluirAberturaAdicional.emit(evento),
     emitirInsercaoAbertura: (evento) => this.inserirAbertura.emit(evento),
     emitirExclusaoParedePrincipal: () => this.excluirParedePrincipal.emit(),
     aplicarSelecaoAberturas: () => this.aplicarSelecao(),
@@ -153,6 +159,13 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     return this.runtime.controls;
   }
   private readonly estadoCena = new EstadoCenaEditorFachada3d();
+  private readonly faixasCompartilhadas = computed(() =>
+    faixasPilaresCompartilhadosEditor(
+      this.modelo(),
+      this.paredesAdicionais(),
+      posicaoPilarAdicionalEditor,
+    ),
+  );
   private readonly consultasInteracao = new ConsultasInteracaoEditorFachada3d(
     new RaycasterEditorFachada3d(),
     () => this.renderer,
@@ -529,6 +542,8 @@ export class EditorFachada3dComponent implements AfterViewInit, OnDestroy {
     return {
       modelo: () => this.modelo(),
       paredes: () => this.paredesAdicionais(),
+      faixasPilaresCompartilhados: (paredeId: number) =>
+        this.faixasCompartilhadas().adicionais.get(paredeId) ?? [],
       nivelInferiorLaje: () => this.nivelInferiorLaje(),
       hit: (evento: MouseEvent) => this.consultasInteracao.intersecarHit(evento),
       intersectarParede: (evento: MouseEvent, parede: THREE.Mesh) =>

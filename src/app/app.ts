@@ -35,7 +35,12 @@ import { FluxoSelecaoProjetoFormulario } from './features/analise/persistencia/f
 import { EditorAberturas } from './features/analise/geometria-aberturas/editor-aberturas';
 import { EstadoEditorCasa } from './features/analise/casa/estado-editor-casa';
 import { FluxoEdicaoCasa } from './features/analise/casa/fluxo-edicao-casa';
+import { posicaoPilarAdicionalEditor } from './features/analise/fachada-preview/geometria-pilares-adicionais-editor';
+import { faixasPilaresCompartilhadosEditor } from './features/analise/fachada-preview/preparar-pilares-compartilhados-editor';
 import type { ParedeAdicionalProjeto } from './core/api/perfis-locais.service';
+import { converterParaMetros } from './shared/unidades/comprimento';
+import { criarContextoGeometriaAberturas } from './features/analise/geometria-aberturas/operacoes-aberturas';
+import type { ModeloFachadaPreview } from './features/analise/modelo-fachada-preview';
 
 @Component({
   selector: 'app-ferramenta',
@@ -61,6 +66,7 @@ export class App implements OnInit {
   private readonly estadoLimiteCalculos = inject(EstadoLimiteCalculosService);
 
   protected readonly formularioDimensoes = criarFormularioAnalise(this.formBuilder);
+  protected readonly revisaoAberturas = signal(0);
   private readonly estadoAnalise = new EstadoAnaliseFormulario();
   private readonly estadoRevisaoFormulario = new EstadoRevisaoFormulario();
 
@@ -81,6 +87,7 @@ export class App implements OnInit {
     (): boolean => this.apresentacaoFormulario.lajeConfigurada(),
     (): boolean => this.apresentacaoFormulario.paredeDeMadeiraSelecionada(),
     (): boolean => this.apresentacaoFormulario.visualizacaoParedeValida(),
+    () => this.faixasPilaresCompartilhadosAberturaAtiva(),
   );
   protected readonly apresentacaoFormulario: ApresentacaoFormularioAnalise =
     new ApresentacaoFormularioAnalise(
@@ -341,6 +348,75 @@ export class App implements OnInit {
     this.fluxoEdicaoCasa.selecionarParedeLivre(id);
   }
 
+  private faixasPilaresCompartilhadosAberturaAtiva(): Array<{ inicio: number; fim: number }> {
+    const paredes = this.paredesAdicionais();
+    if (!paredes.length) return [];
+    const modelo = this.modeloParedePrincipal3d() ?? this.modeloBaseParaPilaresCompartilhados();
+    const faixas = faixasPilaresCompartilhadosEditor(modelo, paredes, posicaoPilarAdicionalEditor);
+    const paredeAtivaId = this.paredeLivreAtivaId();
+    return paredeAtivaId === null ? faixas.principal : (faixas.adicionais.get(paredeAtivaId) ?? []);
+  }
+
+  private modeloBaseParaPilaresCompartilhados(): ModeloFachadaPreview {
+    const dimensoes = this.formularioDimensoes.getRawValue();
+    const viga = this.formularioDimensoes.controls.viga.getRawValue();
+    const pilar = this.formularioDimensoes.controls.pilar.getRawValue();
+    const contexto = criarContextoGeometriaAberturas({
+      comprimento: dimensoes.comprimento,
+      unidadeComprimento: dimensoes.unidadeComprimento,
+      altura: dimensoes.altura,
+      unidadeAltura: dimensoes.unidadeAltura,
+      lajeConfigurada: this.apresentacaoFormulario.lajeConfigurada(),
+      espessuraLaje: viga.espessuraLaje,
+      unidadeEspessuraLaje: viga.unidadeEspessuraLaje,
+      madeira: this.apresentacaoFormulario.paredeDeMadeiraSelecionada(),
+      pilarConfigurado: pilar.incluir === true,
+      menorDimensaoPilar: pilar.menorDimensao,
+      unidadeMenorDimensaoPilar: pilar.unidadeMenorDimensao,
+    });
+    const dimensaoEspessura = converterParaMetros(
+      dimensoes.espessura ?? 15,
+      dimensoes.unidadeEspessura ?? 'cm',
+    );
+    const espessuraLajeMetros = viga.espessuraLaje == null
+      ? 0
+      : converterParaMetros(viga.espessuraLaje, viga.unidadeEspessuraLaje ?? 'cm');
+
+    return {
+      contextoProjeto: 'geometria-pilares-compartilhados',
+      avisoEdicao: '',
+      visualizacaoValida: true,
+      paredeMadeira: !contexto.alvenaria,
+      paredeConcreto: contexto.alvenaria,
+      proporcaoParede: '',
+      aberturas: [],
+      pilares: contexto.faixasPilares.map((faixa, indice) => ({
+        indice,
+        estilo: {
+          left: `${(faixa.inicio / contexto.comprimentoParede) * 100}%`,
+          width: `${((faixa.fim - faixa.inicio) / contexto.comprimentoParede) * 100}%`,
+        },
+      })),
+      lajeConfigurada: this.apresentacaoFormulario.lajeConfigurada(),
+      alturaLaje: '',
+      vigaConfigurada: false,
+      pilarConfigurado: pilar.incluir === true,
+      nomeMaterial: '',
+      espessura: '',
+      comprimentoParede: contexto.comprimentoParede,
+      alturaParede: contexto.alturaParede,
+      espessuraMetros: dimensaoEspessura,
+      larguraVigaMetros: 0,
+      profundidadeLajeMetros: 0,
+      espessuraLajeMetros,
+    };
+  }
+
+  protected removerAberturaParedeAdicional(evento: { paredeId: number; indice: number }): void {
+    this.fluxoEdicaoCasa.removerAberturaParedeAdicional(evento);
+    this.revisaoAberturas.update((revisao) => revisao + 1);
+  }
+
   protected excluirParedePrincipal(): void {
     this.fluxoEdicaoCasa.excluirParedePrincipal();
   }
@@ -361,17 +437,27 @@ export class App implements OnInit {
     return this.editorAberturas.aberturas;
   }
   protected adicionarAbertura(tipo: TipoAbertura): void {
+    const quantidadeAntes = this.editorAberturas.aberturas.length;
     this.editorAberturas.adicionarAbertura(tipo);
+    this.atualizarRevisaoAberturasSeAlterada(quantidadeAntes);
   }
   protected inserirAberturaNaPosicao(evento: {
     tipo: TipoAbertura;
     centroHorizontal: number;
     centroVertical: number;
   }): void {
+    const quantidadeAntes = this.editorAberturas.aberturas.length;
     this.editorAberturas.inserirAberturaNaPosicao(evento);
+    this.atualizarRevisaoAberturasSeAlterada(quantidadeAntes);
   }
   protected removerAbertura(indice: number): void {
     this.editorAberturas.removerAbertura(indice);
+    this.revisaoAberturas.update((revisao) => revisao + 1);
+  }
+
+  private atualizarRevisaoAberturasSeAlterada(quantidadeAntes: number): void {
+    if (this.editorAberturas.aberturas.length !== quantidadeAntes)
+      this.revisaoAberturas.update((revisao) => revisao + 1);
   }
 
   protected removerDadosViga(): void {

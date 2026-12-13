@@ -21,6 +21,10 @@ export class ConsultaAberturasFormulario {
     private readonly formulario: FormularioAnalise,
     private readonly lajeConfigurada: () => boolean,
     private readonly estruturaDeMadeiraSelecionada: () => boolean,
+    private readonly faixasPilaresCompartilhados: () => Array<{
+      inicio: number;
+      fim: number;
+    }> = () => [],
   ) {}
 
   comprimentoParedeMetros(): number {
@@ -37,7 +41,7 @@ export class ConsultaAberturasFormulario {
     const dimensoes = this.formulario.getRawValue();
     const viga = this.formulario.controls.viga.getRawValue();
     const pilar = this.formulario.controls.pilar.getRawValue();
-    return criarContextoGeometriaAberturas({
+    const contexto = criarContextoGeometriaAberturas({
       comprimento: dimensoes.comprimento,
       unidadeComprimento: dimensoes.unidadeComprimento,
       altura: dimensoes.altura,
@@ -50,6 +54,8 @@ export class ConsultaAberturasFormulario {
       menorDimensaoPilar: pilar.menorDimensao,
       unidadeMenorDimensaoPilar: pilar.unidadeMenorDimensao,
     });
+    contexto.faixasPilares.push(...this.faixasPilaresCompartilhados());
+    return contexto;
   }
 
   alturaUtilAberturasMetros(): number {

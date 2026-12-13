@@ -117,6 +117,7 @@ export function proporPosicaoAbertura(
   contexto: ContextoGeometriaAberturas,
 ): PosicaoAberturaLimitada | null {
   const posicao = limitarPosicaoAbertura(abertura, centroPretendido, basePretendida, contexto);
+  if (posicao.baseMaxima < posicao.baseMinima) return null;
   const candidato = criarRetanguloAbertura(indice, abertura, posicao.centro, posicao.base);
   const conflita =
     reservaConflitaComFaixas(candidato, contexto) ||

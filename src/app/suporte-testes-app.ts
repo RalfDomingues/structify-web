@@ -36,6 +36,7 @@ type SinalTeste<T> = WritableSignal<T>;
 /** Superfície tipada de acesso aos comandos e estados da página nos testes de integração. */
 export interface AppTeste {
   formularioDimensoes: FormularioAnalise;
+  revisaoAberturas: SinalTeste<number>;
   aberturas: FormArray;
   editorAberturas: EditorAberturas;
   casa: SinalTeste<SnapshotCasaProjeto | null>;
@@ -86,6 +87,7 @@ export interface AppTeste {
     centroVertical: number;
   }): void;
   removerAbertura(indice: number): void;
+  removerAberturaParedeAdicional(evento: { paredeId: number; indice: number }): void;
   aplicarAlteracaoDimensoes(evento: {
     alvo: 'PAREDE' | 'ABERTURA';
     indice: number | null;

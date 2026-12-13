@@ -307,6 +307,7 @@ export interface ElementoVao {
   altura: number;
   espessuraAdotada: number;
   traspasse: number;
+  quantidadePecas?: number;
   aplicavel: boolean;
   cabeNaParede: boolean;
   estadoVerificacaoEstrutural: string;
