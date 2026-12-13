@@ -987,4 +987,64 @@ describe('App: persistência de projetos', () => {
     expect(app.estadoSalvarProjeto()).toBe('conflito');
     localStorage.removeItem('structify.rascunho.perfil-id.projeto-conflito');
   });
+
+  it('remove a abertura excluída da parede adicional e do formulário ativo', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await aguardarAppPronta(fixture);
+    const app = acessarAppParaTeste(fixture);
+    app.formularioDimensoes.patchValue({
+      comprimento: 8,
+      altura: 2.8,
+      codigoMaterial: 'BLOCO_CERAMICO',
+    });
+    const valoresParede = app.formularioDimensoes.getRawValue();
+    app.atualizarParedesAdicionais([
+      {
+        id: 7,
+        eixo: 'Z',
+        inicioX: 1,
+        inicioZ: 0,
+        fimX: 5,
+        fimZ: 0,
+        baseY: 0,
+        altura: 2.8,
+        espessura: 0.15,
+        sentido: 1,
+        valores: { ...valoresParede, comprimento: 4, codigoMaterial: 'BLOCO_CERAMICO' },
+        aberturas: [
+          {
+            tipo: 'JANELA',
+            largura: 1,
+            unidadeLargura: 'm',
+            altura: 1,
+            unidadeAltura: 'm',
+            centroHorizontal: 1.5,
+            distanciaPiso: 1,
+            unidadeDistanciaPiso: 'm',
+          },
+          {
+            tipo: 'PORTA',
+            largura: 0.8,
+            unidadeLargura: 'm',
+            altura: 2.1,
+            unidadeAltura: 'm',
+            centroHorizontal: 3,
+            distanciaPiso: 0,
+            unidadeDistanciaPiso: 'm',
+          },
+        ],
+      },
+    ]);
+    app.selecionarParedeLivre(7);
+
+    app.removerAberturaParedeAdicional({ paredeId: 7, indice: 0 });
+
+    expect(app.formularioDimensoes.controls.aberturas.length).toBe(1);
+    expect(app.formularioDimensoes.controls.aberturas.at(0).get('tipo')?.value).toBe('PORTA');
+    app.selecionarParedeLivre(null);
+    app.selecionarParedeLivre(7);
+    expect(app.formularioDimensoes.controls.aberturas.length).toBe(1);
+    expect(app.formularioDimensoes.controls.aberturas.at(0).get('tipo')?.value).toBe('PORTA');
+  });
 });

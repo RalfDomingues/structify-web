@@ -1,6 +1,8 @@
 import type { ElementoCena, GeometriaEspacialCena } from './modelo-cena';
 import { pilarNoPlano } from './pilares-compartilhados';
 
+const SOBREPOSICAO_ENCONTRO_ESTEIO_METROS = 0.01;
+
 // Aproxima painéis, baldrames e frechais da seção de esteio que permanece
 // visível após reunir os apoios das quinas. Os resultados não são alterados.
 export function encaixarElementoMadeira(
@@ -35,10 +37,16 @@ export function encaixarElementoMadeira(
     // Em quinas, a seção quadrada pode aparecer girada: a distância até o
     // painel inclui a largura transversal do esteio que foi reunido.
     const alcance = larguraX + larguraZ + 0.02;
-    if (direita <= inicioOriginal + 0.04 && inicioOriginal - direita <= alcance)
-      inicio = Math.min(inicio, direita - 0.04);
-    if (esquerda >= fimOriginal - 0.04 && esquerda - fimOriginal <= alcance)
-      fim = Math.max(fim, esquerda + 0.04);
+    if (
+      direita <= inicioOriginal + SOBREPOSICAO_ENCONTRO_ESTEIO_METROS &&
+      inicioOriginal - direita <= alcance
+    )
+      inicio = Math.min(inicio, direita - SOBREPOSICAO_ENCONTRO_ESTEIO_METROS);
+    if (
+      esquerda >= fimOriginal - SOBREPOSICAO_ENCONTRO_ESTEIO_METROS &&
+      esquerda - fimOriginal <= alcance
+    )
+      fim = Math.max(fim, esquerda + SOBREPOSICAO_ENCONTRO_ESTEIO_METROS);
   }
   return { ...elemento, x: inicio, comprimento: fim - inicio };
 }

@@ -34,13 +34,13 @@ function esteio(x: number, z = -0.095): ElementoCena {
 }
 
 describe('encaixe visual da vedação de madeira', () => {
-  it('alcança o esteio compartilhado deslocado na quina com 4 cm de sobreposição', () => {
+  it('alcança o esteio compartilhado deslocado na quina com 1 cm de sobreposição', () => {
     const resultado = encaixarElementoMadeira(painel, transformacao, [
       esteio(-0.095),
       esteio(3.905),
     ]);
-    expect(resultado.x).toBeCloseTo(0.055);
-    expect(resultado.x + resultado.comprimento).toBeCloseTo(3.945);
+    expect(resultado.x).toBeCloseTo(0.085);
+    expect(resultado.x + resultado.comprimento).toBeCloseTo(3.915);
     expect(painel.x).toBe(0.19);
     expect(painel.comprimento).toBe(3.62);
   });
@@ -64,8 +64,8 @@ describe('encaixe visual da vedação de madeira', () => {
   ])('fecha o espaço entre $nome e esteios nas duas extremidades', ({ y }) => {
     const peca = { ...painel, y, altura: 0.2, profundidade: 0.1 };
     const resultado = encaixarElementoMadeira(peca, transformacao, [esteio(-0.095), esteio(3.905)]);
-    expect(resultado.x).toBeCloseTo(0.055);
-    expect(resultado.x + resultado.comprimento).toBeCloseTo(3.945);
+    expect(resultado.x).toBeCloseTo(0.085);
+    expect(resultado.x + resultado.comprimento).toBeCloseTo(3.915);
     expect(peca.x).toBe(0.19);
   });
 });

@@ -152,6 +152,7 @@
           @defer (on viewport) {
             <app-editor-aberturas
               [formulario]="formularioDimensoes"
+              [revisaoAberturas]="revisaoAberturas()"
               [aberta]="secaoAberturasAberta()"
               [mensagem]="mensagemAberturas()"
               [mensagemConflito]="apresentacaoFormulario.mensagemConflitoAberturas()"
@@ -218,6 +219,7 @@
         [podeInserirAberturaNoPonto]="podeInserirAberturaNoPonto"
         (inserirAbertura)="inserirAberturaNaPosicao($event)"
         (excluirAbertura)="removerAbertura($event)"
+        (excluirAberturaAdicional)="removerAberturaParedeAdicional($event)"
         (posicionarAbertura)="definirPosicaoAbertura($event.indice, $event.centro, $event.base)"
         (alterarDimensoes)="aplicarAlteracaoDimensoes($event)"
       />

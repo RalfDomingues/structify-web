@@ -21,6 +21,7 @@ import { encaixarDeslocamentoParedeAdicional } from './encaixe-paredes';
 export interface ContextoFluxoGestosParedesAdicionaisEditor3d {
   modelo(): ModeloFachadaPreview;
   paredes(): ParedeAdicionalProjeto[];
+  faixasPilaresCompartilhados?(paredeId: number): Array<{ inicio: number; fim: number }>;
   nivelInferiorLaje(): number;
   hit(evento: MouseEvent): THREE.Intersection | null;
   intersectarParede(evento: MouseEvent, parede: THREE.Mesh): THREE.Vector3 | null;
@@ -186,7 +187,15 @@ export class FluxoGestosParedesAdicionaisEditor3d {
     }
     if (this.gestoAbertura) {
       const ponto = contexto.intersectarParede(evento, this.gestoAbertura.parede);
-      if (!ponto || !aplicarMovimentoAberturaAdicionalEditor3d(this.gestoAbertura, ponto)) return;
+      if (
+        !ponto ||
+        !aplicarMovimentoAberturaAdicionalEditor3d(
+          this.gestoAbertura,
+          ponto,
+          contexto.faixasPilaresCompartilhados?.(this.gestoAbertura.dadosParede.id) ?? [],
+        )
+      )
+        return;
       contexto.renderizar();
       return;
     }

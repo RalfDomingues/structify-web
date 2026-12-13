@@ -12,6 +12,7 @@ import {
   type UnidadeComprimento,
 } from '../../../shared/unidades/comprimento';
 import type { FormularioAnalise } from '../formulario-analise/formulario-analise';
+import { ALTURA_MINIMA_PAREDE_ACIMA_ABERTURAS } from '../geometria-aberturas/geometria-aberturas';
 
 @Component({
   selector: 'app-editor-aberturas',
@@ -27,6 +28,7 @@ import type { FormularioAnalise } from '../formulario-analise/formulario-analise
 })
 export class EditorAberturasComponent {
   readonly formulario = input.required<FormularioAnalise>();
+  readonly revisaoAberturas = input(0);
   readonly aberta = input(false);
   readonly mensagem = input('');
   readonly mensagemConflito = input('');
@@ -36,6 +38,7 @@ export class EditorAberturasComponent {
   readonly remover = output<number>();
 
   protected get aberturas(): FormArray {
+    this.revisaoAberturas();
     return this.formulario().controls.aberturas;
   }
 
@@ -78,7 +81,7 @@ export class EditorAberturasComponent {
     if (!valorParede || valorParede <= 0 || !unidadeAbertura) return null;
     const metros =
       dimensao === 'altura'
-        ? this.alturaUtilMetros()
+        ? Math.max(0.01, this.alturaUtilMetros() - ALTURA_MINIMA_PAREDE_ACIMA_ABERTURAS)
         : converterParaMetros(valorParede, unidadeParede ?? 'm');
     return converterDeMetros(metros, unidadeAbertura);
   }

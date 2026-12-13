@@ -107,6 +107,9 @@ export interface ElementoCena {
   paredeConjuntoId?: string;
   /** Paredes nas extremidades que recebem este elemento compartilhado. */
   paredesConjuntoIds?: string[];
+  /** Divide apenas a marca 2D quando dois extremos ocupam o mesmo apoio visual. */
+  secaoApoioCoincidente2D?: boolean;
+  ladoApoioCoincidente2D?: number;
   correlacoesAnaliseParede?: CorrelacaoAnaliseParedeCena[];
   materialConjunto?: string;
   transformacaoConjunto?: { x: number; z: number; rotacaoY: number };

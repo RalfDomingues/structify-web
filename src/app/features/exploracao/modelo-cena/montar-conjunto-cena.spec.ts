@@ -2,7 +2,7 @@ import type { AnaliseGeometricaResponse } from '../../../core/api/analise-geomet
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import type { AnaliseParedeConjunto } from '../../analise/formulario-analise/analise-conjunto';
 import { adaptarAnaliseParaCena } from './adaptar-analise-para-cena';
-import { montarConjuntoCena, recomporResultadosLajeCompartilhada } from './montar-conjunto-cena';
+import { distinguirExtremidadesCoincidentes2D, montarConjuntoCena, projetarBarroteNaVistaDaParede, recomporResultadosLajeCompartilhada } from './montar-conjunto-cena';
 import { pilarNoPlano } from './pilares-compartilhados';
 import type { MalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
 import { detectarMalhaApoiosLaje } from '../../analise/casa/apoios-laje-casa';
@@ -12,6 +12,57 @@ import { adicionarPisoMadeiraCompartilhado } from './montar-piso-madeira-compart
 import type { ElementoCena } from './modelo-cena';
 import type { LajeCompartilhada } from './laje-compartilhada';
 import { avaliarConjunto } from '../../analise/resultados-analise/avaliacao-conjunto';
+
+it('projeta apenas a secao do barrote no apoio da parede', () => {
+  const parede = {
+    id: 'principal:parede', tipo: 'PAREDE', paredeConjuntoId: 'principal',
+    transformacaoConjunto: { x: 0, z: 0, rotacaoY: 0 },
+    geometriaEspacial: { x: 0, y: 0, z: -0.05, comprimento: 8, altura: 2.8, profundidade: 0.1 },
+    posicao: { x: 8, y: 18, largura: 84, altura: 50 },
+  } as ElementoCena;
+  const laje = {
+    geometriaEspacial: { x: 0, y: 2.8, z: -6, comprimento: 8, altura: 0.025, profundidade: 6 },
+  } as ElementoCena;
+  const barrote = {
+    id: 'barrote-compartilhado-1', paredesConjuntoIds: ['principal', '4'],
+    geometriaEspacial: { x: 0.21, y: 2.6, z: -6, comprimento: 0.08, altura: 0.2, profundidade: 6 },
+  } as ElementoCena;
+  const frechal = { posicao: { x: 8, y: 15, largura: 84, altura: 4 } } as ElementoCena;
+  const secao = projetarBarroteNaVistaDaParede(barrote, parede, [parede], laje, [frechal]);
+
+  expect(secao.paredesConjuntoIds).toEqual(['principal']);
+  expect(secao.posicao.x).toBeCloseTo(10.205);
+  expect(secao.posicao.largura).toBeCloseTo(0.84);
+  expect(secao.posicao.altura).toBeCloseTo(50 * 0.2 / 2.8);
+  expect(secao.posicao.y + secao.posicao.altura).toBeCloseTo(15);
+});
+
+it('distingue as duas extremidades projetadas na mesma posição sem mover a altura da cena', () => {
+  const secao = (id: number, parede: string, x: number): ElementoCena => ({
+    id: `barrote-compartilhado-${id}`,
+    tipo: 'VIGA',
+    rotulo: `Barrote ${id}`,
+    paredesConjuntoIds: [parede],
+    posicao: { x, y: 11, largura: 0.84, altura: 3.57 },
+  }) as ElementoCena;
+  const secoes = [secao(1, '4', 20), secao(17, '4', 20), secao(2, '4', 26), secao(1, 'principal', 20)];
+
+  distinguirExtremidadesCoincidentes2D(secoes);
+
+  expect(secoes).toHaveLength(4);
+  expect(secoes[0].posicao.x).toBeCloseTo(19.62);
+  expect(secoes[1].posicao.x).toBeCloseTo(20.42);
+  expect(secoes[0].posicao.largura).toBeCloseTo(0.8);
+  expect(secoes[1].posicao.largura).toBeCloseTo(0.8);
+  expect(secoes.every((item) => item.posicao.y === 11 && item.posicao.altura === 3.57)).toBe(true);
+  expect(secoes[2].posicao.x).toBe(26);
+  expect(secoes[3].posicao.x).toBe(20);
+  expect(secoes[0].rotulo).toContain('apoio 1 de 2');
+  expect(secoes[1].rotulo).toContain('apoio 2 de 2');
+  expect(secoes[0].secaoApoioCoincidente2D).toBe(true);
+  expect(secoes[1].ladoApoioCoincidente2D).toBe(1);
+  expect(secoes[2].secaoApoioCoincidente2D).toBeUndefined();
+});
 
 describe('cena de análise do conjunto', () => {
   it('mostra solicitação e limite resistente do barrote somente no trecho associado', () => {
@@ -776,9 +827,9 @@ describe('cena de análise do conjunto', () => {
     expect(barrotes).toHaveLength(16);
     expect(
       cena.elementosVista2D?.filter((elemento) => elemento.id.startsWith('barrote-compartilhado-')),
-    ).toHaveLength(16);
+    ).toHaveLength(0);
     expect(barrotes[0].posicao.largura).toBeLessThan(2);
-    expect(barrotes[0].posicao.altura).toBeGreaterThan(10);
+    expect(barrotes[0].posicao.altura).toBeGreaterThan(0);
     expect(barrotes[0].geometriaEspacial).toMatchObject({
       comprimento: 0.08,
       altura: 0.2,

@@ -38,6 +38,59 @@ export interface PreparacaoPilaresCompartilhadosEditor {
   encontros: EncontroPilarEditor[];
 }
 
+export interface FaixasPilaresCompartilhadosEditor {
+  principal: FaixaPilarEditor[];
+  adicionais: Map<number, FaixaPilarEditor[]>;
+}
+
+/** Extrai as faixas físicas dos pilares posicionados para validar aberturas. */
+export function faixasPilaresCompartilhadosEditor(
+  modelo: ModeloFachadaPreview,
+  paredes: ParedeAdicionalProjeto[],
+  posicaoPilarAdicional: (parede: ParedeAdicionalProjeto, faixa: FaixaPilarEditor) => PilarNoPlano,
+): FaixasPilaresCompartilhadosEditor {
+  const preparacao = prepararPilaresCompartilhadosEditor(modelo, paredes, posicaoPilarAdicional);
+  const faixasPrincipaisOriginais = preparacao.faixasPrincipais;
+  const faixasAdicionais = new Map<number, FaixaPilarEditor[]>();
+  for (const [indiceParede, parede] of paredes.entries()) {
+    const configuracao = preparacao.configuracoesAdicionais.get(parede.id);
+    if (!configuracao) continue;
+    const existentes = faixasPrincipaisOriginais.map((faixa) =>
+      pilarNoPlano({
+        x: faixa.inicio,
+        y: 0,
+        z: -modelo.espessuraMetros / 2,
+        comprimento: faixa.fim - faixa.inicio,
+        altura: modelo.alturaParede,
+        profundidade: modelo.espessuraMetros,
+        esquematica: false,
+      }),
+    );
+    for (const anterior of paredes.slice(0, indiceParede)) {
+      for (const faixa of contextoAberturasParedeAdicional(anterior).faixasPilares)
+        existentes.push(posicaoPilarAdicional(anterior, faixa));
+    }
+    const comprimento = comprimentoParedeAdicional(parede);
+    faixasAdicionais.set(
+      parede.id,
+      configuracao.faixas.filter((faixa, indice) => {
+        // Apoios marcados como compartilhados são representados pela malha do encontro.
+        // Os demais totalmente cobertos por um pilar existente não são físicos nesta parede.
+        if (configuracao.compartilhados.has(indice)) return true;
+        const candidato = posicaoPilarAdicional(parede, faixa);
+        return !existentes.some((existente) => pilarCobreVisualmenteEditor(existente, candidato));
+      }).map((faixa) => ({
+        inicio: Math.max(0, faixa.inicio),
+        fim: Math.min(comprimento, faixa.fim),
+      })),
+    );
+  }
+  return {
+    principal: preparacao.faixasPrincipais.map((faixa) => ({ ...faixa })),
+    adicionais: faixasAdicionais,
+  };
+}
+
 /** Calcula apoios coincidentes entre a fachada principal e as paredes adicionais. */
 export function prepararPilaresCompartilhadosEditor(
   modelo: ModeloFachadaPreview,

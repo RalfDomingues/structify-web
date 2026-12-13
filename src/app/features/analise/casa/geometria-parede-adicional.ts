@@ -75,10 +75,13 @@ export function aberturasParedeAdicional(
   });
 }
 
-export function contextoAberturasParedeAdicional(parede: ParedeAdicionalProjeto) {
+export function contextoAberturasParedeAdicional(
+  parede: ParedeAdicionalProjeto,
+  faixasPilaresCompartilhados: Array<{ inicio: number; fim: number }> = [],
+) {
   const pilar = parede.valores?.['pilar'] as Record<string, unknown> | undefined;
   const comprimento = comprimentoParedeAdicional(parede);
-  return criarContextoGeometriaAberturas({
+  const contexto = criarContextoGeometriaAberturas({
     comprimento,
     unidadeComprimento: 'm',
     altura: parede.altura,
@@ -99,6 +102,8 @@ export function contextoAberturasParedeAdicional(parede: ParedeAdicionalProjeto)
         ? pilar['unidadeMenorDimensao']
         : 'cm',
   });
+  contexto.faixasPilares.push(...faixasPilaresCompartilhados);
+  return contexto;
 }
 
 export function reservaAberturaParedeAdicional(
@@ -122,11 +127,12 @@ export function posicaoValidaParedeAdicional(
   centro: number,
   base: number,
   dimensoes?: { largura: number; altura: number },
+  faixasPilaresCompartilhados: Array<{ inicio: number; fim: number }> = [],
 ): { centro: number; base: number } | null {
   const aberturas = aberturasParedeAdicional(parede);
   const atual = aberturas.find((abertura) => abertura.indiceControle === indice);
   if (!atual) return null;
-  const contexto = contextoAberturasParedeAdicional(parede);
+  const contexto = contextoAberturasParedeAdicional(parede, faixasPilaresCompartilhados);
   const abertura = { ...atual, ...dimensoes };
   if (abertura.largura <= 0 || abertura.altura <= 0) return null;
   const posicao = limitarPosicaoAbertura(abertura, centro, base, contexto);

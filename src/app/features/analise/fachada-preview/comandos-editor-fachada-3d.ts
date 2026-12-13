@@ -31,11 +31,13 @@ interface ContextoComandosEditor3d {
   }): void;
   emitirPosicaoAbertura(posicao: { indice: number; centro: number; base: number }): void;
   obterAberturaSelecionada(): number | null;
+  obterParedeAtivaId(): number | null;
   definirAberturaSelecionada(indice: number | null): void;
   definirMenuContexto(menu: MenuContexto3d | null): void;
   obterMenuContexto(): MenuContexto3d | null;
   emitirSelecaoParede(id: number | null): void;
   emitirExclusaoAbertura(indice: number): void;
+  emitirExclusaoAberturaAdicional(evento: { paredeId: number; indice: number }): void;
   emitirInsercaoAbertura(evento: {
     tipo: TipoAbertura;
     centroHorizontal: number;
@@ -125,7 +127,11 @@ export class ComandosEditorFachada3d {
     const indice = this.contexto.obterAberturaSelecionada();
     this.contexto.definirAberturaSelecionada(null);
     this.contexto.aplicarSelecaoAberturas();
-    if (indice !== null) this.contexto.emitirExclusaoAbertura(indice);
+    if (indice !== null) {
+      const paredeId = this.contexto.obterParedeAtivaId();
+      if (paredeId === null) this.contexto.emitirExclusaoAbertura(indice);
+      else this.contexto.emitirExclusaoAberturaAdicional({ paredeId, indice });
+    }
     this.contexto.renderizar();
   }
 
@@ -156,8 +162,7 @@ export class ComandosEditorFachada3d {
       this.contexto.aplicarSelecaoAberturas();
       this.contexto.emitirExclusaoAbertura(menu.indice);
     } else if (menu?.alvo === 'ABERTURA_ADICIONAL') {
-      this.contexto.emitirSelecaoParede(menu.id);
-      this.contexto.emitirExclusaoAbertura(menu.indice);
+      this.contexto.emitirExclusaoAberturaAdicional({ paredeId: menu.id, indice: menu.indice });
     } else if (menu?.alvo === 'PAREDE_ADICIONAL') {
       this.contexto.definirParedeSelecionada(null);
       this.contexto.atualizarParedes(

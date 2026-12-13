@@ -169,6 +169,7 @@ export type MovimentoAberturaAdicional3d =
 export function resolverMovimentoAberturaAdicional(
   gesto: GestoAberturaAdicionalEmMovimento,
   ponto: { x: number; y: number },
+  faixasPilaresCompartilhados: Array<{ inicio: number; fim: number }> = [],
 ): MovimentoAberturaAdicional3d | null {
   if (gesto.modo === 'REDIMENSIONAR') {
     const largura = Math.max(
@@ -188,6 +189,7 @@ export function resolverMovimentoAberturaAdicional(
       gesto.centro + (largura - gesto.largura) / 2,
       gesto.base,
       { largura, altura },
+      faixasPilaresCompartilhados,
     );
     return posicao ? { modo: 'REDIMENSIONAR', ...posicao, largura, altura } : null;
   }
@@ -196,6 +198,8 @@ export function resolverMovimentoAberturaAdicional(
     gesto.indice,
     gesto.centro + ponto.x - gesto.inicioX,
     gesto.base + ponto.y - gesto.inicioY,
+    undefined,
+    faixasPilaresCompartilhados,
   );
   return posicao
     ? { modo: 'MOVER', ...posicao, largura: gesto.largura, altura: gesto.altura }
