@@ -65,6 +65,46 @@ describe('FachadaPreviewComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('.abertura-visual')).toHaveLength(1);
   });
 
+  it('renderiza em 2D as faixas físicas preparadas para a parede selecionada', () => {
+    const fixture = criarComponente();
+    const modeloPrincipal = {
+      ...fixture.componentInstance.modelo(),
+      comprimentoParede: 4,
+      alturaParede: 2.8,
+      espessuraMetros: 0.14,
+      pilarConfigurado: true,
+      pilares: [
+        { indice: 1, estilo: { left: '0%', width: '6.25%' } },
+        { indice: 2, estilo: { left: '46.875%', width: '6.25%' } },
+        { indice: 3, estilo: { left: '93.75%', width: '6.25%' } },
+      ],
+    };
+    const paredeSobreposta = {
+      id: 20,
+      eixo: 'Z',
+      inicioX: 0,
+      inicioZ: 0,
+      fimX: 4,
+      fimZ: 0,
+      baseY: 0,
+      altura: 2.8,
+      espessura: 0.14,
+      sentido: 1,
+      valores: {
+        codigoMaterial: 'BLOCO_CERAMICO',
+        pilar: { incluir: true, menorDimensao: 25, unidadeMenorDimensao: 'cm' },
+      },
+      aberturas: [],
+    };
+    fixture.componentRef.setInput('modelo3d', modeloPrincipal);
+    fixture.componentRef.setInput('paredesAdicionais', [paredeSobreposta]);
+    fixture.componentRef.setInput('paredeAtivaId', paredeSobreposta.id);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.pilaresVisuais()).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.pilar-visual')).toHaveLength(2);
+  });
+
   it('alterna a edição entre as vistas 2D e 3D', async () => {
     const fixture = criarComponente();
     const alternador = fixture.nativeElement.querySelector('[aria-label="Modo de visualização"]');
@@ -194,6 +234,24 @@ describe('FachadaPreviewComponent', () => {
       .querySelector<HTMLButtonElement>('.menu-contexto button')!
       .click();
     expect(emitirExclusao).toHaveBeenCalledWith(0);
+  });
+
+  it('encaminha a exclusão por teclado para a parede secundária ativa', async () => {
+    const fixture = criarComponente();
+    fixture.componentRef.setInput('paredeAtivaId', 27);
+    const excluirPrincipal = vi.spyOn(fixture.componentInstance.excluirAbertura, 'emit');
+    const excluirSecundaria = vi.spyOn(fixture.componentInstance.excluirAberturaAdicional, 'emit');
+    fixture.componentInstance.modo3d.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = fixture.debugElement.query(By.directive(EditorFachada3dComponent))
+      .componentInstance as any;
+
+    editor.aberturaSelecionada.set(0);
+    editor.excluirSelecionada();
+
+    expect(excluirSecundaria).toHaveBeenCalledWith({ paredeId: 27, indice: 0 });
+    expect(excluirPrincipal).not.toHaveBeenCalled();
   });
 
   it('encerra o posicionamento ao descartar a prévia de parede', async () => {
@@ -1035,6 +1093,7 @@ describe('FachadaPreviewComponent', () => {
     const selecionar = vi.spyOn(fixture.componentInstance.selecionarParede, 'emit');
     const inserir = vi.spyOn(fixture.componentInstance.inserirAbertura, 'emit');
     const excluir = vi.spyOn(fixture.componentInstance.excluirAbertura, 'emit');
+    const excluirAdicional = vi.spyOn(fixture.componentInstance.excluirAberturaAdicional, 'emit');
     fixture.componentInstance.modo3d.set(true);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1061,7 +1120,8 @@ describe('FachadaPreviewComponent', () => {
     });
     editor.menuContexto.set({ alvo: 'ABERTURA_ADICIONAL', x: 20, y: 30, id: 3, indice: 1 });
     editor.excluirPeloMenu();
-    expect(excluir).toHaveBeenCalledWith(1);
+    expect(excluir).not.toHaveBeenCalled();
+    expect(excluirAdicional).toHaveBeenCalledWith({ paredeId: 3, indice: 1 });
   });
 
   it('remove as listas de botões e mantém o teclado para a abertura selecionada no desenho', async () => {

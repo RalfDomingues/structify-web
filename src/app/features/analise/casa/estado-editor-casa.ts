@@ -109,6 +109,19 @@ export class EstadoEditorCasa {
     this.paredesAdicionais.set(paredes.map((parede) => normalizarParedeAdicional(parede, base)));
   }
 
+  removerAberturaParedeAdicional(id: number, indice: number): boolean {
+    const parede = this.paredesAdicionais().find((item) => item.id === id);
+    if (!parede?.aberturas || indice < 0 || indice >= parede.aberturas.length) return false;
+    this.paredesAdicionais.update((paredes) =>
+      paredes.map((item) =>
+        item.id === id
+          ? { ...item, aberturas: item.aberturas?.filter((_, indiceAbertura) => indiceAbertura !== indice) }
+          : item,
+      ),
+    );
+    return true;
+  }
+
   selecionarParedeLivre(
     id: number | null,
     paredeAtual: SnapshotParedeProjeto,
@@ -130,12 +143,7 @@ export class EstadoEditorCasa {
     const valores =
       id === null
         ? destino.valores
-        : semLajeSecundaria({
-            ...(destino.valores ?? {}),
-            codigoMaterial:
-              this.paredePrincipalLivre?.valores['codigoMaterial'] ??
-              paredeAtual.valores['codigoMaterial'],
-          });
+        : semLajeSecundaria({ ...(destino.valores ?? {}) });
     const aberturas = destino.aberturas ?? [];
     if (id === null) {
       this.paredePrincipalLivre = null;

@@ -6,7 +6,11 @@ import {
   criarFormularioAbertura,
 } from '../formulario-analise/formulario-analise';
 import { converterDeMetros } from '../../../shared/unidades/comprimento';
-import { RetanguloAbertura, PosicaoAberturaLimitada } from './geometria-aberturas';
+import {
+  ALTURA_MINIMA_PAREDE_ACIMA_ABERTURAS,
+  RetanguloAbertura,
+  PosicaoAberturaLimitada,
+} from './geometria-aberturas';
 import {
   dimensoesReservaAbertura,
   proporDimensoesRelativas,
@@ -25,11 +29,13 @@ export class EditorAberturas {
     private readonly lajeConfigurada: () => boolean,
     private readonly estruturaDeMadeiraSelecionada: () => boolean,
     private readonly visualizacaoParedeValida: () => boolean,
+    faixasPilaresCompartilhados: () => Array<{ inicio: number; fim: number }> = () => [],
   ) {
     this.consultaGeometria = new ConsultaAberturasFormulario(
       formulario,
       lajeConfigurada,
       estruturaDeMadeiraSelecionada,
+      faixasPilaresCompartilhados,
     );
   }
 
@@ -170,7 +176,10 @@ export class EditorAberturas {
       ),
       altura: this.arredondarMedida(
         converterDeMetros(
-          Math.min(Math.max(0.01, altura), this.alturaUtilAberturasMetros()),
+          Math.min(
+            Math.max(0.01, altura),
+            Math.max(0.01, this.alturaUtilAberturasMetros() - ALTURA_MINIMA_PAREDE_ACIMA_ABERTURAS),
+          ),
           unidadeAltura,
         ),
       ),

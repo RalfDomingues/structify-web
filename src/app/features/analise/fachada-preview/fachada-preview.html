@@ -40,6 +40,7 @@
           [podeInserirAberturaNoPonto]="podeInserirAberturaNoPonto()"
           (inserirAbertura)="inserirAbertura.emit($event)"
           (excluirAbertura)="excluirAbertura.emit($event)"
+          (excluirAberturaAdicional)="excluirAberturaAdicional.emit($event)"
           (posicionarAbertura)="posicionarAbertura.emit($event)"
           (alterarDimensoes)="alterarDimensoes.emit($event)"
         />
@@ -62,7 +63,7 @@
           (keydown)="acionarMenuPeloTeclado($event, 'PAREDE', paredeVisual)"
           (pointerdown)="menuContexto.set(null)"
         >
-          @for (pilar of modelo().pilares; track pilar.indice) {
+          @for (pilar of pilaresVisuais(); track pilar.indice) {
             <span
               class="pilar-visual"
               [style.width]="pilar.estilo['width']"

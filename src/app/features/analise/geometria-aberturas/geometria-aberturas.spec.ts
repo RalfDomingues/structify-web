@@ -60,8 +60,8 @@ describe('geometria de aberturas', () => {
     expect(aberturaDentroDaParede(criarRetanguloAbertura(1, janela, 2, 0.04999), contexto)).toBe(
       false,
     );
-    expect(aberturaDentroDaParede(criarRetanguloAbertura(1, janela, 2, 1.75), contexto)).toBe(true);
-    expect(aberturaDentroDaParede(criarRetanguloAbertura(1, janela, 2, 1.75001), contexto)).toBe(
+    expect(aberturaDentroDaParede(criarRetanguloAbertura(1, janela, 2, 1.6), contexto)).toBe(true);
+    expect(aberturaDentroDaParede(criarRetanguloAbertura(1, janela, 2, 1.60001), contexto)).toBe(
       false,
     );
   });
@@ -92,7 +92,35 @@ describe('geometria de aberturas', () => {
     });
 
     expect(posicao.centro).toBeCloseTo(1);
-    expect(posicao.base).toBeCloseTo(1.6);
+    expect(posicao.base).toBeCloseTo(1.5);
+  });
+
+  it('mantém pelo menos 20 cm de parede acima de portas e janelas', () => {
+    const contexto = {
+      comprimentoParede: 4,
+      alturaUtil: 2.8,
+      alvenaria: true,
+      faixasPilares: [],
+    };
+    const janela = criarRetanguloAbertura(0, { tipo: 'JANELA', largura: 1, altura: 1 }, 2, 1.6);
+    const portaAlta = criarRetanguloAbertura(1, { tipo: 'PORTA', largura: 0.8, altura: 2.61 }, 2, 0);
+
+    expect(aberturaDentroDaParede(janela, contexto)).toBe(true);
+    expect(
+      aberturaDentroDaParede(
+        criarRetanguloAbertura(0, { tipo: 'JANELA', largura: 1, altura: 1 }, 2, 1.60001),
+        contexto,
+      ),
+    ).toBe(false);
+    expect(aberturaDentroDaParede(portaAlta, contexto)).toBe(false);
+    expect(
+      limitarPosicaoAbertura(
+        { tipo: 'PORTA', largura: 0.8, altura: 2.61 },
+        2,
+        0,
+        contexto,
+      ).baseMaxima,
+    ).toBeLessThan(0);
   });
 
   it('deve encontrar a primeira regiao livre sem colidir com outra abertura', () => {
@@ -151,7 +179,7 @@ describe('geometria de aberturas', () => {
     const abertura = { tipo: 'JANELA' as const, largura: 1.2, altura: 1 };
     const posicao = procurarRegiaoLivre(0, abertura, [], {
       comprimentoParede: 2,
-      alturaUtil: 1.2,
+      alturaUtil: 1.3,
       alvenaria: true,
       faixasPilares: [],
     });
@@ -168,7 +196,7 @@ describe('geometria de aberturas', () => {
     expect(
       procurarRegiaoLivre(0, abertura, [], {
         comprimentoParede: 2,
-        alturaUtil: 1.19999,
+        alturaUtil: 1.29999,
         alvenaria: true,
         faixasPilares: [],
       }),

@@ -53,7 +53,7 @@ describe('EditorAberturasComponent', () => {
       'input[formControlName="altura"]',
     ) as HTMLInputElement;
     expect(largura.max).toBe('4000');
-    expect(altura.max).toBe('270');
+    expect(altura.max).toBe('250');
   });
 
   it('apresenta erro de campo obrigatório e de valor abaixo do mínimo', () => {

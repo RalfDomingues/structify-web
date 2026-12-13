@@ -55,7 +55,9 @@ export class ConstrutorMalhasVistaCargas3d {
         elemento.transformacaoConjunto,
         this.cena.elementos.filter((item) => item.tipo === 'PILAR'),
       );
-    const sobreposicaoEsteio = madeira ? 0.04 : 0.01;
+    // Mantém apenas uma pequena sobreposição na união; 4 cm cobriam a face
+    // dos esteios de madeira e faziam a parede disputar profundidade e seleção.
+    const sobreposicaoEsteio = 0.01;
     // O editor recorta a parede somente nas faixas dos pilares que ele realmente
     // desenha. Apoios absorvidos por um encontro não devem criar um segundo vazio.
     const faixasPilares = this.cena.elementos
@@ -69,8 +71,7 @@ export class ConstrutorMalhasVistaCargas3d {
           apoio.y <= geometria.y + 0.002 &&
           apoio.y + apoio.altura >= geometria.y + geometria.altura - 0.002,
       )
-      // A vedação de madeira entra 4 cm sob o esteio. Em alvenaria, conserva
-      // a sobreposição menor usada para resolver artefatos de rasterização.
+      // A vedação entra 1 cm sob o pilar para fechar frestas sem encobrir sua face.
       .map((apoio) => ({
         inicio: Math.max(geometria.x, apoio.x + sobreposicaoEsteio),
         fim: Math.min(

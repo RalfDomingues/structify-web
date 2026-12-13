@@ -2,9 +2,220 @@ import { describe, expect, it } from 'vitest';
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
 import type { ModeloFachadaPreview } from './projetar-fachada';
 import { posicaoPilarAdicionalEditor } from './geometria-pilares-adicionais-editor';
-import { prepararPilaresCompartilhadosEditor } from './preparar-pilares-compartilhados-editor';
+import {
+  faixasPilaresCompartilhadosEditor,
+  prepararPilaresCompartilhadosEditor,
+} from './preparar-pilares-compartilhados-editor';
+import { posicaoValidaParedeAdicional } from '../casa/geometria-parede-adicional';
 
 describe('pilares compartilhados no editor da fachada', () => {
+  it('remove da lista de bloqueios os pilares da parede adicional cobertos pela fachada principal', () => {
+    const modelo = {
+      comprimentoParede: 4,
+      alturaParede: 2.8,
+      espessuraMetros: 0.14,
+      pilarConfigurado: true,
+      pilares: [
+        { estilo: { left: '0%', width: '6.25%' } },
+        { estilo: { left: '46.875%', width: '6.25%' } },
+        { estilo: { left: '93.75%', width: '6.25%' } },
+      ],
+      aberturas: [],
+    } as unknown as ModeloFachadaPreview;
+    const paredeSobreposta = {
+      id: 20,
+      eixo: 'Z',
+      inicioX: 0,
+      inicioZ: 0,
+      fimX: 4,
+      fimZ: 0,
+      baseY: 0,
+      altura: 2.8,
+      espessura: 0.14,
+      sentido: 1,
+      valores: {
+        codigoMaterial: 'BLOCO_CERAMICO',
+        pilar: { incluir: true, menorDimensao: 25, unidadeMenorDimensao: 'cm' },
+      },
+      aberturas: [],
+    } as unknown as ParedeAdicionalProjeto;
+
+    const faixas = faixasPilaresCompartilhadosEditor(
+      modelo,
+      [paredeSobreposta],
+      posicaoPilarAdicionalEditor,
+    );
+
+    expect(faixas.adicionais.get(paredeSobreposta.id)).toHaveLength(2);
+  });
+
+  it.each(['PORTA', 'JANELA'] as const)(
+    'bloqueia %s no encontro em T do snapshot v6',
+    (tipo) => {
+      const modelo = {
+        comprimentoParede: 8,
+        alturaParede: 2.8,
+        espessuraMetros: 0.09,
+        pilarConfigurado: true,
+        pilares: [
+          { estilo: { left: '0%', width: '3.125%' } },
+          { estilo: { left: '48.4375%', width: '3.125%' } },
+          { estilo: { left: '96.875%', width: '3.125%' } },
+        ],
+        aberturas: [],
+      } as unknown as ModeloFachadaPreview;
+      const valores = {
+        codigoMaterial: 'BLOCO_CERAMICO',
+        pilar: { incluir: true, menorDimensao: 25, unidadeMenorDimensao: 'cm' },
+      };
+      const paredeHospedeira = {
+        id: 5,
+        eixo: 'X',
+        inicioX: 4,
+        inicioZ: 0,
+        fimX: 4,
+        fimZ: -6,
+        baseY: 0,
+        altura: 2.8,
+        espessura: 0.09,
+        sentido: -1,
+        valores,
+        aberturas: [
+          {
+            tipo,
+            largura: 0.8,
+            unidadeLargura: 'm',
+            altura: tipo === 'PORTA' ? 2.1 : 1.2,
+            unidadeAltura: 'm',
+            centroHorizontal: 2.987,
+            distanciaPiso: tipo === 'PORTA' ? 0 : 0.8,
+            unidadeDistanciaPiso: 'm',
+          },
+        ],
+      } as unknown as ParedeAdicionalProjeto;
+      const paredeTransversal = {
+        id: 4,
+        eixo: 'Z',
+        inicioX: 0,
+        inicioZ: -3,
+        fimX: 8,
+        fimZ: -3,
+        baseY: 0,
+        altura: 2.8,
+        espessura: 0.09,
+        sentido: 1,
+        valores,
+        aberturas: [],
+      } as ParedeAdicionalProjeto;
+
+      const faixas = faixasPilaresCompartilhadosEditor(
+        modelo,
+        [paredeHospedeira, paredeTransversal],
+        posicaoPilarAdicionalEditor,
+      );
+      const compartilhadas = faixas.adicionais.get(paredeHospedeira.id) ?? [];
+
+      expect(compartilhadas.some((faixa) => faixa.inicio <= 3 && faixa.fim >= 3)).toBe(true);
+      expect(
+        posicaoValidaParedeAdicional(
+          paredeHospedeira,
+          0,
+          2.987,
+          tipo === 'PORTA' ? 0 : 0.8,
+          undefined,
+          compartilhadas,
+        ),
+      ).toBeNull();
+    },
+  );
+
+  it('bloqueia aberturas no pilar compartilhado criado por uma parede transversal', () => {
+    const modelo = {
+      comprimentoParede: 8,
+      alturaParede: 2.8,
+      espessuraMetros: 0.09,
+      pilarConfigurado: true,
+      pilares: [
+        { estilo: { left: '0%', width: '3.125%' } },
+        { estilo: { left: '48.4375%', width: '3.125%' } },
+        { estilo: { left: '96.875%', width: '3.125%' } },
+      ],
+      aberturas: [],
+    } as unknown as ModeloFachadaPreview;
+    const valores = {
+      codigoMaterial: 'BLOCO_CERAMICO',
+      pilar: { incluir: true, menorDimensao: 25, unidadeMenorDimensao: 'cm' },
+    };
+    const paredeLateral = {
+      id: 1,
+      eixo: 'X',
+      inicioX: 8,
+      inicioZ: 0,
+      fimX: 8,
+      fimZ: -6,
+      baseY: 0,
+      altura: 2.8,
+      espessura: 0.09,
+      sentido: -1,
+      valores,
+      aberturas: [
+        {
+          tipo: 'JANELA',
+          largura: 1.2,
+          unidadeLargura: 'm',
+          altura: 1.2,
+          unidadeAltura: 'm',
+          centroHorizontal: 2.92,
+          distanciaPiso: 0.8,
+          unidadeDistanciaPiso: 'm',
+        },
+      ],
+    } as unknown as ParedeAdicionalProjeto;
+    const outraLateral = {
+      ...paredeLateral,
+      id: 3,
+      inicioX: 0,
+      fimX: 0,
+      inicioZ: -6,
+      fimZ: 0,
+      sentido: 1,
+    } as ParedeAdicionalProjeto;
+    const paredeTransversal = {
+      id: 4,
+      eixo: 'Z',
+      inicioX: 0,
+      inicioZ: -3,
+      fimX: 8,
+      fimZ: -3,
+      baseY: 0,
+      altura: 2.8,
+      espessura: 0.09,
+      sentido: 1,
+      valores,
+      aberturas: [],
+    } as ParedeAdicionalProjeto;
+    const faixas = faixasPilaresCompartilhadosEditor(
+      modelo,
+      [paredeLateral, outraLateral, paredeTransversal],
+      posicaoPilarAdicionalEditor,
+    );
+    const compartilhadasParedeLateral = faixas.adicionais.get(paredeLateral.id) ?? [];
+
+    expect(
+      compartilhadasParedeLateral.some((faixa) => faixa.inicio <= 2.92 && faixa.fim >= 2.92),
+    ).toBe(true);
+    expect(
+      posicaoValidaParedeAdicional(
+        paredeLateral,
+        0,
+        2.92,
+        0.8,
+        undefined,
+        compartilhadasParedeLateral,
+      ),
+    ).toBeNull();
+  });
+
   it('reprojeta apoios no encontro e abandona a posição ao afastar a parede', () => {
     const modelo = {
       comprimentoParede: 16,

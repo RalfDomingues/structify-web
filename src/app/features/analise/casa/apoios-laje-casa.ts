@@ -1,4 +1,5 @@
 import type { ParedeAdicionalProjeto } from '../../../core/api/perfis-locais.service';
+import { converterParaMetros, type UnidadeComprimento } from '../../../shared/unidades/comprimento';
 
 export interface LinhaApoioLaje {
   idParede: number | null;
@@ -72,6 +73,15 @@ const larguraVigaEmMetros = (parede: ParedeAdicionalProjeto): number => {
   const viga = parede.valores?.['viga'] as Record<string, unknown> | undefined;
   const largura = typeof viga?.['largura'] === 'number' ? (viga['largura'] as number) : 12;
   return viga?.['unidadeLargura'] === 'm' ? largura : largura / 100;
+};
+const dimensaoPilarParaValidacao = (parede?: ParedeAdicionalProjeto): number => {
+  const pilar = parede?.valores?.['pilar'] as Record<string, unknown> | undefined;
+  const valor = typeof pilar?.['menorDimensao'] === 'number' ? pilar['menorDimensao'] : 19;
+  const unidadeInformada = pilar?.['unidadeMenorDimensao'];
+  const unidade: UnidadeComprimento =
+    unidadeInformada === 'm' || unidadeInformada === 'mm' ? unidadeInformada : 'cm';
+  // A API usa 19 cm quando o request não declara a dimensão longitudinal do pilar.
+  return Math.max(0.19, converterParaMetros(valor, unidade));
 };
 
 interface Celula {
@@ -343,11 +353,25 @@ export function detectarMalhaApoiosLaje(
         ? [posicao]
         : [];
     });
+    const comprimento = Math.abs(fimLongitudinal - inicioLongitudinal);
+    const dimensaoPilar = dimensaoPilarParaValidacao(parede);
+    const afastamentoExtremo = dimensaoPilar * 1.5;
+    let apoioAnterior: number | null = null;
+    const apoiosValidos = [...new Set(posicoes.map((posicao) => Math.round(posicao * 1e6) / 1e6))]
+      .sort((a, b) => a - b)
+      .filter((posicao) => {
+        if (
+          posicao <= afastamentoExtremo ||
+          comprimento - posicao <= afastamentoExtremo ||
+          (apoioAnterior !== null && posicao - apoioAnterior <= dimensaoPilar)
+        )
+          return false;
+        apoioAnterior = posicao;
+        return true;
+      });
     apoiosIntermediariosPorParede.set(
       linha.idParede,
-      [...new Set(posicoes.map((posicao) => Math.round(posicao * 1e6) / 1e6))].sort(
-        (a, b) => a - b,
-      ),
+      apoiosValidos,
     );
   }
   const apoiosParciaisSaida = apoiosParciais.map((apoio) => ({

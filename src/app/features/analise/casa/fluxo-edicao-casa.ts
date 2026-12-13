@@ -78,6 +78,15 @@ export class FluxoEdicaoCasa {
     this.contexto.marcarAlteracoesNaoSalvas();
   }
 
+  removerAberturaParedeAdicional(evento: { paredeId: number; indice: number }): void {
+    if (!this.estadoCasa.removerAberturaParedeAdicional(evento.paredeId, evento.indice)) return;
+    if (this.estadoCasa.paredeLivreAtivaId() === evento.paredeId)
+      this.formulario.controls.aberturas.removeAt(evento.indice);
+    this.estadoAnalise.limparResultadosAoAtualizarParedes();
+    this.estadoRevisao.registrarAlteracaoFormulario();
+    this.contexto.marcarAlteracoesNaoSalvas();
+  }
+
   selecionarParedeLivre(id: number | null): void {
     if (id === this.estadoCasa.paredeLivreAtivaId()) return;
     this.sincronizarParedeAtiva();

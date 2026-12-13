@@ -93,10 +93,12 @@ describe('App: geometria e visualização', () => {
     await aguardarAppPronta(fixture);
     const app = acessarAppParaTeste(fixture);
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3, espessura: 9 });
+    const revisaoAntes = app.revisaoAberturas();
 
     app.inserirAberturaNaPosicao({ tipo: 'JANELA', centroHorizontal: 2, centroVertical: 1.5 });
     fixture.detectChanges();
 
+    expect(app.revisaoAberturas()).toBe(revisaoAntes + 1);
     expect(app.aberturas.length).toBe(1);
     expect(app.modeloFachadaPreview().aberturas[0]).toMatchObject({
       centroHorizontal: 2,
@@ -266,7 +268,7 @@ describe('App: geometria e visualização', () => {
     expect(app.mensagemConflitoAberturas()).toContain('zona técnica');
   });
 
-  it('deve aceitar janela encostada ao teto e à parede direita após normalizar a posição', async () => {
+  it('deve manter reserva acima da janela e normalizar a posição perto do teto', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await aguardarAppPronta(fixture);
@@ -279,7 +281,7 @@ describe('App: geometria e visualização', () => {
 
     const retangulo = app.editorAberturas.obterRetangulosAberturas()[0];
     expect(retangulo.direita).toBeLessThanOrEqual(3.333);
-    expect(retangulo.topo).toBeLessThanOrEqual(2.777);
+    expect(retangulo.topo).toBeLessThanOrEqual(2.577);
     expect(app.mensagemConflitoAberturas()).toBe('');
   });
 
@@ -343,11 +345,19 @@ describe('App: geometria e visualização', () => {
     app.formularioDimensoes.patchValue({ comprimento: 4, altura: 3 });
     app.adicionarAbertura('PORTA');
     app.adicionarAbertura('JANELA');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.linha-abertura')).toHaveLength(
+      2,
+    );
     app.removerAbertura(0);
 
     expect(app.aberturas).toHaveLength(1);
     expect(app.aberturas.at(0).get('tipo')!.value).toBe('JANELA');
     expect(app.identificacaoAbertura(0)).toBe('Janela 1');
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.linha-abertura')).toHaveLength(
+      1,
+    );
   });
 
   it('deve redimensionar a parede pelo teclado e manter os campos numéricos sincronizados', async () => {
